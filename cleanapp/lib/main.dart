@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'theme/theme_provider.dart';
+import 'services/api_service.dart';
 import 'services/auth_service.dart';
 import 'services/notification_service.dart';
 import 'services/app_config_service.dart';
@@ -18,7 +19,7 @@ import 'screens/wereda_mahberat_screen.dart';
 import 'screens/settings_screen.dart';
 import 'widgets/realtime_job_banner.dart';
 
-void main() {
+Future<void> main() async {
   // Must be called before any Flutter APIs — prevents crash in release builds
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -26,6 +27,8 @@ void main() {
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
   };
+
+  await ApiService.checkLocalServer();
 
   runApp(
     MultiProvider(

@@ -339,7 +339,7 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                         Text(
-                                          '${r.kilogram.toStringAsFixed(0)} KG · ETB ${r.netPayable.toStringAsFixed(2)}',
+                                          '${r.kilogram.toStringAsFixed(0)} KG',
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12,

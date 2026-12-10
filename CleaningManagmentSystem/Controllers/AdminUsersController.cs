@@ -155,6 +155,23 @@ namespace CleaningManagmentSystem.Controllers
             [FromForm] int? EmployeeId,
             [FromForm] int? SubCityId,
             [FromForm] int? MahberatId,
+            [FromForm] int? OutsourceCompanyId,
+            [FromForm] int? PrivateCompanyId,
+            [FromForm] string? OrgMode,
+            [FromForm] string? NewOutsourceCompanyName,
+            [FromForm] string? NewOutsourceLicense,
+            [FromForm] string? NewOutsourceServices,
+            [FromForm] DateTime? NewOutsourceContractStart,
+            [FromForm] DateTime? NewOutsourceContractEnd,
+            [FromForm] int? NewOutsourceMemberCount,
+            [FromForm] string? NewOutsourceSiteName,
+            [FromForm] string? NewMahberatName,
+            [FromForm] int? NewMahberatWeredaId,
+            [FromForm] int? NewMahberatMemberCount,
+            [FromForm] string? NewMahberatSiteName,
+            [FromForm] string? NewPrivateCompanyName,
+            [FromForm] string? NewPrivateLicense,
+            [FromForm] string? NewPrivateServices,
             [FromForm] bool IsActive = false)
         {
             var check = RequireAdmin(); if (check != null) return check;
@@ -222,12 +239,133 @@ namespace CleaningManagmentSystem.Controllers
                         new { uid = newUserId, sc = resolvedSubCityId, eid = EmployeeId.Value });
                 }
 
-                // If role is WeredaMahberat and a mahberat was selected, link user → mahberat
+                // If role is WeredaMahberat or driver, link existing mahberat or create a new one
                 if (normalizedRole.Equals("WeredaMahberat", StringComparison.OrdinalIgnoreCase)
-                    && MahberatId.HasValue && MahberatId.Value > 0)
+                    || normalizedRole.Equals("driver", StringComparison.OrdinalIgnoreCase))
                 {
-                    db.Execute("UPDATE mahberats SET user_id=@uid WHERE id=@mid",
-                        new { uid = newUserId, mid = MahberatId.Value });
+                    int? resolvedMahberatId = MahberatId.HasValue && MahberatId.Value > 0 ? MahberatId.Value : null;
+                    if (normalizedRole.Equals("WeredaMahberat", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(OrgMode, "new", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(NewMahberatName))
+                    {
+                        string? weredaName = null;
+                        if (NewMahberatWeredaId.HasValue && NewMahberatWeredaId.Value > 0)
+                            weredaName = db.QueryFirstOrDefault<string>("SELECT name FROM weredas WHERE id=@wid", new { wid = NewMahberatWeredaId.Value });
+
+                        resolvedMahberatId = db.ExecuteScalar<int>(@"
+                            INSERT INTO mahberats
+                                (name, wereda_id, wereda_name, sub_city_id, contact_person, phone, email, address, member_count, site_name, user_id, is_active, created_at, updated_at)
+                            VALUES
+                                (@Name, @Wid, @Wname, @Sc, @Contact, @Phone, @Email, @Addr, @Members, @Site, @Uid, 1, NOW(), NOW());
+                            SELECT LAST_INSERT_ID();",
+                            new
+                            {
+                                Name = NewMahberatName.Trim(),
+                                Wid = NewMahberatWeredaId ?? 0,
+                                Wname = weredaName ?? "",
+                                Sc = resolvedSubCityId,
+                                Contact = Name.Trim(),
+                                Phone = Phone ?? "",
+                                Email = Email.Trim(),
+                                Addr = Address ?? "",
+                                Members = NewMahberatMemberCount ?? 0,
+                                Site = NewMahberatSiteName ?? "",
+                                Uid = newUserId
+                            });
+                    }
+                    else if (resolvedMahberatId.HasValue && normalizedRole.Equals("WeredaMahberat", StringComparison.OrdinalIgnoreCase))
+                    {
+                        db.Execute("UPDATE mahberats SET user_id=@uid, updated_at=NOW() WHERE id=@mid",
+                            new { uid = newUserId, mid = resolvedMahberatId.Value });
+                    }
+                    if (resolvedMahberatId.HasValue)
+                    {
+                        db.Execute("UPDATE users SET mahberat_id=@mid WHERE id=@uid",
+                            new { mid = resolvedMahberatId.Value, uid = newUserId });
+                    }
+                }
+
+                // If role is outsource / outsource_driver / cleaner, link existing or create new outsource company
+                if (normalizedRole.Equals("outsource", StringComparison.OrdinalIgnoreCase)
+                    || normalizedRole.Equals("outsource_driver", StringComparison.OrdinalIgnoreCase)
+                    || normalizedRole.Equals("cleaner", StringComparison.OrdinalIgnoreCase))
+                {
+                    int? resolvedCompanyId = OutsourceCompanyId.HasValue && OutsourceCompanyId.Value > 0 ? OutsourceCompanyId.Value : null;
+                    if (normalizedRole.Equals("outsource", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(OrgMode, "new", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(NewOutsourceCompanyName))
+                    {
+                        resolvedCompanyId = db.ExecuteScalar<int>(@"
+                            INSERT INTO outsource_companies
+                                (company_name, contact_person, phone, email, license_number, contract_start_date, contract_end_date, status, services_provided, sub_city_id, member_count, site_name, user_id, created_at, updated_at)
+                            VALUES
+                                (@Name, @Contact, @Phone, @Email, @Lic, @Start, @End, 'Active', @Svc, @Sc, @Members, @Site, @Uid, NOW(), NOW());
+                            SELECT LAST_INSERT_ID();",
+                            new
+                            {
+                                Name = NewOutsourceCompanyName.Trim(),
+                                Contact = Name.Trim(),
+                                Phone = Phone ?? "",
+                                Email = Email.Trim(),
+                                Lic = NewOutsourceLicense ?? "",
+                                Start = NewOutsourceContractStart,
+                                End = NewOutsourceContractEnd,
+                                Svc = NewOutsourceServices ?? "",
+                                Sc = resolvedSubCityId,
+                                Members = NewOutsourceMemberCount ?? 0,
+                                Site = NewOutsourceSiteName ?? "",
+                                Uid = newUserId
+                            });
+                    }
+                    else if (resolvedCompanyId.HasValue && normalizedRole.Equals("outsource", StringComparison.OrdinalIgnoreCase))
+                    {
+                        db.Execute("UPDATE outsource_companies SET user_id=COALESCE(user_id, @uid), updated_at=NOW() WHERE id=@cid",
+                            new { uid = newUserId, cid = resolvedCompanyId.Value });
+                    }
+                    if (resolvedCompanyId.HasValue)
+                    {
+                        db.Execute("UPDATE users SET outsource_company_id=@cid WHERE id=@uid",
+                            new { cid = resolvedCompanyId.Value, uid = newUserId });
+                    }
+                }
+
+                // If role is PrivateCompanyRep or private_driver, link existing or create new private cleaning company
+                if (normalizedRole.Equals("PrivateCompanyRep", StringComparison.OrdinalIgnoreCase)
+                    || normalizedRole.Equals("private_driver", StringComparison.OrdinalIgnoreCase))
+                {
+                    int? resolvedPrivateId = PrivateCompanyId.HasValue && PrivateCompanyId.Value > 0 ? PrivateCompanyId.Value : null;
+                    if (normalizedRole.Equals("PrivateCompanyRep", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(OrgMode, "new", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(NewPrivateCompanyName))
+                    {
+                        resolvedPrivateId = db.ExecuteScalar<int>(@"
+                            INSERT INTO private_cleaning_companies
+                                (company_name, contact_person, phone, email, license_number, status, services_offered, address, is_active, rep_user_id, created_at, updated_at)
+                            VALUES
+                                (@Name, @Contact, @Phone, @Email, @Lic, 'Active', @Svc, @Addr, 1, @Uid, NOW(), NOW());
+                            SELECT LAST_INSERT_ID();",
+                            new
+                            {
+                                Name = NewPrivateCompanyName.Trim(),
+                                Contact = Name.Trim(),
+                                Phone = Phone ?? "",
+                                Email = Email.Trim(),
+                                Lic = NewPrivateLicense ?? "",
+                                Svc = NewPrivateServices ?? "",
+                                Addr = Address ?? "",
+                                Uid = newUserId
+                            });
+                    }
+                    else if (resolvedPrivateId.HasValue && normalizedRole.Equals("PrivateCompanyRep", StringComparison.OrdinalIgnoreCase))
+                    {
+                        db.Execute("UPDATE private_cleaning_companies SET rep_user_id=@uid, updated_at=NOW() WHERE id=@pid",
+                            new { uid = newUserId, pid = resolvedPrivateId.Value });
+                    }
+                    if (resolvedPrivateId.HasValue)
+                    {
+                        db.Execute("UPDATE users SET private_company_id=@pid WHERE id=@uid",
+                            new { pid = resolvedPrivateId.Value, uid = newUserId });
+                    }
                 }
 
                 var scLabel = resolvedSubCityId.HasValue

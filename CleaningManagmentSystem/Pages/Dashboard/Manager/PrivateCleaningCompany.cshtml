@@ -63,6 +63,7 @@
                         <th>Phone</th>
                         <th>Services</th>
                         <th>Status</th>
+                        <th>Drivers</th>
                         <th><i class="bi bi-phone me-1"></i>Mobile Rep</th>
                         <th class="text-center">Actions</th>
                     </tr>
@@ -96,6 +97,13 @@
                             {
                                 <span class="badge bg-secondary">@c.Status</span>
                             }
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2 py-0"
+                                    title="Manage Drivers"
+                                    onclick='openPrivateDriverModal(@c.Id, @Html.Raw(System.Text.Json.JsonSerializer.Serialize(c.CompanyName)))'>
+                                <i class="bi bi-people me-1"></i><strong>@c.DriverCount</strong> Drivers
+                            </button>
                         </td>
                         <td>
                             @if (c.RepUserId.HasValue && !string.IsNullOrEmpty(c.RepUserEmail))
@@ -136,6 +144,12 @@
                                         data-repuserid="@(c.RepUserId.HasValue ? c.RepUserId.Value.ToString() : "0")">
                                     <i class="bi bi-pencil"></i>
                                 </button>
+                                <!-- Manage Drivers -->
+                                <button type="button" class="btn btn-sm btn-outline-info"
+                                        title="Manage Drivers"
+                                        onclick='openPrivateDriverModal(@c.Id, @Html.Raw(System.Text.Json.JsonSerializer.Serialize(c.CompanyName)))'>
+                                    <i class="bi bi-people-fill"></i>
+                                </button>
                                 <!-- Link mobile rep -->
                                 <button class="btn btn-sm btn-outline-success"
                                         title="Link mobile rep user"
@@ -171,9 +185,19 @@
                                     <input type="hidden" name="action" value="toggle" />
                                     <input type="hidden" name="Id"     value="@c.Id" />
                                     <button type="submit"
-                                            class="btn btn-sm btn-outline-@(c.Status == "Active" ? "danger" : "success")"
+                                            class="btn btn-sm btn-outline-@(c.Status == "Active" ? "secondary" : "success")"
                                             title="@(c.Status == "Active" ? "Deactivate" : "Activate")">
                                         <i class="bi bi-power"></i>
+                                    </button>
+                                </form>
+                                <!-- Delete company -->
+                                <form method="post" class="m-0"
+                                      onsubmit="return confirm('Delete @c.CompanyName.Replace("'", "\\'") permanently?')">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="action" value="delete" />
+                                    <input type="hidden" name="Id"     value="@c.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete company">
+                                        <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
                             </div>
@@ -198,63 +222,105 @@
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Company Name *</label>
-                        <input class="form-control" name="CompanyName" required />
+                <div class="modal-body">
+                    <div class="p-3 bg-light rounded-3 border mb-3">
+                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-building me-2"></i>1. Company &amp; Additional Details</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Company Name *</label>
+                                <input class="form-control rounded-3" name="CompanyName" required placeholder="e.g. CleanPro PLC" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">License Number</label>
+                                <input class="form-control rounded-3" name="LicenseNumber" placeholder="LIC-..." />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Status</label>
+                                <select class="form-select rounded-3" name="Status">
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Company Phone</label>
+                                <input type="tel" class="form-control rounded-3" name="Phone" placeholder="+251..." />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Company Email</label>
+                                <input type="email" class="form-control rounded-3" name="Email" placeholder="info@company.et" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Contact Person</label>
+                                <input class="form-control rounded-3" name="ContactPerson" placeholder="Manager / Rep name" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Address</label>
+                                <input class="form-control rounded-3" name="Address" placeholder="Office address" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small">Services Offered</label>
+                                <textarea class="form-control rounded-3" name="ServicesOffered" rows="2"
+                                          placeholder="e.g. Waste collection, Street cleaning"></textarea>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">License Number</label>
-                        <input class="form-control" name="LicenseNumber" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Contact Person</label>
-                        <input class="form-control" name="ContactPerson" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Phone</label>
-                        <input type="tel" class="form-control" name="Phone" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Email</label>
-                        <input type="email" class="form-control" name="Email" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Status</label>
-                        <select class="form-select" name="Status">
-                            <option value="Active">Active</option>
-                            <option value="Inactive">Inactive</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold"><i class="bi bi-phone me-1"></i>Mobile App Representative</label>
-                        <select class="form-select" name="RepUserId">
-                            <option value="">— Select registered user (optional) —</option>
-                            @foreach (var u in Model.AvailableUsers)
-                            {
-                                var label = $"{u.Name} ({u.Email})";
-                                if (!string.IsNullOrEmpty(u.LinkedCompany))
-                                    label += $" [linked: {u.LinkedCompany}]";
-                                var roleTag = u.Role.ToLower() switch {
-                                    "driver"            => " [Driver]",
-                                    "outsource"         => " [Outsource]",
-                                    "privatecompanyrep" => " [Private Rep]",
-                                    "manager"           => " [Manager]",
-                                    "staff"             => " [Staff]",
-                                    _                   => $" [{u.Role}]"
-                                };
-                                <option value="@u.Id">@label @roleTag</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label fw-semibold">Address</label>
-                        <input class="form-control" name="Address" />
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label fw-semibold">Services Offered</label>
-                        <textarea class="form-control" name="ServicesOffered" rows="2"
-                                  placeholder="e.g. Waste collection, Street cleaning"></textarea>
+
+                    <div class="p-3 bg-primary bg-opacity-10 rounded-3 border border-primary border-opacity-25">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <h6 class="fw-bold text-primary mb-0"><i class="bi bi-person-badge me-2"></i>2. Portal Login Account (<code>PrivateCompanyRep</code>)</h6>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <input type="radio" class="btn-check" name="RepAccountMode" id="privRepNew" value="new" checked onchange="togglePrivRepMode()">
+                                <label class="btn btn-outline-primary" for="privRepNew">+ Create New Account</label>
+                                <input type="radio" class="btn-check" name="RepAccountMode" id="privRepExisting" value="existing" onchange="togglePrivRepMode()">
+                                <label class="btn btn-outline-primary" for="privRepExisting">Link Existing User</label>
+                            </div>
+                        </div>
+
+                        <div id="privRepNewFields" class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Rep Full Name</label>
+                                <input class="form-control rounded-3" name="NewRepName" placeholder="Full name" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Rep Phone</label>
+                                <input type="tel" class="form-control rounded-3" name="NewRepPhone" placeholder="+2519..." />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Login Email / Username *</label>
+                                <input class="form-control rounded-3" name="NewRepEmail" placeholder="rep@company.et" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Password *</label>
+                                <div class="input-group">
+                                    <input class="form-control rounded-start-3" name="NewRepPassword" id="mgrPrivPwd" value="Yeka@1234" />
+                                    <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('mgrPrivPwd').value='Yeka@@'+Math.floor(1000+Math.random()*9000)" title="Generate"><i class="bi bi-dice-5"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end pb-1">
+                                <div class="form-check form-switch">
+                                    <input type="checkbox" class="form-check-input" name="NewRepActive" value="true" id="mgrPrivActive" checked />
+                                    <label class="form-check-label fw-semibold small" for="mgrPrivActive">Active</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small">Rep Address</label>
+                                <input class="form-control rounded-3" name="NewRepAddress" placeholder="Representative address" />
+                            </div>
+                        </div>
+
+                        <div id="privRepExistingFields" style="display:none">
+                            <label class="form-label fw-semibold small"><i class="bi bi-phone me-1"></i>Select Existing User</label>
+                            <select class="form-select rounded-3" name="RepUserId">
+                                <option value="">— Select registered user (optional) —</option>
+                                @foreach (var u in Model.AvailableUsers)
+                                {
+                                    var label = $"{u.Name} ({u.Email})";
+                                    if (!string.IsNullOrEmpty(u.LinkedCompany))
+                                        label += $" [linked: {u.LinkedCompany}]";
+                                    <option value="@u.Id">@label [@u.Role]</option>
+                                }
+                            </select>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -533,5 +599,216 @@ function filterUsers(query) {
         opt.style.display = (i === 0 || opt.text.toLowerCase().includes(lower)) ? '' : 'none';
     }
 }
+
+function togglePrivRepMode() {
+    var isNew = document.getElementById('privRepNew').checked;
+    document.getElementById('privRepNewFields').style.display = isNew ? '' : 'none';
+    document.getElementById('privRepExistingFields').style.display = isNew ? 'none' : '';
+}
+
+var _curPrivCompId = 0;
+function openPrivateDriverModal(companyId, companyName) {
+    _curPrivCompId = companyId;
+    document.getElementById('privDriverTitle').innerHTML = '<i class="bi bi-people-fill text-primary me-2"></i>' + companyName + ' — Drivers';
+    loadPrivateDrivers();
+    new bootstrap.Modal(document.getElementById('privDriverModal')).show();
+}
+
+function loadPrivateDrivers() {
+    var tbody = document.getElementById('privDriversTbody');
+    var checklist = document.getElementById('privAvailChecklist');
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading drivers...</td></tr>';
+    checklist.innerHTML = '<div class="text-muted small py-2 text-center">Loading unassigned drivers...</div>';
+    updatePrivSelectedCount();
+
+    fetch('?handler=Drivers&companyId=' + _curPrivCompId)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.drivers || data.drivers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No drivers linked yet.</td></tr>';
+            } else {
+                tbody.innerHTML = data.drivers.map(d =>
+                    '<tr>' +
+                    '<td class="ps-3"><input type="checkbox" class="form-check-input priv-unlink-chk" value="' + d.id + '" onchange="updatePrivUnlinkCount()" /></td>' +
+                    '<td><strong>' + d.name + '</strong></td><td>' + (d.email || '') + '</td><td>' + (d.phone || '—') + '</td><td>' +
+                    (d.plate_number ? '<span class="badge bg-info text-dark">' + d.plate_number + '</span>' : '<span class="text-muted">Unassigned</span>') +
+                    '</td><td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="unlinkPrivateDriver(' + d.id + ')"><i class="bi bi-x-circle me-1"></i>Remove</button></td></tr>'
+                ).join('');
+            }
+            updatePrivUnlinkCount();
+
+            if (data.availableDrivers && data.availableDrivers.length > 0) {
+                checklist.innerHTML = data.availableDrivers.map(d =>
+                    '<label class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2 px-3 rounded-2 mb-1 border" style="cursor:pointer;">' +
+                    '  <div class="d-flex align-items-center gap-2">' +
+                    '    <input class="form-check-input priv-drv-chk" type="checkbox" value="' + d.id + '" onchange="updatePrivSelectedCount()" />' +
+                    '    <span class="fw-semibold small">' + d.name + '</span>' +
+                    '    <span class="text-muted small">' + (d.email || d.phone || '') + '</span>' +
+                    '  </div>' +
+                    '  <span class="badge bg-light text-secondary border">' + (d.role || 'private_driver') + '</span>' +
+                    '</label>'
+                ).join('');
+            } else {
+                checklist.innerHTML = '<div class="text-muted small py-3 text-center">No unassigned Private Drivers available.</div>';
+            }
+            updatePrivSelectedCount();
+
+            var vehSel = document.getElementById('privNewDrvVehicle');
+            vehSel.innerHTML = '<option value="">Assign Vehicle (Optional)</option>' +
+                (data.vehicles || []).map(v => '<option value="' + v.id + '">' + v.plate_number + ' (' + (v.vehicle_type || 'Truck') + ')</option>').join('');
+        });
+}
+
+function updatePrivSelectedCount() {
+    var cnt = document.querySelectorAll('.priv-drv-chk:checked').length;
+    var badge = document.getElementById('privSelCount');
+    if (badge) badge.textContent = cnt + ' selected';
+}
+
+function linkPrivateDrivers() {
+    var ids = Array.from(document.querySelectorAll('.priv-drv-chk:checked')).map(c => c.value);
+    if (ids.length === 0) return alert('Select at least one driver.');
+    var fd = new FormData();
+    fd.append('companyId', _curPrivCompId);
+    ids.forEach(id => fd.append('driverUserIds', id));
+    fetch('?handler=LinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            loadPrivateDrivers();
+        });
+}
+
+function createAndLinkPrivateDriver(e) {
+    e.preventDefault();
+    var fd = new FormData();
+    fd.append('companyId', _curPrivCompId);
+    fd.append('name', document.getElementById('privNewDrvName').value);
+    fd.append('email', document.getElementById('privNewDrvEmail').value);
+    fd.append('phone', document.getElementById('privNewDrvPhone').value);
+    fd.append('password', document.getElementById('privNewDrvPwd').value);
+    fd.append('subCityId', document.getElementById('privNewDrvSubCity').value);
+    fd.append('vehicleId', document.getElementById('privNewDrvVehicle').value);
+    fetch('?handler=CreateAndLinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            e.target.reset();
+            document.getElementById('privNewDrvPwd').value = 'Yeka@1234';
+            loadPrivateDrivers();
+        });
+}
+
+function unlinkPrivateDriver(uid) {
+    if (!confirm('Remove this driver from company?')) return;
+    var fd = new FormData();
+    fd.append('companyId', _curPrivCompId);
+    fd.append('driverUserId', uid);
+    fetch('?handler=UnlinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            loadPrivateDrivers();
+        });
+}
+
+function updatePrivUnlinkCount() {
+    var cnt = document.querySelectorAll('.priv-unlink-chk:checked').length;
+    var btn = document.getElementById('privRemoveSelBtn');
+    if (btn) {
+        btn.disabled = cnt === 0;
+        btn.innerHTML = '<i class="bi bi-trash me-1"></i>Remove Selected (' + cnt + ')';
+    }
+}
+
+function unlinkSelectedPrivDrivers() {
+    var ids = Array.from(document.querySelectorAll('.priv-unlink-chk:checked')).map(c => c.value);
+    if (ids.length === 0) return;
+    if (!confirm('Remove ' + ids.length + ' selected driver(s) from company?')) return;
+    var fd = new FormData();
+    fd.append('companyId', _curPrivCompId);
+    ids.forEach(id => fd.append('driverUserIds', id));
+    fetch('?handler=UnlinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            loadPrivateDrivers();
+        });
+}
 </script>
+
+<!-- MANAGE DRIVERS MODAL (Outsource-style tabbed UI) -->
+<div class="modal fade" id="privDriverModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-1">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="privDriverTitle">Drivers</h5>
+                    <small class="text-muted">Manage linked drivers and assign new drivers to this private cleaning company</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <ul class="nav nav-pills nav-fill bg-light p-1 rounded-3 mb-3" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active fw-semibold small rounded-2" data-bs-toggle="pill" data-bs-target="#privTabLink" type="button">
+                            <i class="bi bi-link-45deg me-1"></i>Link Existing Drivers (1 or More)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold small rounded-2" data-bs-toggle="pill" data-bs-target="#privTabCreate" type="button">
+                            <i class="bi bi-person-plus-fill me-1"></i>Register &amp; Link New Driver
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content mb-4">
+                    <div class="tab-pane fade show active" id="privTabLink">
+                        <div class="p-3 bg-primary bg-opacity-10 rounded-3 border border-primary border-opacity-25">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold text-primary small"><i class="bi bi-people me-1"></i>Select Unassigned Drivers to Link</span>
+                                <span class="badge bg-primary rounded-pill" id="privSelCount">0 selected</span>
+                            </div>
+                            <div id="privAvailChecklist" class="list-group mb-3" style="max-height:260px;overflow-y:auto;"></div>
+                            <button type="button" class="btn btn-primary btn-sm rounded-pill px-4" onclick="linkPrivateDrivers()">
+                                <i class="bi bi-plus-circle me-1"></i>Link Selected Driver(s)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="privTabCreate">
+                        <form class="p-3 bg-light rounded-3 border" onsubmit="createAndLinkPrivateDriver(event)">
+                            <div class="row g-2">
+                                <div class="col-md-4"><input type="text" id="privNewDrvName" class="form-control form-control-sm" placeholder="Driver Full Name *" required /></div>
+                                <div class="col-md-4"><input type="text" id="privNewDrvEmail" class="form-control form-control-sm" placeholder="Login Username / Email *" required /></div>
+                                <div class="col-md-4"><input type="text" id="privNewDrvPhone" class="form-control form-control-sm" placeholder="Phone (+251...)" /></div>
+                                <div class="col-md-4"><input type="text" id="privNewDrvPwd" class="form-control form-control-sm" value="Yeka@1234" placeholder="Password" /></div>
+                                <div class="col-md-4">
+                                    <select id="privNewDrvSubCity" class="form-select form-select-sm">
+                                        <option value="">Sub-City (Optional)</option>
+                                        @foreach (var sc in Model.SubCities) { <option value="@sc.id">@sc.name</option> }
+                                    </select>
+                                </div>
+                                <div class="col-md-4"><select id="privNewDrvVehicle" class="form-select form-select-sm"></select></div>
+                                <div class="col-12 mt-2"><button type="submit" class="btn btn-success btn-sm rounded-pill px-4"><i class="bi bi-check2-circle me-1"></i>Create &amp; Link</button></div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-card-checklist me-2 text-secondary"></i>Currently Linked Private Drivers</h6>
+                    <button type="button" id="privRemoveSelBtn" class="btn btn-sm btn-outline-danger rounded-pill" disabled onclick="unlinkSelectedPrivDrivers()">
+                        <i class="bi bi-trash me-1"></i>Remove Selected (0)
+                    </button>
+                </div>
+                <div class="table-responsive border rounded-3">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th class="ps-3" style="width:36px;"></th><th>Driver Name</th><th>Username/Email</th><th>Phone</th><th>Assigned Vehicle</th><th class="text-end">Action</th></tr></thead>
+                        <tbody id="privDriversTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 }

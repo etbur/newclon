@@ -28,6 +28,7 @@ class _ShellScreenState extends State<ShellScreen> {
   Map<String, dynamic> _stats = {};
   List<OutsourceReceipt> _receipts = [];
   List<Map<String, dynamic>> _drivers = [];
+  List<Map<String, dynamic>> _trips = [];
   double _ratePerKg = 2.018;
   StreamSubscription<AppNotification>? _notifSub;
 
@@ -86,6 +87,14 @@ class _ShellScreenState extends State<ShellScreen> {
                 .map((e) => OutsourceReceipt.fromJson(Map<String, dynamic>.from(e)))
                 .toList();
           }
+          final rawTrips = dash['trips'];
+          if (rawTrips is List) {
+            _trips = rawTrips
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          } else {
+            _trips = [];
+          }
         }
         _drivers = drv;
         _loading = false;
@@ -113,14 +122,16 @@ class _ShellScreenState extends State<ShellScreen> {
         company: _company,
         stats: _stats,
         receipts: _receipts,
+        trips: _trips,
         ratePerKg: _ratePerKg,
         loading: _loading,
         onRefresh: _loadData,
         onOpenAllReceipts: () => setState(() => _tabIndex = 1),
+        onOpenDrivers: () => setState(() => _tabIndex = 2),
         onOpenNotifications: () => setState(() => _tabIndex = 3),
       ),
       ReceiptsTab(receipts: _receipts, onRefresh: _loadData),
-      DriversTab(drivers: _drivers, onRefresh: _loadData),
+      DriversTab(drivers: _drivers, trips: _trips, onRefresh: _loadData),
       const NotificationsTab(),
       ProfileTab(company: _company),
     ];

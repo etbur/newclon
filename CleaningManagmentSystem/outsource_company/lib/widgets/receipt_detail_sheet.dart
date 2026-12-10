@@ -162,7 +162,7 @@ class ReceiptDetailSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'WEIGHT & FINANCIAL DETAILS',
+                            'WEIGHT DETAILS',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -171,16 +171,7 @@ class ReceiptDetailSheet extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          _kv('Waste Delivered', '${receipt.kilogram.toStringAsFixed(2)} KG'),
-                          _kv('Rate Per KG', 'ETB ${receipt.price.toStringAsFixed(3)}'),
-                          _kv('Gross Payment', 'ETB ${receipt.total.toStringAsFixed(2)}'),
-                          _kv('Landfill Fee (0.02/kg)', 'ETB ${receipt.landfillFee.toStringAsFixed(2)}'),
-                          const Divider(),
-                          _kv(
-                            'Net Payable',
-                            'ETB ${receipt.netPayable.toStringAsFixed(2)}',
-                            highlight: true,
-                          ),
+                          _kv('Waste Delivered', '${receipt.kilogram.toStringAsFixed(2)} KG', highlight: true),
                         ],
                       ),
                     ),

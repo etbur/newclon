@@ -259,6 +259,22 @@ if (!string.IsNullOrEmpty(connectionString))
             "ALTER TABLE outsource_receipts ADD COLUMN IF NOT EXISTS company_name VARCHAR(255) NULL DEFAULT NULL");
         await SafeExec(_db, 
             "ALTER TABLE outsource_receipts ADD COLUMN IF NOT EXISTS notes TEXT DEFAULT NULL");
+        await SafeExec(_db,
+            "ALTER TABLE outsource_receipts ADD COLUMN transport_request_id INT NULL DEFAULT NULL");
+        await SafeExec(_db,
+            "ALTER TABLE outsource_receipts ADD COLUMN total_price DECIMAL(10,2) NULL DEFAULT NULL");
+        await SafeExec(_db,
+            "ALTER TABLE outsource_receipts ADD COLUMN mahberat_approved TINYINT(1) NULL DEFAULT NULL");
+        await SafeExec(_db,
+            "ALTER TABLE outsource_receipts ADD COLUMN mahberat_approved_by VARCHAR(200) NULL DEFAULT NULL");
+        await SafeExec(_db,
+            "ALTER TABLE outsource_receipts ADD COLUMN mahberat_approved_at DATETIME NULL DEFAULT NULL");
+        await SafeExec(_db,
+            "ALTER TABLE outsource_receipts ADD COLUMN mahberat_notes TEXT NULL DEFAULT NULL");
+        await SafeExec(_db,
+            "ALTER TABLE outsource_receipts ADD COLUMN registered_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP");
+        await SafeExec(_db,
+            "ALTER TABLE staff_receipts ADD COLUMN transport_request_id INT NULL DEFAULT NULL");
 
         // transport_requests fields for driver receipt submission
         await SafeExec(_db, 
@@ -382,6 +398,24 @@ if (!string.IsNullOrEmpty(connectionString))
             "ALTER TABLE hero_slides MODIFY COLUMN subtitle VARCHAR(200) DEFAULT ''");
         await SafeExec(_db, 
             "ALTER TABLE hero_slides ADD COLUMN IF NOT EXISTS media_type VARCHAR(20) NOT NULL DEFAULT 'image'");
+
+        // Seed sample cleaning hero slides (photos + video) if hero_slides is empty
+        try
+        {
+            var slideCount = await _db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM hero_slides");
+            if (slideCount == 0)
+            {
+                await _db.ExecuteAsync(@"
+                    INSERT INTO hero_slides
+                        (title, subtitle, description, image_url, media_type, button_text, button_url, display_order, is_active)
+                    VALUES
+                        ('Keeping Clean & Healthy', 'Cleaning Services', 'Urban sanitation and waste collection across all weredas.', 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=900&q=75', 'image', 'Our Services', '#services', 1, 1),
+                        ('Organized Wereda Collection', 'Waste Collection', 'Scheduled pickups by Mahberat, Outsource, and Private fleets.', 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=900&q=75', 'image', 'Learn More', '#about', 2, 1),
+                        ('Real-Time Fleet Dispatch', 'Transport & Logistics', 'Live trip tracking and verified KG receipts.', 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=900&q=75', 'image', 'Staff Portal', '/Login', 3, 1),
+                        ('Cleaner Streets, Smarter City', 'Sanitation Video', 'Watch our teams keep communities clean every day.', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', 'video', 'Gallery', '#gallery', 4, 1)");
+            }
+        }
+        catch { }
 
         // ── Fix corrupted mobile-submitted receipts where total was stored as price ──
         // When price > 100 and registered_by = 'MobileApp', the total was mis-stored as price.

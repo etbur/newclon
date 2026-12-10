@@ -127,7 +127,7 @@
     <div class="table-responsive">
         <table class="table table-hover mb-0" id="mahberatsTable">
             <thead>
-                <tr><th style="width:40px;">#</th><th>Name</th><th>Wereda</th><th>Contact</th><th>Phone</th><th>Email</th><th>Status</th><th>Actions</th></tr>
+                <tr><th style="width:40px;">#</th><th>Name</th><th>Wereda</th><th>Contact</th><th>Phone</th><th>Drivers</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
                 @if (!Model.Mahberats.Any()) {
@@ -145,11 +145,19 @@
                         <td class="text-muted">@(string.IsNullOrEmpty(m.WeredaName)?"—":m.WeredaName)</td>
                         <td class="text-muted">@(string.IsNullOrEmpty(m.ContactPerson)?"—":m.ContactPerson)</td>
                         <td class="text-muted">@(string.IsNullOrEmpty(m.Phone)?"—":m.Phone)</td>
-                        <td class="text-muted">@(string.IsNullOrEmpty(m.Email)?"—":m.Email)</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2 py-0"
+                                onclick="openMahberatDriverModal(@m.Id, '@m.Name.Replace("'", "\\'")')" title="Manage Drivers">
+                                <i class="bi bi-people me-1"></i><strong>@m.DriverCount</strong> Drivers
+                            </button>
+                        </td>
                         <td><span class="sbadge @(m.IsActive?"s-active":"s-inactive")">@(m.IsActive?"Active":"Inactive")</span></td>
                         <td>
                             <button class="btn btn-sm btn-outline-primary rounded-pill me-1" data-bs-toggle="modal" data-bs-target="#editModal"
                                 data-id="@m.Id" data-name="@m.Name" data-weredaid="@m.WeredaId"
+                                data-subcityid="@(m.SubCityId?.ToString() ?? "")"
+                                data-membercount="@m.MemberCount"
+                                data-sitename="@(m.SiteName ?? "")"
                                 data-contactperson="@m.ContactPerson" data-phone="@m.Phone"
                                 data-email="@m.Email" data-address="@m.Address"
                                 data-isactive="@m.IsActive.ToString().ToLower()">
@@ -188,40 +196,79 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body pt-2">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Name <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control rounded-3" name="Name" required />
+                    <div class="p-3 bg-light rounded-3 border mb-3">
+                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-geo-alt-fill me-2"></i>1. Mahberat &amp; Location Details</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Mahberat Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control rounded-3" name="Name" required placeholder="e.g. Wereda 01 Mahberat" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Wereda <span class="text-danger">*</span></label>
+                                <select class="form-select rounded-3" name="WeredaId" required>
+                                    <option value="">— Select Wereda —</option>
+                                    @foreach (var w in Model.Weredas) {
+                                        <option value="@w.Id">@w.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Sub-City</label>
+                                <select class="form-select rounded-3" name="SubCityId">
+                                    <option value="">— Select Sub-City —</option>
+                                    @foreach (var sc in Model.SubCities) {
+                                        <option value="@sc.id">@sc.name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Member Count</label>
+                                <input type="number" min="0" class="form-control rounded-3" name="MemberCount" value="0" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Site / Zone Name</label>
+                                <input type="text" class="form-control rounded-3" name="SiteName" placeholder="Collection site" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small">Address</label>
+                                <input type="text" class="form-control rounded-3" name="Address" placeholder="Office / Kebele address" />
+                            </div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Wereda <span class="text-danger">*</span></label>
-                            <select class="form-select rounded-3" name="WeredaId" required>
-                                <option value="">— Select Wereda —</option>
-                                @foreach (var w in Model.Weredas) {
-                                    <option value="@w.Id">@w.Name</option>
-                                }
-                            </select>
+                    </div>
+
+                    <div class="p-3 bg-primary bg-opacity-10 rounded-3 border border-primary border-opacity-25">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold text-primary mb-0"><i class="bi bi-person-badge me-2"></i>2. Portal Login Account (<code>WeredaMahberat</code>)</h6>
+                            <div class="form-check form-switch mb-0">
+                                <input type="checkbox" class="form-check-input" name="CreateAccount" value="true" id="aCreateAcc" checked />
+                                <label class="form-check-label fw-semibold small" for="aCreateAcc">Create Login Account</label>
+                            </div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Contact Person</label>
-                            <input type="text" class="form-control rounded-3" name="ContactPerson" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Phone</label>
-                            <input type="text" class="form-control rounded-3" name="Phone" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Email</label>
-                            <input type="email" class="form-control rounded-3" name="Email" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Address</label>
-                            <input type="text" class="form-control rounded-3" name="Address" />
-                        </div>
-                        <div class="col-12">
-                            <div class="form-check">
-                                <input type="checkbox" class="form-check-input" name="IsActive" value="true" id="aIsActive" checked />
-                                <label class="form-check-label fw-semibold small" for="aIsActive">Active</label>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Contact Person / Rep Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control rounded-3" name="ContactPerson" required placeholder="Full name" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Phone</label>
+                                <input type="text" class="form-control rounded-3" name="Phone" placeholder="+2519..." />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Login Email / Username</label>
+                                <input type="text" class="form-control rounded-3" name="Email" placeholder="mahberat@yeka.et" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold small">Portal Password</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control rounded-start-3" name="PortalPassword" id="mgrMahberatPwd" value="Yeka@1234" />
+                                    <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('mgrMahberatPwd').value='Yeka@@'+Math.floor(1000+Math.random()*9000)" title="Generate"><i class="bi bi-dice-5"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end pb-1">
+                                <div class="form-check form-switch">
+                                    <input type="checkbox" class="form-check-input" name="IsActive" value="true" id="aIsActive" checked />
+                                    <label class="form-check-label fw-semibold small" for="aIsActive">Active</label>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -259,6 +306,23 @@
                                     <option value="@w.Id">@w.Name</option>
                                 }
                             </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Sub-City</label>
+                            <select class="form-select rounded-3" name="SubCityId" id="eSubCityId">
+                                <option value="">— Select Sub-City —</option>
+                                @foreach (var sc in Model.SubCities) {
+                                    <option value="@sc.id">@sc.name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Member Count</label>
+                            <input type="number" min="0" class="form-control rounded-3" name="MemberCount" id="eMemberCount" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Site / Zone Name</label>
+                            <input type="text" class="form-control rounded-3" name="SiteName" id="eSiteName" />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Contact Person</label>
@@ -383,10 +447,13 @@ function resetMahberatFilters() {
 
 document.getElementById('editModal').addEventListener('show.bs.modal', function(e) {
     var b = e.relatedTarget;
-    document.getElementById('eId').value       = b.dataset.id;
-    document.getElementById('eName').value     = b.dataset.name;
-    document.getElementById('eWeredaId').value = b.dataset.weredaid;
-    document.getElementById('eContact').value  = b.dataset.contactperson;
+    document.getElementById('eId').value          = b.dataset.id;
+    document.getElementById('eName').value        = b.dataset.name;
+    document.getElementById('eWeredaId').value    = b.dataset.weredaid;
+    document.getElementById('eSubCityId').value   = b.dataset.subcityid || '';
+    document.getElementById('eMemberCount').value = b.dataset.membercount || '0';
+    document.getElementById('eSiteName').value    = b.dataset.sitename || '';
+    document.getElementById('eContact').value     = b.dataset.contactperson;
     document.getElementById('ePhone').value    = b.dataset.phone;
     document.getElementById('eEmail').value    = b.dataset.email;
     document.getElementById('eAddress').value  = b.dataset.address;
@@ -397,5 +464,210 @@ document.getElementById('deleteModal').addEventListener('show.bs.modal', functio
     document.getElementById('dId').value = b.dataset.id;
     document.getElementById('dName').textContent = b.dataset.name;
 });
+
+var _curMahberatId = 0;
+function openMahberatDriverModal(mahberatId, mahberatName) {
+    _curMahberatId = mahberatId;
+    document.getElementById('mahberatDriverTitle').innerHTML = '<i class="bi bi-people-fill text-primary me-2"></i>' + mahberatName + ' — Drivers';
+    loadMahberatDrivers();
+    new bootstrap.Modal(document.getElementById('mahberatDriverModal')).show();
+}
+
+function loadMahberatDrivers() {
+    var tbody = document.getElementById('mahberatDriversTbody');
+    var checklist = document.getElementById('mahberatAvailChecklist');
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading drivers...</td></tr>';
+    checklist.innerHTML = '<div class="text-muted small py-2 text-center">Loading unassigned drivers...</div>';
+    updateMahberatSelectedCount();
+
+    fetch('?handler=Drivers&mahberatId=' + _curMahberatId)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.drivers || data.drivers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No drivers linked yet.</td></tr>';
+            } else {
+                tbody.innerHTML = data.drivers.map(d =>
+                    '<tr>' +
+                    '<td class="ps-3"><input type="checkbox" class="form-check-input mahberat-unlink-chk" value="' + d.id + '" onchange="updateMahberatUnlinkCount()" /></td>' +
+                    '<td><strong>' + d.name + '</strong></td><td>' + (d.email || '') + '</td><td>' + (d.phone || '—') + '</td><td>' +
+                    (d.plate_number ? '<span class="badge bg-info text-dark">' + d.plate_number + '</span>' : '<span class="text-muted">Unassigned</span>') +
+                    '</td><td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="unlinkMahberatDriver(' + d.id + ')"><i class="bi bi-x-circle me-1"></i>Remove</button></td></tr>'
+                ).join('');
+            }
+            updateMahberatUnlinkCount();
+
+            if (data.availableDrivers && data.availableDrivers.length > 0) {
+                checklist.innerHTML = data.availableDrivers.map(d =>
+                    '<label class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2 px-3 rounded-2 mb-1 border" style="cursor:pointer;">' +
+                    '  <div class="d-flex align-items-center gap-2">' +
+                    '    <input class="form-check-input mahberat-drv-chk" type="checkbox" value="' + d.id + '" onchange="updateMahberatSelectedCount()" />' +
+                    '    <span class="fw-semibold small">' + d.name + '</span>' +
+                    '    <span class="text-muted small">' + (d.email || d.phone || '') + '</span>' +
+                    '  </div>' +
+                    '  <span class="badge bg-light text-secondary border">' + (d.role || 'driver') + '</span>' +
+                    '</label>'
+                ).join('');
+            } else {
+                checklist.innerHTML = '<div class="text-muted small py-3 text-center">No unassigned Mahberat drivers available.</div>';
+            }
+            updateMahberatSelectedCount();
+
+            var vehSel = document.getElementById('mahberatNewDrvVehicle');
+            vehSel.innerHTML = '<option value="">Assign Vehicle (Optional)</option>' +
+                (data.vehicles || []).map(v => '<option value="' + v.id + '">' + v.plate_number + ' (' + (v.vehicle_type || 'Truck') + ')</option>').join('');
+        });
+}
+
+function updateMahberatSelectedCount() {
+    var cnt = document.querySelectorAll('.mahberat-drv-chk:checked').length;
+    var badge = document.getElementById('mahberatSelCount');
+    if (badge) badge.textContent = cnt + ' selected';
+}
+
+function linkMahberatDrivers() {
+    var ids = Array.from(document.querySelectorAll('.mahberat-drv-chk:checked')).map(c => c.value);
+    if (ids.length === 0) return alert('Select at least one driver.');
+    var fd = new FormData();
+    fd.append('mahberatId', _curMahberatId);
+    ids.forEach(id => fd.append('driverUserIds', id));
+    fetch('?handler=LinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            loadMahberatDrivers();
+        });
+}
+
+function createAndLinkMahberatDriver(e) {
+    e.preventDefault();
+    var fd = new FormData();
+    fd.append('mahberatId', _curMahberatId);
+    fd.append('name', document.getElementById('mahberatNewDrvName').value);
+    fd.append('email', document.getElementById('mahberatNewDrvEmail').value);
+    fd.append('phone', document.getElementById('mahberatNewDrvPhone').value);
+    fd.append('password', document.getElementById('mahberatNewDrvPwd').value);
+    fd.append('subCityId', document.getElementById('mahberatNewDrvSubCity').value);
+    fd.append('vehicleId', document.getElementById('mahberatNewDrvVehicle').value);
+    fetch('?handler=CreateAndLinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            e.target.reset();
+            document.getElementById('mahberatNewDrvPwd').value = 'Yeka@1234';
+            loadMahberatDrivers();
+        });
+}
+
+function unlinkMahberatDriver(uid) {
+    if (!confirm('Remove this driver from Mahberat?')) return;
+    var fd = new FormData();
+    fd.append('mahberatId', _curMahberatId);
+    fd.append('driverUserId', uid);
+    fetch('?handler=UnlinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            loadMahberatDrivers();
+        });
+}
+
+function updateMahberatUnlinkCount() {
+    var cnt = document.querySelectorAll('.mahberat-unlink-chk:checked').length;
+    var btn = document.getElementById('mahberatRemoveSelBtn');
+    if (btn) {
+        btn.disabled = cnt === 0;
+        btn.innerHTML = '<i class="bi bi-trash me-1"></i>Remove Selected (' + cnt + ')';
+    }
+}
+
+function unlinkSelectedMahberatDrivers() {
+    var ids = Array.from(document.querySelectorAll('.mahberat-unlink-chk:checked')).map(c => c.value);
+    if (ids.length === 0) return;
+    if (!confirm('Remove ' + ids.length + ' selected driver(s) from Mahberat?')) return;
+    var fd = new FormData();
+    fd.append('mahberatId', _curMahberatId);
+    ids.forEach(id => fd.append('driverUserIds', id));
+    fetch('?handler=UnlinkDriver', { method: 'POST', body: fd })
+        .then(r => r.json()).then(res => {
+            if (!res.success) return alert(res.message);
+            loadMahberatDrivers();
+        });
+}
 </script>
+
+<!-- MANAGE DRIVERS MODAL (Outsource-style tabbed UI) -->
+<div class="modal fade" id="mahberatDriverModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-1">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="mahberatDriverTitle">Drivers</h5>
+                    <small class="text-muted">Manage linked drivers and assign new drivers to this Wereda Mahberat</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <ul class="nav nav-pills nav-fill bg-light p-1 rounded-3 mb-3" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active fw-semibold small rounded-2" data-bs-toggle="pill" data-bs-target="#mahTabLink" type="button">
+                            <i class="bi bi-link-45deg me-1"></i>Link Existing Drivers (1 or More)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold small rounded-2" data-bs-toggle="pill" data-bs-target="#mahTabCreate" type="button">
+                            <i class="bi bi-person-plus-fill me-1"></i>Register &amp; Link New Driver
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content mb-4">
+                    <div class="tab-pane fade show active" id="mahTabLink">
+                        <div class="p-3 bg-primary bg-opacity-10 rounded-3 border border-primary border-opacity-25">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold text-primary small"><i class="bi bi-people me-1"></i>Select Unassigned Drivers to Link</span>
+                                <span class="badge bg-primary rounded-pill" id="mahberatSelCount">0 selected</span>
+                            </div>
+                            <div id="mahberatAvailChecklist" class="list-group mb-3" style="max-height:260px;overflow-y:auto;"></div>
+                            <button type="button" class="btn btn-primary btn-sm rounded-pill px-4" onclick="linkMahberatDrivers()">
+                                <i class="bi bi-plus-circle me-1"></i>Link Selected Driver(s)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="mahTabCreate">
+                        <form class="p-3 bg-light rounded-3 border" onsubmit="createAndLinkMahberatDriver(event)">
+                            <div class="row g-2">
+                                <div class="col-md-4"><input type="text" id="mahberatNewDrvName" class="form-control form-control-sm" placeholder="Driver Full Name *" required /></div>
+                                <div class="col-md-4"><input type="text" id="mahberatNewDrvEmail" class="form-control form-control-sm" placeholder="Login Username / Email *" required /></div>
+                                <div class="col-md-4"><input type="text" id="mahberatNewDrvPhone" class="form-control form-control-sm" placeholder="Phone (+251...)" /></div>
+                                <div class="col-md-4"><input type="text" id="mahberatNewDrvPwd" class="form-control form-control-sm" value="Yeka@1234" placeholder="Password" /></div>
+                                <div class="col-md-4">
+                                    <select id="mahberatNewDrvSubCity" class="form-select form-select-sm">
+                                        <option value="">Sub-City (Optional)</option>
+                                        @foreach (var sc in Model.SubCities) { <option value="@sc.id">@sc.name</option> }
+                                    </select>
+                                </div>
+                                <div class="col-md-4"><select id="mahberatNewDrvVehicle" class="form-select form-select-sm"></select></div>
+                                <div class="col-12 mt-2"><button type="submit" class="btn btn-success btn-sm rounded-pill px-4"><i class="bi bi-check2-circle me-1"></i>Create &amp; Link</button></div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-card-checklist me-2 text-secondary"></i>Currently Linked Mahberat Drivers</h6>
+                    <button type="button" id="mahberatRemoveSelBtn" class="btn btn-sm btn-outline-danger rounded-pill" disabled onclick="unlinkSelectedMahberatDrivers()">
+                        <i class="bi bi-trash me-1"></i>Remove Selected (0)
+                    </button>
+                </div>
+                <div class="table-responsive border rounded-3">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th class="ps-3" style="width:36px;"></th><th>Driver Name</th><th>Username/Email</th><th>Phone</th><th>Assigned Vehicle</th><th class="text-end">Action</th></tr></thead>
+                        <tbody id="mahberatDriversTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 }

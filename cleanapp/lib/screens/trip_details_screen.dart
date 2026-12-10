@@ -715,7 +715,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                       isDark,
                     ),
                   ],
-                  if (_request!.transportCost != null) ...[
+                  if (_request!.transportCost != null &&
+                      !(Provider.of<AuthService>(context, listen: false).currentUser?.role.toLowerCase().contains('driver') ?? false)) ...[
                     const SizedBox(height: 10),
                     _infoTile(
                       'Transport Cost',

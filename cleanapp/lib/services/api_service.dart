@@ -8,9 +8,48 @@ import '../models/notification_model.dart';
 
 class ApiService {
   // ── Server URL ────────────────────────────────────────────────────────────
-  // Always use production URL (no localhost)
+  // Uses localhost:5000 when available in debug/local mode, otherwise production
   static const String _productionBase = 'https://yekacleansing.gov.et';
-  static String get _baseHost => _productionBase;
+  static String get _localBase {
+    if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'http://$host:5000';
+      }
+      return 'http://localhost:5000';
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:5000';
+    }
+    return 'http://localhost:5000';
+  }
+
+  static String? _activeBase;
+  static String get _baseHost => _activeBase ?? _productionBase;
+
+  /// Checks if the local .NET server (port 5000) is reachable.
+  /// If reachable, switches API calls to localhost; otherwise uses production.
+  static Future<void> checkLocalServer() async {
+    if (!kDebugMode && !(kIsWeb && (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1'))) {
+      _activeBase = _productionBase;
+      return;
+    }
+    final local = _localBase;
+    try {
+      final res = await http
+          .get(Uri.parse(local))
+          .timeout(const Duration(milliseconds: 1200));
+      if (res.statusCode < 500) {
+        _activeBase = local;
+        debugPrint('[ApiService] Using local server: $_activeBase');
+        return;
+      }
+    } catch (_) {
+      // Local server not reachable — fall back to production
+    }
+    _activeBase = _productionBase;
+    debugPrint('[ApiService] Local server unavailable, using production: $_activeBase');
+  }
 
   static String get baseHost => _baseHost;
   static String get baseUrl => '$_baseHost/api/mobile';
@@ -49,12 +88,12 @@ class ApiService {
           host.startsWith('172.');
 
       if (isLocalOrPrivate || host == 'yekacleansing.gov.et') {
-        final prodUri = Uri.parse(_productionBase);
+        final activeUri = Uri.parse(_baseHost);
         return uri
             .replace(
-              scheme: prodUri.scheme,
-              host: prodUri.host,
-              port: prodUri.hasPort ? prodUri.port : null,
+              scheme: activeUri.scheme,
+              host: activeUri.host,
+              port: activeUri.hasPort ? activeUri.port : null,
             )
             .toString();
       }
@@ -808,6 +847,7 @@ class ApiService {
     double? actualKilogram,
     int? weredaId,
     int? mahberatId,
+    String? pickupLocation,
   }) async {
     final url = '$transportApiBaseUrl/requests/$requestId/receipt-submit';
     final body = jsonEncode({
@@ -818,6 +858,8 @@ class ApiService {
       'actualKilogram': actualKilogram,
       'weredaId': weredaId,
       'mahberatId': mahberatId,
+      if (pickupLocation != null && pickupLocation.isNotEmpty)
+        'pickupLocation': pickupLocation,
     });
     debugLog('POST', url, body);
     try {

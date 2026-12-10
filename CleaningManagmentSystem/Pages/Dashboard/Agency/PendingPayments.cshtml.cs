@@ -18,7 +18,12 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
 
         public List<dynamic> SubCities    { get; set; } = new();
         public List<dynamic> PendingItems { get; set; } = new();
+        public List<dynamic> OutsourceItems { get; set; } = new();
         public decimal       TotalPending { get; set; }
+        public decimal       AgencyOutsourceRate { get; set; } = 1.7m;
+        public decimal       OutsourceTotalKg    { get; set; }
+        public decimal       OutsourceTotalGross { get; set; }
+        public decimal       OutsourceTotalNet   { get; set; }
 
         public void OnGet()
         {
@@ -67,8 +72,55 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                     ORDER BY tr.updated_at DESC", param).ToList();
 
                 TotalPending = PendingItems.Sum(r => (decimal)(r.transport_cost ?? 0m));
+
+                var rateRaw = db.QueryFirstOrDefault<string>(
+                    "SELECT setting_value FROM system_settings WHERE setting_key = 'AgencyOutsourceRatePerKg' LIMIT 1");
+                if (decimal.TryParse(rateRaw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var agRate) && agRate > 0)
+                    AgencyOutsourceRate = agRate;
+
+                OutsourceItems = db.Query<dynamic>(@"
+                    SELECT r.id,
+                           COALESCE(NULLIF(TRIM(r.receipt_number), ''), CONCAT('OS-', r.id)) AS receipt_number,
+                           COALESCE(NULLIF(TRIM(r.company_name), ''), oc.company_name, 'Outsource') AS company_name,
+                           COALESCE(r.wereda_name, '') AS wereda_name,
+                           COALESCE(r.driver_name, '') AS driver_name,
+                           COALESCE(r.plate_number, '') AS plate_number,
+                           COALESCE(r.kilogram, 0) AS kilogram,
+                           ROUND(COALESCE(r.kilogram, 0) * @Rate, 2) AS gross_amount,
+                           ROUND(COALESCE(r.kilogram, 0) * 0.02, 2) AS landfill_fee,
+                           ROUND(COALESCE(r.kilogram, 0) * (@Rate - 0.02), 2) AS net_amount,
+                           COALESCE(DATE_FORMAT(r.receipt_date, '%Y-%m-%d'), '') AS receipt_date,
+                           COALESCE(r.status, 'Pending') AS status
+                    FROM outsource_receipts r
+                    LEFT JOIN outsource_companies oc ON oc.id = r.company_id
+                    WHERE (r.status IS NULL OR r.status NOT IN ('Rejected', 'MahberatRejected'))
+                    ORDER BY r.receipt_date DESC, r.id DESC
+                    LIMIT 200", new { Rate = AgencyOutsourceRate }).ToList();
+
+                OutsourceTotalKg    = OutsourceItems.Sum(r => (decimal)(r.kilogram ?? 0m));
+                OutsourceTotalGross = OutsourceItems.Sum(r => (decimal)(r.gross_amount ?? 0m));
+                OutsourceTotalNet   = OutsourceItems.Sum(r => (decimal)(r.net_amount ?? 0m));
             }
             catch { }
+        }
+
+        public IActionResult OnPostSaveOutsourceRate([FromForm] decimal ratePerKg)
+        {
+            var role = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(role) ||
+                (!RoleHelper.IsAgencyRole(role) && !RoleHelper.IsDevAdmin(role) && !role.Equals("superadmin", StringComparison.OrdinalIgnoreCase)))
+                return RedirectToPage("/Login");
+
+            if (ratePerKg > 0)
+            {
+                using var db = new MySqlConnection(_cs);
+                db.Execute(@"
+                    INSERT INTO system_settings (setting_key, setting_value)
+                    VALUES ('AgencyOutsourceRatePerKg', @Val)
+                    ON DUPLICATE KEY UPDATE setting_value = @Val",
+                    new { Val = ratePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            }
+            return RedirectToPage();
         }
     }
 }

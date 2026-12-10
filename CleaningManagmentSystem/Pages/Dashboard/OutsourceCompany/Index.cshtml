@@ -128,6 +128,40 @@
     </div>
 </div>
 
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white border-bottom py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-truck me-2 text-primary"></i>Driver Transport Activity</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Request #</th><th>Driver</th><th>Plate</th>
+                    <th>Route</th><th class="text-end">KG</th><th class="text-end">Cost</th><th class="text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.RecentTrips.Any())
+                {
+                    <tr><td colspan="7" class="text-center py-4 text-muted">No driver transport activity yet.</td></tr>
+                }
+                @foreach (var t in Model.RecentTrips)
+                {
+                    <tr>
+                        <td class="ps-3"><span class="badge bg-light text-dark border">@(t.request_number ?? "—")</span></td>
+                        <td class="small fw-semibold">@(t.driver_name ?? "—")</td>
+                        <td class="small">@(t.vehicle_plate ?? "—")</td>
+                        <td class="small">@(t.pickup_location ?? "—") &rarr; @(t.destination ?? "—")</td>
+                        <td class="text-end small">@(((decimal)(t.actual_kilogram ?? 0m)).ToString("N1")) kg</td>
+                        <td class="text-end small fw-semibold">@(((decimal)(t.transport_cost ?? 0m)).ToString("N2")) ETB</td>
+                        <td class="text-center"><span class="badge bg-info text-dark">@(t.status ?? "")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <div class="card border-0 shadow-sm rounded-4">
     <div class="card-header bg-white border-bottom py-3">
         <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-info"></i>Recent Receipts</h6>

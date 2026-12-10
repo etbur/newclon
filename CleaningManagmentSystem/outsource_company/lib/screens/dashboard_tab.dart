@@ -9,10 +9,12 @@ class DashboardTab extends StatelessWidget {
   final Map<String, dynamic> company;
   final Map<String, dynamic> stats;
   final List<OutsourceReceipt> receipts;
+  final List<Map<String, dynamic>> trips;
   final double ratePerKg;
   final bool loading;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenAllReceipts;
+  final VoidCallback onOpenDrivers;
   final VoidCallback onOpenNotifications;
 
   const DashboardTab({
@@ -20,16 +22,17 @@ class DashboardTab extends StatelessWidget {
     required this.company,
     required this.stats,
     required this.receipts,
+    required this.trips,
     required this.ratePerKg,
     required this.loading,
     required this.onRefresh,
     required this.onOpenAllReceipts,
+    required this.onOpenDrivers,
     required this.onOpenNotifications,
   });
 
   @override
   Widget build(BuildContext context) {
-    final numFmt = NumberFormat('#,##0.00');
     final intFmt = NumberFormat('#,##0');
 
     final companyName = (company['company_name'] ?? 'Outsource Company').toString();
@@ -39,9 +42,6 @@ class DashboardTab extends StatelessWidget {
     final approved = (stats['approved'] as num?)?.toInt() ?? 0;
     final totalKg = (stats['totalKg'] as num?)?.toDouble() ?? 0.0;
     final totalTons = (stats['totalTons'] as num?)?.toDouble() ?? 0.0;
-    final grossEtb = (stats['grossEtb'] as num?)?.toDouble() ?? 0.0;
-    final landfillFee = (stats['landfillFee'] as num?)?.toDouble() ?? 0.0;
-    final netPayable = (stats['netPayable'] as num?)?.toDouble() ?? 0.0;
     final driverCount = (stats['driverCount'] as num?)?.toInt() ?? 0;
     final unread = (stats['unreadNotifications'] as num?)?.toInt() ?? 0;
 
@@ -113,7 +113,7 @@ class DashboardTab extends StatelessWidget {
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    _heroStat('Net Payable (ETB)', numFmt.format(netPayable)),
+                    _heroStat('Total Trips', intFmt.format(trips.length)),
                     const SizedBox(width: 16),
                     _heroStat('Waste Hauled', '${intFmt.format(totalKg)} kg (${totalTons.toStringAsFixed(2)} t)'),
                   ],
@@ -137,37 +137,6 @@ class DashboardTab extends StatelessWidget {
               _kpiCard('Approved / Paid', '$approved', Icons.verified_rounded, Colors.green.shade700),
               _kpiCard('Assigned Drivers', '$driverCount', Icons.local_shipping_rounded, AppTheme.indigo),
             ],
-          ),
-          const SizedBox(height: 16),
-
-          // Financial Summary Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Financial Summary',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                      ),
-                      Text(
-                        'Rate: ETB ${ratePerKg.toStringAsFixed(3)}/kg',
-                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _finRow('Gross Payment', 'ETB ${numFmt.format(grossEtb)}'),
-                  _finRow('Landfill Fee (0.02/kg)', '- ETB ${numFmt.format(landfillFee)}', isNeg: true),
-                  const Divider(),
-                  _finRow('Net Receivable', 'ETB ${numFmt.format(netPayable)}', bold: true),
-                ],
-              ),
-            ),
           ),
           const SizedBox(height: 16),
 
@@ -241,6 +210,71 @@ class DashboardTab extends StatelessWidget {
                 ),
               );
             }),
+
+          const SizedBox(height: 18),
+
+          // Recent Driver Transport Requests / Activity
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Driver Transport Activity',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+              TextButton(
+                onPressed: onOpenDrivers,
+                child: const Text('View Drivers & Trips'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (trips.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: Text(
+                    'No driver transport requests recorded yet.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+              ),
+            )
+          else
+            ...trips.take(5).map((t) {
+              final reqNo = (t['requestNumber'] ?? '').toString();
+              final drv = (t['driverName'] ?? 'Driver').toString();
+              final plate = (t['vehiclePlate'] ?? '').toString();
+              final pickup = (t['pickupLocation'] ?? '').toString();
+              final dest = (t['destination'] ?? '').toString();
+              final status = (t['status'] ?? '').toString();
+              final kg = double.tryParse((t['actualKilogram'] ?? '0').toString()) ?? 0.0;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: AppTheme.primary.withValues(alpha: 0.12),
+                    child: const Icon(Icons.local_shipping_rounded, color: AppTheme.primary, size: 18),
+                  ),
+                  title: Text('$reqNo · $drv', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  subtitle: Text(
+                    '$pickup → $dest${plate.isNotEmpty ? " · $plate" : ""}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (kg > 0)
+                        Text('${kg.toStringAsFixed(1)} KG', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.primary)),
+                    ],
+                  ),
+                ),
+              );
+            }),
         ],
       ),
     );
@@ -306,25 +340,6 @@ class DashboardTab extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      );
-
-  Widget _finRow(String label, String val, {bool isNeg = false, bool bold = false}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-            Text(
-              val,
-              style: TextStyle(
-                fontSize: bold ? 15 : 13,
-                fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-                color: isNeg ? Colors.red.shade600 : (bold ? AppTheme.primary : null),
-              ),
-            ),
-          ],
         ),
       );
 }

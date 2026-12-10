@@ -1,0 +1,688 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.DriversModel
+@{
+    Layout = null;
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+}
+
+@functions {
+    public static string NormalizeCat(string? raw) =>
+        CleaningManagmentSystem.Models.RoleHelper.NormalizeDriverCategory(raw);
+
+    public static string GetCatDisplay(string? raw) =>
+        CleaningManagmentSystem.Models.RoleHelper.GetDriverCategoryDisplay(raw);
+}
+
+@{
+    int totalCount = Model.Drivers.Count;
+    int govCount   = Model.Drivers.Count(d => NormalizeCat(d.Category) == "government");
+    int outCount   = Model.Drivers.Count(d => NormalizeCat(d.Category) == "outsource");
+    int privCount  = Model.Drivers.Count(d => NormalizeCat(d.Category) == "private");
+    int mahbCount  = Model.Drivers.Count(d => NormalizeCat(d.Category) == "mahberate");
+    int otherCount = Model.Drivers.Count(d => NormalizeCat(d.Category) == "other");
+    int noHrCount  = Model.Drivers.Count(d => string.IsNullOrEmpty(d.EmpCode));
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Drivers &amp; Representatives - Super Admin - Yeka Cleaning</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/dashboard.css" />
+    <style>
+        .page-wrap { max-width: 1400px; margin: 0 auto; }
+        .top-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+        .top-bar h5 { font-weight:700; color:#1e293b; margin:0; font-size:1.1rem; }
+        .stat-badge { display:inline-flex; align-items:center; gap:5px; font-size:.72rem; font-weight:600; padding:3px 9px; border-radius:20px; background:#f1f5f9; color:#475569; }
+        .stat-badge .dot { width:6px; height:6px; border-radius:50%; }
+
+        .cat-nav-wrapper {
+            background:#fff; border:1px solid #e2e8f0; border-radius:14px;
+            padding:10px 14px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.03);
+        }
+        .cat-tabs { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+        .cat-tab-btn {
+            border:1px solid #e2e8f0; background:#f8fafc; padding:7px 14px; border-radius:10px;
+            font-size:.8rem; font-weight:600; color:#64748b; display:inline-flex; align-items:center;
+            gap:6px; cursor:pointer; transition:all .15s ease; white-space:nowrap;
+        }
+        .cat-tab-btn:hover { background:#f1f5f9; color:#1e293b; border-color:#cbd5e1; }
+        .cat-tab-btn.active { background:#1e293b; color:#fff; border-color:#1e293b; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+        .cat-tab-btn.active .cat-badge { background:rgba(255,255,255,.25); color:#fff; }
+        .cat-tab-btn.tab-gov.active       { background:#7c3aed; border-color:#7c3aed; color:#fff; }
+        .cat-tab-btn.tab-outsource.active { background:#db2777; border-color:#db2777; color:#fff; }
+        .cat-tab-btn.tab-private.active   { background:#059669; border-color:#059669; color:#fff; }
+        .cat-tab-btn.tab-mahberate.active { background:#0284c7; border-color:#0284c7; color:#fff; }
+        .cat-tab-btn.tab-other.active     { background:#d97706; border-color:#d97706; color:#fff; }
+        .cat-badge { font-size:.7rem; padding:2px 7px; border-radius:12px; background:#e2e8f0; color:#475569; font-weight:700; }
+
+        .v-table-wrap { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.04); }
+        .v-table { width:100%; border-collapse:collapse; margin:0; }
+        .v-table thead th {
+            font-size:.69rem; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
+            color:#94a3b8; background:#f8fafc; padding:10px 14px; border-bottom:1px solid #e2e8f0; white-space:nowrap;
+        }
+        .v-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .12s; }
+        .v-table tbody tr:last-child { border-bottom:none; }
+        .v-table tbody tr:hover { background:#f8fafc; }
+        .v-table td { padding:10px 14px; font-size:.82rem; color:#334155; vertical-align:middle; }
+
+        .drv-avatar {
+            width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#1d4ed8,#0891b2);
+            display:inline-flex; align-items:center; justify-content:center; color:#fff;
+            font-weight:700; font-size:.78rem; flex-shrink:0; text-transform:uppercase;
+        }
+        .cat-pill { display:inline-flex; align-items:center; gap:5px; font-size:.7rem; font-weight:700; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+        .cat-government { background:#ede9fe; color:#6d28d9; border:1px solid #ddd6fe; }
+        .cat-outsource  { background:#fce7f3; color:#9d174d; border:1px solid #fbcfe8; }
+        .cat-woreda     { background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; }
+        .cat-private    { background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+        .cat-other      { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+        .cat-default    { background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; }
+
+        .plate-link { font-family:monospace; font-weight:800; color:#1d4ed8; font-size:.82rem; }
+        .sbadge { font-size:.7rem; font-weight:600; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+        .sb-active   { background:#f0fdf4; color:#16a34a; }
+        .sb-inactive { background:#f1f5f9; color:#94a3b8; }
+        .sb-expiring { background:#fef3c7; color:#92400e; }
+
+        @@media (max-width:767px) {
+            .hide-sm { display:none !important; }
+            .v-table td, .v-table thead th { padding:9px 8px; font-size:.77rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+    <nav class="navbar navbar-dark dashboard-navbar fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/Dashboard/SuperAdmin"><i class="bi bi-droplet-fill"></i> Yeka Cleaning</a>
+            <div class="nav-user">
+                <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+                <span>Welcome, @userName</span>
+                <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i> Logout</a>
+            </div>
+        </div>
+    </nav>
+    <nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+        <div class="container-fluid">
+            <button class="navbar-toggler" type="button" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+            <a class="navbar-brand" href="/Dashboard/SuperAdmin"><i class="bi bi-droplet-fill"></i> Yeka</a>
+            <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i></a>
+        </div>
+    </nav>
+    <nav id="sidebarMenu" class="sidebar d-lg-none">
+        @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+    </nav>
+    <nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+        @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+    <div class="page-wrap">
+
+        <!-- Top bar -->
+        <div class="top-bar">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <i class="bi bi-person-badge text-primary fs-5"></i>
+                    <h5>Drivers &amp; Representatives</h5>
+                    <span class="badge bg-danger ms-1" style="font-size:.66rem">Admin</span>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <span class="stat-badge">@Model.TotalDrivers Total</span>
+                    <span class="stat-badge"><span class="dot" style="background:#16a34a"></span>@Model.ActiveDrivers Active</span>
+                    <span class="stat-badge"><span class="dot" style="background:#2563eb"></span>@Model.WithVehicle Assigned to Vehicle</span>
+                    @if (noHrCount > 0) {
+                    <span class="stat-badge" style="background:#fff1f2;color:#e11d48">
+                        <span class="dot" style="background:#e11d48"></span>@noHrCount No HR Record
+                    </span>
+                    }
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" onclick="openCreateDriverModal()">
+                    <i class="bi bi-person-plus-fill me-1"></i>Register Driver
+                </button>
+                <a href="/Dashboard/SuperAdmin/OutsourceCompany" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                    <i class="bi bi-building me-1"></i>Outsource Companies
+                </a>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
+            <div class="alert alert-success alert-dismissible fade show rounded-3 py-2 mb-3" style="font-size:.85rem">
+                <i class="bi bi-check-circle-fill me-2"></i>@Model.SuccessMessage
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage)) {
+            <div class="alert alert-danger alert-dismissible fade show rounded-3 py-2 mb-3" style="font-size:.85rem">
+                <i class="bi bi-exclamation-circle-fill me-2"></i>@Model.ErrorMessage
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+
+        <!-- Category Filter Bar & Live Search -->
+        <div class="cat-nav-wrapper d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="cat-tabs" role="tablist" id="categoryTabs">
+                <button type="button" class="cat-tab-btn active" data-cat="all" onclick="setCategoryFilter('all')">
+                    <i class="bi bi-grid-fill"></i> All <span class="cat-badge">@totalCount</span>
+                </button>
+                <button type="button" class="cat-tab-btn tab-gov" data-cat="government" onclick="setCategoryFilter('government')">
+                    <i class="bi bi-bank"></i> Government <span class="cat-badge">@govCount</span>
+                </button>
+                <button type="button" class="cat-tab-btn tab-outsource" data-cat="outsource" onclick="setCategoryFilter('outsource')">
+                    <i class="bi bi-briefcase-fill"></i> Outsource <span class="cat-badge">@outCount</span>
+                </button>
+                <button type="button" class="cat-tab-btn tab-private" data-cat="private" onclick="setCategoryFilter('private')">
+                    <i class="bi bi-shield-lock-fill"></i> Private <span class="cat-badge">@privCount</span>
+                </button>
+                <button type="button" class="cat-tab-btn tab-mahberate" data-cat="mahberate" onclick="setCategoryFilter('mahberate')">
+                    <i class="bi bi-people-fill"></i> Mahberate <span class="cat-badge">@mahbCount</span>
+                </button>
+                <button type="button" class="cat-tab-btn tab-other" data-cat="other" onclick="setCategoryFilter('other')">
+                    <i class="bi bi-tag-fill"></i> Other <span class="cat-badge">@otherCount</span>
+                </button>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0" style="min-width:250px;max-width:320px;">
+                <div class="input-group input-group-sm w-100">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="driverSearchInput" class="form-control border-start-0 ps-0" placeholder="Search name, email, phone, plate, company…" oninput="applyFilters()" />
+                    <button class="btn btn-outline-secondary border-start-0 d-none" id="clearSearchBtn" type="button" onclick="clearSearch()" title="Clear search">
+                        <i class="bi bi-x-lg" style="font-size:.75rem"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="v-table-wrap">
+            <div class="table-responsive">
+                <table class="v-table" id="driverTable">
+                    <thead>
+                        <tr>
+                            <th style="width:36px">#</th>
+                            <th>Driver / Rep</th>
+                            <th>Category</th>
+                            <th class="hide-sm">Phone</th>
+                            <th class="hide-sm">License</th>
+                            <th>Assigned Vehicle</th>
+                            <th class="hide-sm">Company / Mahberat</th>
+                            <th>Status</th>
+                            <th style="text-align:right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Drivers.Any()) {
+                            <tr>
+                                <td colspan="9" class="text-center py-5 text-muted">
+                                    <i class="bi bi-person-badge fs-2 opacity-25 d-block mb-2"></i>
+                                    No driver accounts found.
+                                </td>
+                            </tr>
+                        }
+                        @{ int n = 0; }
+                        @foreach (var d in Model.Drivers) { n++;
+                            string initials = string.Concat((d.Name).Split(' ').Take(2).Select(w => w.Length > 0 ? w[0].ToString().ToUpper() : ""));
+                            string catNorm = NormalizeCat(d.Category);
+                            string catDisplay = GetCatDisplay(d.Category);
+                            string catCls = catNorm switch {
+                                "government" => "cat-government",
+                                "outsource"  => "cat-outsource",
+                                "mahberate"  => "cat-woreda",
+                                "private"    => "cat-private",
+                                "other"      => "cat-other",
+                                _            => "cat-default"
+                            };
+                            string catIcon = catNorm switch {
+                                "government" => "bi-bank",
+                                "outsource"  => "bi-briefcase-fill",
+                                "mahberate"  => "bi-people-fill",
+                                "private"    => "bi-shield-lock-fill",
+                                "other"      => "bi-tag-fill",
+                                _            => "bi-tag"
+                            };
+                            string roleCanonical = CleaningManagmentSystem.Models.RoleHelper.NormalizeRole(d.Role);
+                            string roleRaw = (d.Role ?? "").ToLower();
+                            string roleLabel = roleRaw switch {
+                                "outsource_driver"  => "Outsource Driver",
+                                "private_driver"    => "Private Driver",
+                                "privatecompanyrep" => "Private Driver",
+                                "agency_driver"     => "Agency Driver",
+                                "driver"            => "Driver",
+                                _                   => d.Role ?? ""
+                            };
+                            string roleColor = roleRaw switch {
+                                "outsource_driver"  => "background:#fce7f3;color:#9d174d",
+                                "private_driver" or "privatecompanyrep" => "background:#ecfdf5;color:#065f46",
+                                "agency_driver"     => "background:#fef3c7;color:#92400e",
+                                _                   => "background:#e0f2fe;color:#0369a1"
+                            };
+                            bool expiringSoon = d.LicenseExpiry.HasValue &&
+                                               d.LicenseExpiry.Value < DateTime.Today.AddDays(30) &&
+                                               d.LicenseExpiry.Value >= DateTime.Today;
+                            string licExpVal = d.LicenseExpiry.HasValue && d.LicenseExpiry.Value > DateTime.MinValue
+                                ? d.LicenseExpiry.Value.ToString("yyyy-MM-dd") : "";
+                            string searchStr = $"{d.Name} {d.Email} {d.Phone} {d.LinkedName} {d.SubCityName} {d.VehiclePlate} {d.VehicleType} {catDisplay} {d.Category}".ToLower();
+
+                            <tr class="driver-row" data-category="@catNorm" data-search="@searchStr">
+                                <td class="row-num" style="color:#cbd5e1;font-size:.74rem">@n</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="drv-avatar">@initials</span>
+                                        <div>
+                                            <div style="font-weight:700;color:#1e293b;font-size:.85rem">@d.Name</div>
+                                            <div style="font-size:.72rem;color:#64748b">@d.Email</div>
+                                            <div class="d-flex align-items-center gap-1 mt-1 flex-wrap">
+                                                <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;@roleColor">@roleLabel</span>
+                                                @if (!string.IsNullOrEmpty(d.EmpCode)) {
+                                                    <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;background:#f5f3ff;color:#7c3aed">
+                                                        <i class="bi bi-person-badge-fill me-1"></i>HR: @d.EmpCode
+                                                    </span>
+                                                } else {
+                                                    <span style="font-size:.62rem;font-weight:600;padding:1px 7px;border-radius:12px;background:#fff1f2;color:#e11d48">
+                                                        <i class="bi bi-exclamation-circle me-1"></i>No HR Record
+                                                    </span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="cat-pill @catCls"><i class="bi @catIcon"></i>@catDisplay</span>
+                                </td>
+                                <td class="hide-sm text-muted" style="font-size:.8rem">@(string.IsNullOrEmpty(d.Phone) ? "—" : d.Phone)</td>
+                                <td class="hide-sm">
+                                    @if (!string.IsNullOrEmpty(d.LicenseNumber)) {
+                                        <code style="font-size:.76rem">@d.LicenseNumber</code>
+                                        @if (!string.IsNullOrEmpty(d.LicenseType)) {
+                                            <div><span style="font-size:.64rem;font-weight:700;padding:1px 6px;border-radius:10px;background:#eff6ff;color:#2563eb">@d.LicenseType</span></div>
+                                        }
+                                        @if (d.LicenseExpiry.HasValue && d.LicenseExpiry.Value > DateTime.MinValue) {
+                                            <div><span class="sbadge @(expiringSoon ? "sb-expiring" : "")" style="font-size:.64rem;padding:1px 6px">Exp: @d.LicenseExpiry.Value.ToString("MMM yyyy")</span></div>
+                                        }
+                                    } else {
+                                        <span class="text-muted" style="font-size:.76rem">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(d.VehiclePlate)) {
+                                        <span class="plate-link">@d.VehiclePlate</span>
+                                        @if (!string.IsNullOrEmpty(d.VehicleType)) {
+                                            <div style="font-size:.67rem;color:#64748b">@d.VehicleType</div>
+                                        }
+                                    } else {
+                                        <span class="text-muted" style="font-style:italic;font-size:.76rem">Unassigned</span>
+                                    }
+                                </td>
+                                <td class="hide-sm">
+                                    @if (!string.IsNullOrEmpty(d.LinkedName)) {
+                                        <div style="font-size:.8rem;font-weight:600;color:#0f172a">@d.LinkedName</div>
+                                    } else {
+                                        <span class="text-muted" style="font-style:italic;font-size:.76rem">Not linked</span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(d.SubCityName)) {
+                                        <div style="font-size:.68rem;color:#64748b"><i class="bi bi-geo-alt me-1"></i>@d.SubCityName</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="sbadge @(d.IsActive ? "sb-active" : "sb-inactive")">@(d.IsActive ? "Active" : "Inactive")</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 me-1"
+                                            title="Edit Driver Details"
+                                            data-user-id="@d.UserId"
+                                            data-legacy-id="@(d.LegacyDriverId ?? 0)"
+                                            data-name="@d.Name"
+                                            data-email="@d.Email"
+                                            data-phone="@d.Phone"
+                                            data-role="@roleCanonical"
+                                            data-subcity-id="@d.SubCityId"
+                                            data-outsource-id="@d.OutsourceCompanyId"
+                                            data-private-id="@d.PrivateCompanyId"
+                                            data-mahberat-id="@d.MahberatId"
+                                            data-vehicle-id="@(d.VehicleId ?? 0)"
+                                            data-lic-num="@(d.LicenseNumber ?? "")"
+                                            data-lic-type="@(d.LicenseType ?? "")"
+                                            data-lic-exp="@licExpVal"
+                                            data-active="@(d.IsActive ? "true" : "false")"
+                                            onclick="openEditDriverModal(this)">
+                                        <i class="bi bi-pencil-square me-1"></i>Edit
+                                    </button>
+                                    <form method="post" asp-page-handler="ToggleStatus" class="d-inline">
+                                        <input type="hidden" name="userId" value="@d.UserId" />
+                                        <button type="submit"
+                                                class="btn btn-sm @(d.IsActive ? "btn-outline-secondary" : "btn-outline-success") rounded-pill px-2 py-1"
+                                                title="@(d.IsActive ? "Deactivate Driver" : "Activate Driver")"
+                                                onclick="return confirm('@(d.IsActive ? "Deactivate" : "Activate") driver @d.Name.Replace("'", "\\'")?');">
+                                            <i class="bi @(d.IsActive ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        <tr id="noResultsRow" style="display:none;">
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                <i class="bi bi-search fs-2 opacity-25 d-block mb-2"></i>
+                                <span>No drivers found matching the selected category/search criteria.</span>
+                                <div class="mt-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="resetAllFilters()">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Filters
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+    </main>
+
+    <!-- Register Driver Modal -->
+    <div class="modal fade" id="createDriverModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 rounded-4 shadow">
+                <div class="modal-header border-0 pb-1 px-4 pt-4">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0"><i class="bi bi-person-plus-fill text-primary me-2"></i>Register Driver</h5>
+                        <div class="text-muted small">Create a new driver account and link to an Outsource Company, Private Company, or Mahberat</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" asp-page-handler="CreateDriver">
+                    <div class="modal-body px-4 py-3">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold" for="createName">Full Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control form-control-sm" id="createName" name="EditName" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold" for="createEmail">Email <span class="text-danger">*</span></label>
+                                <input type="email" class="form-control form-control-sm" id="createEmail" name="EditEmail" required />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="createPhone">Phone</label>
+                                <input type="text" class="form-control form-control-sm" id="createPhone" name="EditPhone" placeholder="+251..." />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="createPassword">Initial Password</label>
+                                <input type="text" class="form-control form-control-sm" id="createPassword" name="CreatePassword" value="123456" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="createSubCityId">Sub-City</label>
+                                <select class="form-select form-select-sm" id="createSubCityId" name="EditSubCityId">
+                                    <option value="">City-Wide / Unassigned</option>
+                                    @foreach (var sc in Model.SubCities) { <option value="@sc.id">@sc.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="createRole">Driver Role</label>
+                                <select class="form-select form-select-sm" id="createRole" name="EditRole" onchange="syncCreateRoleFields()">
+                                    <option value="outsource_driver" selected>Outsource Driver</option>
+                                    <option value="driver">Driver (Gov / Wereda Mahberat)</option>
+                                    <option value="private_driver">Private Driver</option>
+                                    <option value="PrivateCompanyRep">Private Company Rep</option>
+                                    <option value="agency_driver">Agency Driver (Other)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4" id="createOutsourceWrap">
+                                <label class="form-label small fw-semibold" for="createOutsourceId">Outsource Company</label>
+                                <select class="form-select form-select-sm" id="createOutsourceId" name="EditOutsourceId">
+                                    <option value="">— Select Outsource Company —</option>
+                                    @foreach (var oc in Model.OutsourceCompanies) { <option value="@oc.id">@oc.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-4" id="createPrivateWrap" style="display:none;">
+                                <label class="form-label small fw-semibold" for="createPrivateId">Private Company</label>
+                                <select class="form-select form-select-sm" id="createPrivateId" name="EditPrivateId">
+                                    <option value="">— Select Private Company —</option>
+                                    @foreach (var pc in Model.PrivateCompanies) { <option value="@pc.id">@pc.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-4" id="createMahberatWrap" style="display:none;">
+                                <label class="form-label small fw-semibold" for="createMahberatId">Wereda Mahberat</label>
+                                <select class="form-select form-select-sm" id="createMahberatId" name="EditMahberatId">
+                                    <option value="">— Government Fleet —</option>
+                                    @foreach (var m in Model.Mahberats) { <option value="@m.id">@m.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="createVehicleId">Assigned Vehicle</label>
+                                <select class="form-select form-select-sm" id="createVehicleId" name="EditVehicleId">
+                                    <option value="">— Unassigned —</option>
+                                    @foreach (var v in Model.Vehicles) { <option value="@v.id">@v.plate — @v.vehicleType [@v.vehicleCategory]</option> }
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check form-switch mt-1">
+                                    <input class="form-check-input" type="checkbox" id="createIsActive" name="EditIsActive" value="true" checked />
+                                    <label class="form-check-label small fw-semibold" for="createIsActive">Account Active</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4"><i class="bi bi-check2-circle me-1"></i>Register Driver</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Driver Modal -->
+    <div class="modal fade" id="editDriverModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 rounded-4 shadow">
+                <div class="modal-header border-0 pb-1 px-4 pt-4">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0"><i class="bi bi-pencil-square text-primary me-2"></i>Edit Driver</h5>
+                        <div class="text-muted small" id="editDriverSubtitle">Update profile, role, assignment &amp; license details</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" asp-page-handler="EditDriver">
+                    <input type="hidden" name="EditUserId" id="editUserId" />
+                    <input type="hidden" name="EditLegacyDriverId" id="editLegacyDriverId" />
+                    <div class="modal-body px-4 py-3">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold" for="editName">Full Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control form-control-sm" id="editName" name="EditName" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold" for="editEmail">Email <span class="text-danger">*</span></label>
+                                <input type="email" class="form-control form-control-sm" id="editEmail" name="EditEmail" required />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="editPhone">Phone</label>
+                                <input type="text" class="form-control form-control-sm" id="editPhone" name="EditPhone" placeholder="+251..." />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="editRole">Driver Role</label>
+                                <select class="form-select form-select-sm" id="editRole" name="EditRole" onchange="syncEditRoleFields()">
+                                    <option value="driver">Driver (Gov / Wereda Mahberat)</option>
+                                    <option value="outsource_driver">Outsource Driver</option>
+                                    <option value="private_driver">Private Driver</option>
+                                    <option value="PrivateCompanyRep">Private Company Rep</option>
+                                    <option value="agency_driver">Agency Driver (Other)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="editSubCityId">Sub-City</label>
+                                <select class="form-select form-select-sm" id="editSubCityId" name="EditSubCityId">
+                                    <option value="">City-Wide / Unassigned</option>
+                                    @foreach (var sc in Model.SubCities) { <option value="@sc.id">@sc.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-6" id="editOutsourceWrap" style="display:none;">
+                                <label class="form-label small fw-semibold" for="editOutsourceId">Outsource Company</label>
+                                <select class="form-select form-select-sm" id="editOutsourceId" name="EditOutsourceId">
+                                    <option value="">— Not linked —</option>
+                                    @foreach (var oc in Model.OutsourceCompanies) { <option value="@oc.id">@oc.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-6" id="editPrivateWrap" style="display:none;">
+                                <label class="form-label small fw-semibold" for="editPrivateId">Private Company</label>
+                                <select class="form-select form-select-sm" id="editPrivateId" name="EditPrivateId">
+                                    <option value="">— Not linked —</option>
+                                    @foreach (var pc in Model.PrivateCompanies) { <option value="@pc.id">@pc.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-6" id="editMahberatWrap">
+                                <label class="form-label small fw-semibold" for="editMahberatId">Wereda Mahberat</label>
+                                <select class="form-select form-select-sm" id="editMahberatId" name="EditMahberatId">
+                                    <option value="">— Government Fleet (No Mahberat) —</option>
+                                    @foreach (var m in Model.Mahberats) { <option value="@m.id">@m.name</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-6" id="editAgencyNoteWrap" style="display:none;">
+                                <label class="form-label small fw-semibold">Organization Link</label>
+                                <div class="form-control form-control-sm bg-light text-muted">Agency Fleet (Other — City-wide)</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold" for="editVehicleId">Assigned Vehicle</label>
+                                <select class="form-select form-select-sm" id="editVehicleId" name="EditVehicleId">
+                                    <option value="">— Unassigned —</option>
+                                    @foreach (var v in Model.Vehicles) {
+                                        int vUid = Convert.ToInt32(v.driverUserId ?? 0);
+                                        string vDName = Convert.ToString(v.driverName) ?? "";
+                                        string extra = vUid > 0 && !string.IsNullOrWhiteSpace(vDName) ? $" (Currently: {vDName})" : "";
+                                        <option value="@v.id">@v.plate — @v.vehicleType [@v.vehicleCategory]@extra</option>
+                                    }
+                                </select>
+                            </div>
+                            <hr class="my-2 text-muted" />
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="editLicNum">License Number</label>
+                                <input type="text" class="form-control form-control-sm" id="editLicNum" name="EditLicenseNumber" placeholder="e.g. AA-123456" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="editLicType">License Type</label>
+                                <input type="text" class="form-control form-control-sm" id="editLicType" name="EditLicenseType" placeholder="e.g. Public 2" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold" for="editLicExp">License Expiry</label>
+                                <input type="date" class="form-control form-control-sm" id="editLicExp" name="EditLicenseExpiry" />
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check form-switch mt-1">
+                                    <input class="form-check-input" type="checkbox" id="editIsActive" name="EditIsActive" value="true" checked />
+                                    <label class="form-check-label small fw-semibold" for="editIsActive">Driver Account Active</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4"><i class="bi bi-check2-circle me-1"></i>Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    function toggleSidebar() {
+        document.getElementById('sidebarMenu')?.classList.toggle('show');
+        document.getElementById('sidebarBackdrop')?.classList.toggle('show');
+    }
+    function openCreateDriverModal() {
+        syncCreateRoleFields();
+        new bootstrap.Modal(document.getElementById('createDriverModal')).show();
+    }
+    function syncCreateRoleFields() {
+        var r = (document.getElementById('createRole').value || '').toLowerCase();
+        document.getElementById('createOutsourceWrap').style.display = (r === 'outsource_driver') ? '' : 'none';
+        document.getElementById('createPrivateWrap').style.display   = (r === 'private_driver' || r === 'privatecompanyrep') ? '' : 'none';
+        document.getElementById('createMahberatWrap').style.display  = (r === 'driver') ? '' : 'none';
+    }
+    function openEditDriverModal(btn) {
+        var d = btn.dataset;
+        document.getElementById('editUserId').value         = d.userId || '';
+        document.getElementById('editLegacyDriverId').value = (d.legacyId && d.legacyId !== '0') ? d.legacyId : '';
+        document.getElementById('editName').value           = d.name || '';
+        document.getElementById('editEmail').value          = d.email || '';
+        document.getElementById('editPhone').value          = d.phone || '';
+        document.getElementById('editDriverSubtitle').textContent = (d.name || 'Driver') + ' (' + (d.email || '') + ')';
+
+        var roleSel = document.getElementById('editRole');
+        var roleVal = d.role || 'driver';
+        var foundRole = Array.from(roleSel.options).some(function(o) { return o.value === roleVal; });
+        roleSel.value = foundRole ? roleVal : 'driver';
+
+        document.getElementById('editSubCityId').value   = (d.subcityId && d.subcityId !== '0') ? d.subcityId : '';
+        document.getElementById('editOutsourceId').value = (d.outsourceId && d.outsourceId !== '0') ? d.outsourceId : '';
+        document.getElementById('editPrivateId').value   = (d.privateId && d.privateId !== '0') ? d.privateId : '';
+        document.getElementById('editMahberatId').value  = (d.mahberatId && d.mahberatId !== '0') ? d.mahberatId : '';
+        document.getElementById('editVehicleId').value   = (d.vehicleId && d.vehicleId !== '0') ? d.vehicleId : '';
+
+        document.getElementById('editLicNum').value  = d.licNum || '';
+        document.getElementById('editLicType').value = d.licType || '';
+        document.getElementById('editLicExp').value  = d.licExp || '';
+        document.getElementById('editIsActive').checked = (d.active === 'true');
+
+        syncEditRoleFields();
+        new bootstrap.Modal(document.getElementById('editDriverModal')).show();
+    }
+    function syncEditRoleFields() {
+        var r = (document.getElementById('editRole').value || '').toLowerCase();
+        document.getElementById('editOutsourceWrap').style.display  = (r === 'outsource_driver') ? '' : 'none';
+        document.getElementById('editPrivateWrap').style.display    = (r === 'private_driver' || r === 'privatecompanyrep') ? '' : 'none';
+        document.getElementById('editMahberatWrap').style.display   = (r === 'driver') ? '' : 'none';
+        document.getElementById('editAgencyNoteWrap').style.display = (r === 'agency_driver') ? '' : 'none';
+    }
+
+    var currentCategory = 'all';
+    function setCategoryFilter(cat) {
+        currentCategory = (cat || 'all').toLowerCase();
+        document.querySelectorAll('.cat-tab-btn').forEach(function(btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-cat') === currentCategory);
+        });
+        applyFilters();
+    }
+    function applyFilters() {
+        var searchInput = document.getElementById('driverSearchInput');
+        var query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        var clearBtn = document.getElementById('clearSearchBtn');
+        if (clearBtn) clearBtn.classList.toggle('d-none', !query);
+
+        var rows = document.querySelectorAll('.driver-row');
+        var visibleCount = 0;
+        rows.forEach(function(row) {
+            var rowCat = (row.getAttribute('data-category') || '').toLowerCase();
+            var rowSearch = (row.getAttribute('data-search') || '').toLowerCase();
+            if ((currentCategory === 'all' || rowCat === currentCategory) && (!query || rowSearch.indexOf(query) !== -1)) {
+                row.style.display = '';
+                visibleCount++;
+                var numCell = row.querySelector('.row-num');
+                if (numCell) numCell.textContent = visibleCount;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        var noResRow = document.getElementById('noResultsRow');
+        if (noResRow) noResRow.style.display = (visibleCount === 0 && rows.length > 0) ? '' : 'none';
+    }
+    function clearSearch() {
+        var input = document.getElementById('driverSearchInput');
+        if (input) { input.value = ''; applyFilters(); input.focus(); }
+    }
+    function resetAllFilters() {
+        var input = document.getElementById('driverSearchInput');
+        if (input) input.value = '';
+        setCategoryFilter('all');
+    }
+    </script>
+    @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+</body>
+</html>

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
@@ -7,34 +8,58 @@ import '../models/notification_model.dart';
 class ApiService {
   static const String _prefKeyServerUrl = 'outsource_server_url';
   static const String defaultProductionUrl = 'https://yekacleansing.gov.et';
-  static String get defaultLocalUrl =>
-      defaultProductionUrl; // Always use production
+  static const String _lanHost = String.fromEnvironment('LOCAL_HOST', defaultValue: '10.0.12.148');
 
-  static String _baseHost = defaultProductionUrl; // Always use production
+  static List<String> get _localCandidates {
+    final list = <String>[];
+    if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      if (host.isNotEmpty && !host.contains('yekacleansing.gov.et')) {
+        list.add('http://$host:5000');
+      }
+      if (!list.contains('http://$_lanHost:5000')) {
+        list.add('http://$_lanHost:5000');
+      }
+      if (!list.contains('http://localhost:5000')) {
+        list.add('http://localhost:5000');
+      }
+      return list;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      list.add('http://$_lanHost:5000');
+      list.add('http://10.0.2.2:5000');
+      return list;
+    }
+    list.add('http://localhost:5000');
+    list.add('http://$_lanHost:5000');
+    return list;
+  }
+
+  static String get defaultLocalUrl => _localCandidates.first;
+
+  static String _baseHost = defaultLocalUrl;
 
   static String get baseHost => _baseHost;
   static String get baseUrl => '$_baseHost/api/mobile';
 
   static Future<void> loadSavedServerUrl() async {
     final prefs = await SharedPreferences.getInstance();
+    final isLocalWeb = kIsWeb && !Uri.base.host.toLowerCase().contains('yekacleansing.gov.et');
+    if (kDebugMode || isLocalWeb) {
+      for (final candidate in _localCandidates) {
+        try {
+          final res = await http.get(Uri.parse(candidate)).timeout(const Duration(milliseconds: 1100));
+          if (res.statusCode < 500) {
+            _baseHost = candidate;
+            debugPrint('[OutsourceApi] Using local server: $_baseHost');
+            return;
+          }
+        } catch (_) {}
+      }
+    }
     final saved = prefs.getString(_prefKeyServerUrl);
     if (saved != null && saved.trim().isNotEmpty) {
-      final normalized = _normalizeHost(saved);
-      final uri = Uri.tryParse(normalized);
-      final host = uri?.host.toLowerCase() ?? '';
-      final isLocal =
-          host == 'localhost' ||
-          host == '127.0.0.1' ||
-          host == '10.0.2.2' ||
-          host.startsWith('192.168.') ||
-          host.startsWith('10.') ||
-          host.startsWith('172.');
-      if (isLocal || host.isEmpty) {
-        _baseHost = defaultProductionUrl;
-        await prefs.setString(_prefKeyServerUrl, defaultProductionUrl);
-      } else {
-        _baseHost = normalized;
-      }
+      _baseHost = _normalizeHost(saved);
     } else {
       _baseHost = defaultProductionUrl;
     }

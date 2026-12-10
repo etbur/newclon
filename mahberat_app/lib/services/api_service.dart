@@ -1,13 +1,62 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  // Always use production URL — no localhost
   static const String _productionBase = 'https://yekacleansing.gov.et';
-  static String get baseHost => _productionBase;
-  static String get baseUrl => '$_productionBase/api/mobile';
-  static String get transportUrl => '$_productionBase/api/transport';
+  static const String _lanHost = String.fromEnvironment('LOCAL_HOST', defaultValue: '10.0.12.148');
+
+  static List<String> get _localCandidates {
+    final list = <String>[];
+    if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      if (host.isNotEmpty && !host.contains('yekacleansing.gov.et')) {
+        list.add('http://$host:5000');
+      }
+      if (!list.contains('http://$_lanHost:5000')) {
+        list.add('http://$_lanHost:5000');
+      }
+      if (!list.contains('http://localhost:5000')) {
+        list.add('http://localhost:5000');
+      }
+      return list;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      list.add('http://$_lanHost:5000');
+      list.add('http://10.0.2.2:5000');
+      return list;
+    }
+    list.add('http://localhost:5000');
+    list.add('http://$_lanHost:5000');
+    return list;
+  }
+
+  static String _activeBase = 'http://$_lanHost:5000';
+
+  static Future<void> checkLocalServer() async {
+    final isLocalWeb = kIsWeb && !Uri.base.host.toLowerCase().contains('yekacleansing.gov.et');
+    if (!kDebugMode && !isLocalWeb) {
+      _activeBase = _productionBase;
+      return;
+    }
+    for (final candidate in _localCandidates) {
+      try {
+        final res = await http
+            .get(Uri.parse(candidate))
+            .timeout(const Duration(milliseconds: 1100));
+        if (res.statusCode < 500) {
+          _activeBase = candidate;
+          debugPrint('[MahberatApi] Using local server: $_activeBase');
+          return;
+        }
+      } catch (_) {}
+    }
+    _activeBase = _productionBase;
+  }
+
+  static String get baseHost => _activeBase;
+  static String get baseUrl => '$_activeBase/api/mobile';
+  static String get transportUrl => '$_activeBase/api/transport';
 
   static String resolveImageUrl(String url) {
     final trimmed = url.trim();

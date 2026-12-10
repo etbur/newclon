@@ -45,7 +45,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             var searchWhere = string.IsNullOrEmpty(SearchQuery) ? "" :
                 " AND (weredaName LIKE @Search OR driverName LIKE @Search " +
                 "OR vehicleName LIKE @Search OR mahberatName LIKE @Search)";
-            var param = new { Search = "%" + SearchQuery + "%" };
+            var param = new { Search = "%" + SearchQuery + "%", Rate = DefaultPricePerKg };
 
             var pendingQ = $@"
                 SELECT * FROM (
@@ -66,8 +66,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     SELECT id, 'Outsource' AS receiptType,
                         wereda_name AS weredaName, company_name AS mahberatName,
                         driver_name AS driverName, plate_number AS vehicleName,
-                        kilogram, price,
-                        ROUND(kilogram * price, 2) AS total,
+                        kilogram, 0 AS price,
+                        0 AS total,
                         DATE_FORMAT(receipt_date, '%Y-%m-%d') AS date,
                         TIME_FORMAT(receipt_time, '%H:%i:%s')    AS time,
                         status, notes, image_url AS imageUrl, registered_at,
@@ -77,24 +77,28 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     FROM outsource_receipts
                     WHERE status IN ('Pending', 'Registered')
                     UNION ALL
-                    SELECT id, 'Transport' AS receiptType,
-                        COALESCE(pickup_location, '') AS weredaName, 
-                        COALESCE(mahberat_user_name, '') AS mahberatName,
-                        COALESCE(driver_name, '') AS driverName, 
-                        COALESCE(vehicle_plate, '') AS vehicleName,
-                        COALESCE(actual_kilogram, 0) AS kilogram, 
-                        0 AS price,
-                        COALESCE(actual_kilogram, 0) * 1.4 AS total,
-                        DATE_FORMAT(receipt_submitted_at, '%Y-%m-%d') AS date,
+                    SELECT tr.id, 'Transport' AS receiptType,
+                        COALESCE(NULLIF(TRIM(tr.pickup_location),''), w.name, '') AS weredaName, 
+                        COALESCE(NULLIF(TRIM(tr.mahberat_name),''), m.name, dm.name, NULLIF(TRIM(tr.mahberat_user_name),''), 'Wereda Mahberat') AS mahberatName,
+                        COALESCE(tr.driver_name, '') AS driverName, 
+                        COALESCE(tr.vehicle_plate, '') AS vehicleName,
+                        COALESCE(tr.actual_kilogram, 0) AS kilogram, 
+                        @Rate AS price,
+                        COALESCE(NULLIF(tr.transport_cost, 0), ROUND(COALESCE(tr.actual_kilogram, 0) * @Rate, 2)) AS total,
+                        DATE_FORMAT(tr.receipt_submitted_at, '%Y-%m-%d') AS date,
                         '' AS time,
-                        status, '' AS notes, receipt_photo_url AS imageUrl, receipt_submitted_at AS registered_at,
+                        tr.status, '' AS notes, tr.receipt_photo_url AS imageUrl, tr.receipt_submitted_at AS registered_at,
                         1 AS mahberat_approved, '' AS mahberat_approved_by,
-                        mahberat_verified_at AS mahberat_approved_at, 
-                        mahberat_verification_notes AS mahberat_notes,
-                        id AS transport_request_id
-                    FROM transport_requests
-                    WHERE status IN ('MahberatVerified', 'ReceiptSubmitted', 'ReceiptVerified')
-                      AND id NOT IN (SELECT COALESCE(transport_request_id, 0) FROM outsource_receipts WHERE transport_request_id IS NOT NULL)
+                        tr.mahberat_verified_at AS mahberat_approved_at, 
+                        tr.mahberat_verification_notes AS mahberat_notes,
+                        tr.id AS transport_request_id
+                    FROM transport_requests tr
+                    LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR (tr.mahberat_id IS NULL AND tr.mahberat_user_id IS NOT NULL AND m.user_id = tr.mahberat_user_id)
+                    LEFT JOIN users u ON u.id = tr.driver_user_id
+                    LEFT JOIN mahberats dm ON dm.id = u.mahberat_id
+                    LEFT JOIN weredas w ON w.id = COALESCE(tr.receipt_wereda_id, m.wereda_id, dm.wereda_id)
+                    WHERE tr.status IN ('MahberatVerified', 'ReceiptSubmitted', 'ReceiptVerified')
+                      AND tr.id NOT IN (SELECT COALESCE(transport_request_id, 0) FROM outsource_receipts WHERE transport_request_id IS NOT NULL)
                     UNION ALL
                     SELECT id, 'Private' AS receiptType,
                         wereda_name AS weredaName, company_name AS mahberatName,
@@ -133,8 +137,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     SELECT id, 'Outsource' AS receiptType,
                         wereda_name AS weredaName, company_name AS mahberatName,
                         driver_name AS driverName, plate_number AS vehicleName,
-                        kilogram, price,
-                        ROUND(kilogram * price, 2) AS total,
+                        kilogram, 0 AS price,
+                        0 AS total,
                         DATE_FORMAT(receipt_date, '%Y-%m-%d') AS date,
                         TIME_FORMAT(receipt_time, '%H:%i:%s')    AS time,
                         status, notes, image_url AS imageUrl, registered_at,

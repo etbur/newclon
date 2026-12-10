@@ -286,6 +286,21 @@
                                        d.LicenseExpiry.Value >= DateTime.Today;
                     string searchStr = $"{d.Name} {d.Email} {d.Phone} {d.LinkedName} {d.SubCityName} {d.VehiclePlate} {d.VehicleType} {catDisplay} {d.Category}".ToLower();
                     string roleCanonical = CleaningManagmentSystem.Models.RoleHelper.NormalizeRole(d.Role);
+                    string roleRaw = (d.Role ?? "").ToLower();
+                    string roleLabel = roleRaw switch {
+                        "outsource_driver"  => "Outsource Driver",
+                        "private_driver"    => "Private Driver",
+                        "privatecompanyrep" => "Private Driver",
+                        "agency_driver"     => "Agency Driver",
+                        "driver"            => "Driver",
+                        _                   => d.Role ?? ""
+                    };
+                    string roleColor = roleRaw switch {
+                        "outsource_driver"  => "background:#fce7f3;color:#9d174d",
+                        "private_driver" or "privatecompanyrep" => "background:#ecfdf5;color:#065f46",
+                        "agency_driver"     => "background:#fef3c7;color:#92400e",
+                        _                   => "background:#e0f2fe;color:#0369a1"
+                    };
                     string licExpVal = d.LicenseExpiry.HasValue && d.LicenseExpiry.Value > DateTime.MinValue
                         ? d.LicenseExpiry.Value.ToString("yyyy-MM-dd") : "";
 
@@ -297,11 +312,18 @@
                                 <div>
                                     <div style="font-weight:700;color:#1e293b;font-size:.85rem">@d.Name</div>
                                     <div style="font-size:.71rem;color:#64748b">@d.Email</div>
-                                    @if (!string.IsNullOrEmpty(d.EmpCode)) {
-                                        <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;background:#f5f3ff;color:#7c3aed">
-                                            <i class="bi bi-person-badge-fill me-1"></i>@d.EmpCode
-                                        </span>
-                                    }
+                                    <div class="d-flex align-items-center gap-1 mt-1 flex-wrap">
+                                        <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;@roleColor">@roleLabel</span>
+                                        @if (!string.IsNullOrEmpty(d.EmpCode)) {
+                                            <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;background:#f5f3ff;color:#7c3aed">
+                                                <i class="bi bi-person-badge-fill me-1"></i>HR: @d.EmpCode
+                                            </span>
+                                        } else {
+                                            <span style="font-size:.62rem;font-weight:600;padding:1px 7px;border-radius:12px;background:#fff1f2;color:#e11d48">
+                                                <i class="bi bi-exclamation-circle me-1"></i>No HR Record
+                                            </span>
+                                        }
+                                    </div>
                                 </div>
                             </div>
                         </td>

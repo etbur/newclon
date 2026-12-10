@@ -79,34 +79,36 @@ namespace CleaningManagmentSystem.Services
                         v.capacity_kg AS CapacityKg
                     FROM users u
                     LEFT JOIN drivers d ON u.id = d.id
-                    LEFT JOIN vehicles v ON v.driver_id = u.id
+                    LEFT JOIN vehicles v ON (v.driver_user_id = u.id OR v.driver_id = u.id)
                     WHERE u.role IN ('outsource_driver','cleaner')
                       AND u.outsource_company_id = @CompanyId
                       AND (d.is_active = 1 OR d.is_active IS NULL)
                       AND (d.license_expiry IS NULL OR d.license_expiry >= CURDATE())
                       AND v.id IS NOT NULL
-                      AND v.status = 'Active'",
+                      AND v.status IN ('Active', 'Assigned')",
 
                 "private" => @"
                     SELECT 
-                        d.id AS DriverId,
-                        d.full_name AS DriverName,
-                        d.phone,
+                        u.id AS DriverId,
+                        u.name AS DriverName,
+                        u.phone,
                         d.license_type AS LicenseType,
                         d.license_expiry AS LicenseExpiry,
-                        d.is_active AS IsActive,
+                        COALESCE(d.is_active, u.is_active) AS IsActive,
                         v.id AS VehicleId,
                         v.plate_number AS PlateNumber,
                         v.vehicle_type AS VehicleType,
                         v.vehicle_category AS VehicleCategory,
                         v.capacity_kg AS CapacityKg
-                    FROM drivers d
-                    LEFT JOIN vehicles v ON v.driver_id = d.id
-                    WHERE d.private_company_id = @CompanyId
-                      AND d.is_active = 1
+                    FROM users u
+                    LEFT JOIN drivers d ON u.id = d.id
+                    LEFT JOIN vehicles v ON (v.driver_user_id = u.id OR v.driver_id = u.id)
+                    WHERE LOWER(TRIM(u.role)) IN ('private_driver','privatedriver','privatecompanyrep','driver')
+                      AND u.private_company_id = @CompanyId
+                      AND u.is_active = 1
                       AND (d.license_expiry IS NULL OR d.license_expiry >= CURDATE())
                       AND v.id IS NOT NULL
-                      AND v.status = 'Active'",
+                      AND v.status IN ('Active', 'Assigned')",
 
                 _ => @"
                     SELECT 

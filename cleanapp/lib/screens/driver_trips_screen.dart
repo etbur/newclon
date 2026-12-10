@@ -368,7 +368,7 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
   Future<void> _openTransportReceiptSheet(Map<String, dynamic> trip) async {
     final user = Provider.of<AuthService>(context, listen: false).currentUser;
     if (user == null) return;
-    if (_weredas.isEmpty) await _loadDropdowns();
+    if (_weredas.isEmpty || _mahberats.isEmpty) await _loadDropdowns();
     if (!mounted) return;
     await showModalBottomSheet(
       context: context,
@@ -742,52 +742,6 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
                 },
               ),
               const SizedBox(height: 14),
-
-              // Live total card
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [accent.withValues(alpha: 0.12), accent.withValues(alpha: 0.05)],
-                    begin: Alignment.centerLeft, end: Alignment.centerRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: accent.withValues(alpha: 0.3)),
-                ),
-                child: Row(children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10)),
-                    child: Icon(Icons.payments_rounded, color: accent, size: 22)),
-                  const SizedBox(width: 14),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('ETB ${_pricePerKg.toStringAsFixed(2)} / KG',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white54 : Colors.grey[600])),
-                    const SizedBox(height: 2),
-                    Text(
-                      _kgCtrl.text.isEmpty
-                          ? 'Enter KG to calculate'
-                          : 'Total: ETB ${_liveTotal.toStringAsFixed(2)}',
-                      style: TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w800,
-                        color: _kgCtrl.text.isEmpty ? Colors.grey : accent,
-                      ),
-                    ),
-                  ])),
-                  if (_kgCtrl.text.isNotEmpty) ...[
-                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text('${_kgCtrl.text} KG',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white70 : AppColors.textPrimary)),
-                      Text('× ${_pricePerKg.toStringAsFixed(2)}',
-                          style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                    ]),
-                  ],
-                ]),
-              ),
 
               // Receipt number
               const SizedBox(height: 14),
@@ -1759,14 +1713,13 @@ class _TransportReceiptSheet extends StatefulWidget {
 class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
   final _formKey      = GlobalKey<FormState>();
   final _kgCtrl       = TextEditingController();
+  final _pickupCtrl   = TextEditingController();
+  final _driverCtrl   = TextEditingController();
   final _notesCtrl    = TextEditingController();
   final _rcpNoCtrl    = TextEditingController();
   int? _selWereda, _selMahberat;
   final List<XFile> _photos = [];
   bool _loading = false, _extracting = false;
-
-  double get _liveTotal =>
-      (double.tryParse(_kgCtrl.text) ?? 0) * widget.pricePerKg;
 
   @override
   void initState() {
@@ -1775,35 +1728,107 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
     _autoFill();
   }
 
+  int? _toInt(dynamic v) => v is int ? v : int.tryParse(v?.toString() ?? '');
+
   void _autoFill() {
     final t = widget.trip;
-    // Wereda
-    final wid = t['wereda_id'] as int?;
-    if (wid != null && widget.weredas.any((w) => w['id'] == wid)) {
-      _selWereda = wid;
-    } else {
-      final name = (t['wereda_name'] ?? '').toString().toLowerCase().trim();
-      if (name.isNotEmpty) {
-        final m = widget.weredas.firstWhere(
-            (w) => w['name'].toString().toLowerCase().trim() == name,
-            orElse: () => {});
-        if (m.isNotEmpty) _selWereda = m['id'] as int?;
-      }
-    }
-    // Mahberat
-    final mid = t['mahberat_id'] as int?;
-    if (mid != null && widget.mahberats.any((m) => m['id'] == mid)) {
+
+    // 1. Mahberat (resolve first so it can also help infer Wereda)
+    final mid = _toInt(t['mahberat_id']);
+    if (mid != null && widget.mahberats.any((m) => _toInt(m['id']) == mid)) {
       _selMahberat = mid;
     } else {
-      final name = (t['mahberat_name'] ?? '').toString().toLowerCase().trim();
-      if (name.isNotEmpty) {
-        final m = widget.mahberats.firstWhere(
-            (m) => m['name'].toString().toLowerCase().trim() == name,
+      final muid = _toInt(t['mahberat_user_id']);
+      if (muid != null) {
+        final byUid = widget.mahberats.firstWhere(
+            (m) => _toInt(m['user_id']) == muid,
             orElse: () => {});
-        if (m.isNotEmpty) _selMahberat = m['id'] as int?;
+        if (byUid.isNotEmpty) _selMahberat = _toInt(byUid['id']);
+      }
+      if (_selMahberat == null) {
+        final mName = (t['mahberat_name'] ?? t['mahberat_user_name'] ?? '')
+            .toString()
+            .toLowerCase()
+            .trim();
+        if (mName.isNotEmpty) {
+          final m = widget.mahberats.firstWhere(
+              (m) => m['name'].toString().toLowerCase().trim() == mName,
+              orElse: () => {});
+          if (m.isNotEmpty) _selMahberat = _toInt(m['id']);
+        }
       }
     }
-    // KG from cargo text
+
+    // 2. Wereda (from trip, linked mahberat, or pickup_location)
+    final wid = _toInt(t['wereda_id'] ?? t['receipt_wereda_id']);
+    if (wid != null && widget.weredas.any((w) => _toInt(w['id']) == wid)) {
+      _selWereda = wid;
+    } else {
+      final wName = (t['wereda_name'] ?? '').toString().toLowerCase().trim();
+      if (wName.isNotEmpty) {
+        final m = widget.weredas.firstWhere(
+            (w) => w['name'].toString().toLowerCase().trim() == wName,
+            orElse: () => {});
+        if (m.isNotEmpty) _selWereda = _toInt(m['id']);
+      }
+    }
+    if (_selWereda == null && _selMahberat != null) {
+      final matchedMahberat = widget.mahberats.firstWhere(
+          (m) => _toInt(m['id']) == _selMahberat,
+          orElse: () => {});
+      if (matchedMahberat.isNotEmpty) {
+        final mWid = _toInt(matchedMahberat['wereda_id']);
+        if (mWid != null && widget.weredas.any((w) => _toInt(w['id']) == mWid)) {
+          _selWereda = mWid;
+        } else {
+          final mWName = (matchedMahberat['wereda_name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .trim();
+          if (mWName.isNotEmpty) {
+            final w = widget.weredas.firstWhere(
+                (w) => w['name'].toString().toLowerCase().trim() == mWName,
+                orElse: () => {});
+            if (w.isNotEmpty) _selWereda = _toInt(w['id']);
+          }
+        }
+      }
+    }
+    if (_selWereda == null) {
+      final pickup = (t['pickup_location'] ?? '').toString().toLowerCase().trim();
+      if (pickup.isNotEmpty) {
+        var w = widget.weredas.firstWhere(
+            (w) {
+              final wn = w['name'].toString().toLowerCase().trim();
+              return wn == pickup || pickup.contains(wn) || wn.contains(pickup);
+            },
+            orElse: () => {});
+        if (w.isEmpty) {
+          final pNumMatch = RegExp(r'\d+').firstMatch(pickup);
+          if (pNumMatch != null) {
+            final pNum = int.tryParse(pNumMatch.group(0)!);
+            if (pNum != null) {
+              w = widget.weredas.firstWhere(
+                  (w) {
+                    final wn = w['name'].toString();
+                    final wNumMatch = RegExp(r'\d+').firstMatch(wn);
+                    return wNumMatch != null && int.tryParse(wNumMatch.group(0)!) == pNum;
+                  },
+                  orElse: () => {});
+            }
+          }
+        }
+        if (w.isNotEmpty) _selWereda = _toInt(w['id']);
+      }
+    }
+
+    // 3. Pickup Location & Driver info
+    _pickupCtrl.text = (t['pickup_location'] ?? '').toString().trim();
+    final dName = (t['driver_name'] ?? widget.user.name ?? '').toString().trim();
+    final dPlate = (t['vehicle_plate'] ?? widget.user.vehicleName ?? '').toString().trim();
+    _driverCtrl.text = dPlate.isNotEmpty ? '$dName ($dPlate)' : dName;
+
+    // 4. KG from cargo text
     final cargo = (t['passenger_item_details'] ?? '').toString();
     final match = RegExp(r'(\d+(?:\.\d+)?)\s*(?:kg|kilo)',
         caseSensitive: false).firstMatch(cargo);
@@ -1812,7 +1837,8 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
 
   @override
   void dispose() {
-    _kgCtrl.dispose(); _notesCtrl.dispose(); _rcpNoCtrl.dispose();
+    _kgCtrl.dispose(); _pickupCtrl.dispose(); _driverCtrl.dispose();
+    _notesCtrl.dispose(); _rcpNoCtrl.dispose();
     super.dispose();
   }
 
@@ -1880,6 +1906,7 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
         notes: _notesCtrl.text.trim(),
         actualKilogram: double.tryParse(_kgCtrl.text),
         weredaId: _selWereda, mahberatId: _selMahberat,
+        pickupLocation: _pickupCtrl.text.trim(),
       );
       ok = r['success'] == true;
       if (!ok) errorDetail = 'Error ${r['statusCode']}: ${r['message'] ?? ''}';
@@ -1911,7 +1938,7 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final trip   = widget.trip;
-    final autoFilled = _selWereda != null || _selMahberat != null;
+    final autoFilled = _selWereda != null || _selMahberat != null || _pickupCtrl.text.trim().isNotEmpty;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.93, minChildSize: 0.5, maxChildSize: 0.97,
@@ -1980,6 +2007,8 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                     _tripRow(Icons.location_on_outlined, 'Pickup', trip['pickup_location'] ?? '—'),
                     _tripRow(Icons.flag_outlined, 'Destination', trip['destination'] ?? '—'),
                     _tripRow(Icons.inventory_2_outlined, 'Cargo', trip['passenger_item_details'] ?? '—'),
+                    _tripRow(Icons.person_outline_rounded, 'Driver',
+                        _driverCtrl.text.isNotEmpty ? _driverCtrl.text : widget.user.name),
                     if ((trip['mahberat_name'] ?? '').toString().isNotEmpty)
                       _tripRow(Icons.groups_outlined, 'Mahberat', trip['mahberat_name'] ?? '—'),
                   ])),
@@ -2000,26 +2029,6 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                     return null;
                   }),
 
-                // Live ETB preview
-                if (_kgCtrl.text.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.green.withValues(alpha: 0.25))),
-                    child: Row(children: [
-                      const Icon(Icons.payments_rounded, color: Colors.green, size: 18),
-                      const SizedBox(width: 10),
-                      Text('${_kgCtrl.text} KG × ETB ${widget.pricePerKg.toStringAsFixed(2)} =',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                      const SizedBox(width: 6),
-                      Text('ETB ${_liveTotal.toStringAsFixed(2)}',
-                          style: const TextStyle(fontSize: 15,
-                              fontWeight: FontWeight.w800, color: Colors.green)),
-                    ])),
-                ],
                 const SizedBox(height: 18),
 
                 // Location
@@ -2055,6 +2064,21 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                       value: m['id'] as int, child: Text(m['name'].toString()))).toList(),
                   onChanged: (v) => setState(() => _selMahberat = v),
                   validator: (v) => v == null ? 'Required' : null),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _pickupCtrl,
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14,
+                      color: isDark ? Colors.white : AppColors.textPrimary),
+                  decoration: _dec('Pickup Location', Icons.location_on_outlined),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _driverCtrl,
+                  readOnly: true,
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14,
+                      color: isDark ? Colors.white70 : AppColors.textSecondary),
+                  decoration: _dec('Driver / Vehicle', Icons.badge_outlined),
+                ),
                 const SizedBox(height: 18),
 
                 // Photos
@@ -2285,9 +2309,6 @@ class _TripDetailSheet extends StatelessWidget {
                 _row('Actual Weight',
                     trip['actual_kilogram'] != null ? '${trip['actual_kilogram']} KG' : null,
                     icon: Icons.scale_rounded),
-                _row('Transport Cost',
-                    trip['transport_cost'] != null ? 'ETB ${trip['transport_cost']}' : null,
-                    icon: Icons.payments_rounded),
                 _row('Transaction #', trip['transaction_number'], icon: Icons.tag_rounded),
                 _row('Receipt Notes', trip['receipt_notes'], icon: Icons.notes_rounded),
               ]),

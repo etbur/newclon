@@ -714,8 +714,8 @@ const STATUS_PENDING  = ['Pending','Registered'];
 
 function statusBadge(s) {
     const map = {
-        'Approved':           'bg-info text-dark',
-        'Billed':             'bg-warning text-dark',
+        'Approved':           'bg-primary text-white',
+        'Billed':             'bg-primary text-white',
         'Paid':               'bg-success text-white',
         'SubCityFinancePaid': 'bg-success text-white',
         'Closed':             'bg-success text-white',
@@ -723,7 +723,10 @@ function statusBadge(s) {
         'Pending':            'bg-secondary text-white',
         'Rejected':           'bg-danger text-white'
     };
-    return `<span class="badge ${map[s] || 'bg-secondary text-white'}">${s}</span>`;
+    const label = (s === 'Billed' || s === 'Approved')
+        ? 'Approved'
+        : ((s === 'Paid' || s === 'SubCityFinancePaid' || s === 'Closed') ? 'Paid' : s);
+    return `<span class="badge ${map[s] || 'bg-secondary text-white'}">${label}</span>`;
 }
 
 function fmt(n) {

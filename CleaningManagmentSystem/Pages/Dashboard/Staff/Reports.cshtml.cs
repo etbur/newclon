@@ -109,6 +109,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
         // ── Mahberats ─────────────────────────────────────────────────────────
         public List<PaymentSummaryRow> MahberatsList { get; set; } = new();
+        public List<OutsourceTripRow>  MahberatTrips { get; set; } = new();
         public int     MahTotal           { get; set; }
         public int     MahActive          { get; set; }
         public decimal MahRatePerKg       { get; set; } = 2.018m;
@@ -155,6 +156,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public List<PaymentSummaryRow> OutsourceList         { get; set; } = new();
         public List<OutsourceTripRow>  OutsourceTrips        { get; set; } = new();
         public List<string>            OutsourceCompanyNames { get; set; } = new();
+        public Dictionary<string, dynamic> OutsourceCompanyMeta { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public string SessionSubCityName { get; set; } = "Yeka Sub-City";
         public int     OutTotal           { get; set; }
         public int     OutActive          { get; set; }
         public decimal OutRatePerKg       { get; set; } = 2.018m;
@@ -400,8 +403,24 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             FilterOutsourceCompany = Request.Form["FilterOutsourceCompany"];
             SearchQuery            = Request.Form["SearchQuery"];
             LoadOutsourceTab();
-            return ExportSummaryCsv(OutsourceList, "Outsource Company", "outsource_payment_summary", OutRatePerKg,
-                OutTotalMembers, OutTotalKg, OutTotalTrips, OutTotalGross, OutTotalPenalty, OutTotalLandfill, OutTotalNet);
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("\"የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ/መጠን ማጠቃለያ - Outsource KG Summary (Pricing handled by Agency)\"");
+            sb.AppendLine($"\"Period: {(UseDateFilter ? $"{StartDate} to {EndDate}" : "All Dates")}\"");
+            sb.AppendLine();
+            sb.AppendLine("ተ.ቁ / #,ወረዳ / Wereda,Outsource Company,የአባላት ብዛት / Members,ሳይት ስም / Site Name,የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ / KG,Tons (t),ምልልስ / Trips,ምርመራ / Remarks");
+            int idx = 0;
+            foreach (var r in OutsourceList)
+            {
+                idx++;
+                sb.AppendLine($"{idx},\"{r.WeredaName}\",\"{r.Name}\",{r.MemberCount},\"{r.SiteName}\",{r.TotalKg:0.##},{(r.TotalKg / 1000m):0.##},{r.Trips},\"{r.Remarks}\"");
+            }
+            sb.AppendLine($",,አጠቃላይ ድምር / Grand Total,{OutTotalMembers},,{OutTotalKg:0.##},{(OutTotalKg / 1000m):0.##},{OutTotalTrips},");
+
+            var bytes = new byte[] { 0xEF, 0xBB, 0xBF }
+                .Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString()))
+                .ToArray();
+            return File(bytes, "text/csv", $"outsource_kg_summary_{(UseDateFilter ? $"{StartDate}_to_{EndDate}" : "all_dates")}.csv");
         }
 
         public IActionResult OnPostExportOutsourceTripsCsv()
@@ -413,17 +432,38 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             LoadOutsourceTab();
 
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Wereda,Mahabar / Company Name,Plate No,Driver Name,Time,Date,Kilogram,Receipt No");
+            sb.AppendLine("Wereda,Mahabar / Company Name,Plate No,Driver Name,Time,Date,Kilogram (KG),Receipt No,Status");
             foreach (var r in OutsourceTrips)
             {
-                sb.AppendLine($"\"{r.WeredaShort}\",\"{r.CompanyName}\",\"{r.PlateNo}\",\"{r.DriverName}\",\"{r.TimeText}\",\"{r.DateText}\",{r.Kilogram:0.##},\"{r.ReceiptNo}\"");
+                sb.AppendLine($"\"{r.WeredaShort}\",\"{r.CompanyName}\",\"{r.PlateNo}\",\"{r.DriverName}\",\"{r.TimeText}\",\"{r.DateText}\",{r.Kilogram:0.##},\"{r.ReceiptNo}\",\"{r.Status}\"");
             }
-            sb.AppendLine($",Total ({OutsourceTrips.Count} trips),,,,,{OutsourceTrips.Sum(x => x.Kilogram):0.##},");
+            sb.AppendLine($",Total ({OutsourceTrips.Count} trips),,,,,{OutsourceTrips.Sum(x => x.Kilogram):0.##},,");
 
             var bytes = new byte[] { 0xEF, 0xBB, 0xBF }
                 .Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString()))
                 .ToArray();
             return File(bytes, "text/csv", $"outsource_trip_sheet_{(UseDateFilter ? $"{StartDate}_to_{EndDate}" : "all_dates")}.csv");
+        }
+
+        public IActionResult OnPostExportMahberatTripsCsv()
+        {
+            if (!IsAuth()) return RedirectToPage("/Login");
+            ReadSummaryExportFilters();
+            SearchQuery = Request.Form["SearchQuery"];
+            LoadMahberatsTab();
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Wereda,Mahberat Name,Plate No,Driver Name,Time,Date,Kilogram,Total (ETB),Receipt No,Status");
+            foreach (var r in MahberatTrips)
+            {
+                sb.AppendLine($"\"{r.WeredaShort}\",\"{r.CompanyName}\",\"{r.PlateNo}\",\"{r.DriverName}\",\"{r.TimeText}\",\"{r.DateText}\",{r.Kilogram:0.##},{r.TotalAmount:0.00},\"{r.ReceiptNo}\",\"{r.Status}\"");
+            }
+            sb.AppendLine($",Total ({MahberatTrips.Count} trips),,,,,{MahberatTrips.Sum(x => x.Kilogram):0.##},{MahberatTrips.Sum(x => x.TotalAmount):0.00},,");
+
+            var bytes = new byte[] { 0xEF, 0xBB, 0xBF }
+                .Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString()))
+                .ToArray();
+            return File(bytes, "text/csv", $"mahberat_trip_sheet_{(UseDateFilter ? $"{StartDate}_to_{EndDate}" : "all_dates")}.csv");
         }
 
         public IActionResult OnPostExportPrivateCsv()
@@ -449,14 +489,17 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             int totMembers, decimal totKg, int totTrips, decimal totGross, decimal totPenalty, decimal totLandfill, decimal totNet)
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine($"#,Wereda,{nameCol},Members,Site Name,Collected Waste (KG),Trips,Gross Payment (* {ratePerKg:0.###}),15% Penalty (ETB),Landfill Fee (* 0.02),Net Payment (ETB),Remarks");
+            sb.AppendLine($"\"የየካ ክ/ከተማ ክፍያ ማጠቃለያ ፎርማት - Yeka Sub-City Payment Summary ({nameCol})\"");
+            sb.AppendLine($"\"Period: {(UseDateFilter ? $"{StartDate} to {EndDate}" : "All Dates")} | Rate: {ratePerKg:0.###} ETB/kg | Landfill Fee: 0.02 ETB/kg\"");
+            sb.AppendLine();
+            sb.AppendLine($"ተ.ቁ / #,ወረዳ / Wereda,{nameCol},የአባላት ብዛት / Members,ሳይት ስም / Site Name,የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ / KG,ምልልስ / Trips,ያልተጣራ ክፍያ (* {ratePerKg:0.###} ብር) / Gross,15% የተቀረጠ ገንዘብ / Penalty,የላንድፊል አገልግሎት ክፍያ (* 0.02) / Landfill,የተጣራ ክፍያ / Net Payment,ምርመራ / Remarks");
             int idx = 0;
             foreach (var r in rows)
             {
                 idx++;
                 sb.AppendLine($"{idx},\"{r.WeredaName}\",\"{r.Name}\",{r.MemberCount},\"{r.SiteName}\",{r.TotalKg:0.##},{r.Trips},{r.GrossPayment:0.##},{r.PenaltyAmount:0.##},{r.LandfillFee:0.##},{r.NetPayment:0.##},\"{r.Remarks}\"");
             }
-            sb.AppendLine($",,Grand Total,{totMembers},,{totKg:0.##},{totTrips},{totGross:0.##},{totPenalty:0.##},{totLandfill:0.##},{totNet:0.##},");
+            sb.AppendLine($",,አጠቃላይ ድምር / Grand Total,{totMembers},,{totKg:0.##},{totTrips},{totGross:0.##},{totPenalty:0.##},{totLandfill:0.##},{totNet:0.##},");
 
             var bytes = new byte[] { 0xEF, 0xBB, 0xBF }
                 .Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString()))
@@ -1252,6 +1295,58 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 MahTotalPenalty  = MahberatsList.Sum(r => r.PenaltyAmount);
                 MahTotalLandfill = MahberatsList.Sum(r => r.LandfillFee);
                 MahTotalNet      = MahberatsList.Sum(r => r.NetPayment);
+
+                string mahSearchCond = "";
+                if (!string.IsNullOrWhiteSpace(SearchQuery))
+                {
+                    p.Add("MQ", $"%{SearchQuery.Trim().ToLowerInvariant()}%");
+                    mahSearchCond = "AND (LOWER(COALESCE(sr.mahberat_name,'')) LIKE @MQ OR LOWER(COALESCE(m.name,'')) LIKE @MQ OR LOWER(COALESCE(sr.driver_name,'')) LIKE @MQ OR LOWER(COALESCE(sr.plate_number,'')) LIKE @MQ OR LOWER(COALESCE(sr.receipt_number,'')) LIKE @MQ OR LOWER(COALESCE(sr.wereda_name,'')) LIKE @MQ)";
+                }
+
+                var mahTripRaw = db.Query<dynamic>($@"
+                    SELECT sr.id,
+                           COALESCE(NULLIF(TRIM(sr.wereda_name), ''), w.name, m.wereda_name, '') AS wereda_name,
+                           COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Wereda Mahberat') AS mahberat_name,
+                           COALESCE(TRIM(sr.plate_number), '') AS plate_no,
+                           COALESCE(TRIM(sr.driver_name), '') AS driver_name,
+                           COALESCE(TIME_FORMAT(sr.receipt_time, '%H:%i'), '') AS time_text,
+                           COALESCE(DATE_FORMAT(sr.receipt_date, '%d/%m/%Y'), '') AS date_text,
+                           COALESCE(sr.kilogram, 0) AS kilogram,
+                           COALESCE(NULLIF(TRIM(sr.receipt_number), ''), CONCAT('SR-', sr.id)) AS receipt_no,
+                           COALESCE(NULLIF(TRIM(sr.status), ''), 'Pending') AS status,
+                           COALESCE(sr.image_url, '') AS image_url,
+                           COALESCE(sr.notes, '') AS notes
+                    FROM staff_receipts sr
+                    LEFT JOIN mahberats m ON (sr.mahberat_id = m.id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(sr.mahberat_name)) = LOWER(TRIM(m.name))))
+                    LEFT JOIN weredas w ON w.id = sr.wereda_id
+                    WHERE (sr.status IS NULL OR sr.status NOT IN ('Rejected', 'MahberatRejected'))
+                      {dateCondSr}
+                      {(FilterWeredaId.HasValue && FilterWeredaId.Value > 0 ? "AND (sr.wereda_id = @WId OR m.wereda_id = @WId)" : "")}
+                      {mahSearchCond}
+                    ORDER BY sr.receipt_date DESC, sr.receipt_time DESC, sr.id DESC", p).ToList();
+
+                MahberatTrips = mahTripRaw.Select(r =>
+                {
+                    string wfull = Convert.ToString(r.wereda_name) ?? "";
+                    decimal kg = Convert.ToDecimal(r.kilogram ?? 0m);
+                    return new OutsourceTripRow
+                    {
+                        Id          = Convert.ToInt32(r.id),
+                        WeredaName  = wfull,
+                        WeredaShort = FormatShortWereda(wfull),
+                        CompanyName = Convert.ToString(r.mahberat_name) ?? "",
+                        PlateNo     = Convert.ToString(r.plate_no) ?? "",
+                        DriverName  = Convert.ToString(r.driver_name) ?? "",
+                        TimeText    = Convert.ToString(r.time_text) ?? "",
+                        DateText    = Convert.ToString(r.date_text) ?? "",
+                        Kilogram    = kg,
+                        TotalAmount = Math.Round(kg * MahRatePerKg, 2),
+                        ReceiptNo   = Convert.ToString(r.receipt_no) ?? "",
+                        Status      = Convert.ToString(r.status) ?? "",
+                        ImageUrl    = Convert.ToString(r.image_url) ?? "",
+                        Notes       = Convert.ToString(r.notes) ?? ""
+                    };
+                }).ToList();
             }
             catch (Exception ex)
             {
@@ -1751,7 +1846,40 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             try
             {
                 using var db = new MySqlConnection(_cs);
-                OutRatePerKg = GetDefaultRatePerKg(db);
+                var sessSc = HttpContext.Session.GetString("SubCityName");
+                if (!string.IsNullOrWhiteSpace(sessSc)) SessionSubCityName = sessSc;
+                // Outsource pricing is handled at Agency level only (City/Sub-City shows KG only).
+                OutRatePerKg = 0m;
+                OutLandfillRate = 0m;
+
+                try
+                {
+                    var metaRows = db.Query<dynamic>(@"
+                        SELECT LOWER(TRIM(oc.company_name)) AS ckey,
+                               MAX(oc.company_name) AS companyName,
+                               COALESCE(MAX(NULLIF(TRIM(oc.contact_person), '')), '') AS contactPerson,
+                               COALESCE(MAX(NULLIF(TRIM(oc.phone), '')), '') AS phone,
+                               COALESCE(MAX(NULLIF(TRIM(oc.email), '')), '') AS email,
+                               COALESCE(MAX(NULLIF(TRIM(sc.name), '')), @ScName) AS subCityName
+                        FROM outsource_companies oc
+                        LEFT JOIN sub_cities sc ON sc.id = oc.sub_city_id
+                        WHERE oc.company_name IS NOT NULL AND TRIM(oc.company_name) != ''
+                        GROUP BY LOWER(TRIM(oc.company_name))", new { ScName = SessionSubCityName }).ToList();
+                    foreach (var mr in metaRows)
+                    {
+                        string k = Convert.ToString(mr.ckey) ?? "";
+                        if (!string.IsNullOrEmpty(k))
+                            OutsourceCompanyMeta[k] = new
+                            {
+                                companyName = Convert.ToString(mr.companyName) ?? "",
+                                contactPerson = Convert.ToString(mr.contactPerson) ?? "",
+                                phone = Convert.ToString(mr.phone) ?? "",
+                                email = Convert.ToString(mr.email) ?? "",
+                                subCityName = Convert.ToString(mr.subCityName) ?? SessionSubCityName
+                            };
+                    }
+                }
+                catch { }
 
                 OutsourceCompanyNames = db.Query<string>(@"
                     SELECT DISTINCT cname FROM (
@@ -1799,16 +1927,21 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     SELECT or2.id,
                            COALESCE(NULLIF(TRIM(or2.wereda_name), ''), w.name, '') AS wereda_name,
                            COALESCE(NULLIF(TRIM(or2.company_name), ''), oc.company_name, 'Outsource') AS company_name,
+                           COALESCE(NULLIF(TRIM(trq.mahberat_name), ''), NULLIF(TRIM(mb.name), ''), '') AS mahberat_name,
                            COALESCE(TRIM(or2.plate_number), '') AS plate_no,
                            COALESCE(TRIM(or2.driver_name), '') AS driver_name,
                            COALESCE(TIME_FORMAT(or2.receipt_time, '%H:%i'), '') AS time_text,
                            COALESCE(DATE_FORMAT(or2.receipt_date, '%d/%m/%Y'), '') AS date_text,
                            COALESCE(or2.kilogram, 0) AS kilogram,
                            COALESCE(NULLIF(TRIM(or2.receipt_number), ''), CONCAT('OS-', or2.id)) AS receipt_no,
-                           COALESCE(NULLIF(TRIM(or2.status), ''), 'Registered') AS status
+                           COALESCE(NULLIF(TRIM(or2.status), ''), 'Registered') AS status,
+                           COALESCE(or2.image_url, '') AS image_url,
+                           COALESCE(or2.notes, '') AS notes
                     FROM outsource_receipts or2
                     LEFT JOIN outsource_companies oc ON oc.id = or2.company_id
                     LEFT JOIN weredas w ON w.id = or2.wereda_id
+                    LEFT JOIN transport_requests trq ON trq.id = or2.transport_request_id
+                    LEFT JOIN mahberats mb ON mb.user_id = or2.mahberat_user_id
                     WHERE (or2.status IS NULL OR or2.status NOT IN ('Rejected', 'MahberatRejected'))
                       {dateCond}
                       {werCond}
@@ -1819,19 +1952,24 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 OutsourceTrips = tripRaw.Select(r =>
                 {
                     string wfull = Convert.ToString(r.wereda_name) ?? "";
+                    decimal kg = Convert.ToDecimal(r.kilogram ?? 0m);
                     return new OutsourceTripRow
                     {
                         Id          = Convert.ToInt32(r.id),
                         WeredaName  = wfull,
                         WeredaShort = FormatShortWereda(wfull),
                         CompanyName = Convert.ToString(r.company_name) ?? "",
+                        MahberatName = Convert.ToString(r.mahberat_name) ?? "",
                         PlateNo     = Convert.ToString(r.plate_no) ?? "",
                         DriverName  = Convert.ToString(r.driver_name) ?? "",
                         TimeText    = Convert.ToString(r.time_text) ?? "",
                         DateText    = Convert.ToString(r.date_text) ?? "",
-                        Kilogram    = Convert.ToDecimal(r.kilogram ?? 0m),
+                        Kilogram    = kg,
+                        TotalAmount = Math.Round(kg * OutRatePerKg, 2),
                         ReceiptNo   = Convert.ToString(r.receipt_no) ?? "",
-                        Status      = Convert.ToString(r.status) ?? ""
+                        Status      = Convert.ToString(r.status) ?? "",
+                        ImageUrl    = Convert.ToString(r.image_url) ?? "",
+                        Notes       = Convert.ToString(r.notes) ?? ""
                     };
                 }).ToList();
 
@@ -1842,7 +1980,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     activeSqlExpr: "CASE WHEN LOWER(COALESCE(c.status, 'active')) = 'active' THEN 1 ELSE 0 END",
                     fallbackSiteExpr: "MAX(NULLIF(TRIM(c.services_provided), ''))",
                     companyWhereSql: "",
-                    hasCompanyWeredaId: true,
+                    hasCompanyWeredaId: false,
                     ratePerKg: OutRatePerKg,
                     landfillRate: OutLandfillRate,
                     unlinkedLabel: "Unlinked Outsource");
@@ -2242,12 +2380,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public string  WeredaName  { get; set; } = "";
         public string  WeredaShort { get; set; } = "";
         public string  CompanyName { get; set; } = "";
+        public string  MahberatName { get; set; } = "";
         public string  PlateNo     { get; set; } = "";
         public string  DriverName  { get; set; } = "";
         public string  TimeText    { get; set; } = "";
         public string  DateText    { get; set; } = "";
         public decimal Kilogram    { get; set; }
+        public decimal TotalAmount { get; set; }
         public string  ReceiptNo   { get; set; } = "";
         public string  Status      { get; set; } = "";
+        public string  ImageUrl    { get; set; } = "";
+        public string  Notes       { get; set; } = "";
     }
 }

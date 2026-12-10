@@ -866,6 +866,7 @@
                                 <option value="hr">👥 Sub-City HR</option>
                                 <option value="wereda_mahberat">🏘️ Wereda Mahberat</option>
                                 <option value="PrivateCompanyRep">🏢 Private Company Rep</option>
+                                <option value="private_driver">🚗 Private Driver</option>
                                 <option value="outsource">🏢 Outsource Company</option>
                                 <option value="outsource_driver">🚗 Outsource Driver</option>
                                 <option value="cleaner">🧹 Outsource Staff / Cleaner</option>
@@ -974,6 +975,135 @@
                             <label class="form-check-label fw-semibold ms-2" for="addActive">
                                 Active Account
                             </label>
+                        </div>
+                    </div>
+
+                    <!-- Address (shown for org roles or optional) -->
+                    <div class="col-12" id="addOrgPanel" style="display:none">
+                        <div class="card border-0 bg-primary bg-opacity-10 rounded-3 p-3">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <span class="fw-bold text-primary small" id="addOrgTitle">
+                                    <i class="bi bi-building me-1"></i>Organization Link / Registration
+                                </span>
+                                <div class="btn-group btn-group-sm" id="addOrgModeToggle" role="group">
+                                    <input type="radio" class="btn-check" name="OrgMode" id="orgModeExisting" value="existing" checked onchange="onOrgModeChange()">
+                                    <label class="btn btn-outline-primary" for="orgModeExisting">Link Existing</label>
+                                    <input type="radio" class="btn-check" name="OrgMode" id="orgModeNew" value="new" onchange="onOrgModeChange()">
+                                    <label class="btn btn-outline-primary" for="orgModeNew">+ Create New</label>
+                                </div>
+                            </div>
+
+                            <!-- Outsource Company Fields -->
+                            <div id="orgOutsourceExisting" style="display:none">
+                                <label class="form-label fw-semibold small">Select Outsource Company *</label>
+                                <select class="form-select rounded-3" name="OutsourceCompanyId" id="addOutsourceCompanyId">
+                                    <option value="">— Select Outsource Company —</option>
+                                    @foreach (var oc in Model.OutsourceCompaniesList)
+                                    {
+                                        <option value="@oc.id">@oc.company_name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div id="orgOutsourceNew" class="row g-2" style="display:none">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Company Name *</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewOutsourceCompanyName" id="newOutsourceName" placeholder="e.g. Green Clean PLC"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">License Number</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewOutsourceLicense" placeholder="LIC-..."/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Services Provided</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewOutsourceServices" placeholder="Street cleaning, waste collection"/>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold small">Member Count</label>
+                                    <input type="number" min="0" class="form-control form-control-sm rounded-3" name="NewOutsourceMemberCount" value="0"/>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold small">Site Name</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewOutsourceSiteName" placeholder="Zone / Site"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Contract Start</label>
+                                    <input type="date" class="form-control form-control-sm rounded-3" name="NewOutsourceContractStart"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Contract End</label>
+                                    <input type="date" class="form-control form-control-sm rounded-3" name="NewOutsourceContractEnd"/>
+                                </div>
+                            </div>
+
+                            <!-- Wereda Mahberat Fields -->
+                            <div id="orgMahberatExisting" style="display:none">
+                                <label class="form-label fw-semibold small">Select Wereda Mahberat *</label>
+                                <select class="form-select rounded-3" name="MahberatId" id="addMahberatId">
+                                    <option value="">— Select Wereda Mahberat —</option>
+                                    @foreach (var m in Model.MahberatsList)
+                                    {
+                                        <option value="@m.id">@m.name @(string.IsNullOrEmpty((string?)m.wereda_name) ? "" : $"({m.wereda_name})")</option>
+                                    }
+                                </select>
+                            </div>
+                            <div id="orgMahberatNew" class="row g-2" style="display:none">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Mahberat Name *</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewMahberatName" id="newMahberatName" placeholder="e.g. Wereda 01 Mahberat"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Wereda *</label>
+                                    <select class="form-select form-select-sm rounded-3" name="NewMahberatWeredaId" id="newMahberatWeredaId">
+                                        <option value="">— Select Wereda —</option>
+                                        @foreach (var w in Model.WeredasList)
+                                        {
+                                            <option value="@w.id">@w.name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Member Count</label>
+                                    <input type="number" min="0" class="form-control form-control-sm rounded-3" name="NewMahberatMemberCount" value="0"/>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Site Name</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewMahberatSiteName" placeholder="Collection site"/>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Address</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="Address" placeholder="Office address"/>
+                                </div>
+                            </div>
+
+                            <!-- Private Company Fields -->
+                            <div id="orgPrivateExisting" style="display:none">
+                                <label class="form-label fw-semibold small">Select Private Cleaning Company *</label>
+                                <select class="form-select rounded-3" name="PrivateCompanyId" id="addPrivateCompanyId">
+                                    <option value="">— Select Private Company —</option>
+                                    @foreach (var p in Model.PrivateCompaniesList)
+                                    {
+                                        <option value="@p.id">@p.company_name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div id="orgPrivateNew" class="row g-2" style="display:none">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Company Name *</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewPrivateCompanyName" id="newPrivateName" placeholder="e.g. CleanPro PLC"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">License Number</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewPrivateLicense" placeholder="LIC-..."/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Services Offered</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="NewPrivateServices" placeholder="Commercial waste, deep cleaning"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Address</label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" name="Address" placeholder="Company address"/>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1175,6 +1305,7 @@
                                 <option value="hr">👥 Sub-City HR</option>
                                 <option value="wereda_mahberat">🏘️ Wereda Mahberat</option>
                                 <option value="PrivateCompanyRep">🏢 Private Company Rep</option>
+                                <option value="private_driver">🚗 Private Driver</option>
                                 <option value="outsource">🏢 Outsource Company</option>
                                 <option value="outsource_driver">🚗 Outsource Driver</option>
                                 <option value="cleaner">🧹 Outsource Staff / Cleaner</option>
@@ -1508,6 +1639,40 @@ function validateAddForm() {
         return false;
     }
 
+    var roleLow = role.toLowerCase();
+    var isNewOrg = document.getElementById('orgModeNew') && document.getElementById('orgModeNew').checked;
+    if (roleLow === 'outsource') {
+        if (isNewOrg && !(document.getElementById('newOutsourceName').value || '').trim()) {
+            showToast('Please enter the new Outsource Company Name.', 'danger');
+            document.getElementById('newOutsourceName').focus();
+            return false;
+        }
+        if (!isNewOrg && !(document.getElementById('addOutsourceCompanyId').value || '').trim()) {
+            showToast('Please select an Outsource Company or switch to Create New.', 'danger');
+            return false;
+        }
+    } else if (roleLow === 'wereda_mahberat' || roleLow === 'weredamahberat') {
+        if (isNewOrg && !(document.getElementById('newMahberatName').value || '').trim()) {
+            showToast('Please enter the new Wereda Mahberat Name.', 'danger');
+            document.getElementById('newMahberatName').focus();
+            return false;
+        }
+        if (!isNewOrg && !(document.getElementById('addMahberatId').value || '').trim()) {
+            showToast('Please select a Wereda Mahberat or switch to Create New.', 'danger');
+            return false;
+        }
+    } else if (roleLow === 'privatecompanyrep') {
+        if (isNewOrg && !(document.getElementById('newPrivateName').value || '').trim()) {
+            showToast('Please enter the new Private Company Name.', 'danger');
+            document.getElementById('newPrivateName').focus();
+            return false;
+        }
+        if (!isNewOrg && !(document.getElementById('addPrivateCompanyId').value || '').trim()) {
+            showToast('Please select a Private Company or switch to Create New.', 'danger');
+            return false;
+        }
+    }
+
     return true;
 }
 
@@ -1793,7 +1958,62 @@ function onAddRoleChange() {
             row.style.display = isScopedRole(role) && role !== '' ? '' : 'none';
         }
     }
+    updateOrgPanelVisibility(role);
     updateGeneratedUsername(false);
+}
+
+function updateOrgPanelVisibility(role) {
+    var panel = document.getElementById('addOrgPanel');
+    if (!panel) return;
+    var r = (role || '').toLowerCase();
+    var isOutsource = r === 'outsource';
+    var isOutsourceStaff = r === 'outsource_driver' || r === 'cleaner';
+    var isMahberat = r === 'wereda_mahberat' || r === 'weredamahberat';
+    var isMahberatDriver = r === 'driver';
+    var isPrivate = r === 'privatecompanyrep';
+    var isPrivateDriver = r === 'private_driver' || r === 'privatedriver';
+
+    if (!isOutsource && !isOutsourceStaff && !isMahberat && !isMahberatDriver && !isPrivate && !isPrivateDriver) {
+        panel.style.display = 'none';
+        return;
+    }
+    panel.style.display = '';
+
+    var existingOnly = isOutsourceStaff || isMahberatDriver || isPrivateDriver;
+    var toggle = document.getElementById('addOrgModeToggle');
+    if (toggle) toggle.style.display = existingOnly ? 'none' : '';
+    if (existingOnly && document.getElementById('orgModeExisting')) {
+        document.getElementById('orgModeExisting').checked = true;
+    }
+
+    var title = document.getElementById('addOrgTitle');
+    if (title) {
+        if (isOutsource || isOutsourceStaff) title.innerHTML = '<i class="bi bi-building me-1"></i>Outsource Company';
+        else if (isMahberat || isMahberatDriver) title.innerHTML = '<i class="bi bi-people-fill me-1"></i>Wereda Mahberat' + (isMahberatDriver ? ' (Optional)' : '');
+        else if (isPrivate || isPrivateDriver) title.innerHTML = '<i class="bi bi-buildings me-1"></i>Private Cleaning Company';
+    }
+    onOrgModeChange();
+}
+
+function onOrgModeChange() {
+    var r = (document.getElementById('addRole').value || '').toLowerCase();
+    var isNew = document.getElementById('orgModeNew') && document.getElementById('orgModeNew').checked;
+    var ids = ['orgOutsourceExisting', 'orgOutsourceNew', 'orgMahberatExisting', 'orgMahberatNew', 'orgPrivateExisting', 'orgPrivateNew'];
+    ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+
+    if (r === 'outsource' || r === 'outsource_driver' || r === 'cleaner') {
+        var showNew = isNew && r === 'outsource';
+        document.getElementById(showNew ? 'orgOutsourceNew' : 'orgOutsourceExisting').style.display = '';
+    } else if (r === 'wereda_mahberat' || r === 'weredamahberat' || r === 'driver') {
+        var showNewM = isNew && r !== 'driver';
+        document.getElementById(showNewM ? 'orgMahberatNew' : 'orgMahberatExisting').style.display = '';
+    } else if (r === 'privatecompanyrep' || r === 'private_driver' || r === 'privatedriver') {
+        var showNewP = isNew && r === 'privatecompanyrep';
+        document.getElementById(showNewP ? 'orgPrivateNew' : 'orgPrivateExisting').style.display = '';
+    }
 }
 
 function onAddSubCityChange() {

@@ -21,6 +21,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
 
         public string MahberatName { get; set; } = "Wereda Mahberat";
         public int    MahberatId   { get; set; } = 1;
+        public int?   WeredaId     { get; set; }
+        public string WeredaName   { get; set; } = "";
 
         // Request list
         public List<dynamic> Requests { get; set; } = new();
@@ -47,6 +49,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
             var param = new
             {
                 uid    = userId,
+                mid    = MahberatId,
                 uname  = userName,
                 mname  = MahberatName,
                 status = StatusFilter ?? "",
@@ -54,9 +57,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
             };
 
             string scope = @"WHERE (mahberat_user_id = @uid 
+                                OR mahberat_id = @mid
                                 OR mahberat_user_name = @uname 
                                 OR mahberat_name = @mname 
-                                OR mahberat_name LIKE CONCAT('%', @mname, '%'))";
+                                OR mahberat_name LIKE CONCAT('%', @mname, '%')
+                                OR driver_user_id IN (SELECT id FROM users WHERE mahberat_id = @mid))";
 
             // Stats
             TotalRequests = db.ExecuteScalar<int>(
@@ -99,13 +104,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
             {
                 using var db = new MySqlConnection(_cs);
                 var row = db.QueryFirstOrDefault<dynamic>(
-                    "SELECT id, name FROM mahberats WHERE user_id=@uid LIMIT 1",
+                    "SELECT id, name, wereda_id, wereda_name FROM mahberats WHERE user_id=@uid LIMIT 1",
                     new { uid = userId });
 
                 if (row == null)
                 {
                     row = db.QueryFirstOrDefault<dynamic>(
-                        @"SELECT m.id, m.name 
+                        @"SELECT m.id, m.name, m.wereda_id, m.wereda_name 
                           FROM users u 
                           JOIN mahberats m ON m.id = u.mahberat_id 
                           WHERE u.id = @uid LIMIT 1",
@@ -115,18 +120,20 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
                 if (row == null && !string.IsNullOrWhiteSpace(userName))
                 {
                     row = db.QueryFirstOrDefault<dynamic>(
-                        "SELECT id, name FROM mahberats WHERE name LIKE CONCAT('%', @name, '%') LIMIT 1",
+                        "SELECT id, name, wereda_id, wereda_name FROM mahberats WHERE name LIKE CONCAT('%', @name, '%') LIMIT 1",
                         new { name = userName.Trim() });
                 }
 
                 if (row == null)
                 {
                     row = db.QueryFirstOrDefault<dynamic>(
-                        "SELECT id, name FROM mahberats WHERE is_active = 1 OR is_active IS NULL ORDER BY id ASC LIMIT 1");
+                        "SELECT id, name, wereda_id, wereda_name FROM mahberats WHERE is_active = 1 OR is_active IS NULL ORDER BY id ASC LIMIT 1");
                 }
 
                 MahberatId   = (int)(row?.id   ?? 1);
                 MahberatName = (string)(row?.name ?? (string.IsNullOrWhiteSpace(userName) ? "Wereda Mahberat" : userName.Trim()));
+                WeredaId     = row?.wereda_id != null ? (int?)Convert.ToInt32(row.wereda_id) : null;
+                WeredaName   = (string)(row?.wereda_name ?? "");
             }
             catch
             {

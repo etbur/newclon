@@ -562,6 +562,10 @@ namespace CleaningManagmentSystem.Models
         public string Phone { get; set; } = "";
         public string Email { get; set; } = "";
         public string Address { get; set; } = "";
+        public int? SubCityId { get; set; }
+        public int MemberCount { get; set; }
+        public string SiteName { get; set; } = "";
+        public int DriverCount { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
@@ -594,6 +598,10 @@ namespace CleaningManagmentSystem.Models
         public string LicenseType { get; set; } = "";
         public DateTime LicenseExpiry { get; set; }
         public string Address { get; set; } = "";
+        public int? SubCityId { get; set; }
+        public int MemberCount { get; set; }
+        public string SiteName { get; set; } = "";
+        public int DriverCount { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }

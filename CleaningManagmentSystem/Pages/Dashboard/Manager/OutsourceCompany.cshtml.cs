@@ -40,7 +40,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
         public string ServicesProvided { get; set; } = "";
 
         [BindProperty]
-        public string PortalPassword { get; set; } = "123456";
+        public string PortalPassword { get; set; } = "Yeka@1234";
+
+        [BindProperty]
+        public int? SubCityId { get; set; }
+
+        [BindProperty]
+        public int MemberCount { get; set; } = 0;
+
+        [BindProperty]
+        public string SiteName { get; set; } = "";
 
         [BindProperty]
         public string SearchQuery { get; set; } = "";
@@ -127,7 +136,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                     WHERE status != 'Maintenance'
                     ORDER BY plate_number ASC").ToList();
 
-                string driverFilter = "AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver', 'driver', 'cleaner')";
+                string driverFilter = "AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver')";
                 string baseQuery = $@"SELECT 
                                     oc.id AS Id,
                                     oc.company_name AS CompanyName,
@@ -139,6 +148,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                                     oc.contract_end_date AS ContractEndDate,
                                     oc.status AS Status,
                                     oc.services_provided AS ServicesProvided,
+                                    oc.sub_city_id AS SubCityId,
+                                    COALESCE(oc.member_count, 0) AS MemberCount,
+                                    COALESCE(oc.site_name, '') AS SiteName,
                                     oc.user_id AS PortalUserId,
                                     COALESCE((SELECT u2.email FROM users u2
                                               WHERE (u2.id = oc.user_id OR u2.outsource_company_id = oc.id)
@@ -191,7 +203,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                 FROM users u
                 LEFT JOIN vehicles v ON (v.driver_user_id = u.id OR v.driver_id = u.id)
                 WHERE u.outsource_company_id = @Cid
-                  AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver', 'driver', 'cleaner')
+                  AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver')
                 GROUP BY u.id, u.name, u.email, u.phone, u.role, u.is_active
                 ORDER BY u.name ASC",
                 new { Cid = companyId }).ToList();
@@ -200,7 +212,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                 SELECT u.id, u.name, u.email, u.phone, u.role
                 FROM users u
                 WHERE (u.outsource_company_id IS NULL OR u.outsource_company_id = 0)
-                  AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver', 'driver', 'cleaner')
+                  AND (u.private_company_id IS NULL OR u.private_company_id = 0)
+                  AND (u.mahberat_id IS NULL OR u.mahberat_id = 0)
+                  AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver')
                   AND u.is_active = 1
                 ORDER BY u.name ASC").ToList();
 
@@ -304,30 +318,34 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             return new JsonResult(new { success = true, message = $"Registered & linked '{cleanName}' to company." });
         }
 
-        // ── Unlink Driver from Company ────────────────────────────────────
-        public IActionResult OnPostUnlinkDriver([FromForm] int companyId, [FromForm] int driverUserId)
+        // ── Unlink Driver(s) from Company ─────────────────────────────────
+        public IActionResult OnPostUnlinkDriver([FromForm] int companyId, [FromForm] int? driverUserId, [FromForm] List<int>? driverUserIds)
         {
-            if (companyId <= 0 || driverUserId <= 0)
-                return new JsonResult(new { success = false, message = "Invalid company or driver ID." });
+            var ids = new HashSet<int>();
+            if (driverUserId.HasValue && driverUserId.Value > 0) ids.Add(driverUserId.Value);
+            if (driverUserIds != null) foreach (var id in driverUserIds.Where(x => x > 0)) ids.Add(id);
+
+            if (companyId <= 0 || ids.Count == 0)
+                return new JsonResult(new { success = false, message = "Select one or more drivers to remove." });
 
             using var db = new MySqlConnection(_connectionString);
             db.Execute(@"
                 UPDATE users 
                 SET outsource_company_id = NULL,
                     updated_at = NOW()
-                WHERE id = @UserId AND outsource_company_id = @CompanyId",
-                new { UserId = driverUserId, CompanyId = companyId });
+                WHERE id IN @UserIds AND outsource_company_id = @CompanyId",
+                new { UserIds = ids.ToArray(), CompanyId = companyId });
 
-            return new JsonResult(new { success = true, message = "Driver unlinked successfully." });
+            return new JsonResult(new { success = true, message = $"{ids.Count} driver(s) unlinked successfully." });
         }
 
         private void CreateCompany(MySqlConnection connection)
         {
             int newCompanyId = connection.ExecuteScalar<int>(@"
                 INSERT INTO outsource_companies
-                    (company_name, contact_person, phone, email, license_number, contract_start_date, contract_end_date, status, services_provided, created_at, updated_at)
+                    (company_name, contact_person, phone, email, license_number, contract_start_date, contract_end_date, status, services_provided, sub_city_id, member_count, site_name, created_at, updated_at)
                 VALUES
-                    (@CompanyName, @ContactPerson, @Phone, @Email, @LicenseNumber, @ContractStartDate, @ContractEndDate, @Status, @ServicesProvided, NOW(), NOW());
+                    (@CompanyName, @ContactPerson, @Phone, @Email, @LicenseNumber, @ContractStartDate, @ContractEndDate, @Status, @ServicesProvided, @SubCityId, @MemberCount, @SiteName, NOW(), NOW());
                 SELECT LAST_INSERT_ID();",
                 new
                 {
@@ -339,7 +357,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                     ContractStartDate,
                     ContractEndDate,
                     Status,
-                    ServicesProvided
+                    ServicesProvided,
+                    SubCityId = SubCityId.HasValue && SubCityId.Value > 0 ? SubCityId : null,
+                    MemberCount,
+                    SiteName
                 });
 
             EnsureCompanyPortalAccount(connection, newCompanyId);
@@ -364,9 +385,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                 string repName = string.IsNullOrWhiteSpace(ContactPerson) ? CompanyName.Trim() : ContactPerson.Trim();
                 portalUserId = connection.ExecuteScalar<int>(@"
                     INSERT INTO users
-                        (name, email, password, role, phone, outsource_company_id, is_active, is_mobile, is_default_password, created_at, updated_at)
+                        (name, email, password, role, phone, sub_city_id, outsource_company_id, is_active, is_mobile, is_default_password, created_at, updated_at)
                     VALUES
-                        (@Name, @Email, @Pwd, 'outsource', @Phone, @Cid, @Act, 1, 1, NOW(), NOW());
+                        (@Name, @Email, @Pwd, 'outsource', @Phone, @SubCityId, @Cid, @Act, 1, 1, NOW(), NOW());
                     SELECT LAST_INSERT_ID();",
                     new
                     {
@@ -374,6 +395,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                         Email = cleanEmail,
                         Pwd = pwd,
                         Phone = string.IsNullOrWhiteSpace(Phone) ? null : Phone.Trim(),
+                        SubCityId = SubCityId.HasValue && SubCityId.Value > 0 ? SubCityId : null,
                         Cid = companyId,
                         Act = active ? 1 : 0
                     });
@@ -410,6 +432,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                                 contract_end_date = @ContractEndDate,
                                 status = @Status,
                                 services_provided = @ServicesProvided,
+                                sub_city_id = COALESCE(@SubCityId, sub_city_id),
+                                member_count = @MemberCount,
+                                site_name = @SiteName,
                                 updated_at = NOW()
                             WHERE id = @Id";
 
@@ -424,7 +449,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                 ContractStartDate,
                 ContractEndDate,
                 Status,
-                ServicesProvided
+                ServicesProvided,
+                SubCityId = SubCityId.HasValue && SubCityId.Value > 0 ? SubCityId : null,
+                MemberCount,
+                SiteName
             });
 
             EnsureCompanyPortalAccount(connection, Id);
@@ -433,10 +461,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
 
         private void DeleteCompany(MySqlConnection connection)
         {
-            // Using soft delete - mark as inactive
-            string query = "UPDATE outsource_companies SET status = 'Inactive', updated_at = NOW() WHERE id = @Id";
-            connection.Execute(query, new { Id });
-            Console.WriteLine($"[OutsourceCompany] Deleted (soft) ID: {Id}");
+            // Unlink any drivers and receipts before deleting company row
+            try { connection.Execute("UPDATE users SET outsource_company_id = NULL WHERE outsource_company_id = @Id", new { Id }); } catch { }
+            try { connection.Execute("UPDATE outsource_receipts SET company_id = NULL WHERE company_id = @Id", new { Id }); } catch { }
+            connection.Execute("DELETE FROM outsource_companies WHERE id = @Id", new { Id });
+            Console.WriteLine($"[OutsourceCompany] Deleted ID: {Id}");
         }
 
         private void ToggleStatus(MySqlConnection connection)
@@ -470,6 +499,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
         public DateTime? ContractEndDate { get; set; }
         public string Status { get; set; } = "Active";
         public string ServicesProvided { get; set; } = "";
+        public int? SubCityId { get; set; }
+        public int MemberCount { get; set; }
+        public string SiteName { get; set; } = "";
         public int? PortalUserId { get; set; }
         public string PortalEmail { get; set; } = "";
         public int DriverCount { get; set; }

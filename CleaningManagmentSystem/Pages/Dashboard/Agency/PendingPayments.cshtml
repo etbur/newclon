@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.Dashboard.Agency.PendingPaymentsModel
 @{
     Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
@@ -140,6 +140,67 @@
                         <td colspan="3"></td>
                     </tr>
                 }
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Outsource Companies — Agency Rate & Payment -->
+<div class="card border-0 shadow-sm rounded-4 mt-4">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h5 class="mb-0 fw-bold"><i class="bi bi-building me-2 text-primary"></i>Outsource Collections — Agency Pricing</h5>
+            <small class="text-muted">
+                @Model.OutsourceItems.Count receipt(s) · <strong>@Model.OutsourceTotalKg.ToString("N0") kg</strong> ·
+                Gross: <strong>@Model.OutsourceTotalGross.ToString("N2") ETB</strong> ·
+                Net: <strong class="text-success">@Model.OutsourceTotalNet.ToString("N2") ETB</strong>
+            </small>
+        </div>
+        <form method="post" asp-page-handler="SaveOutsourceRate" class="d-flex align-items-center gap-2">
+            @Html.AntiForgeryToken()
+            <label class="small fw-semibold text-muted mb-0">Agency Rate (ETB/kg):</label>
+            <input type="number" step="0.001" min="0.01" name="ratePerKg" value="@Model.AgencyOutsourceRate.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm" style="width:105px" required />
+            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3">Save Rate</button>
+        </form>
+    </div>
+    <div class="card-body px-0 pb-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Receipt #</th>
+                        <th>Company</th>
+                        <th>Wereda</th>
+                        <th>Driver / Plate</th>
+                        <th>Date</th>
+                        <th class="text-end">KG</th>
+                        <th class="text-end">Gross (@Model.AgencyOutsourceRate.ToString("0.###"))</th>
+                        <th class="text-end">Landfill (0.02)</th>
+                        <th class="text-end">Net Payable (ETB)</th>
+                        <th class="text-center pe-3">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.OutsourceItems.Any())
+                    {
+                        <tr><td colspan="10" class="text-center py-4 text-muted">No outsource receipts found.</td></tr>
+                    }
+                    @foreach (var o in Model.OutsourceItems)
+                    {
+                        <tr>
+                            <td class="ps-4" style="font-family:monospace;">@o.receipt_number</td>
+                            <td class="fw-semibold">@o.company_name</td>
+                            <td>@(string.IsNullOrWhiteSpace((string)(o.wereda_name ?? "")) ? "—" : o.wereda_name)</td>
+                            <td>@o.driver_name <small class="text-muted">@o.plate_number</small></td>
+                            <td>@o.receipt_date</td>
+                            <td class="text-end fw-semibold">@(((decimal)(o.kilogram ?? 0m)).ToString("N0"))</td>
+                            <td class="text-end">@(((decimal)(o.gross_amount ?? 0m)).ToString("N2"))</td>
+                            <td class="text-end text-danger">@(((decimal)(o.landfill_fee ?? 0m)).ToString("N2"))</td>
+                            <td class="text-end fw-bold text-success">@(((decimal)(o.net_amount ?? 0m)).ToString("N2"))</td>
+                            <td class="text-center pe-3"><span class="badge bg-info text-dark">@o.status</span></td>
+                        </tr>
+                    }
+                </tbody>
             </table>
         </div>
     </div>

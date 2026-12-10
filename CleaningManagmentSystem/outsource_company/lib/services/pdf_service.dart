@@ -201,12 +201,8 @@ class DigitalReceiptPdfService {
               ('Current Status', r.status),
             ]),
             pw.SizedBox(height: 14),
-            _pdfSection('WEIGHT & FINANCIAL SUMMARY', [
+            _pdfSection('WEIGHT SUMMARY', [
               ('Waste / Materials Delivered', '${r.kilogram.toStringAsFixed(2)} KG'),
-              ('Rate Per KG', 'ETB ${r.price.toStringAsFixed(3)}'),
-              ('Gross Amount', 'ETB ${r.total.toStringAsFixed(2)}'),
-              ('Landfill Service Fee (0.02/kg)', 'ETB ${r.landfillFee.toStringAsFixed(2)}'),
-              ('Net Payable Amount', 'ETB ${r.netPayable.toStringAsFixed(2)}'),
             ]),
             pw.SizedBox(height: 14),
             _pdfSection('VERIFICATION & DISTRIBUTION TRAIL', [

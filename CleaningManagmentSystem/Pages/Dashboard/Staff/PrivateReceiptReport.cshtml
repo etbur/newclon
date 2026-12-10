@@ -5,13 +5,18 @@
     ViewData["Title"] = "Private Receipt Report";
 
     string StatusBadge(string s) => s switch {
-        "Billed"     => "bg-success",
-        "Paid"       => "bg-primary",
-        "Approved"   => "bg-info text-dark",
+        "Billed"     => "bg-primary",
+        "Paid"       => "bg-success",
+        "Approved"   => "bg-primary",
         "Pending"    => "bg-warning text-dark",
         "Registered" => "bg-secondary",
         "Rejected"   => "bg-danger",
         _            => "bg-secondary"
+    };
+    string StatusLabel(string s) => s switch {
+        "Billed" or "Approved" => "Approved",
+        "Paid" or "Closed" or "SubCityFinancePaid" => "Paid",
+        _ => s
     };
     string StatusIcon(string s) => s switch {
         "Billed"     => "bi-check2-all",
@@ -84,7 +89,7 @@
         <div class="col-6 col-md-4 col-lg-2">
             <div class="stat-pill shadow-sm text-center" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff">
                 <div class="fw-bold fs-5">@Model.BilledCount</div>
-                <div class="small opacity-90">Billed</div>
+                <div class="small opacity-90">Approved</div>
                 <div class="small opacity-75">@Model.BilledAmount.ToString("N2") ETB</div>
             </div>
         </div>
@@ -272,7 +277,7 @@
                                     </td>
                                     <td class="text-center">
                                         <span class="badge @StatusBadge(status)" style="font-size:.72rem">
-                                            <i class="bi @StatusIcon(status) me-1"></i>@status
+                                            <i class="bi @StatusIcon(status) me-1"></i>@StatusLabel(status)
                                         </span>
                                     </td>
                                     <td class="no-print pe-3">

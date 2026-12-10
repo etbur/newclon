@@ -911,12 +911,24 @@ decimal outTripsKgTotal = Model.OutsourceTrips.Sum(x => x.Kilogram);
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
         <div>
             <span class="fw-bold text-dark"><i class="bi bi-truck me-1 text-primary"></i>Outsource Collection Trip Sheet</span>
-            <span class="text-muted small ms-2">@Model.OutsourceTrips.Count trips · @outTripsKgTotal.ToString("N0") kg (@((outTripsKgTotal / 1000m).ToString("N2")) t)</span>
+            <span class="text-muted small ms-2">@Model.OutsourceTrips.Count trips · @outTripsKgTotal.ToString("N0") kg (@((outTripsKgTotal / 1000m).ToString("N2")) t) · <span class="badge bg-light text-secondary border">KG Only (Agency Priced)</span></span>
         </div>
-        <small class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</small>
+        <div class="d-flex align-items-center gap-2 no-print">
+            <form method="post" asp-page-handler="ExportOutsourceTripsCsv" class="m-0">
+                <input type="hidden" name="UseDateFilter" value="@Model.UseDateFilter.ToString().ToLower()" />
+                <input type="hidden" name="FilterStartDate" value="@Model.FilterStartDate" />
+                <input type="hidden" name="FilterEndDate" value="@Model.FilterEndDate" />
+                <input type="hidden" name="FilterWeredaId" value="@(Model.FilterWeredaId ?? 0)" />
+                <input type="hidden" name="FilterOutsourceCompany" value="@Model.FilterOutsourceCompany" />
+                <input type="hidden" name="SearchQuery" value="@Model.SearchQuery" />
+                <button type="submit" class="btn btn-sm btn-outline-success rounded-pill"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel (CSV)</button>
+            </form>
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="exportSheetPdf('Outsource Collection Trip Sheet', document.getElementById('outsourceTripSheetTable').outerHTML)"><i class="bi bi-file-earmark-pdf me-1"></i>Export PDF</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+        </div>
     </div>
     <div class="table-responsive">
-        <table class="trip-sheet-table">
+        <table class="trip-sheet-table" id="outsourceTripSheetTable">
             <thead>
                 <tr>
                     <th style="width:72px;text-align:center;">Wereda</th>
@@ -927,16 +939,18 @@ decimal outTripsKgTotal = Model.OutsourceTrips.Sum(x => x.Kilogram);
                     <th style="width:100px;text-align:center;">Date</th>
                     <th style="width:95px;text-align:right;">Kilogram</th>
                     <th style="width:130px;text-align:right;">Recipt No</th>
+                    <th style="width:65px;text-align:center;">Photo</th>
                 </tr>
             </thead>
             <tbody>
                 @if(!Model.OutsourceTrips.Any()){
                 <tr>
-                    <td colspan="8" class="text-center py-4 text-muted">No outsource trips found for the selected filters.</td>
+                    <td colspan="9" class="text-center py-4 text-muted">No outsource trips found for the selected filters.</td>
                 </tr>
                 } else {
                     foreach(var tr in Model.OutsourceTrips){
-                    <tr>
+                    var firstPhoto = (tr.ImageUrl ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                    <tr style="cursor:pointer;" onclick='showTripReceiptModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { tr.ReceiptNo, tr.CompanyName, tr.WeredaShort, tr.DriverName, tr.PlateNo, tr.DateText, tr.TimeText, tr.Kilogram, TotalAmount = 0m, tr.Status, tr.ImageUrl, tr.Notes })))'>
                         <td style="text-align:center;font-weight:600;">@tr.WeredaShort</td>
                         <td>@tr.CompanyName</td>
                         <td>@(string.IsNullOrWhiteSpace(tr.PlateNo) ? "—" : tr.PlateNo)</td>
@@ -945,6 +959,10 @@ decimal outTripsKgTotal = Model.OutsourceTrips.Sum(x => x.Kilogram);
                         <td style="text-align:center;">@(string.IsNullOrWhiteSpace(tr.DateText) ? "—" : tr.DateText)</td>
                         <td style="text-align:right;font-weight:600;">@tr.Kilogram.ToString("0.##")</td>
                         <td style="text-align:right;font-family:monospace;">@tr.ReceiptNo</td>
+                        <td style="text-align:center;">
+                            @if(!string.IsNullOrEmpty(firstPhoto)){ <img src="@firstPhoto" style="width:34px;height:24px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /> }
+                            else { <span class="text-muted">—</span> }
+                        </td>
                     </tr>
                     }
                 }
@@ -955,6 +973,7 @@ decimal outTripsKgTotal = Model.OutsourceTrips.Sum(x => x.Kilogram);
                     <td colspan="6" style="text-align:right;">Total (@Model.OutsourceTrips.Count Trips):</td>
                     <td style="text-align:right;">@outTripsKgTotal.ToString("N0")</td>
                     <td style="text-align:right;">@((outTripsKgTotal / 1000m).ToString("N2")) t</td>
+                    <td></td>
                 </tr>
             </tfoot>
             }
@@ -962,6 +981,86 @@ decimal outTripsKgTotal = Model.OutsourceTrips.Sum(x => x.Kilogram);
     </div>
 </div>
 }
+}
+
+@if(tab=="mahberats"){
+decimal mahTripsKgTotal = Model.MahberatTrips.Sum(x => x.Kilogram);
+decimal mahTripsAmtTotal = Model.MahberatTrips.Sum(x => x.TotalAmount);
+<div class="mah-sheet-card mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <div>
+            <span class="fw-bold text-dark"><i class="bi bi-people-fill me-1 text-primary"></i>Mahberat Driver Collection Trip Sheet</span>
+            <span class="text-muted small ms-2">@Model.MahberatTrips.Count trips · @mahTripsKgTotal.ToString("N0") kg (@((mahTripsKgTotal / 1000m).ToString("N2")) t) · ETB @mahTripsAmtTotal.ToString("N2")</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 no-print">
+            <form method="post" asp-page-handler="ExportMahberatTripsCsv" class="m-0">
+                <input type="hidden" name="UseDateFilter" value="@Model.UseDateFilter.ToString().ToLower()" />
+                <input type="hidden" name="FilterStartDate" value="@Model.FilterStartDate" />
+                <input type="hidden" name="FilterEndDate" value="@Model.FilterEndDate" />
+                <input type="hidden" name="FilterWeredaId" value="@(Model.FilterWeredaId ?? 0)" />
+                <input type="hidden" name="SearchQuery" value="@Model.SearchQuery" />
+                <button type="submit" class="btn btn-sm btn-outline-success rounded-pill"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel (CSV)</button>
+            </form>
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="exportSheetPdf('Mahberat Driver Collection Trip Sheet', document.getElementById('mahberatTripSheetTable').outerHTML)"><i class="bi bi-file-earmark-pdf me-1"></i>Export PDF</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="trip-sheet-table" id="mahberatTripSheetTable">
+            <thead>
+                <tr>
+                    <th style="width:72px;text-align:center;">Wereda</th>
+                    <th>Mahberat Name</th>
+                    <th style="width:110px;">Plate No</th>
+                    <th style="min-width:140px;">Driver Name</th>
+                    <th style="width:72px;text-align:center;">Time</th>
+                    <th style="width:100px;text-align:center;">Date</th>
+                    <th style="width:95px;text-align:right;">Kilogram</th>
+                    <th style="width:110px;text-align:right;">Total (ETB)</th>
+                    <th style="width:130px;text-align:right;">Recipt No</th>
+                    <th style="width:65px;text-align:center;">Photo</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if(!Model.MahberatTrips.Any()){
+                <tr>
+                    <td colspan="10" class="text-center py-4 text-muted">No Mahberat driver trips found for the selected filters.</td>
+                </tr>
+                } else {
+                    foreach(var tr in Model.MahberatTrips){
+                    var firstPhoto = (tr.ImageUrl ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                    <tr style="cursor:pointer;" onclick='showTripReceiptModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { tr.ReceiptNo, tr.CompanyName, tr.WeredaShort, tr.DriverName, tr.PlateNo, tr.DateText, tr.TimeText, tr.Kilogram, tr.TotalAmount, tr.Status, tr.ImageUrl, tr.Notes })))'>
+                        <td style="text-align:center;font-weight:600;">@tr.WeredaShort</td>
+                        <td>@tr.CompanyName</td>
+                        <td>@(string.IsNullOrWhiteSpace(tr.PlateNo) ? "—" : tr.PlateNo)</td>
+                        <td>@(string.IsNullOrWhiteSpace(tr.DriverName) ? "—" : tr.DriverName)</td>
+                        <td style="text-align:center;">@(string.IsNullOrWhiteSpace(tr.TimeText) ? "—" : tr.TimeText)</td>
+                        <td style="text-align:center;">@(string.IsNullOrWhiteSpace(tr.DateText) ? "—" : tr.DateText)</td>
+                        <td style="text-align:right;font-weight:600;">@tr.Kilogram.ToString("0.##")</td>
+                        <td style="text-align:right;font-weight:700;color:#198754;">@tr.TotalAmount.ToString("N2")</td>
+                        <td style="text-align:right;font-family:monospace;">@tr.ReceiptNo</td>
+                        <td style="text-align:center;">
+                            @if(!string.IsNullOrEmpty(firstPhoto)){ <img src="@firstPhoto" style="width:34px;height:24px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /> }
+                            else { <span class="text-muted">—</span> }
+                        </td>
+                    </tr>
+                    }
+                }
+            </tbody>
+            @if(Model.MahberatTrips.Any()){
+            <tfoot>
+                <tr>
+                    <td colspan="6" style="text-align:right;">Total (@Model.MahberatTrips.Count Trips):</td>
+                    <td style="text-align:right;">@mahTripsKgTotal.ToString("N0")</td>
+                    <td style="text-align:right;color:#198754;">@mahTripsAmtTotal.ToString("N2") ETB</td>
+                    <td style="text-align:right;">@((mahTripsKgTotal / 1000m).ToString("N2")) t</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+            }
+        </table>
+    </div>
+</div>
 }
 
 @* ═══ WEREDAS, MAHBERATS, OUTSOURCE & PRIVATE PAYMENT SUMMARY ══════════════ *@
@@ -1052,13 +1151,16 @@ string countLabelAm = tab switch {
     _           => "ማህበራት / Mahberats"
 };
 
+bool showPriceCols = tab != "outsource";
 <div class="row g-3 mb-3 no-print">
-    <div class="col-6 col-md-2"><div class="card stat-card bg-primary text-white shadow-sm text-center py-3"><div class="fs-4 fw-bold">@sumCount</div><div class="small opacity-75">@countLabelAm</div></div></div>
-    <div class="col-6 col-md-2"><div class="card stat-card bg-info text-dark shadow-sm text-center py-3"><div class="fs-4 fw-bold">@sumTrips.ToString("N0")</div><div class="small opacity-75">ምልልስ / Trips</div></div></div>
-    <div class="col-6 col-md-2"><div class="card stat-card bg-secondary text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumKg.ToString("N0")</div><div class="small opacity-75">KG (@((sumKg / 1000m).ToString("N2")) t)</div></div></div>
+    <div class="col-6 @(showPriceCols ? "col-md-2" : "col-md-4")"><div class="card stat-card bg-primary text-white shadow-sm text-center py-3"><div class="fs-4 fw-bold">@sumCount</div><div class="small opacity-75">@countLabelAm</div></div></div>
+    <div class="col-6 @(showPriceCols ? "col-md-2" : "col-md-4")"><div class="card stat-card bg-info text-dark shadow-sm text-center py-3"><div class="fs-4 fw-bold">@sumTrips.ToString("N0")</div><div class="small opacity-75">ምልልስ / Trips</div></div></div>
+    <div class="col-12 @(showPriceCols ? "col-md-2" : "col-md-4")"><div class="card stat-card bg-secondary text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumKg.ToString("N0")</div><div class="small opacity-75">KG (@((sumKg / 1000m).ToString("N2")) t)</div></div></div>
+    @if(showPriceCols){
     <div class="col-6 col-md-2"><div class="card stat-card bg-warning text-dark shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumGross.ToString("N2")</div><div class="small opacity-75">ያልተጣራ / Gross</div></div></div>
     <div class="col-6 col-md-2"><div class="card stat-card bg-danger text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumLandfill.ToString("N2")</div><div class="small opacity-75">ላንድፊል / Landfill (0.02)</div></div></div>
     <div class="col-6 col-md-2"><div class="card stat-card bg-success text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumNet.ToString("N2")</div><div class="small opacity-75">የተጣራ / Net Payable</div></div></div>
+    }
 </div>
 
 <div class="mah-sheet-card mb-5">
@@ -1066,8 +1168,11 @@ string countLabelAm = tab switch {
     <div class="mah-sheet-sub">
         @sheetSubEn &nbsp;|&nbsp;
         <strong>@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</strong> &nbsp;|&nbsp;
-        Rate: <strong>@rateText ETB/kg</strong> &nbsp;|&nbsp;
-        Landfill Fee: <strong>0.02 ETB/kg</strong>
+        @if(showPriceCols){
+            <text>Rate: <strong>@rateText ETB/kg</strong> &nbsp;|&nbsp; Landfill Fee: <strong>0.02 ETB/kg</strong></text>
+        } else {
+            <span class="badge bg-info text-dark">KG Only — Pricing handled by Agency</span>
+        }
     </div>
 
     <div class="table-responsive">
@@ -1081,10 +1186,12 @@ string countLabelAm = tab switch {
                     <th style="min-width:105px">ሳይት ስም</th>
                     <th style="min-width:110px">የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ</th>
                     <th style="width:65px">ምልልስ</th>
+                    @if(showPriceCols){
                     <th style="min-width:125px">ያልተጣራ ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * @rateText ብር)</th>
                     <th style="min-width:125px">በመደበኛ ጽዳት ችግር ምክንያት 15% የተቀረጠ ገንዘብ በብር (የቅጣት ካለ)</th>
                     <th style="min-width:120px">የላንድፊል አገልግሎት ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * 0.02)</th>
                     <th style="min-width:130px">የተጣራ ክፍያ<br/>(ያልተጣራ ክፍያ - የላንድፊል አገልግሎት ክፍያ + የጽዳት ቅጣት)</th>
+                    }
                     <th style="min-width:95px">ምርመራ</th>
                     <th class="no-print" style="width:58px">Edit</th>
                 </tr>
@@ -1092,7 +1199,7 @@ string countLabelAm = tab switch {
             <tbody>
                 @if(!summaryRows.Any()){
                 <tr>
-                    <td colspan="13" class="text-center py-4 text-muted">No records found.</td>
+                    <td colspan="@(showPriceCols ? 13 : 9)" class="text-center py-4 text-muted">No records found.</td>
                 </tr>
                 } else {
                     int sn = 0;
@@ -1104,15 +1211,26 @@ string countLabelAm = tab switch {
                         <tr>
                             <td class="text-center fw-semibold">@sn</td>
                             <td class="text-center">@(string.IsNullOrWhiteSpace(m.WeredaName) ? "—" : m.WeredaName)</td>
-                            <td class="fw-semibold">@m.Name</td>
+                            <td class="fw-semibold">
+                                @if(tab == "outsource" || tab == "mahberats"){
+                                    <a href="javascript:void(0)" class="text-decoration-none text-primary fw-bold"
+                                       onclick="openEntityTripsModal('@tab', '@jsName')" title="Click to view individual trips, KG &amp; photos">
+                                        @m.Name <i class="bi bi-eye-fill small ms-1 opacity-75"></i>
+                                    </a>
+                                } else {
+                                    @m.Name
+                                }
+                            </td>
                             <td class="text-center">@(m.MemberCount > 0 ? m.MemberCount.ToString("N0") : "0")</td>
                             <td class="text-center">@(string.IsNullOrWhiteSpace(m.SiteName) ? "—" : m.SiteName)</td>
                             <td class="text-end fw-semibold">@m.TotalKg.ToString("N0")</td>
                             <td class="text-center">@m.Trips.ToString("N0")</td>
+                            @if(showPriceCols){
                             <td class="text-end fw-semibold">@m.GrossPayment.ToString("N2")</td>
                             <td class="text-end @(m.PenaltyAmount > 0 ? "text-danger fw-bold" : "")">@(m.PenaltyAmount > 0 ? m.PenaltyAmount.ToString("N2") : "0")</td>
                             <td class="text-end">@(m.LandfillFee > 0 ? m.LandfillFee.ToString("N2") : "0")</td>
                             <td class="text-end fw-bold text-success">@m.NetPayment.ToString("N2")</td>
+                            }
                             <td class="small">@m.Remarks</td>
                             <td class="text-center no-print">
                                 @if(m.Id > 0){
@@ -1140,10 +1258,12 @@ string countLabelAm = tab switch {
                         <span class="mah-ton-sub">@((sumKg / 1000m).ToString("N2"))</span>
                     </td>
                     <td class="text-center">@sumTrips.ToString("N0")</td>
+                    @if(showPriceCols){
                     <td class="text-end">@sumGross.ToString("N2")</td>
                     <td class="text-end">@(sumPenalty > 0 ? sumPenalty.ToString("N2") : "0")</td>
                     <td class="text-end">@sumLandfill.ToString("N2")</td>
                     <td class="text-end">@sumNet.ToString("N2")</td>
+                    }
                     <td></td>
                     <td class="no-print"></td>
                 </tr>
@@ -1694,4 +1814,272 @@ function bar(id,labels,data,color,lbl){
     var vk = System.Text.Json.JsonSerializer.Serialize(activeVehs.Select(v => v.TotalKg).ToList());
     <text>bar('cVehKg',@Html.Raw(vl),@Html.Raw(vk),'#198754','Total KG');</text>
 }
-</script>}
+function showTripReceiptModal(d) {
+    document.getElementById('trpModalNo').textContent = d.ReceiptNo || '—';
+    document.getElementById('trpModalOrg').textContent = d.CompanyName || '—';
+    document.getElementById('trpModalWereda').textContent = d.WeredaShort || '—';
+    document.getElementById('trpModalDriver').textContent = d.DriverName || '—';
+    document.getElementById('trpModalPlate').textContent = d.PlateNo || '—';
+    document.getElementById('trpModalDate').textContent = (d.DateText || '') + ' ' + (d.TimeText || '');
+    document.getElementById('trpModalKg').textContent = (d.Kilogram || 0) + ' KG';
+    document.getElementById('trpModalAmt').textContent = 'ETB ' + Number(d.TotalAmount || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+    document.getElementById('trpModalStatus').textContent = d.Status || '—';
+    document.getElementById('trpModalNotes').textContent = d.Notes || '—';
+    var imgBox = document.getElementById('trpModalImages');
+    var imgs = (d.ImageUrl || '').split(',').map(s => s.trim()).filter(Boolean);
+    imgBox.innerHTML = imgs.length > 0
+        ? imgs.map(u => '<a href="' + u + '" target="_blank"><img src="' + u + '" style="max-height:220px;border-radius:8px;border:1px solid #cbd5e1;" /></a>').join(' ')
+        : '<span class="text-muted small">No receipt photo attached.</span>';
+    new bootstrap.Modal(document.getElementById('tripReceiptDetailModal')).show();
+}
+
+var _outsourceTripsData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.OutsourceTrips));
+var _mahberatTripsData  = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MahberatTrips));
+var _outsourceMetaMap   = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.OutsourceCompanyMeta));
+var _sessionSubCity     = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(string.IsNullOrWhiteSpace(Model.SessionSubCityName) ? "Yeka Sub-City" : Model.SessionSubCityName));
+var _curEntityTitle = '';
+var _curEntityRows  = [];
+var _curEntityTab   = '';
+var _curEntityRate  = @(tab == "outsource" ? Model.OutRatePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture) : Model.MahRatePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture));
+var _curEntityPeriod = '@(Model.UseDateFilter ? $"{fStart} to {fEnd}" : "All Dates")';
+
+function _getEntityMeta(name) {
+    var k = (name || '').trim().toLowerCase();
+    return _outsourceMetaMap[k] || { companyName: name || '', contactPerson: '', phone: '', email: '', subCityName: _sessionSubCity };
+}
+
+function openEntityTripsModal(tabName, entityName) {
+    var source = tabName === 'outsource' ? _outsourceTripsData : _mahberatTripsData;
+    var isOut = tabName === 'outsource';
+    _curEntityTab = tabName;
+    var key = (entityName || '').trim().toLowerCase();
+    var rows = source.filter(function(r) {
+        var cname = (r.CompanyName || '').trim().toLowerCase();
+        if (key === 'unlinked outsource' || key === 'unlinked receipts') return !cname || cname === key;
+        return cname === key;
+    });
+    _curEntityTitle = entityName;
+    _curEntityRows  = rows;
+
+    document.getElementById('entModalTitle').textContent = entityName + (isOut ? ' — Trip & Collection Report' : ' — Trip & Payment Report');
+    var totalKg       = rows.reduce(function(s, r) { return s + (Number(r.Kilogram) || 0); }, 0);
+    var totalGross    = rows.reduce(function(s, r) { return s + (Number(r.TotalAmount) || 0); }, 0);
+    var totalLandfill = totalKg * 0.02;
+    var totalNet      = totalGross - totalLandfill;
+    document.getElementById('entModalStats').textContent = isOut
+        ? (rows.length + ' trip(s) · ' + totalKg.toLocaleString() + ' KG (' + (totalKg / 1000).toFixed(2) + ' t)')
+        : (rows.length + ' trip(s) · ' + totalKg.toLocaleString() + ' KG (' + (totalKg / 1000).toFixed(2) + ' t) · Gross: ETB ' +
+           totalGross.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) +
+           ' · Landfill: ETB ' + totalLandfill.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) +
+           ' · Net: ETB ' + totalNet.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}));
+
+    var thead = document.getElementById('entModalThead');
+    if (thead) {
+        thead.innerHTML = isOut
+            ? '<tr><th>ተ.ቁ</th><th>Receipt #</th><th>ወረዳ / Wereda</th><th>ማህበር / Mahberat</th><th>ሹፌር / Driver</th><th>Plate</th><th>Date / Time</th><th class="text-end">KG</th></tr>'
+            : '<tr><th>ተ.ቁ</th><th>Receipt #</th><th>ወረዳ / Wereda</th><th>ማህበር / Mahberat</th><th>ሹፌር / Driver</th><th>Plate</th><th>Date / Time</th><th class="text-end">KG</th><th class="text-end">ያልተጣራ / Gross</th><th class="text-end">ላንድፊል / Landfill</th><th class="text-end">የተጣራ / Net</th></tr>';
+    }
+
+    var tbody = document.getElementById('entModalTbody');
+    var tfoot = document.getElementById('entModalTfoot');
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="' + (isOut ? 8 : 11) + '" class="text-center py-4 text-muted">No trips/receipts found for ' + entityName + '.</td></tr>';
+        if (tfoot) tfoot.innerHTML = '';
+    } else {
+        tbody.innerHTML = rows.map(function(r, idx) {
+            var kg = Number(r.Kilogram || 0);
+            var gross = Number(r.TotalAmount || 0);
+            var lf = kg * 0.02;
+            var net = gross - lf;
+            var mahName = r.MahberatName || (!isOut ? r.CompanyName : '') || '—';
+            return '<tr>' +
+                '<td class="fw-semibold">' + (idx + 1) + '</td>' +
+                '<td style="font-family:monospace;">' + (r.ReceiptNo || '—') + '</td>' +
+                '<td>' + (r.WeredaShort || '—') + '</td>' +
+                '<td>' + mahName + '</td>' +
+                '<td>' + (r.DriverName || '—') + '</td>' +
+                '<td>' + (r.PlateNo || '—') + '</td>' +
+                '<td>' + (r.DateText || '') + ' ' + (r.TimeText || '') + '</td>' +
+                '<td class="text-end fw-bold">' + kg.toLocaleString() + '</td>' +
+                (isOut ? '' : '<td class="text-end">' + gross.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
+                    '<td class="text-end text-danger">' + lf.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
+                    '<td class="text-end fw-bold text-success">' + net.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>') +
+                '</tr>';
+        }).join('');
+        if (tfoot) {
+            tfoot.innerHTML = '<tr class="table-secondary fw-bold">' +
+                '<td colspan="7" class="text-end">አጠቃላይ ድምር / Total (' + rows.length + ' Trips):</td>' +
+                '<td class="text-end">' + totalKg.toLocaleString() + ' kg</td>' +
+                (isOut ? '' : '<td class="text-end">' + totalGross.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
+                    '<td class="text-end text-danger">' + totalLandfill.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
+                    '<td class="text-end text-success">' + totalNet.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>') +
+                '</tr>';
+        }
+    }
+    new bootstrap.Modal(document.getElementById('entityTripsModal')).show();
+}
+
+function exportEntityTripsCsv() {
+    if (!_curEntityRows || _curEntityRows.length === 0) return;
+    var isOut = _curEntityTab === 'outsource';
+    var meta = _getEntityMeta(_curEntityTitle);
+    var scName = meta.subCityName || _sessionSubCity || 'Yeka Sub-City';
+    var contactParts = [];
+    if (meta.contactPerson) contactParts.push('Contact: ' + meta.contactPerson);
+    if (meta.phone) contactParts.push('Phone: ' + meta.phone);
+    if (meta.email) contactParts.push('Email: ' + meta.email);
+    var contactLine = contactParts.length > 0 ? contactParts.join(' | ') : 'Contact: —';
+
+    var lines = isOut
+        ? [
+            '"የየካ ክ/ከተማ — ' + scName + ' | Outsource Company Trip Form"',
+            '"Outsource Name: ' + (_curEntityTitle || '') + ' | ' + contactLine + '"',
+            '"Period: ' + _curEntityPeriod + '"',
+            '',
+            'ተ.ቁ / #,ደረሰኝ / Receipt No,ወረዳ / Wereda,ማህበር / Mahberat,ሹፌር / Driver,ታርጋ / Plate No,ቀን / Date,ሰዓት / Time,የተሰበሰበ ቆሻሻ (ኪ.ግ) / KG,ሁኔታ / Status'
+          ]
+        : [
+            '"የየካ ክ/ከተማ — ' + scName + ' | Mahberat Trip & Payment Form"',
+            '"Mahberat Name: ' + (_curEntityTitle || '') + ' | Period: ' + _curEntityPeriod + ' | Rate: ' + _curEntityRate + ' ETB/kg | Landfill: 0.02 ETB/kg"',
+            '',
+            'ተ.ቁ / #,ደረሰኝ / Receipt No,ወረዳ / Wereda,ማህበር / Mahberat,ሹፌር / Driver,ታርጋ / Plate No,ቀን / Date,ሰዓት / Time,የተሰበሰበ ቆሻሻ (ኪ.ግ) / KG,ያልተጣራ ክፍያ (* ' + _curEntityRate + ') / Gross,ላንድፊል (* 0.02) / Landfill,የተጣራ ክፍያ / Net Payment,ሁኔታ / Status'
+          ];
+    var sumKg = 0, sumGross = 0, sumLf = 0, sumNet = 0;
+    _curEntityRows.forEach(function(r, i) {
+        var kg = Number(r.Kilogram || 0);
+        var gross = Number(r.TotalAmount || 0);
+        var lf = kg * 0.02;
+        var net = gross - lf;
+        var mahName = r.MahberatName || (!isOut ? r.CompanyName : '') || '—';
+        sumKg += kg; sumGross += gross; sumLf += lf; sumNet += net;
+        var rowCols = [
+            i + 1,
+            '"' + (r.ReceiptNo || '') + '"',
+            '"' + (r.WeredaShort || '') + '"',
+            '"' + mahName + '"',
+            '"' + (r.DriverName || '') + '"',
+            '"' + (r.PlateNo || '') + '"',
+            '"' + (r.DateText || '') + '"',
+            '"' + (r.TimeText || '') + '"',
+            kg.toFixed(2)
+        ];
+        if (!isOut) rowCols.push(gross.toFixed(2), lf.toFixed(2), net.toFixed(2));
+        rowCols.push('"' + (r.Status || '') + '"');
+        lines.push(rowCols.join(','));
+    });
+    lines.push(isOut
+        ? ',"አጠቃላይ ድምር / Total (' + _curEntityRows.length + ' Trips)",,,,,,,' + sumKg.toFixed(2) + ','
+        : ',"አጠቃላይ ድምር / Total (' + _curEntityRows.length + ' Trips)",,,,,,,' + sumKg.toFixed(2) + ',' + sumGross.toFixed(2) + ',' + sumLf.toFixed(2) + ',' + sumNet.toFixed(2) + ',');
+    lines.push('');
+    lines.push('"Sub-City / ክ/ከተማ: ' + scName + '"');
+    lines.push('"የክ/ከተማ ፊርማ / Sub-City Sign: __________________","የማህበራት ፊርማ / Mahberat Sign: __________________","የድርጅቱ / አዘጋጅ ፊርማ / Company / Prepared By: __________________"');
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (_curEntityTitle || 'company').replace(/[^a-z0-9]/gi, '_') + '_trips.csv';
+    a.click();
+}
+
+function exportSheetPdf(title, tableHtml, subtitle, subCityOverride) {
+    var scName = subCityOverride || _sessionSubCity || 'Yeka Sub-City';
+    var w = window.open('', '_blank', 'width=1100,height=780');
+    if (!w) return alert('Please allow popups to export PDF.');
+    w.document.write('<html><head><title>' + title + '</title>' +
+        '<style>body{font-family:Arial,sans-serif;padding:22px;font-size:11px;color:#0f172a;}' +
+        '.hdr{text-align:center;border-bottom:2px solid #1e293b;padding-bottom:10px;margin-bottom:12px;}' +
+        '.hdr h2{margin:0 0 4px;font-size:16px;}.hdr p{margin:2px 0;color:#334155;font-size:11px;}' +
+        'table{width:100%;border-collapse:collapse;margin-top:8px;}th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left;}' +
+        'th{background:#f1f5f9;font-weight:700;}tfoot td{background:#e2e8f0;font-weight:700;}' +
+        '.ftr-meta{margin-top:14px;font-size:11px;font-weight:700;color:#1e293b;}' +
+        '.ftr{margin-top:26px;display:flex;justify-content:space-between;font-size:11px;color:#334155;}' +
+        '.sig{border-top:1px solid #64748b;width:30%;padding-top:5px;text-align:center;}' +
+        '@@media print{button{display:none;}}</style>' +
+        '</head><body>' +
+        '<div class="hdr"><h2>' + scName + ' — ' + title + '</h2>' +
+        '<p>' + (subtitle || ('Period: ' + _curEntityPeriod + ' | Rate: ' + _curEntityRate + ' ETB/kg | Landfill: 0.02 ETB/kg')) + '</p></div>' +
+        tableHtml +
+        '<div class="ftr-meta">ክ/ከተማ / Sub-City: ' + scName + '</div>' +
+        '<div class="ftr"><div class="sig">የክ/ከተማ ፊርማ / Sub-City Sign</div><div class="sig">የማህበራት ፊርማ / Mahberat Sign</div><div class="sig">የድርጅቱ / አዘጋጅ ፊርማ / Company &amp; Prepared By</div></div>' +
+        '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>');
+    w.document.close();
+}
+
+function exportEntityTripsPdf() {
+    var tbl = document.getElementById('entityTripsTable');
+    if (!tbl) return;
+    var isOut = _curEntityTab === 'outsource';
+    var meta = _getEntityMeta(_curEntityTitle);
+    var scName = meta.subCityName || _sessionSubCity || 'Yeka Sub-City';
+    var contactParts = [];
+    if (meta.contactPerson) contactParts.push('<strong>Contact:</strong> ' + meta.contactPerson);
+    if (meta.phone) contactParts.push('<strong>Phone:</strong> ' + meta.phone);
+    if (meta.email) contactParts.push('<strong>Email:</strong> ' + meta.email);
+    var contactHtml = contactParts.length > 0 ? (contactParts.join(' &nbsp;|&nbsp; ') + '<br/>') : '';
+    var sub = isOut
+        ? ('<strong>Outsource Company:</strong> ' + (_curEntityTitle || '') + '<br/>' + contactHtml +
+           '<strong>Period:</strong> ' + _curEntityPeriod)
+        : ('<strong>Mahberat:</strong> ' + (_curEntityTitle || '') + '<br/><strong>Period:</strong> ' + _curEntityPeriod + ' &nbsp;|&nbsp; Rate: ' + _curEntityRate + ' ETB/kg &nbsp;|&nbsp; Landfill: 0.02 ETB/kg');
+    exportSheetPdf((_curEntityTitle || 'Company') + (isOut ? ' — Trip & Collection Form' : ' — Trip & Payment Form'), tbl.outerHTML, sub, scName);
+}
+</script>
+
+<div class="modal fade" id="entityTripsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-1">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="entModalTitle">Trips &amp; Receipts</h5>
+                    <small class="text-primary fw-semibold" id="entModalStats"></small>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill" onclick="exportEntityTripsCsv()">
+                        <i class="bi bi-file-earmark-excel me-1"></i>Export Excel (CSV)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="exportEntityTripsPdf()">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+                    </button>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm align-middle" id="entityTripsTable">
+                        <thead class="table-light" id="entModalThead">
+                            <tr>
+                                <th>ተ.ቁ</th><th>Receipt #</th><th>ወረዳ / Wereda</th><th>ሹፌር / Driver</th><th>Plate</th><th>Date / Time</th>
+                                <th class="text-end">KG</th><th class="text-end">ያልተጣራ / Gross</th><th class="text-end">ላንድፊል / Landfill</th><th class="text-end">የተጣራ / Net</th><th class="text-center">Photo</th>
+                            </tr>
+                        </thead>
+                        <tbody id="entModalTbody"></tbody>
+                        <tfoot id="entModalTfoot"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="tripReceiptDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-1">
+                <h5 class="modal-title fw-bold"><i class="bi bi-receipt-cutoff text-primary me-2"></i>Receipt Details — <span id="trpModalNo"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 small mb-3">
+                    <div class="col-md-6"><strong>Company / Mahberat:</strong> <span id="trpModalOrg"></span></div>
+                    <div class="col-md-6"><strong>Wereda:</strong> <span id="trpModalWereda"></span></div>
+                    <div class="col-md-6"><strong>Driver:</strong> <span id="trpModalDriver"></span></div>
+                    <div class="col-md-6"><strong>Plate No:</strong> <span id="trpModalPlate"></span></div>
+                    <div class="col-md-6"><strong>Date &amp; Time:</strong> <span id="trpModalDate"></span></div>
+                    <div class="col-md-6"><strong>Status:</strong> <span class="badge bg-info text-dark" id="trpModalStatus"></span></div>
+                    <div class="col-md-6"><strong>Kilogram:</strong> <span class="fw-bold" id="trpModalKg"></span></div>
+                    <div class="col-md-6"><strong>Total Price:</strong> <span class="fw-bold text-success" id="trpModalAmt"></span></div>
+                    <div class="col-12"><strong>Notes:</strong> <span id="trpModalNotes"></span></div>
+                </div>
+                <div id="trpModalImages" class="d-flex flex-wrap gap-2"></div>
+            </div>
+        </div>
+    </div>
+</div>}

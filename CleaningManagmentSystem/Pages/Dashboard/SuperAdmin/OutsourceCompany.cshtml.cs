@@ -39,9 +39,22 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
         public string ServicesProvided { get; set; } = "";
 
         [BindProperty]
+        public string PortalPassword { get; set; } = "Yeka@1234";
+
+        [BindProperty]
+        public int? SubCityId { get; set; }
+
+        [BindProperty]
+        public int MemberCount { get; set; } = 0;
+
+        [BindProperty]
+        public string SiteName { get; set; } = "";
+
+        [BindProperty]
         public string SearchQuery { get; set; } = "";
 
         public List<OutsourceCompany> Companies { get; set; } = new();
+        public List<dynamic> SubCities { get; set; } = new();
         public string ErrorMessage { get; set; } = "";
         public string SuccessMessage { get; set; } = "";
 
@@ -71,6 +84,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
             try
             {
                 using var connection = new MySqlConnection(_connectionString);
+                SubCities = connection.Query<dynamic>(
+                    "SELECT id, name FROM sub_cities WHERE is_active = 1 ORDER BY name ASC").ToList();
 
                 if (action == "create")
                 {
@@ -108,6 +123,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
             try
             {
                 using var connection = new MySqlConnection(_connectionString);
+                SubCities = connection.Query<dynamic>(
+                    "SELECT id, name FROM sub_cities WHERE is_active = 1 ORDER BY name ASC").ToList();
                 string query = @"SELECT 
                                     oc.id AS Id,
                                     oc.company_name AS CompanyName,
@@ -182,7 +199,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
                 SELECT u.id, u.name, u.email, u.phone, u.role
                 FROM users u
                 WHERE (u.outsource_company_id IS NULL OR u.outsource_company_id = 0)
-                  AND u.role IN ('outsource_driver', 'driver', 'cleaner')
+                  AND (u.private_company_id IS NULL OR u.private_company_id = 0)
+                  AND (u.mahberat_id IS NULL OR u.mahberat_id = 0)
+                  AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver')
                   AND u.is_active = 1
                 ORDER BY u.name ASC").ToList();
 
@@ -231,25 +250,77 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
 
         private void CreateCompany(MySqlConnection connection)
         {
-            string query = @"INSERT INTO outsource_companies
-                            (company_name, contact_person, phone, email, license_number, contract_start_date, contract_end_date, status, services_provided, created_at, updated_at)
-                            VALUES
-                            (@CompanyName, @ContactPerson, @Phone, @Email, @LicenseNumber, @ContractStartDate, @ContractEndDate, @Status, @ServicesProvided, NOW(), NOW())";
+            int newCompanyId = connection.ExecuteScalar<int>(@"
+                INSERT INTO outsource_companies
+                    (company_name, contact_person, phone, email, license_number, contract_start_date, contract_end_date, status, services_provided, sub_city_id, member_count, site_name, created_at, updated_at)
+                VALUES
+                    (@CompanyName, @ContactPerson, @Phone, @Email, @LicenseNumber, @ContractStartDate, @ContractEndDate, @Status, @ServicesProvided, @SubCityId, @MemberCount, @SiteName, NOW(), NOW());
+                SELECT LAST_INSERT_ID();",
+                new
+                {
+                    CompanyName,
+                    ContactPerson,
+                    Phone,
+                    Email,
+                    LicenseNumber,
+                    ContractStartDate,
+                    ContractEndDate,
+                    Status,
+                    ServicesProvided,
+                    SubCityId = SubCityId.HasValue && SubCityId.Value > 0 ? SubCityId : null,
+                    MemberCount,
+                    SiteName
+                });
 
-            connection.Execute(query, new
+            string cleanEmail = (Email ?? "").Trim();
+            if (newCompanyId > 0 && !string.IsNullOrWhiteSpace(cleanEmail))
             {
-                CompanyName,
-                ContactPerson,
-                Phone,
-                Email,
-                LicenseNumber,
-                ContractStartDate,
-                ContractEndDate,
-                Status,
-                ServicesProvided
-            });
+                var existingUser = connection.QueryFirstOrDefault<dynamic>(
+                    "SELECT id, role FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(@Email)) LIMIT 1",
+                    new { Email = cleanEmail });
+                bool active = !string.Equals(Status, "Inactive", StringComparison.OrdinalIgnoreCase);
+                int? portalUserId = null;
+                if (existingUser == null)
+                {
+                    string pwd = string.IsNullOrWhiteSpace(PortalPassword) ? "Yeka@1234" : PortalPassword.Trim();
+                    string repName = string.IsNullOrWhiteSpace(ContactPerson) ? CompanyName.Trim() : ContactPerson.Trim();
+                    portalUserId = connection.ExecuteScalar<int>(@"
+                        INSERT INTO users
+                            (name, email, password, role, phone, sub_city_id, outsource_company_id, is_active, is_mobile, is_default_password, created_at, updated_at)
+                        VALUES
+                            (@Name, @Email, @Pwd, 'outsource', @Phone, @SubCityId, @Cid, @Act, 1, 1, NOW(), NOW());
+                        SELECT LAST_INSERT_ID();",
+                        new
+                        {
+                            Name = repName,
+                            Email = cleanEmail,
+                            Pwd = pwd,
+                            Phone = string.IsNullOrWhiteSpace(Phone) ? null : Phone.Trim(),
+                            SubCityId = SubCityId.HasValue && SubCityId.Value > 0 ? SubCityId : null,
+                            Cid = newCompanyId,
+                            Act = active ? 1 : 0
+                        });
+                }
+                else
+                {
+                    string roleLower = (Convert.ToString(existingUser.role) ?? "").Trim().ToLowerInvariant();
+                    if (roleLower is "outsource" or "outsource_company" or "outsourcecompanyrep")
+                    {
+                        portalUserId = Convert.ToInt32(existingUser.id);
+                        connection.Execute(
+                            "UPDATE users SET outsource_company_id = @Cid, is_active = @Act, is_mobile = 1, updated_at = NOW() WHERE id = @Uid",
+                            new { Cid = newCompanyId, Act = active ? 1 : 0, Uid = portalUserId.Value });
+                    }
+                }
+                if (portalUserId.HasValue && portalUserId.Value > 0)
+                {
+                    connection.Execute(
+                        "UPDATE outsource_companies SET user_id = @Uid, updated_at = NOW() WHERE id = @Cid",
+                        new { Uid = portalUserId.Value, Cid = newCompanyId });
+                }
+            }
 
-            Console.WriteLine($"[OutsourceCompany] Created: {CompanyName}");
+            Console.WriteLine($"[OutsourceCompany] Created: {CompanyName} (ID={newCompanyId})");
         }
 
         private void UpdateCompany(MySqlConnection connection)
@@ -286,10 +357,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
 
         private void DeleteCompany(MySqlConnection connection)
         {
-            // Using soft delete - mark as inactive
-            string query = "UPDATE outsource_companies SET status = 'Inactive', updated_at = NOW() WHERE id = @Id";
-            connection.Execute(query, new { Id });
-            Console.WriteLine($"[OutsourceCompany] Deleted (soft) ID: {Id}");
+            // Unlink any drivers and receipts before deleting company row
+            try { connection.Execute("UPDATE users SET outsource_company_id = NULL WHERE outsource_company_id = @Id", new { Id }); } catch { }
+            try { connection.Execute("UPDATE outsource_receipts SET company_id = NULL WHERE company_id = @Id", new { Id }); } catch { }
+            connection.Execute("DELETE FROM outsource_companies WHERE id = @Id", new { Id });
+            Console.WriteLine($"[OutsourceCompany] Deleted ID: {Id}");
         }
 
         private void ToggleStatus(MySqlConnection connection)

@@ -106,13 +106,13 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Company Name</th>
-                                <th>Contact Person</th>
-                                <th>Phone</th>
+                                <th class="d-none d-md-table-cell">Contact Person</th>
+                                <th class="d-none d-lg-table-cell">Phone</th>
                                 <th>Drivers</th>
-                                <th>Contract Start</th>
-                                <th>Contract End</th>
+                                <th class="d-none d-xl-table-cell">Contract Start</th>
+                                <th class="d-none d-xl-table-cell">Contract End</th>
                                 <th>Status</th>
-                                <th>Actions</th>
+                                <th class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -123,16 +123,16 @@
                                     <tr>
                                         <td>@company.Id</td>
                                         <td><strong>@company.CompanyName</strong></td>
-                                        <td>@company.ContactPerson</td>
-                                        <td>@company.Phone</td>
-                                        <td>
+                                        <td class="d-none d-md-table-cell">@company.ContactPerson</td>
+                                        <td class="d-none d-lg-table-cell">@company.Phone</td>
+                                        <td class="text-nowrap">
                                             <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-0" onclick="openDriverModal(@company.Id, '@company.CompanyName.Replace("'", "\\'")')" title="Manage Drivers">
                                                 <i class="bi bi-people-fill me-1"></i><strong>@company.DriverCount</strong> @(company.DriverCount == 1 ? "Driver" : "Drivers")
                                             </button>
                                         </td>
-                                        <td>@(company.ContractStartDate?.ToString("yyyy-MM-dd") ?? "-")</td>
-                                        <td>@(company.ContractEndDate?.ToString("yyyy-MM-dd") ?? "-")</td>
-                                        <td>
+                                        <td class="d-none d-xl-table-cell">@(company.ContractStartDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                        <td class="d-none d-xl-table-cell">@(company.ContractEndDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                        <td class="text-nowrap">
                                             @if (company.Status == "Active")
                                             {
                                                 <span class="badge bg-success">Active</span>
@@ -142,16 +142,28 @@
                                                 <span class="badge bg-secondary">Inactive</span>
                                             }
                                         </td>
-                                        <td>
-                                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewModal-@company.Id" title="View">
-                                                <i class="bi bi-eye"></i>
-                                            </button>
-                                            <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#editModal-@company.Id" title="Edit">
-                                                <i class="bi bi-pencil"></i>
-                                            </button>
-                                            <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal-@company.Id" title="Delete">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
+                                        <td class="text-end text-nowrap">
+                                            <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
+                                                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewModal-@company.Id" title="View">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#editModal-@company.Id" title="Edit">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                                <form method="post" class="m-0">
+                                                    <input type="hidden" name="Id" value="@company.Id" />
+                                                    <input type="hidden" name="action" value="toggle" />
+                                                    <button type="submit"
+                                                            class="btn btn-sm @(company.Status == "Active" ? "btn-outline-secondary" : "btn-outline-success")"
+                                                            title="@(company.Status == "Active" ? "Set Inactive" : "Set Active")"
+                                                            onclick="return confirm('@(company.Status == "Active" ? "Deactivate" : "Activate") @company.CompanyName.Replace("'", "\\'")?');">
+                                                        <i class="bi @(company.Status == "Active" ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                                    </button>
+                                                </form>
+                                                <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal-@company.Id" title="Delete">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 }
@@ -183,45 +195,79 @@
                     </div>
                     <div class="modal-body">
                         <input type="hidden" name="action" value="create" />
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Company Name *</label>
-                                <input type="text" class="form-control" name="CompanyName" required placeholder="Enter company name" />
+                        <div class="p-3 bg-light rounded-3 border mb-3">
+                            <h6 class="fw-bold text-primary mb-3"><i class="bi bi-building me-2"></i>1. Company &amp; Additional Details</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Company Name *</label>
+                                    <input type="text" class="form-control rounded-3" name="CompanyName" required placeholder="Enter company name" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">License Number</label>
+                                    <input type="text" class="form-control rounded-3" name="LicenseNumber" placeholder="Business license number" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Sub-City</label>
+                                    <select class="form-select rounded-3" name="SubCityId">
+                                        <option value="">— Select Sub-City —</option>
+                                        @foreach (var sc in Model.SubCities)
+                                        {
+                                            <option value="@sc.id">@sc.name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Member Count</label>
+                                    <input type="number" min="0" class="form-control rounded-3" name="MemberCount" value="0" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Site / Zone Name</label>
+                                    <input type="text" class="form-control rounded-3" name="SiteName" placeholder="Assigned zone/site" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Contract Start Date *</label>
+                                    <input type="date" class="form-control rounded-3" name="ContractStartDate" required />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Contract End Date</label>
+                                    <input type="date" class="form-control rounded-3" name="ContractEndDate" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small">Status</label>
+                                    <select class="form-select rounded-3" name="Status">
+                                        <option value="Active" selected>Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold small">Services Provided</label>
+                                    <textarea class="form-control rounded-3" name="ServicesProvided" rows="2" placeholder="Describe services provided..."></textarea>
+                                </div>
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Contact Person *</label>
-                                <input type="text" class="form-control" name="ContactPerson" required placeholder="Enter contact person" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Phone *</label>
-                                <input type="tel" class="form-control" name="Phone" required placeholder="+251911234567" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Email</label>
-                                <input type="email" class="form-control" name="Email" placeholder="company@email.et" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">License Number</label>
-                                <input type="text" class="form-control" name="LicenseNumber" placeholder="Business license number" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Contract Start Date *</label>
-                                <input type="date" class="form-control" name="ContractStartDate" required />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Contract End Date</label>
-                                <input type="date" class="form-control" name="ContractEndDate" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Status</label>
-                                <select class="form-select" name="Status">
-                                    <option value="Active" selected>Active</option>
-                                    <option value="Inactive">Inactive</option>
-                                </select>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label fw-bold">Services Provided</label>
-                                <textarea class="form-control" name="ServicesProvided" rows="3" placeholder="Describe services provided..."></textarea>
+                        </div>
+
+                        <div class="p-3 bg-primary bg-opacity-10 rounded-3 border border-primary border-opacity-25">
+                            <h6 class="fw-bold text-primary mb-3"><i class="bi bi-person-badge me-2"></i>2. Portal Login Account (<code>outsource</code>)</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Contact Person / Account Name *</label>
+                                    <input type="text" class="form-control rounded-3" name="ContactPerson" required placeholder="Full name" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Phone *</label>
+                                    <input type="tel" class="form-control rounded-3" name="Phone" required placeholder="+251911234567" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Login Email / Username *</label>
+                                    <input type="text" class="form-control rounded-3" name="Email" required placeholder="company@yeka.et" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">Portal Password *</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control rounded-start-3" name="PortalPassword" id="saOutsourcePwd" value="Yeka@1234" required />
+                                        <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('saOutsourcePwd').value='Yeka@@'+Math.floor(1000+Math.random()*9000)" title="Generate"><i class="bi bi-dice-5"></i></button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

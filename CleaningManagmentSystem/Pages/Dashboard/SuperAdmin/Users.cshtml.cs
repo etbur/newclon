@@ -19,6 +19,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
         public string RoleFilter     { get; set; } = "";
         public string SubCityFilter  { get; set; } = "";
         public List<dynamic> UnlinkedCompanies { get; set; } = new();
+        public List<dynamic> OutsourceCompaniesList { get; set; } = new();
+        public List<dynamic> MahberatsList { get; set; } = new();
+        public List<dynamic> WeredasList { get; set; } = new();
+        public List<dynamic> PrivateCompaniesList { get; set; } = new();
 
         // sub_city_id → name map for fast lookup in the Razor view
         public Dictionary<int,string> SubCityNames { get; set; } = new();
@@ -140,6 +144,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
                 UnlinkedCompanies = IsSubCityAdmin
                     ? new List<dynamic>()   // sub-city admins don't manage companies
                     : db.Query("SELECT id, company_name, email, contact_person, phone FROM private_cleaning_companies WHERE rep_user_id IS NULL OR rep_user_id = 0 ORDER BY company_name").ToList();
+
+                try { OutsourceCompaniesList = db.Query("SELECT id, company_name FROM outsource_companies ORDER BY company_name").ToList(); } catch { }
+                try { MahberatsList = db.Query("SELECT id, name, wereda_name, user_id FROM mahberats WHERE is_active = 1 ORDER BY name").ToList(); } catch { }
+                try { WeredasList = db.Query("SELECT id, name FROM weredas WHERE is_active = 1 ORDER BY name").ToList(); } catch { }
+                try { PrivateCompaniesList = db.Query("SELECT id, company_name, rep_user_id FROM private_cleaning_companies ORDER BY company_name").ToList(); } catch { }
             }
             catch
             {

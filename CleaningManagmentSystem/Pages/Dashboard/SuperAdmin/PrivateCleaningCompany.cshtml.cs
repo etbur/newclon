@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using MySqlConnector;
 using Dapper;
 
@@ -133,10 +133,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
 
                     // ── Delete ────────────────────────────────────────────
                     case "delete":
-                        db.Execute(
-                            "UPDATE private_cleaning_companies SET status='Inactive', is_active=0, updated_at=NOW() WHERE id=@id",
-                            new { id });
-                        SuccessMessage = "Company deactivated.";
+                        try { db.Execute("UPDATE users SET private_company_id=NULL, updated_at=NOW() WHERE private_company_id=@id", new { id }); } catch { }
+                        try { db.Execute("UPDATE private_company_receipts SET company_id=NULL WHERE company_id=@id", new { id }); } catch { }
+                        db.Execute("DELETE FROM private_cleaning_companies WHERE id=@id", new { id });
+                        SuccessMessage = "Company deleted successfully.";
                         break;
 
                     // ── Link existing registered user to company ──────────
@@ -163,8 +163,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
                         }
 
                         db.Execute(
-                            "UPDATE users SET role='PrivateCompanyRep', updated_at=NOW() WHERE id=@uid",
-                            new { uid = userId });
+                            "UPDATE users SET role='PrivateCompanyRep', private_company_id=@id, updated_at=NOW() WHERE id=@uid",
+                            new { uid = userId, id });
 
                         db.Execute(
                             "UPDATE private_cleaning_companies SET rep_user_id=@uid, updated_at=NOW() WHERE id=@id",
@@ -180,9 +180,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
 
                     // ── Unlink user from company ──────────────────────────
                     case "unlink_user":
+                        var curRepId = db.QueryFirstOrDefault<int?>(
+                            "SELECT rep_user_id FROM private_cleaning_companies WHERE id=@id", new { id });
                         db.Execute(
                             "UPDATE private_cleaning_companies SET rep_user_id=NULL, updated_at=NOW() WHERE id=@id",
                             new { id });
+                        if (curRepId.HasValue)
+                            db.Execute("UPDATE users SET private_company_id=NULL, updated_at=NOW() WHERE id=@uid", new { uid = curRepId.Value });
                         SuccessMessage = "User unlinked from company.";
                         break;
 

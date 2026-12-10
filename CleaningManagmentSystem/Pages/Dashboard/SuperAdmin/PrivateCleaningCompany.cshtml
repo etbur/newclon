@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.PrivateCleaningCompanyModel
 @{
     var sessionUser = HttpContext.Session.GetString("UserName");
@@ -225,9 +225,19 @@
                                     <input type="hidden" name="action" value="toggle"/>
                                     <input type="hidden" name="Id"     value="@c.Id"/>
                                     <button type="submit"
-                                            class="btn btn-sm btn-outline-@(c.Status=="Active" ? "danger" : "success")"
+                                            class="btn btn-sm btn-outline-@(c.Status=="Active" ? "secondary" : "success")"
                                             title="@(c.Status=="Active" ? "Deactivate" : "Activate")">
                                         <i class="bi bi-power"></i>
+                                    </button>
+                                </form>
+                                <!-- Delete company -->
+                                <form method="post" class="m-0"
+                                      onsubmit="return confirm('Delete @c.CompanyName.Replace("'", "\\'") permanently?')">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="action" value="delete"/>
+                                    <input type="hidden" name="Id"     value="@c.Id"/>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete company">
+                                        <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
                             </div>

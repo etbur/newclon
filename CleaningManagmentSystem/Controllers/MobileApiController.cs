@@ -33,7 +33,7 @@ namespace CleaningManagmentSystem.Controllers
             using var connection = CreateConnection();
             var user = await connection.QueryFirstOrDefaultAsync<UserResponse>(
                 @"SELECT u.id, u.name, u.role, COALESCE(u.phone, '') AS phone,
-                         u.outsource_company_id AS CompanyId,
+                         COALESCE(u.outsource_company_id, u.private_company_id, u.mahberat_id) AS CompanyId,
                          COALESCE(oc.company_name, pc.company_name, m.name, '') AS CompanyName
                   FROM users u
                   LEFT JOIN outsource_companies oc ON oc.id = u.outsource_company_id
@@ -1382,9 +1382,44 @@ namespace CleaningManagmentSystem.Controllers
 
                 int driverCount = cid > 0
                     ? await db.QueryFirstOrDefaultAsync<int>(
-                        "SELECT COUNT(*) FROM users WHERE outsource_company_id = @Cid AND is_active = TRUE AND LOWER(TRIM(role)) LIKE '%driver%'",
-                        new { Cid = cid })
+                        @"SELECT COUNT(*) FROM users
+                          WHERE (outsource_company_id = @Cid
+                                 OR (@Cname != '' AND outsource_company_id IN (SELECT id FROM outsource_companies WHERE LOWER(TRIM(company_name)) = LOWER(TRIM(@Cname)))))
+                            AND is_active = TRUE
+                            AND LOWER(TRIM(role)) IN ('outsource_driver','outsource driver','outsourcedriver')",
+                        new { Cid = cid, Cname = cname })
                     : 0;
+
+                var trips = cid > 0
+                    ? (await db.QueryAsync<dynamic>(@"
+                        SELECT tr.id,
+                               COALESCE(tr.request_number, CONCAT('TR-', tr.id)) AS requestNumber,
+                               COALESCE(tr.driver_name, '') AS driverName,
+                               COALESCE(tr.vehicle_plate, '') AS vehiclePlate,
+                               COALESCE(tr.pickup_location, '') AS pickupLocation,
+                               COALESCE(tr.destination, '') AS destination,
+                               COALESCE(tr.status, '') AS status,
+                               COALESCE(tr.actual_kilogram, 0) AS actualKilogram,
+                               COALESCE(tr.transport_cost, 0) AS transportCost,
+                               COALESCE(DATE_FORMAT(tr.requested_date, '%Y-%m-%d'), DATE_FORMAT(tr.created_at, '%Y-%m-%d')) AS requestedDate,
+                               COALESCE(tr.requested_time, DATE_FORMAT(tr.created_at, '%H:%i')) AS requestedTime,
+                               COALESCE(tr.receipt_number, '') AS receiptNumber
+                        FROM transport_requests tr
+                        WHERE tr.driver_user_id IN (
+                            SELECT id FROM users
+                            WHERE (outsource_company_id = @Cid
+                                   OR (@Cname != '' AND outsource_company_id IN (SELECT id FROM outsource_companies WHERE LOWER(TRIM(company_name)) = LOWER(TRIM(@Cname)))))
+                              AND LOWER(TRIM(role)) IN ('outsource_driver','outsource driver','outsourcedriver')
+                        )
+                           OR tr.driver_name IN (
+                            SELECT name FROM users
+                            WHERE (outsource_company_id = @Cid
+                                   OR (@Cname != '' AND outsource_company_id IN (SELECT id FROM outsource_companies WHERE LOWER(TRIM(company_name)) = LOWER(TRIM(@Cname)))))
+                              AND LOWER(TRIM(role)) IN ('outsource_driver','outsource driver','outsourcedriver')
+                        )
+                        ORDER BY tr.created_at DESC
+                        LIMIT 150", new { Cid = cid, Cname = cname })).ToList()
+                    : new List<dynamic>();
 
                 int unreadNotifs = await db.QueryFirstOrDefaultAsync<int>(
                     "SELECT COUNT(*) FROM transport_notifications WHERE recipient_user_id = @Uid AND is_read = 0",
@@ -1423,9 +1458,11 @@ namespace CleaningManagmentSystem.Controllers
                         landfillFee = landfill,
                         netPayable = net,
                         driverCount,
+                        tripCount = trips.Count,
                         unreadNotifications = unreadNotifs
                     },
-                    receipts
+                    receipts,
+                    trips
                 });
             }
             catch (Exception ex)
@@ -1454,15 +1491,20 @@ namespace CleaningManagmentSystem.Controllers
                            (SELECT COUNT(*) FROM outsource_receipts r
                             WHERE (r.driver_id = u.id OR LOWER(TRIM(COALESCE(r.driver_name,''))) = LOWER(TRIM(u.name)))
                               AND (r.company_id = @Cid OR LOWER(TRIM(COALESCE(r.company_name,''))) = LOWER(TRIM(@Cname)))
-                              AND (r.status IS NULL OR r.status NOT IN ('Rejected','MahberatRejected'))) AS totalTrips,
+                              AND (r.status IS NULL OR r.status NOT IN ('Rejected','MahberatRejected')))
+                           + (SELECT COUNT(*) FROM transport_requests tr
+                              WHERE tr.driver_user_id = u.id) AS totalTrips,
                            (SELECT COALESCE(SUM(r.kilogram), 0) FROM outsource_receipts r
                             WHERE (r.driver_id = u.id OR LOWER(TRIM(COALESCE(r.driver_name,''))) = LOWER(TRIM(u.name)))
                               AND (r.company_id = @Cid OR LOWER(TRIM(COALESCE(r.company_name,''))) = LOWER(TRIM(@Cname)))
                               AND (r.status IS NULL OR r.status NOT IN ('Rejected','MahberatRejected'))) AS totalKg
                     FROM users u
                     LEFT JOIN vehicles v ON (v.driver_user_id = u.id OR v.driver_id = u.id)
-                    WHERE u.outsource_company_id = @Cid
-                      AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver', 'driver', 'cleaner')
+                    WHERE (u.outsource_company_id = @Cid
+                           OR (@Cname != '' AND u.outsource_company_id IN (
+                               SELECT id FROM outsource_companies WHERE LOWER(TRIM(company_name)) = LOWER(TRIM(@Cname))
+                           )))
+                      AND LOWER(TRIM(u.role)) IN ('outsource_driver', 'outsource driver', 'outsourcedriver')
                     ORDER BY u.name ASC", new { Cid = cid, Cname = cname });
                 return Ok(rows);
             }

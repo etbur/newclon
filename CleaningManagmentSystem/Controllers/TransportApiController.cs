@@ -73,19 +73,24 @@ namespace CleaningManagmentSystem.Controllers
                 SELECT tr.*,
                        COALESCE(tr.driver_name, d.full_name)    AS driver_name,
                        COALESCE(tr.vehicle_plate, v.plate_number) AS vehicle_plate,
-                       COALESCE(tr.receipt_wereda_id, m.wereda_id) AS wereda_id,
+                       COALESCE(tr.receipt_wereda_id, m.wereda_id, w.id) AS wereda_id,
                        COALESCE(w.name, m.wereda_name) AS wereda_name,
-                       tr.mahberat_id AS mahberat_id,
-                       tr.mahberat_name AS mahberat_name,
+                       COALESCE(tr.mahberat_id, m.id) AS mahberat_id,
+                       COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name) AS mahberat_name,
                        oc.id AS outsource_company_id,
-                       oc.company_name AS outsource_company_name
+                       oc.company_name AS outsource_company_name,
+                       pc.id AS private_company_id,
+                       pc.company_name AS private_company_name
                 FROM transport_requests tr
                 LEFT JOIN drivers  d ON d.id = tr.driver_id
                 LEFT JOIN vehicles v ON v.id = tr.vehicle_id
                 LEFT JOIN mahberats m ON m.id = tr.mahberat_id
+                    OR (tr.mahberat_id IS NULL AND tr.mahberat_user_id IS NOT NULL AND m.user_id = tr.mahberat_user_id)
+                    OR (tr.mahberat_id IS NULL AND tr.mahberat_user_id IS NULL AND tr.mahberat_name IS NOT NULL AND LOWER(TRIM(m.name)) = LOWER(TRIM(tr.mahberat_name)))
                 LEFT JOIN weredas w ON w.id = COALESCE(tr.receipt_wereda_id, m.wereda_id)
                 LEFT JOIN users u ON u.id = tr.driver_user_id
                 LEFT JOIN outsource_companies oc ON oc.id = u.outsource_company_id
+                LEFT JOIN private_cleaning_companies pc ON pc.id = u.private_company_id
                 {where}
                 ORDER BY tr.created_at DESC";
 
@@ -274,19 +279,24 @@ namespace CleaningManagmentSystem.Controllers
                 SELECT tr.*,
                        COALESCE(tr.driver_name, d.full_name)      AS driver_name,
                        COALESCE(tr.vehicle_plate, v.plate_number)  AS vehicle_plate,
-                       COALESCE(tr.receipt_wereda_id, m.wereda_id) AS wereda_id,
+                       COALESCE(tr.receipt_wereda_id, m.wereda_id, w.id) AS wereda_id,
                        COALESCE(w.name, m.wereda_name) AS wereda_name,
-                       tr.mahberat_id AS mahberat_id,
-                       tr.mahberat_name AS mahberat_name,
+                       COALESCE(tr.mahberat_id, m.id) AS mahberat_id,
+                       COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name) AS mahberat_name,
                        oc.id AS outsource_company_id,
-                       oc.company_name AS outsource_company_name
+                       oc.company_name AS outsource_company_name,
+                       pc.id AS private_company_id,
+                       pc.company_name AS private_company_name
                 FROM transport_requests tr
                 LEFT JOIN drivers  d ON d.id = tr.driver_id
                 LEFT JOIN vehicles v ON v.id = tr.vehicle_id
                 LEFT JOIN mahberats m ON m.id = tr.mahberat_id
+                    OR (tr.mahberat_id IS NULL AND tr.mahberat_user_id IS NOT NULL AND m.user_id = tr.mahberat_user_id)
+                    OR (tr.mahberat_id IS NULL AND tr.mahberat_user_id IS NULL AND tr.mahberat_name IS NOT NULL AND LOWER(TRIM(m.name)) = LOWER(TRIM(tr.mahberat_name)))
                 LEFT JOIN weredas w ON w.id = COALESCE(tr.receipt_wereda_id, m.wereda_id)
                 LEFT JOIN users u ON u.id = tr.driver_user_id
                 LEFT JOIN outsource_companies oc ON oc.id = u.outsource_company_id
+                LEFT JOIN private_cleaning_companies pc ON pc.id = u.private_company_id
                 WHERE tr.id = @Id", new { Id = id });
 
             if (req == null) return NotFound(new { success = false, message = "Not found" });
@@ -713,25 +723,56 @@ namespace CleaningManagmentSystem.Controllers
 
             string reqNum = $"TR-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString()[..6].ToUpper()}";
 
-            // Determine request category from the requester's role
+            // Determine request category and linked Mahberat/Wereda/Sub-City from requester
             string reqCategory = "Mahberat";
+            int? resolvedMahberatId = dto.MahberatId;
+            string resolvedMahberatName = dto.MahberatName ?? "";
+            int? resolvedWeredaId = dto.WeredaId;
+            int? resolvedSubCityId = null;
+
             var requesterUser = db.QueryFirstOrDefault<dynamic>(
-                "SELECT role FROM users WHERE id=@Id LIMIT 1", new { Id = dto.UserId });
+                "SELECT role, mahberat_id, sub_city_id FROM users WHERE id=@Id LIMIT 1", new { Id = dto.UserId });
             if (requesterUser != null)
             {
                 string rRole = ((string?)requesterUser.role ?? "").ToLower();
                 if (rRole.Contains("private")) reqCategory = "Private";
                 else if (rRole.Contains("outsource")) reqCategory = "Outsource";
+                if (!resolvedMahberatId.HasValue && requesterUser.mahberat_id != null)
+                    resolvedMahberatId = Convert.ToInt32(requesterUser.mahberat_id);
+                if (requesterUser.sub_city_id != null)
+                    resolvedSubCityId = Convert.ToInt32(requesterUser.sub_city_id);
             }
+
+            var mahRow = db.QueryFirstOrDefault<dynamic>(
+                @"SELECT id, name, wereda_id, sub_city_id
+                  FROM mahberats
+                  WHERE user_id = @Uid OR (@Mid IS NOT NULL AND id = @Mid)
+                  ORDER BY (user_id = @Uid) DESC, id ASC
+                  LIMIT 1",
+                new { Uid = dto.UserId, Mid = resolvedMahberatId });
+            if (mahRow != null)
+            {
+                resolvedMahberatId ??= Convert.ToInt32(mahRow.id);
+                if (string.IsNullOrWhiteSpace(resolvedMahberatName))
+                    resolvedMahberatName = Convert.ToString(mahRow.name) ?? "";
+                if (!resolvedWeredaId.HasValue && mahRow.wereda_id != null)
+                    resolvedWeredaId = Convert.ToInt32(mahRow.wereda_id);
+                if (!resolvedSubCityId.HasValue && mahRow.sub_city_id != null)
+                    resolvedSubCityId = Convert.ToInt32(mahRow.sub_city_id);
+            }
+            if (string.IsNullOrWhiteSpace(resolvedMahberatName))
+                resolvedMahberatName = dto.UserName ?? "";
 
             var newId = db.ExecuteScalar<int>(@"
                 INSERT INTO transport_requests
                     (request_number, mahberat_user_id, mahberat_user_name,
+                     mahberat_id, mahberat_name, receipt_wereda_id, sub_city_id,
                      pickup_location, destination, passenger_item_details,
                      requested_date, requested_time, special_instructions,
                      request_category, status, created_at, updated_at)
                 VALUES
                     (@Num, @Uid, @UName,
+                     @Mid, @MName, @Wid, @SubCityId,
                      @Pickup, @Dest, @Details,
                      @Date, @Time, @Instructions,
                      @Category, 'PendingDispatcher', NOW(), NOW());
@@ -741,8 +782,12 @@ namespace CleaningManagmentSystem.Controllers
                     Num          = reqNum,
                     Uid          = dto.UserId,
                     UName        = dto.UserName ?? "",
-                    Pickup       = dto.PickupLocation,
-                    Dest         = dto.Destination,
+                    Mid          = resolvedMahberatId,
+                    MName        = resolvedMahberatName,
+                    Wid          = resolvedWeredaId,
+                    SubCityId    = resolvedSubCityId,
+                    Pickup       = dto.PickupLocation.Trim(),
+                    Dest         = dto.Destination.Trim(),
                     Details      = dto.PassengerItemDetails ?? "",
                     Date         = dto.RequestedDate,
                     Time         = dto.RequestedTime ?? "",
@@ -1193,7 +1238,23 @@ namespace CleaningManagmentSystem.Controllers
                 int? vehicleId = GetInt("vehicle_id");
                 string vehiclePlate = GetStr("vehicle_plate");
                 int? mahberatUserId = GetInt("mahberat_user_id");
-                string pickupLocation = GetStr("pickup_location");
+                string pickupLocation = !string.IsNullOrWhiteSpace(dto.PickupLocation)
+                    ? dto.PickupLocation.Trim()
+                    : GetStr("pickup_location");
+                string mahberatName = GetStr("mahberat_name");
+                if (dto.MahberatId.HasValue && dto.MahberatId > 0)
+                {
+                    var mRow = await db.QueryFirstOrDefaultAsync<dynamic>(
+                        "SELECT name, user_id FROM mahberats WHERE id=@Mid LIMIT 1",
+                        new { Mid = dto.MahberatId.Value });
+                    if (mRow != null)
+                    {
+                        if (string.IsNullOrWhiteSpace(mahberatName))
+                            mahberatName = Convert.ToString(mRow.name) ?? "";
+                        if ((!mahberatUserId.HasValue || mahberatUserId <= 0) && mRow.user_id != null)
+                            mahberatUserId = Convert.ToInt32(mRow.user_id);
+                    }
+                }
 
                 int? weredaId = dto.WeredaId ?? GetInt("receipt_wereda_id") ?? GetInt("wereda_id");
                 string weredaName = "";
@@ -1250,12 +1311,16 @@ namespace CleaningManagmentSystem.Controllers
                             mahberat_verified_at=CASE WHEN @IsPrivate=1 THEN NOW() ELSE mahberat_verified_at END,
                             receipt_wereda_id=COALESCE(@WeredaId, receipt_wereda_id),
                             receipt_mahberat_id=COALESCE(@MahberatId, receipt_mahberat_id),
+                            mahberat_id=COALESCE(mahberat_id, @MahberatId),
+                            mahberat_name=COALESCE(NULLIF(TRIM(mahberat_name), ''), NULLIF(@MahberatName, '')),
+                            pickup_location=COALESCE(NULLIF(TRIM(@PickupLoc), ''), pickup_location),
                             updated_at=NOW()
                         WHERE id=@Id",
                         new { RcptNum = receiptNumber, Photo = storedPhoto ?? "",
                               Notes = dto.Notes ?? "", Kg = kg, Cost = totalAmount,
                               IsPrivate = isPrivate ? 1 : 0,
-                              WeredaId = dto.WeredaId ?? weredaId, MahberatId = dto.MahberatId, Id = id });
+                              WeredaId = dto.WeredaId ?? weredaId, MahberatId = dto.MahberatId,
+                              MahberatName = mahberatName, PickupLoc = pickupLocation, Id = id });
 
                     if (isPrivate)
                     {
@@ -1355,7 +1420,7 @@ namespace CleaningManagmentSystem.Controllers
                                 new {
                                     Id = outReceiptId, Rn = receiptNumber, Cid = companyId, Cn = companyName,
                                     Wid = weredaId ?? 0, Wn = weredaName, Vid = vehicleId, Plate = vehiclePlate,
-                                    Did = driverId, Dn = driverName, Kg = kg, Rate = rate, TotalAmt = totalAmount,
+                                    Did = driverId, Dn = driverName, Kg = kg, Rate = 0m, TotalAmt = 0m,
                                     Notes = dto.Notes ?? "", Photo = storedPhoto, MahberatUid = mahberatUserId
                                 });
                         }
@@ -1382,7 +1447,7 @@ namespace CleaningManagmentSystem.Controllers
                                 new {
                                     Rn = receiptNumber, Cid = companyId, Cn = companyName,
                                     Wid = weredaId ?? 0, Wn = weredaName, Vid = vehicleId, Plate = vehiclePlate,
-                                    Did = driverId, Dn = driverName, Kg = kg, Rate = rate, TotalAmt = totalAmount,
+                                    Did = driverId, Dn = driverName, Kg = kg, Rate = 0m, TotalAmt = 0m,
                                     Notes = dto.Notes ?? "", Photo = storedPhoto, MahberatUid = mahberatUserId, TrId = id
                                 });
                         }
@@ -1419,11 +1484,15 @@ namespace CleaningManagmentSystem.Controllers
                             receipt_submitted_at=NOW(),
                             receipt_wereda_id=COALESCE(@WeredaId, receipt_wereda_id),
                             receipt_mahberat_id=COALESCE(@MahberatId, receipt_mahberat_id),
+                            mahberat_id=COALESCE(mahberat_id, @MahberatId),
+                            mahberat_name=COALESCE(NULLIF(TRIM(mahberat_name), ''), NULLIF(@MahberatName, '')),
+                            pickup_location=COALESCE(NULLIF(TRIM(@PickupLoc), ''), pickup_location),
                             updated_at=NOW()
                         WHERE id=@Id",
                         new { RcptNum = receiptNumber, Photo = storedPhoto ?? "",
                               Notes = dto.Notes ?? "", Kg = kg, Cost = totalAmount,
-                              WeredaId = dto.WeredaId ?? weredaId, MahberatId = dto.MahberatId, Id = id });
+                              WeredaId = dto.WeredaId ?? weredaId, MahberatId = dto.MahberatId,
+                              MahberatName = mahberatName, PickupLoc = pickupLocation, Id = id });
 
                     await BroadcastReceiptNotificationsAsync(
                         db,
@@ -2124,6 +2193,9 @@ namespace CleaningManagmentSystem.Controllers
     {
         public int     UserId               { get; set; }
         public string? UserName             { get; set; }
+        public int?    MahberatId           { get; set; }
+        public string? MahberatName         { get; set; }
+        public int?    WeredaId             { get; set; }
         public string  PickupLocation       { get; set; } = "";
         public string  Destination          { get; set; } = "";
         public string? PassengerItemDetails { get; set; }
@@ -2164,6 +2236,7 @@ namespace CleaningManagmentSystem.Controllers
         public decimal? ActualKilogram  { get; set; }
         public int?     WeredaId        { get; set; }
         public int?     MahberatId      { get; set; }
+        public string?  PickupLocation  { get; set; }
     }
 
     public class StaffApproveDto

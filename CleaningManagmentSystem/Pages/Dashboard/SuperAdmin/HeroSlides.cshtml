@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.HeroSlidesModel
 @{
     var userName = HttpContext.Session.GetString("UserName");
@@ -77,9 +77,42 @@
         .slide-banner-img {
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: contain;
+            background: #0b1220;
             transition: transform .35s ease;
         }
+        .hs-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 58%, #312e81 100%);
+            border-radius: 18px;
+            padding: 22px 24px;
+            color: #fff;
+            margin-bottom: 20px;
+            box-shadow: 0 12px 30px rgba(15,23,42,.15);
+            position: relative;
+            overflow: hidden;
+        }
+        .hs-hero .stat-card {
+            background: rgba(255,255,255,.09);
+            border: 1px solid rgba(255,255,255,.15);
+            color: #fff;
+            backdrop-filter: blur(8px);
+        }
+        .hs-hero .stat-card .text-muted { color: rgba(226,232,240,.72) !important; }
+        .hs-hero .stat-card .text-dark { color: #fff !important; }
+        .hs-filter-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 10px;
+            background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+            padding: 10px 14px; margin-bottom: 18px;
+            box-shadow: 0 1px 4px rgba(15,23,42,.04);
+        }
+        .hs-chip {
+            border: 1px solid #e2e8f0; background: #f8fafc; color: #475569;
+            padding: 5px 14px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+            cursor: pointer; transition: all .15s;
+        }
+        .hs-chip:hover { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+        .hs-chip.active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
         .slide-grid-card:hover .slide-banner-img {
             transform: scale(1.04);
         }
@@ -155,37 +188,48 @@
             transition: all .15s;
         }
 
-        /* ── Live Hero Banner Simulator (Inside Modal) ── */
+        /* ── Live Hero Banner Simulator (Inside Modal — Split Homepage Style) ── */
         .live-preview-container {
-            background: #0d1117;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             border-radius: 14px;
             position: relative;
             min-height: 220px;
             overflow: hidden;
-            display: flex;
-            align-items: flex-end;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            align-items: center;
+            padding: 18px 20px;
             border: 1px solid #1e293b;
             box-shadow: 0 8px 24px rgba(0,0,0,0.25);
         }
         .live-preview-bg {
-            position: absolute;
-            inset: 0;
+            order: 2;
+            width: 100%;
+            height: 184px;
+            border-radius: 12px;
             background-size: cover;
             background-position: center;
+            background-color: #0b1220;
             background-repeat: no-repeat;
+            border: 1px solid rgba(255,255,255,0.14);
             transition: background-image .3s ease;
         }
         .live-preview-gradient {
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(15,23,42,0.85) 100%);
+            display: none;
         }
         .live-preview-content {
+            order: 1;
             position: relative;
             z-index: 2;
-            padding: 24px;
+            padding: 0;
             width: 100%;
             color: #fff;
+        }
+        @@media (max-width: 767px) {
+            .live-preview-container { grid-template-columns: 1fr; }
+            .live-preview-bg { order: 1; height: 150px; }
+            .live-preview-content { order: 2; }
         }
         .live-preview-tag {
             display: inline-flex;
@@ -306,26 +350,81 @@
 
 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
 
-    <!-- Header & Breadcrumbs -->
-    <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-3 border-bottom flex-wrap gap-2">
-        <div>
-            <div class="text-muted small mb-1">
-                <a href="/Dashboard/SuperAdmin" class="text-decoration-none text-muted">Dashboard</a>
-                <span class="mx-1">/</span>
-                <span class="text-dark fw-semibold">Hero Slides & Banners</span>
+    <!-- Modern Hero Header + Stat Cards -->
+    <div class="hs-hero">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+            <div>
+                <div class="small mb-1" style="color:rgba(226,232,240,.7)">
+                    <i class="bi bi-speedometer2 me-1"></i> Super Admin &middot; Front Office Media
+                </div>
+                <h1 class="h4 mb-0 fw-bold d-flex align-items-center gap-2 text-white">
+                    <i class="bi bi-images text-info"></i> Homepage Hero Slides
+                    <span class="badge rounded-pill" style="background:rgba(56,189,248,.22);color:#bae6fd;font-size:.72rem">@totalSlides total</span>
+                </h1>
             </div>
-            <h1 class="h3 mb-0 fw-bold d-flex align-items-center gap-2">
-                <i class="bi bi-images text-primary"></i> Homepage Hero Slides
-                <span class="badge bg-primary rounded-pill fs-6 fw-normal ms-1">@totalSlides total</span>
-            </h1>
+            <div class="d-flex gap-2 flex-wrap">
+                <form method="post" class="d-inline">
+                    <input type="hidden" name="action" value="seed_demo" />
+                    <button type="submit" class="btn btn-sm d-flex align-items-center gap-1 rounded-3 px-3" style="background:rgba(16,185,129,.2);border:1px solid rgba(52,211,153,.4);color:#6ee7b7;font-weight:600">
+                        <i class="bi bi-magic"></i> Seed Cleaning Slides (Photo + Video)
+                    </button>
+                </form>
+                <a href="/" target="_blank" class="btn btn-sm d-flex align-items-center gap-1 rounded-3 px-3" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;font-weight:600">
+                    <i class="bi bi-box-arrow-up-right"></i> Live Homepage
+                </a>
+                <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 rounded-3 px-3 shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalCreate">
+                    <i class="bi bi-plus-circle-fill"></i> Add New Slide
+                </button>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a href="/" target="_blank" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1 shadow-sm">
-                <i class="bi bi-box-arrow-up-right"></i> Live Homepage
-            </a>
-            <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCreate">
-                <i class="bi bi-plus-circle-fill"></i> Add New Slide
-            </button>
+
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:rgba(96,165,250,.2);color:#93c5fd">
+                        <i class="bi bi-images"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small fw-medium">Total Slides</div>
+                        <div class="h4 mb-0 fw-bold text-dark">@totalSlides</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:rgba(52,211,153,.2);color:#6ee7b7">
+                        <i class="bi bi-eye-fill"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small fw-medium">Active (Live)</div>
+                        <div class="h4 mb-0 fw-bold" style="color:#6ee7b7">@activeSlides</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:rgba(251,191,36,.2);color:#fcd34d">
+                        <i class="bi bi-eye-slash-fill"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small fw-medium">Hidden (Drafts)</div>
+                        <div class="h4 mb-0 fw-bold" style="color:#fcd34d">@hiddenSlides</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:rgba(167,139,250,.22);color:#ddd6fe">
+                        <i class="bi bi-arrow-down-up"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small fw-medium">Order Range</div>
+                        <div class="h4 mb-0 fw-bold" style="color:#ddd6fe">
+                            @(Model.Slides.Any() ? $"{Model.Slides.Min(s => s.DisplayOrder)} → {Model.Slides.Max(s => s.DisplayOrder)}" : "0")
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -347,66 +446,16 @@
         </div>
     }
 
-    <!-- Stat Badges Row -->
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
-                    <i class="bi bi-images"></i>
-                </div>
-                <div>
-                    <div class="text-muted small fw-medium">Total Slides</div>
-                    <div class="h4 mb-0 fw-bold text-dark">@totalSlides</div>
-                </div>
-            </div>
+    <!-- Filter Bar -->
+    <div class="hs-filter-bar">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="hs-chip active" onclick="filterSlides('all', this)">All (@totalSlides)</button>
+            <button type="button" class="hs-chip" onclick="filterSlides('active', this)">Active (@activeSlides)</button>
+            <button type="button" class="hs-chip" onclick="filterSlides('hidden', this)">Hidden (@hiddenSlides)</button>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="stat-icon bg-success bg-opacity-10 text-success">
-                    <i class="bi bi-eye-fill"></i>
-                </div>
-                <div>
-                    <div class="text-muted small fw-medium">Active (Live)</div>
-                    <div class="h4 mb-0 fw-bold text-success">@activeSlides</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="stat-icon bg-secondary bg-opacity-10 text-secondary">
-                    <i class="bi bi-eye-slash-fill"></i>
-                </div>
-                <div>
-                    <div class="text-muted small fw-medium">Hidden (Drafts)</div>
-                    <div class="h4 mb-0 fw-bold text-muted">@hiddenSlides</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="stat-icon bg-info bg-opacity-10 text-info">
-                    <i class="bi bi-arrow-down-up"></i>
-                </div>
-                <div>
-                    <div class="text-muted small fw-medium">Order Range</div>
-                    <div class="h4 mb-0 fw-bold text-info">
-                        @(Model.Slides.Any() ? $"{Model.Slides.Min(s => s.DisplayOrder)} → {Model.Slides.Max(s => s.DisplayOrder)}" : "0")
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Quick Info Banner -->
-    <div class="alert bg-white border d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 mb-4 rounded-3 shadow-sm">
         <div class="small text-muted d-flex align-items-center gap-2">
             <i class="bi bi-info-circle-fill text-primary"></i>
-            <span>
-                Hero slides appear in full-width rotation on the homepage header. Recommended image dimensions: <strong>1400 × 600 px</strong>.
-            </span>
-        </div>
-        <div class="small text-muted">
-            Click <i class="bi bi-pencil-square text-warning"></i> on any slide to edit its image, title, button, or visibility in real-time.
+            <span>Images auto-fit cleanly on the Front Office showcase.</span>
         </div>
     </div>
 
@@ -433,7 +482,7 @@
         <div class="row g-3">
             @foreach (var s in Model.Slides)
             {
-                <div class="col-md-6 col-lg-4">
+                <div class="col-md-6 col-lg-4 hs-slide-col" data-status="@(s.IsActive ? "active" : "hidden")">
                     <div class="slide-grid-card">
                         <!-- Visual Banner Header -->
                         <div class="slide-banner-wrapper">
@@ -877,12 +926,12 @@
                                 <!-- Image Upload Option -->
                                 <div class="mb-3">
                                     <label class="form-label small fw-semibold text-dark">
-                                        Upload Image File <small class="text-muted">(JPG, PNG, WEBP, GIF — max 10MB)</small>
+                                        Upload Image or Video <small class="text-muted">(JPG, PNG, WEBP, GIF, MP4, WEBM)</small>
                                     </label>
                                     <div class="dropzone-box" id="cDropzone">
                                         <i class="bi bi-cloud-arrow-up"></i>
-                                        <p class="mb-1 fw-semibold text-dark small mt-2">Click to select image or drag & drop</p>
-                                        <p class="text-muted mb-0" style="font-size:0.72rem">Recommended dimensions: 1400 × 600 px</p>
+                                        <p class="mb-1 fw-semibold text-dark small mt-2">Click to select image/video or drag &amp; drop</p>
+                                        <p class="text-muted mb-0" style="font-size:0.72rem">Auto-fits landscape &amp; portrait media</p>
                                         <input type="file" class="form-control d-none" name="ImageFile" id="cFileInput" accept="image/*,video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogg,.mov,.avi,.mkv"/>
                                     </div>
                                     <div id="cFileSelectedInfo" class="mt-2 small text-success fw-semibold" style="display:none;"></div>
@@ -1362,6 +1411,14 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+function filterSlides(status, btn) {
+    document.querySelectorAll('.hs-chip').forEach(function(c) { c.classList.remove('active'); });
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.hs-slide-col').forEach(function(col) {
+        var st = col.getAttribute('data-status');
+        col.style.display = (status === 'all' || st === status) ? '' : 'none';
+    });
+}
 </script>
 @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
 </body>

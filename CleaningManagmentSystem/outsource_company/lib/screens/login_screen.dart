@@ -66,6 +66,10 @@ class _LoginScreenState extends State<LoginScreen> {
               runSpacing: 6,
               children: [
                 ActionChip(
+                  label: const Text('Local (localhost:5000)'),
+                  onPressed: () => ctrl.text = ApiService.defaultLocalUrl,
+                ),
+                ActionChip(
                   label: const Text('Production (yekacleansing.gov.et)'),
                   onPressed: () => ctrl.text = ApiService.defaultProductionUrl,
                 ),

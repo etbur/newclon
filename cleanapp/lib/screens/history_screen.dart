@@ -1242,8 +1242,9 @@ class _DestinationPopup extends StatelessWidget {
               _PopupRow(Icons.local_shipping_rounded, 'Vehicle', item.vehicleName ?? '—', isDark),
               _PopupRow(Icons.scale_rounded,    'Weight',
                   '${item.kilogram.toStringAsFixed(2)} KG', isDark),
-              _PopupRow(Icons.payments_rounded, 'Total',
-                  'ETB ${item.total.toStringAsFixed(2)}', isDark),
+              if (!(Provider.of<AuthService>(context, listen: false).currentUser?.role.toLowerCase().contains('driver') ?? false))
+                _PopupRow(Icons.payments_rounded, 'Total',
+                    'ETB ${item.total.toStringAsFixed(2)}', isDark),
             ])),
 
           // ── GPS section ─────────────────────────────────────

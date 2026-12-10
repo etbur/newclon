@@ -69,6 +69,79 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
 
                 switch (action)
                 {
+                    case "seed_demo":
+                    {
+                        var demoSlides = new[]
+                        {
+                            new {
+                                Title = "Keeping Clean & Healthy",
+                                Subtitle = "Cleaning Services",
+                                Description = "Urban sanitation and waste collection across all weredas.",
+                                ImageUrl = "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=900&q=75",
+                                MediaType = "image",
+                                ButtonText = "Our Services",
+                                ButtonUrl = "#services"
+                            },
+                            new {
+                                Title = "Organized Wereda Collection",
+                                Subtitle = "Waste Collection",
+                                Description = "Scheduled pickups by Mahberat, Outsource, and Private fleets.",
+                                ImageUrl = "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=900&q=75",
+                                MediaType = "image",
+                                ButtonText = "Learn More",
+                                ButtonUrl = "#about"
+                            },
+                            new {
+                                Title = "Real-Time Fleet Dispatch",
+                                Subtitle = "Transport & Logistics",
+                                Description = "Live trip tracking and verified KG receipts.",
+                                ImageUrl = "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=900&q=75",
+                                MediaType = "image",
+                                ButtonText = "Staff Portal",
+                                ButtonUrl = "/Login"
+                            },
+                            new {
+                                Title = "Cleaner Streets, Smarter City",
+                                Subtitle = "Sanitation Video",
+                                Description = "Watch our teams keep communities clean every day.",
+                                ImageUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+                                MediaType = "video",
+                                ButtonText = "Gallery",
+                                ButtonUrl = "#gallery"
+                            }
+                        };
+
+                        int maxOrder = await db.ExecuteScalarAsync<int?>(
+                            "SELECT MAX(display_order) FROM hero_slides") ?? 0;
+                        int added = 0;
+
+                        foreach (var ds in demoSlides)
+                        {
+                            int exists = await db.ExecuteScalarAsync<int>(
+                                "SELECT COUNT(*) FROM hero_slides WHERE title = @Title",
+                                new { ds.Title });
+                            if (exists > 0) continue;
+
+                            maxOrder++;
+                            await db.ExecuteAsync(@"
+                                INSERT INTO hero_slides
+                                    (title, subtitle, description, image_url, media_type, button_text, button_url, display_order, is_active)
+                                VALUES
+                                    (@Title, @Subtitle, @Description, @ImageUrl, @MediaType, @ButtonText, @ButtonUrl, @Order, 1)",
+                                new {
+                                    ds.Title, ds.Subtitle, ds.Description,
+                                    ds.ImageUrl, ds.MediaType, ds.ButtonText, ds.ButtonUrl,
+                                    Order = maxOrder
+                                });
+                            added++;
+                        }
+
+                        SuccessMessage = added > 0
+                            ? $"Seeded {added} sample cleaning slide(s) (photos + video)."
+                            : "Sample cleaning slides are already present.";
+                        break;
+                    }
+
                     case "create":
                     {
                         var (uploadedUrl, uploadErr) = await ProcessImageUploadAsync();

@@ -18,6 +18,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.OutsourceDashboard
         public int     LinkedDriversCount { get; set; }
         public List<dynamic> RecentReceipts { get; set; } = new();
         public List<dynamic> CompanyDrivers { get; set; } = new();
+        public List<dynamic> RecentTrips    { get; set; } = new();
 
         public OutsourceIndexModel(IConfiguration cfg) => _cs = cfg.GetConnectionString("DefaultConnection") ?? "";
 
@@ -130,6 +131,19 @@ namespace CleaningManagmentSystem.Pages.Dashboard.OutsourceDashboard
                     LEFT JOIN vehicles v ON (v.driver_user_id = u.id OR v.driver_id = u.id)
                     WHERE u.outsource_company_id = @cid
                     ORDER BY u.name ASC LIMIT 5",
+                    new { cid = CompanyId }).ToList();
+
+                RecentTrips = db.Query<dynamic>(@"
+                    SELECT tr.request_number, tr.driver_name, tr.vehicle_plate,
+                           tr.pickup_location, tr.destination,
+                           COALESCE(tr.actual_kilogram, 0) AS actual_kilogram,
+                           COALESCE(tr.transport_cost, 0) AS transport_cost,
+                           tr.status, tr.created_at
+                    FROM transport_requests tr
+                    WHERE tr.driver_user_id IN (SELECT id FROM users WHERE outsource_company_id = @cid)
+                       OR tr.driver_name IN (SELECT name FROM users WHERE outsource_company_id = @cid)
+                    ORDER BY tr.created_at DESC
+                    LIMIT 15",
                     new { cid = CompanyId }).ToList();
             }
             catch (Exception ex) { Console.WriteLine($"[OutsourceIndex] {ex.Message}"); }

@@ -421,11 +421,11 @@
                                 <th class="ps-4">Driver</th>
                                 <th>Plate</th>
                                 <th class="text-center">Total</th>
-                                <th class="text-center">Unbilled</th>
-                                <th class="text-center">Billed</th>
+                                <th class="text-center">Pending</th>
+                                <th class="text-center">Approved / Paid</th>
                                 <th class="text-end">KG</th>
-                                <th class="text-end">Unbilled ETB</th>
-                                <th class="text-end">Billed ETB</th>
+                                <th class="text-end">Pending ETB</th>
+                                <th class="text-end">Approved / Paid ETB</th>
                                 <th class="text-center pe-4">Details</th>
                             </tr>
                         </thead>
@@ -543,20 +543,99 @@
         </div>
     </div>
 
-    <!-- ══ Paid Receipt Report Section ════════════════════ -->
+    <!-- ══ Paid / Approved Receipt Report Section ════════════════════ -->
     @if (billedList.Any())
     {
-        <div class="report-section mb-4">
+        var approvedRows = billedList.Where(r => ((string?)r.status ?? "") is "Billed" or "Approved").ToList();
+        var paidRows     = billedList.Where(r => ((string?)r.status ?? "") is "Paid" or "Closed" or "SubCityFinancePaid").ToList();
+        decimal approvedAmt = approvedRows.Sum(r => (decimal)(r.total_price ?? 0m));
+        decimal paidAmt     = paidRows.Sum(r => (decimal)(r.total_price ?? 0m));
+        decimal paTotalKgAll = billedList.Sum(r => (decimal)(r.kilogram ?? 0m));
+        decimal avgRateAll   = paTotalKgAll > 0 ? Math.Round(billedAmtAll / paTotalKgAll, 2) : 0m;
+        int anomalyCount    = billedList.Count(r => {
+            decimal kgVal  = (decimal)(r.kilogram ?? 0m);
+            decimal amtVal = (decimal)(r.total_price ?? 0m);
+            decimal rtVal  = kgVal > 0 ? amtVal / kgVal : 0m;
+            bool badDate   = r.receipt_date != null && ((DateTime)r.receipt_date).Year < 2000;
+            return badDate || rtVal > 20m || kgVal <= 0m;
+        });
+
+        <div class="report-section mb-4" id="paidApprovedSection">
             <div class="section-header">
-                <i class="bi bi-file-earmark-check me-1"></i>Paid / Billed Receipt Report
+                <i class="bi bi-file-earmark-check me-1"></i>Paid / Approved Receipt Report
             </div>
             <div class="report-card glass-card">
-                <div class="report-head d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-check-circle me-2"></i>@billedList.Count Closed / Billed Receipt(s)</span>
+                <div class="report-head d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span><i class="bi bi-check-circle me-2"></i>@billedList.Count Paid / Approved Receipt(s)</span>
                     <span>Total: @(billedAmtAll.ToString("N2")) ETB</span>
                 </div>
+
+                <!-- Live Analysis Summary Cards -->
+                <div class="p-3 border-bottom" style="background:#f8fafc">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 px-3 rounded-3 bg-white border d-flex justify-content-between align-items-center" style="cursor:pointer" onclick="paSetStatus('Approved')">
+                                <div>
+                                    <div class="text-muted" style="font-size:.68rem;font-weight:700;text-transform:uppercase">Approved</div>
+                                    <div class="fw-bold text-primary" style="font-size:1.05rem">@approvedRows.Count</div>
+                                    <div class="text-muted" style="font-size:.7rem">@approvedAmt.ToString("N2") ETB</div>
+                                </div>
+                                <span class="badge bg-primary-subtle text-primary rounded-pill"><i class="bi bi-check2-circle"></i></span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 px-3 rounded-3 bg-white border d-flex justify-content-between align-items-center" style="cursor:pointer" onclick="paSetStatus('Paid')">
+                                <div>
+                                    <div class="text-muted" style="font-size:.68rem;font-weight:700;text-transform:uppercase">Paid</div>
+                                    <div class="fw-bold text-success" style="font-size:1.05rem">@paidRows.Count</div>
+                                    <div class="text-muted" style="font-size:.7rem">@paidAmt.ToString("N2") ETB</div>
+                                </div>
+                                <span class="badge bg-success-subtle text-success rounded-pill"><i class="bi bi-cash-coin"></i></span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 px-3 rounded-3 bg-white border d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="text-muted" style="font-size:.68rem;font-weight:700;text-transform:uppercase">Avg Rate</div>
+                                    <div class="fw-bold text-dark" style="font-size:1.05rem">@avgRateAll.ToString("N2")</div>
+                                    <div class="text-muted" style="font-size:.7rem">ETB / kg</div>
+                                </div>
+                                <span class="badge bg-info-subtle text-info rounded-pill"><i class="bi bi-graph-up"></i></span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 px-3 rounded-3 bg-white border d-flex justify-content-between align-items-center" style="cursor:pointer" onclick="paSetStatus('Anomaly')">
+                                <div>
+                                    <div class="text-muted" style="font-size:.68rem;font-weight:700;text-transform:uppercase">Flagged Anomalies</div>
+                                    <div class="fw-bold @(anomalyCount > 0 ? "text-danger" : "text-secondary")" style="font-size:1.05rem">@anomalyCount</div>
+                                    <div class="text-muted" style="font-size:.7rem">Rate &gt; 20 or bad date</div>
+                                </div>
+                                <span class="badge @(anomalyCount > 0 ? "bg-danger-subtle text-danger" : "bg-light text-secondary") rounded-pill"><i class="bi bi-exclamation-triangle"></i></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Status Chips + Live Search -->
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-1 flex-wrap" id="paStatusChips">
+                            <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 pa-chip active" data-st="All" onclick="paSetStatus('All')">All (@billedList.Count)</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 pa-chip" data-st="Approved" onclick="paSetStatus('Approved')">Approved (@approvedRows.Count)</button>
+                            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 pa-chip" data-st="Paid" onclick="paSetStatus('Paid')">Paid (@paidRows.Count)</button>
+                            @if (anomalyCount > 0)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 pa-chip" data-st="Anomaly" onclick="paSetStatus('Anomaly')">Anomalies (@anomalyCount)</button>
+                            }
+                        </div>
+                        <div class="input-group input-group-sm" style="max-width:320px">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" id="paSearchInput" class="form-control border-start-0 ps-0" placeholder="Search receipt #, driver, plate, wereda, mahberat…" oninput="paApplyFilters()" />
+                            <button type="button" class="btn btn-outline-secondary border-start-0 d-none" id="paClearBtn" onclick="paClearSearch()"><i class="bi bi-x-lg"></i></button>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="table-responsive">
-                    <table class="table report-table mb-0 align-middle">
+                    <table class="table report-table mb-0 align-middle" id="paReportTable">
                         <thead>
                             <tr>
                                 <th class="ps-3">#</th>
@@ -576,40 +655,87 @@
                             @{ int repIdx = 1; }
                             @foreach (var r in billedList)
                             {
-                                var st = (string?)r.status ?? "";
-                                var stBadge = st switch {
-                                    "Paid" or "SubCityFinancePaid" => "bg-success",
-                                    "Billed"  => "bg-primary",
-                                    "Closed"  => "bg-success",
-                                    _         => "bg-secondary"
-                                };
-                                <tr>
-                                    <td class="ps-3 text-muted small">@repIdx</td>
-                                    <td><span class="badge bg-light text-dark border" style="font-size:.75rem">@(r.receipt_number ?? "—")</span></td>
-                                    <td class="small">@(r.receipt_date != null ? ((DateTime)r.receipt_date).ToString("dd MMM yyyy") : "—")</td>
-                                    <td class="small fw-semibold">@(r.driver_name ?? "—")</td>
-                                    <td><span class="badge bg-dark rounded-pill">@(r.plate_number ?? "—")</span></td>
-                                    <td class="small">@(r.wereda_name ?? "—")</td>
-                                    <td class="small">@(r.mahberat_name ?? "—")</td>
-                                    <td class="text-end small">@(((decimal)(r.kilogram ?? 0m)).ToString("N2")) kg</td>
-                                    <td class="text-end fw-semibold text-success">@(((decimal)(r.total_price ?? 0m)).ToString("N2")) ETB</td>
-                                    <td class="text-center">
-                                        <span class="badge @stBadge rounded-pill" style="font-size:.72rem">@st</span>
+                                var rawSt = (string?)r.status ?? "";
+                                bool isPaidSt = rawSt is "Paid" or "Closed" or "SubCityFinancePaid";
+                                bool isApprovedSt = rawSt is "Billed" or "Approved";
+                                var displaySt = isPaidSt ? "Paid" : (isApprovedSt ? "Approved" : rawSt);
+                                var stBadge = isPaidSt ? "bg-success" : (isApprovedSt ? "bg-primary" : "bg-secondary");
+
+                                decimal rKg    = (decimal)(r.kilogram ?? 0m);
+                                decimal rAmt   = (decimal)(r.total_price ?? 0m);
+                                decimal rPrice = (decimal)(r.price ?? 0m);
+                                decimal rRate  = rKg > 0 ? Math.Round(rAmt / rKg, 2) : rPrice;
+                                bool badDate   = r.receipt_date != null && ((DateTime)r.receipt_date).Year < 2000;
+                                bool isAnomaly = badDate || rRate > 20m || rKg <= 0m;
+                                string dateStr = r.receipt_date != null ? ((DateTime)r.receipt_date).ToString("dd MMM yyyy") : "—";
+                                string rcpNo   = (string?)r.receipt_number ?? "—";
+                                string drvName = (string?)r.driver_name ?? "—";
+                                string plateNo = (string?)r.plate_number ?? "—";
+                                string werName = (string?)r.wereda_name ?? "—";
+                                string mahName = (string?)r.mahberat_name ?? "—";
+                                string imgUrl  = (string?)r.image_url ?? "";
+                                string notes   = (string?)r.notes ?? "";
+                                string searchStr = $"{rcpNo} {dateStr} {drvName} {plateNo} {werName} {mahName} {displaySt}".ToLower();
+
+                                <tr class="pa-row @(isAnomaly ? "table-danger bg-opacity-10" : "")"
+                                    data-status="@displaySt"
+                                    data-anomaly="@(isAnomaly ? "1" : "0")"
+                                    data-kg="@rKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-amt="@rAmt.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-search="@searchStr">
+                                    <td class="ps-3 text-muted small pa-num">@repIdx</td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border" style="font-size:.75rem">@rcpNo</span>
+                                        @if (isAnomaly)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger ms-1" style="font-size:.65rem" title="Abnormal rate or date"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                                        }
                                     </td>
+                                    <td class="small @(badDate ? "text-danger fw-bold" : "")">@dateStr</td>
+                                    <td class="small fw-semibold">@drvName</td>
+                                    <td><span class="badge bg-dark rounded-pill">@plateNo</span></td>
+                                    <td class="small">@werName</td>
+                                    <td class="small">@mahName</td>
+                                    <td class="text-end small">@rKg.ToString("N2") kg</td>
+                                    <td class="text-end fw-semibold @(isAnomaly ? "text-danger" : "text-success")">@rAmt.ToString("N2") ETB</td>
                                     <td class="text-center">
-                                        @if (st == "Billed")
+                                        <span class="badge @stBadge rounded-pill" style="font-size:.72rem">@displaySt</span>
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1"
+                                                style="font-size:.72rem"
+                                                data-id="@r.id"
+                                                data-rcp="@rcpNo"
+                                                data-date="@dateStr"
+                                                data-driver="@drvName"
+                                                data-plate="@plateNo"
+                                                data-wereda="@werName"
+                                                data-mahberat="@mahName"
+                                                data-kg="@rKg.ToString("N2")"
+                                                data-rate="@rRate.ToString("N2")"
+                                                data-amt="@rAmt.ToString("N2")"
+                                                data-status="@displaySt"
+                                                data-anomaly="@(isAnomaly ? "1" : "0")"
+                                                data-baddate="@(badDate ? "1" : "0")"
+                                                data-notes="@notes"
+                                                data-img="@imgUrl"
+                                                onclick="paShowDetails(this)">
+                                            <i class="bi bi-eye me-1"></i>Details
+                                        </button>
+                                        @if (isApprovedSt)
                                         {
                                             <form method="post" asp-page-handler="MarkPaid" style="display:inline">
                                                 <input type="hidden" name="id" value="@r.id" />
                                                 <button type="submit"
-                                                        class="btn btn-sm btn-success rounded-pill px-3"
+                                                        class="btn btn-sm btn-success rounded-pill px-2"
                                                         style="font-size:.72rem"
-                                                        onclick="return confirm('Mark this receipt as Paid/Closed?')">
+                                                        onclick="return confirm('Mark this receipt as Paid?')">
                                                     <i class="bi bi-cash-coin me-1"></i>Mark Paid
                                                 </button>
                                             </form>
                                         }
-                                        else if (st == "Paid" || st == "Closed" || st == "SubCityFinancePaid")
+                                        else if (isPaidSt)
                                         {
                                             <span class="text-success small"><i class="bi bi-check-circle-fill me-1"></i>Done</span>
                                         }
@@ -617,12 +743,17 @@
                                 </tr>
                                 repIdx++;
                             }
+                            <tr id="paEmptyRow" style="display:none">
+                                <td colspan="11" class="text-center text-muted py-4">
+                                    <i class="bi bi-search me-1"></i>No receipts match the selected status or search.
+                                </td>
+                            </tr>
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
-                                <td colspan="7" class="ps-3 fw-bold text-end" style="font-size:.82rem">TOTAL</td>
-                                <td class="text-end fw-bold small">@(billedList.Sum(r => (decimal)(r.kilogram ?? 0m)).ToString("N2")) kg</td>
-                                <td class="text-end fw-bold text-success">@(billedAmtAll.ToString("N2")) ETB</td>
+                                <td colspan="7" class="ps-3 fw-bold text-end" style="font-size:.82rem">TOTAL (<span id="paTotCount">@billedList.Count</span>)</td>
+                                <td class="text-end fw-bold small" id="paTotKg">@(paTotalKgAll.ToString("N2")) kg</td>
+                                <td class="text-end fw-bold text-success" id="paTotAmt">@(billedAmtAll.ToString("N2")) ETB</td>
                                 <td colspan="2"></td>
                             </tr>
                         </tfoot>
@@ -631,6 +762,60 @@
             </div>
         </div>
     }
+
+    <!-- Paid / Approved Receipt Detail Modal -->
+    <div class="modal fade" id="paidApprovedDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+                <div class="modal-header text-white" style="background:linear-gradient(135deg,#0f172a,#1e3a8a)">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2"></i>Receipt Details <span id="paDetRcp" class="badge bg-light text-dark ms-1"></span></h5>
+                        <div class="small opacity-75" id="paDetDateSub"></div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div id="paDetAnomalyAlert" class="alert alert-danger d-none py-2 px-3 small mb-3">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        <span id="paDetAnomalyText"></span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 bg-light border h-100">
+                                <div class="mb-2 d-flex justify-content-between"><span class="text-muted small">Status</span><span id="paDetStatus" class="badge rounded-pill"></span></div>
+                                <div class="mb-2 d-flex justify-content-between"><span class="text-muted small">Driver</span><strong id="paDetDriver"></strong></div>
+                                <div class="mb-2 d-flex justify-content-between"><span class="text-muted small">Plate</span><span id="paDetPlate" class="badge bg-dark rounded-pill"></span></div>
+                                <div class="mb-2 d-flex justify-content-between"><span class="text-muted small">Wereda</span><strong id="paDetWereda"></strong></div>
+                                <div class="mb-2 d-flex justify-content-between"><span class="text-muted small">Mahberat</span><strong id="paDetMahberat"></strong></div>
+                                <hr class="my-2"/>
+                                <div class="mb-2 d-flex justify-content-between"><span class="text-muted small">Weight (KG)</span><strong id="paDetKg"></strong></div>
+                                <div class="mb-2 d-flex justify-content-between"><span class="text-muted small">Effective Rate</span><strong id="paDetRate"></strong></div>
+                                <div class="d-flex justify-content-between"><span class="text-muted small">Total Amount</span><strong id="paDetAmt" class="text-success fs-6"></strong></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 bg-light border h-100 d-flex flex-column">
+                                <div class="text-muted small fw-bold mb-2">Receipt Photo &amp; Notes</div>
+                                <div id="paDetPhotoWrap" class="flex-grow-1 d-flex align-items-center justify-content-center bg-white rounded-3 border p-2 mb-2" style="min-height:170px">
+                                    <span class="text-muted small">No photo attached</span>
+                                </div>
+                                <div class="small text-muted" id="paDetNotes"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top">
+                    <form method="post" asp-page-handler="MarkPaid" id="paDetMarkPaidForm" class="d-none me-auto">
+                        <input type="hidden" name="id" id="paDetIdInput" />
+                        <button type="submit" class="btn btn-success btn-sm rounded-pill px-3" onclick="return confirm('Mark this receipt as Paid?')">
+                            <i class="bi bi-cash-coin me-1"></i>Mark Paid
+                        </button>
+                    </form>
+                    <button type="button" class="btn btn-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
   </div><!-- /container -->
 </div><!-- /main-content -->
@@ -992,12 +1177,12 @@
                     </li>
                     <li class="nav-item">
                         <button class="nav-link" data-dd-tab="unbilled" onclick="ddSwitchTab('unbilled')">
-                            Unbilled <span class="badge bg-warning text-dark ms-1" id="ddCountUnbilled"></span>
+                            Pending <span class="badge bg-warning text-dark ms-1" id="ddCountUnbilled"></span>
                         </button>
                     </li>
                     <li class="nav-item">
                         <button class="nav-link" data-dd-tab="billed" onclick="ddSwitchTab('billed')">
-                            Billed <span class="badge bg-success ms-1" id="ddCountBilled"></span>
+                            Approved / Paid <span class="badge bg-success ms-1" id="ddCountBilled"></span>
                         </button>
                     </li>
                 </ul>
@@ -1259,7 +1444,7 @@ const UNBILLED_STATUSES = ['Registered','Approved','Pending'];
 
 function statusBadge(s) {
     const map = {
-        'Approved'          : 'bg-success',
+        'Approved'          : 'bg-primary',
         'Registered'        : 'bg-info text-dark',
         'Pending'           : 'bg-warning text-dark',
         'Billed'            : 'bg-primary',
@@ -1267,7 +1452,10 @@ function statusBadge(s) {
         'SubCityFinancePaid': 'bg-success',
         'Closed'            : 'bg-success'
     };
-    return `<span class="badge rounded-pill ${map[s]||'bg-secondary'}" style="font-size:.72rem">${s}</span>`;
+    const label = (s === 'Billed' || s === 'Approved')
+        ? 'Approved'
+        : ((s === 'Paid' || s === 'SubCityFinancePaid' || s === 'Closed') ? 'Paid' : s);
+    return `<span class="badge rounded-pill ${map[s]||'bg-secondary'}" style="font-size:.72rem">${label}</span>`;
 }
 
 function openDriverDetail(driverName, plate, jsonStr) {
@@ -1318,9 +1506,9 @@ function openDriverDetail(driverName, plate, jsonStr) {
          <span class="vr"></span>
          <span class="text-success fw-bold"><i class="bi bi-cash-stack me-1"></i>Net Payable: ${fmtMoney(grandTotal)} ETB</span>
          <span class="vr"></span>
-         <span class="text-warning fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>${unbilled.length} unbilled</span>
+         <span class="text-warning fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>${unbilled.length} pending</span>
          <span class="vr"></span>
-         <span class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>${billed.length} billed</span>`;
+         <span class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>${billed.length} approved/paid</span>`;
 
     ddSwitchTab('all');
     document.querySelectorAll('#ddTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.ddTab === 'all'));
@@ -2054,6 +2242,111 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function escHtml(s){ return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
     function fmtN(n){ return (parseFloat(n)||0).toLocaleString('en-ET',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+    var _paStatus = 'All';
+    window.paSetStatus = function(st) {
+        _paStatus = st || 'All';
+        document.querySelectorAll('#paStatusChips .pa-chip').forEach(function(btn) {
+            var bSt = btn.getAttribute('data-st');
+            var active = (bSt === _paStatus);
+            btn.classList.toggle('active', active);
+            if (bSt === 'All') {
+                btn.classList.toggle('btn-dark', active);
+                btn.classList.toggle('btn-outline-dark', !active);
+            } else if (bSt === 'Approved') {
+                btn.classList.toggle('btn-primary', active);
+                btn.classList.toggle('btn-outline-primary', !active);
+            } else if (bSt === 'Paid') {
+                btn.classList.toggle('btn-success', active);
+                btn.classList.toggle('btn-outline-success', !active);
+            } else if (bSt === 'Anomaly') {
+                btn.classList.toggle('btn-danger', active);
+                btn.classList.toggle('btn-outline-danger', !active);
+            }
+        });
+        paApplyFilters();
+    };
+    window.paClearSearch = function() {
+        var inp = document.getElementById('paSearchInput');
+        if (inp) { inp.value = ''; paApplyFilters(); inp.focus(); }
+    };
+    window.paApplyFilters = function() {
+        var inp = document.getElementById('paSearchInput');
+        var q = inp ? inp.value.trim().toLowerCase() : '';
+        var clr = document.getElementById('paClearBtn');
+        if (clr) clr.classList.toggle('d-none', !q);
+
+        var rows = document.querySelectorAll('.pa-row');
+        var count = 0, totKg = 0, totAmt = 0;
+        rows.forEach(function(tr) {
+            var st = tr.getAttribute('data-status') || '';
+            var anom = tr.getAttribute('data-anomaly') === '1';
+            var hay = tr.getAttribute('data-search') || '';
+            var stOk = (_paStatus === 'All') || (_paStatus === 'Anomaly' && anom) || (st === _paStatus);
+            var qOk = (!q || hay.indexOf(q) !== -1);
+            if (stOk && qOk) {
+                tr.style.display = '';
+                count++;
+                var numTd = tr.querySelector('.pa-num');
+                if (numTd) numTd.textContent = count;
+                totKg  += parseFloat(tr.getAttribute('data-kg') || '0') || 0;
+                totAmt += parseFloat(tr.getAttribute('data-amt') || '0') || 0;
+            } else {
+                tr.style.display = 'none';
+            }
+        });
+        var emptyRow = document.getElementById('paEmptyRow');
+        if (emptyRow) emptyRow.style.display = (count === 0 && rows.length > 0) ? '' : 'none';
+        var cEl = document.getElementById('paTotCount'); if (cEl) cEl.textContent = count;
+        var kEl = document.getElementById('paTotKg'); if (kEl) kEl.textContent = fmtN(totKg) + ' kg';
+        var aEl = document.getElementById('paTotAmt'); if (aEl) aEl.textContent = fmtN(totAmt) + ' ETB';
+    };
+    window.paShowDetails = function(btn) {
+        var d = btn.dataset;
+        document.getElementById('paDetRcp').textContent = d.rcp || '—';
+        document.getElementById('paDetDateSub').textContent = 'Date: ' + (d.date || '—');
+        var stEl = document.getElementById('paDetStatus');
+        stEl.textContent = d.status || '—';
+        stEl.className = 'badge rounded-pill ' + (d.status === 'Paid' ? 'bg-success' : 'bg-primary');
+        document.getElementById('paDetDriver').textContent = d.driver || '—';
+        document.getElementById('paDetPlate').textContent = d.plate || '—';
+        document.getElementById('paDetWereda').textContent = d.wereda || '—';
+        document.getElementById('paDetMahberat').textContent = d.mahberat || '—';
+        document.getElementById('paDetKg').textContent = (d.kg || '0.00') + ' kg';
+        document.getElementById('paDetRate').textContent = (d.rate || '0.00') + ' ETB/kg';
+        document.getElementById('paDetAmt').textContent = (d.amt || '0.00') + ' ETB';
+        document.getElementById('paDetNotes').textContent = d.notes ? ('Notes: ' + d.notes) : '';
+
+        var anomBox = document.getElementById('paDetAnomalyAlert');
+        var anomTxt = document.getElementById('paDetAnomalyText');
+        if (d.anomaly === '1') {
+            var reasons = [];
+            if (d.baddate === '1') reasons.push('Invalid receipt date (' + (d.date || '') + ')');
+            reasons.push('Effective rate is ' + (d.rate || '0') + ' ETB/kg');
+            anomTxt.textContent = 'Flagged Anomaly: ' + reasons.join(' · ');
+            anomBox.classList.remove('d-none');
+        } else {
+            anomBox.classList.add('d-none');
+        }
+
+        var photoWrap = document.getElementById('paDetPhotoWrap');
+        var firstImg = (d.img || '').split(',')[0].trim();
+        if (firstImg) {
+            photoWrap.innerHTML = '<a href="' + escHtml(firstImg) + '" target="_blank" title="Open full image"><img src="' + escHtml(firstImg) + '" style="max-height:200px;max-width:100%;border-radius:8px;object-fit:contain"/></a>';
+        } else {
+            photoWrap.innerHTML = '<span class="text-muted small">No photo attached</span>';
+        }
+
+        var mpForm = document.getElementById('paDetMarkPaidForm');
+        if (d.status === 'Approved') {
+            document.getElementById('paDetIdInput').value = d.id || '';
+            mpForm.classList.remove('d-none');
+        } else {
+            mpForm.classList.add('d-none');
+        }
+
+        new bootstrap.Modal(document.getElementById('paidApprovedDetailModal')).show();
+    };
 })();
 </script>
 </section>>
