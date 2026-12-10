@@ -1,0 +1,309 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityManager.SubCitiesModel
+@{
+    Layout = "/Pages/Dashboard/CityManager/_CityManagerLayout.cshtml";
+    ViewData["Title"] = "Sub-Cities";
+}
+
+@section Styles {
+<style>
+    .kpi{border-radius:14px;border:none;transition:transform .18s,box-shadow .18s;}
+    .kpi:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(0,0,0,.12)!important;}
+    .kpi-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;
+              justify-content:center;font-size:1.3rem;flex-shrink:0;}
+    .sc-card{border-radius:16px;border:1px solid #e2e8f0;transition:transform .18s,box-shadow .18s;}
+    .sc-card:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(0,0,0,.1);}
+    .sc-card.inactive{opacity:.55;border-style:dashed;}
+    .stat-pill{background:#f1f5f9;border-radius:8px;padding:6px 12px;font-size:.78rem;
+               display:flex;align-items:center;gap:6px;}
+    .stat-pill .val{font-weight:700;font-size:.92rem;}
+    .progress-thin{height:5px;border-radius:3px;}
+    .flow-step{font-size:.6rem;padding:2px 7px;border-radius:10px;font-weight:600;
+               background:#e2e8f0;color:#475569;}
+    .flow-step.done{background:#bbf7d0;color:#15803d;}
+    .flow-step.active{background:#bfdbfe;color:#1d4ed8;}
+    .flow-arrow{color:#94a3b8;font-size:.65rem;}
+    .badge-code{font-size:.65rem;font-family:monospace;border-radius:5px;padding:3px 8px;}
+</style>
+}
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-0">
+            <i class="bi bi-diagram-3 me-2 text-primary"></i>Sub-Cities
+        </h1>
+        <small class="text-muted">
+            Addis Ababa · @Model.TotalSubCities sub-city/ies · read-only overview
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Dashboard/CityManager/TransportOverview"
+           class="btn btn-outline-primary btn-sm rounded-pill">
+            <i class="bi bi-truck me-1"></i>Transport
+        </a>
+        <a href="/Dashboard/CityManager/ReceiptOverview"
+           class="btn btn-outline-secondary btn-sm rounded-pill">
+            <i class="bi bi-receipt me-1"></i>Receipts
+        </a>
+    </div>
+</div>
+
+<!-- City-wide KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#eff6ff;color:#2563eb">
+                    <i class="bi bi-diagram-3"></i>
+                </div>
+                <div>
+                    <div class="fs-3 fw-bold text-primary">@Model.TotalSubCities</div>
+                    <div class="small text-muted">Sub-Cities</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#f0fdf4;color:#15803d">
+                    <i class="bi bi-people"></i>
+                </div>
+                <div>
+                    <div class="fs-3 fw-bold text-success">@Model.TotalUsers</div>
+                    <div class="small text-muted">Active Users</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fef9c3;color:#b45309">
+                    <i class="bi bi-truck"></i>
+                </div>
+                <div>
+                    <div class="fs-3 fw-bold" style="color:#b45309">@Model.TotalTransport</div>
+                    <div class="small text-muted">Transport Requests</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fce7f3;color:#9d174d">
+                    <i class="bi bi-receipt"></i>
+                </div>
+                <div>
+                    <div class="fs-3 fw-bold" style="color:#9d174d">@Model.TotalReceipts</div>
+                    <div class="small text-muted">Receipts</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sub-city cards -->
+@if (!Model.SubCities.Any())
+{
+    <div class="alert alert-info rounded-4 text-center py-5">
+        <i class="bi bi-diagram-3 fs-2 d-block mb-2"></i>
+        No sub-cities found. Ask the Super Admin to run
+        <code>/reseed-accounts</code> to seed the 10 Addis Ababa sub-cities.
+    </div>
+}
+else
+{
+<div class="row g-3">
+    @foreach (var sc in Model.SubCities)
+    {
+        bool active         = (int)(sc.is_active ?? 1) == 1;
+        int  trTotal        = (int)(sc.transport_total ?? 0);
+        int  trClosed       = (int)(sc.tr_closed       ?? 0);
+        int  trFinancePaid  = (int)(sc.tr_finance_paid ?? 0);
+        int  trPending      = (int)(sc.tr_pending      ?? 0);
+        int  trInProgress   = (int)(sc.tr_in_progress  ?? 0);
+        int  userCount      = (int)(sc.user_count      ?? 0);
+        int  receiptCount   = (int)(sc.receipt_count   ?? 0);
+        decimal trCost      = (decimal)(sc.tr_total_cost  ?? 0m);
+        decimal rcpKg       = (decimal)(sc.receipt_kg     ?? 0m);
+        decimal rcpAmount   = (decimal)(sc.receipt_amount ?? 0m);
+        int closedPct       = trTotal > 0 ? (int)(trClosed * 100.0 / trTotal) : 0;
+
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="card sc-card h-100 @(!active ? "inactive" : "")">
+                <div class="card-body p-4">
+
+                    <!-- Card header -->
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-primary badge-code">@sc.sub_city_code</span>
+                            <div>
+                                <div class="fw-bold" style="font-size:.97rem;line-height:1.2">
+                                    @sc.sub_city_name
+                                </div>
+                                @if (!string.IsNullOrEmpty((string?)sc.sub_city_name_am))
+                                {
+                                    <div class="text-muted" style="font-size:.78rem">
+                                        @sc.sub_city_name_am
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        @if (active)
+                        {
+                            <span class="badge bg-success-subtle text-success"
+                                  style="font-size:.65rem;border-radius:20px;padding:3px 10px">
+                                Active
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary"
+                                  style="font-size:.65rem;border-radius:20px;padding:3px 10px">
+                                Inactive
+                            </span>
+                        }
+                    </div>
+
+                    <!-- Stats pills -->
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <div class="stat-pill">
+                                <i class="bi bi-people text-primary"></i>
+                                <div><div class="val text-primary">@userCount</div>
+                                     <div style="font-size:.65rem;color:#64748b">Users</div></div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="stat-pill">
+                                <i class="bi bi-truck" style="color:#b45309"></i>
+                                <div><div class="val" style="color:#b45309">@trTotal</div>
+                                     <div style="font-size:.65rem;color:#64748b">Requests</div></div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="stat-pill">
+                                <i class="bi bi-receipt text-secondary"></i>
+                                <div><div class="val text-secondary">@receiptCount</div>
+                                     <div style="font-size:.65rem;color:#64748b">Receipts</div></div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="stat-pill">
+                                <i class="bi bi-cash-stack text-success"></i>
+                                <div>
+                                    <div class="val text-success" style="font-size:.82rem">
+                                        @trCost.ToString("N0")
+                                    </div>
+                                    <div style="font-size:.65rem;color:#64748b">ETB</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transport workflow mini progress -->
+                    @if (trTotal > 0)
+                    {
+                        <div class="mb-2" style="font-size:.72rem;color:#64748b">
+                            Transport progress — @closedPct% closed
+                        </div>
+                        <div class="progress progress-thin mb-3">
+                            <div class="progress-bar bg-warning"
+                                 style="width:@(trTotal > 0 ? (int)(trPending*100.0/trTotal) : 0)%"
+                                 title="Pending"></div>
+                            <div class="progress-bar bg-info"
+                                 style="width:@(trTotal > 0 ? (int)(trInProgress*100.0/trTotal) : 0)%"
+                                 title="In Progress"></div>
+                            <div class="progress-bar bg-primary"
+                                 style="width:@(trTotal > 0 ? (int)(trFinancePaid*100.0/trTotal) : 0)%"
+                                 title="Finance Paid"></div>
+                            <div class="progress-bar bg-success"
+                                 style="width:@closedPct%"
+                                 title="Closed"></div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1 mb-3" style="font-size:.6rem">
+                            @if (trPending > 0)
+                            {
+                                <span class="badge bg-warning text-dark">@trPending pending</span>
+                            }
+                            @if (trInProgress > 0)
+                            {
+                                <span class="badge bg-info text-dark">@trInProgress in progress</span>
+                            }
+                            @if (trFinancePaid > 0)
+                            {
+                                <span class="badge bg-primary">@trFinancePaid finance paid</span>
+                            }
+                            @if (trClosed > 0)
+                            {
+                                <span class="badge bg-success">@trClosed closed</span>
+                            }
+                        </div>
+                    }
+
+                    <!-- Receipt summary line -->
+                    @if (receiptCount > 0)
+                    {
+                        <div class="p-2 rounded-2 mb-2"
+                             style="background:#f8fafc;border:1px solid #e2e8f0;font-size:.75rem">
+                            <i class="bi bi-receipt me-1 text-muted"></i>
+                            <strong>@receiptCount</strong> receipts ·
+                            <strong>@rcpKg.ToString("N0") KG</strong> ·
+                            <strong class="text-success">@rcpAmount.ToString("N2") ETB</strong>
+                        </div>
+                    }
+
+                    <!-- Quick links -->
+                    <div class="d-flex gap-2 mt-2 flex-wrap">
+                        <a href="/Dashboard/CityManager/TransportOverview?SubCityId=@sc.id"
+                           class="btn btn-sm btn-outline-primary rounded-pill"
+                           style="font-size:.72rem">
+                            <i class="bi bi-truck me-1"></i>Requests
+                        </a>
+                        <a href="/Dashboard/CityManager/ReceiptOverview?SubCityId=@sc.id"
+                           class="btn btn-sm btn-outline-secondary rounded-pill"
+                           style="font-size:.72rem">
+                            <i class="bi bi-receipt me-1"></i>Receipts
+                        </a>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Grand total footer -->
+<div class="card border-0 shadow-sm rounded-4 mt-4"
+     style="background:linear-gradient(135deg,#1e3a5f,#1e40af);color:#fff">
+    <div class="card-body py-3 px-4">
+        <div class="row g-3 text-center">
+            <div class="col-6 col-md-3">
+                <div class="fw-bold fs-4">@Model.TotalSubCities</div>
+                <div class="small" style="opacity:.8">Sub-Cities</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="fw-bold fs-4">@Model.TotalUsers</div>
+                <div class="small" style="opacity:.8">Active Users</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="fw-bold fs-4">@Model.TotalTransport</div>
+                <div class="small" style="opacity:.8">Transport Requests</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="fw-bold fs-4">@Model.TotalCost.ToString("N0") ETB</div>
+                <div class="small" style="opacity:.8">Total Cost</div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+</div>
+</div>

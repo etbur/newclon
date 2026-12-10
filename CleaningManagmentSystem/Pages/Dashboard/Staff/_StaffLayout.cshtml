@@ -1,0 +1,104 @@
+@{
+    Layout = "/Pages/Shared/_RootLayout.cshtml";
+}
+
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Desktop Navbar -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/Staff/Index" data-i18n="nav_brand"><img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" /> Yeka Cleaning</a>
+        <div class="nav-user">
+            <!-- Google Translate: EN · AM · OM · TI · SO -->
+            <div class="gt-nav-wrap me-2"><div id="google_translate_element"></div>
+            </div>
+            @{ var _staffPhoto = Context.Session.GetString("UserPhoto") ?? ""; }
+            @{ var _staffUser  = Context.Session.GetString("UserName")  ?? "User"; }
+            @{ var _staffRole  = Context.Session.GetString("UserRole")  ?? "Staff"; }
+            @{ var _staffInit  = (_staffUser.Length > 0 ? _staffUser[0].ToString().ToUpper() : "S"); }
+            <div class="dropdown">
+                <button class="profile-btn" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="p-wrap">
+                        @if (!string.IsNullOrEmpty(_staffPhoto))
+                        {
+                            <img src="@_staffPhoto" class="p-avatar" alt="@_staffUser"
+                                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+                            <span class="p-initial" style="display:none">@_staffInit</span>
+                        }
+                        else { <span class="p-initial">@_staffInit</span> }
+                        <span class="p-dot"></span>
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end profile-dropdown">
+                    <li>
+                        <div class="pd-header">
+                            <div class="pd-big-wrap">
+                                @if (!string.IsNullOrEmpty(_staffPhoto))
+                                {
+                                    <img src="@_staffPhoto" class="pd-big-avatar" alt="@_staffUser"
+                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+                                    <span class="pd-big-initial" style="display:none">@_staffInit</span>
+                                }
+                                else { <span class="pd-big-initial">@_staffInit</span> }
+                                <span class="pd-online-dot"></span>
+                            </div>
+                            <div class="pd-info">
+                                <div class="pd-name">@_staffUser</div>
+                                <div class="pd-role"><span class="pd-role-badge">@_staffRole</span></div>
+                                <div class="pd-status">Online</div>
+                            </div>
+                        </div>
+                    </li>
+                    <li><div class="pd-section-label">Account</div></li>
+                    <li><a class="dropdown-item" href="/Dashboard/Profile">
+                        <span class="pd-icon" style="background:#eff6ff;color:#2563eb"><i class="bi bi-person-circle"></i></span>
+                        <span class="pd-item-label">My Profile<br/><span class="pd-item-sub">View &amp; edit your info</span></span>
+                        <i class="bi bi-chevron-right pd-arrow"></i>
+                    </a></li>
+                    <li><a class="dropdown-item" href="/Dashboard/Staff/Index">
+                        <span class="pd-icon" style="background:#f0fdf4;color:#16a34a"><i class="bi bi-speedometer2"></i></span>
+                        <span class="pd-item-label">Dashboard</span>
+                        <i class="bi bi-chevron-right pd-arrow"></i>
+                    </a></li>
+                    <li><hr class="dropdown-divider"/></li>
+                    <li><a class="dropdown-item pd-danger" href="/Login?logout=1">
+                        <span class="pd-icon"><i class="bi bi-box-arrow-right"></i></span>
+                        <span class="pd-item-label">Sign Out</span>
+                    </a></li>
+                    <li><div style="padding:6px 16px 10px;font-size:.65rem;color:#94a3b8;text-align:center">Yeka Cleaning v1.0</div></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- Mobile Sidebar (Hamburger) -->
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("/Pages/Dashboard/Staff/sidebar.cshtml")
+</nav>
+
+<!-- Desktop Sidebar -->
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("/Pages/Dashboard/Staff/sidebar.cshtml")
+</nav>
+
+<!-- Main Content -->
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
+    @RenderBody()
+</main>
+
+<script>
+    function toggleSidebar() {
+        document.getElementById('sidebarMenu').classList.toggle('show');
+        document.getElementById('sidebarBackdrop').classList.toggle('show');
+    }
+    document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(link) {
+        link.addEventListener('click', function() {
+            if (window.innerWidth < 992) toggleSidebar();
+        });
+    });
+</script>
+@await RenderSectionAsync("Styles", required: false)
+@await RenderSectionAsync("Scripts", required: false)
+
+

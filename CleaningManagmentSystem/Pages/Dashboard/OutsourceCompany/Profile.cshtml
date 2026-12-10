@@ -1,0 +1,67 @@
+﻿@page
+@model CleaningManagmentSystem.Pages.Dashboard.OutsourceDashboard.OutsourceProfileModel
+@{
+    Layout = "~/Pages/Dashboard/OutsourceCompany/_Layout.cshtml";
+    ViewData["Title"] = "Company Profile";
+}
+
+<div class="mb-4">
+    <h4 class="fw-bold mb-1"><i class="bi bi-building-gear text-info me-2"></i>Company Profile</h4>
+    <p class="text-muted mb-0 small">Your registered outsource company information</p>
+</div>
+
+@if (Model.Company == null)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        No company is linked to your account yet. Please contact the administrator.
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">Company Name</label>
+                    <div class="fw-bold fs-5">@Model.Company.company_name</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">Status</label>
+                    <div>
+                        @{ var sCls = ((string)(Model.Company.status ?? "")) == "Active" ? "bg-success" : "bg-secondary"; }
+                        <span class="badge @sCls fs-6">@(Model.Company.status ?? "â€”")</span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">Contact Person</label>
+                    <div>@(Model.Company.contact_person ?? "â€”")</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">Phone</label>
+                    <div>@(Model.Company.phone ?? "â€”")</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">Email</label>
+                    <div>@(Model.Company.email ?? "â€”")</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">License Number</label>
+                    <div>@(Model.Company.license_number ?? "â€”")</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">Address</label>
+                    <div>@(Model.Company.address ?? "â€”")</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-semibold text-uppercase">Services Offered</label>
+                    <div>@(Model.Company.services_offered ?? "â€”")</div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-light text-muted small rounded-bottom-4">
+            <i class="bi bi-info-circle me-1"></i>
+            To update company information, please contact your sub-city administrator.
+        </div>
+    </div>
+}

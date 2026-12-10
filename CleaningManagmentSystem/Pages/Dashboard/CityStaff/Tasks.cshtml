@@ -1,0 +1,229 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityStaff.TasksModel
+@{
+    ViewData["Title"] = "My Tasks – City Staff";
+    Layout = "_CityStaffLayout";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 text-muted small">
+                <li class="breadcrumb-item"><a href="/Dashboard/CityStaff/Index" class="text-decoration-none">City Staff</a></li>
+                <li class="breadcrumb-item active" aria-current="page">My Tasks</li>
+            </ol>
+        </nav>
+        <h3 class="fw-bold mb-0 text-dark" style="letter-spacing:-0.02em">
+            📋 My Tasks Management
+        </h3>
+        <p class="text-muted small mb-0">Track and manage assigned municipal duties, field jobs, and project workflows</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary px-3 py-2 fw-semibold d-flex align-items-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#createTaskModal" style="border-radius:10px">
+            <i class="bi bi-plus-lg"></i> Create New Task
+        </button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show shadow-sm" role="alert" style="border-radius:12px">
+        <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill text-success" : "bi-exclamation-triangle-fill text-danger") me-2"></i>
+        @Model.Message
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Status Filter Tabs -->
+<div class="card border-0 shadow-sm mb-4" style="border-radius:14px;background:#fff">
+    <div class="card-body p-2">
+        <ul class="nav nav-pills nav-fill flex-column flex-sm-row gap-1">
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("All", StringComparison.OrdinalIgnoreCase) ? "active fw-bold" : "text-muted")" href="/Dashboard/CityStaff/Tasks?status=All">
+                    All Tasks <span class="badge bg-secondary bg-opacity-25 ms-1">@Model.CountAll</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("Assigned", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-primary" : "text-muted")" href="/Dashboard/CityStaff/Tasks?status=Assigned">
+                    <i class="bi bi-clipboard me-1"></i> Assigned Tasks <span class="badge bg-primary bg-opacity-25 text-white ms-1">@Model.CountAssigned</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("InProgress", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-info text-dark" : "text-muted")" href="/Dashboard/CityStaff/Tasks?status=InProgress">
+                    <i class="bi bi-arrow-repeat me-1"></i> In Progress <span class="badge bg-info bg-opacity-25 text-dark ms-1">@Model.CountInProgress</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-success" : "text-muted")" href="/Dashboard/CityStaff/Tasks?status=Completed">
+                    <i class="bi bi-check2-circle me-1"></i> Completed <span class="badge bg-success bg-opacity-25 text-white ms-1">@Model.CountCompleted</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-warning text-dark" : "text-muted")" href="/Dashboard/CityStaff/Tasks?status=Pending">
+                    <i class="bi bi-clock-history me-1"></i> Pending <span class="badge bg-warning bg-opacity-25 text-dark ms-1">@Model.CountPending</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<!-- Task Table Card -->
+<div class="card border-0 shadow-sm" style="border-radius:16px;background:#fff">
+    <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+        <form method="get" class="row g-2 align-items-center">
+            <input type="hidden" name="status" value="@Model.Status" />
+            <div class="col-md-6 col-lg-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" class="form-control bg-light border-start-0" placeholder="Search tasks by title or description…" value="@Model.Search" />
+                </div>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-secondary">Search</button>
+                @if (!string.IsNullOrEmpty(Model.Search))
+                {
+                    <a href="/Dashboard/CityStaff/Tasks?status=@Model.Status" class="btn btn-link text-decoration-none">Clear</a>
+                }
+            </div>
+        </form>
+    </div>
+    <div class="card-body px-4 pb-4">
+        <div class="table-responsive">
+            <table class="table align-middle table-hover mb-0">
+                <thead class="text-muted small" style="background:#f8fafc">
+                    <tr>
+                        <th class="border-0 py-3">Task ID</th>
+                        <th class="border-0 py-3">Task Details</th>
+                        <th class="border-0 py-3">Priority</th>
+                        <th class="border-0 py-3">Status</th>
+                        <th class="border-0 py-3">Due Date</th>
+                        <th class="border-0 py-3 text-end">Update Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.TaskList.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-clipboard-x fs-1 d-block mb-2 text-muted"></i>
+                                No tasks found matching the criteria.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var t in Model.TaskList)
+                    {
+                        <tr>
+                            <td class="fw-bold text-muted" style="font-size:.85rem">#@t.id</td>
+                            <td>
+                                <div class="fw-bold text-dark" style="font-size:.92rem">@t.title</div>
+                                <div class="text-muted small" style="max-width:340px;line-height:1.4">@t.description</div>
+                            </td>
+                            <td>
+                                @if (t.priority == "High")
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">High</span>
+                                }
+                                else if (t.priority == "Medium")
+                                {
+                                    <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">Medium</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2 py-1">Normal</span>
+                                }
+                            </td>
+                            <td>
+                                @if (t.status == "Completed")
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"><i class="bi bi-check-circle me-1"></i>Completed</span>
+                                }
+                                else if (t.status == "In Progress")
+                                {
+                                    <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1"><i class="bi bi-arrow-repeat me-1"></i>In Progress</span>
+                                }
+                                else if (t.status == "Pending")
+                                {
+                                    <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">Pending</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">@t.status</span>
+                                }
+                            </td>
+                            <td class="text-muted small">
+                                @(((DateTime)t.due_date).ToString("MMM dd, yyyy"))
+                            </td>
+                            <td class="text-end">
+                                <form method="post" asp-page-handler="UpdateStatus" class="d-inline-flex gap-1">
+                                    <input type="hidden" name="taskId" value="@t.id" />
+                                    @if (t.status != "In Progress" && t.status != "Completed")
+                                    {
+                                        <button type="submit" name="newStatus" value="In Progress" class="btn btn-sm btn-outline-info" title="Start Task">
+                                            <i class="bi bi-play-fill"></i> Start
+                                        </button>
+                                    }
+                                    @if (t.status != "Completed")
+                                    {
+                                        <button type="submit" name="newStatus" value="Completed" class="btn btn-sm btn-outline-success" title="Mark Completed">
+                                            <i class="bi bi-check-lg"></i> Done
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="submit" name="newStatus" value="Assigned" class="btn btn-sm btn-outline-secondary" title="Reopen Task">
+                                            <i class="bi bi-arrow-counterclockwise"></i> Reopen
+                                        </button>
+                                    }
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Create Task -->
+<div class="modal fade" id="createTaskModal" tabindex="-1" aria-labelledby="createTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:18px">
+            <div class="modal-header border-bottom py-3 px-4" style="background:#f8fafc;border-radius:18px 18px 0 0">
+                <h5 class="modal-title fw-bold text-dark" id="createTaskModalLabel">
+                    <i class="bi bi-plus-circle text-primary me-2"></i>Create New Staff Task
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" asp-page-handler="CreateTask">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-muted">Task Title</label>
+                        <input type="text" name="title" class="form-control" required placeholder="e.g., Bole Corridor Waste Container Inspection" style="border-radius:10px" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-muted">Description & Details</label>
+                        <textarea name="description" class="form-control" rows="3" required placeholder="Specify assignment goals, locations, or special instructions…" style="border-radius:10px"></textarea>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small text-muted">Priority Level</label>
+                            <select name="priority" class="form-select" style="border-radius:10px">
+                                <option value="Normal">Normal</option>
+                                <option value="Medium">Medium</option>
+                                <option value="High">High</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small text-muted">Due Date</label>
+                            <input type="date" name="dueDate" class="form-control" value="@DateTime.Today.AddDays(2).ToString("yyyy-MM-dd")" style="border-radius:10px" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3 bg-light" style="border-radius:0 0 18px 18px">
+                    <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal" style="border-radius:8px">Cancel</button>
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold" style="border-radius:8px">Assign Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

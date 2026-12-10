@@ -1,0 +1,851 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.MissionVisionModel
+@using System.Text.Encodings.Web
+@{
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+    int totalItems = Model.Items.Count;
+    int activeItems = Model.Items.Count(i => i.IsActive);
+    int missionCount = Model.Items.Count(i => i.Type.Equals("Mission", StringComparison.OrdinalIgnoreCase));
+    int visionCount = Model.Items.Count(i => i.Type.Equals("Vision", StringComparison.OrdinalIgnoreCase));
+    int valuesCount = Model.Items.Count(i => !i.Type.Equals("Mission", StringComparison.OrdinalIgnoreCase) && !i.Type.Equals("Vision", StringComparison.OrdinalIgnoreCase));
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+    <title>Mission &amp; Vision Management - Yeka Cleaning</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/images/logo.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <link rel="stylesheet" href="~/css/dashboard.css"/>
+    <style>
+        :root {
+            --brand-primary: #2E86AB;
+            --brand-accent: #A23B72;
+            --brand-success: #198754;
+        }
+
+        /* ── Stat Cards ── */
+        .stat-card {
+            background: #fff;
+            border-radius: 14px;
+            border: 1px solid #e2e8f0;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            transition: transform .2s, box-shadow .2s;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+        }
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            flex-shrink: 0;
+        }
+
+        /* ── Mission/Vision Cards ── */
+        .mv-grid-card {
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.04);
+            transition: transform .2s, box-shadow .2s, border-color .2s;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            position: relative;
+        }
+        .mv-grid-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 28px rgba(46,134,171,0.12);
+            border-color: #cbd5e1;
+        }
+        .mv-card-header {
+            padding: 18px 20px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .mv-card-body {
+            padding: 18px 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .mv-card-footer {
+            padding: 12px 20px;
+            background: #f8fafc;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .mv-icon-badge {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            flex-shrink: 0;
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+        .mv-type-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 3px 10px;
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* ── Live Preview in Modal ── */
+        .live-preview-box {
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .live-preview-card {
+            background: #fff;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            padding: 24px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+            transition: all .25s ease;
+        }
+
+        /* ── Icon selector grid ── */
+        .icon-selector-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+            gap: 8px;
+            max-height: 140px;
+            overflow-y: auto;
+            padding: 8px;
+            background: #f8fafc;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+        }
+        .icon-option-btn {
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all .15s;
+            color: #475569;
+        }
+        .icon-option-btn:hover, .icon-option-btn.selected {
+            background: #2E86AB;
+            color: #fff;
+            border-color: #2E86AB;
+            transform: scale(1.05);
+        }
+
+        /* ── Color presets ── */
+        .color-presets {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .color-swatch {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 1px #cbd5e1;
+            transition: transform .15s;
+        }
+        .color-swatch:hover, .color-swatch.selected {
+            transform: scale(1.2);
+            box-shadow: 0 0 0 2px #0f172a;
+        }
+    </style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Top Nav Desktop -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin">
+            <img src="/images/logo.png" alt="Logo" style="width:28px;height:28px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:8px" />
+            Yeka Cleaning Management
+        </a>
+        <div class="nav-user">
+            <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+            <span><i class="bi bi-person-circle me-1"></i>@userName</span>
+            <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i> Logout</a>
+        </div>
+    </div>
+</nav>
+
+<!-- Top Nav Mobile -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+    <div class="container-fluid">
+        <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin">
+            <img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" />
+            Yeka
+        </a>
+        <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-left"></i></a>
+    </div>
+</nav>
+
+<!-- Sidebars -->
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+
+    <!-- Header & Breadcrumbs -->
+    <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-3 border-bottom flex-wrap gap-2">
+        <div>
+            <div class="text-muted small mb-1">
+                <a href="/Dashboard/SuperAdmin" class="text-decoration-none text-muted">Dashboard</a>
+                <span class="mx-1">/</span>
+                <span class="text-dark fw-semibold">Mission &amp; Vision Management</span>
+            </div>
+            <h1 class="h3 mb-0 fw-bold d-flex align-items-center gap-2">
+                <i class="bi bi-compass text-primary"></i> Mission, Vision &amp; Core Values
+                <span class="badge bg-primary rounded-pill fs-6 fw-normal ms-1">@totalItems total</span>
+            </h1>
+        </div>
+        <div class="d-flex gap-2">
+            <form method="post" onsubmit="return confirm('Restore all default Mission, Vision & Core Values? Existing items will be reset.');">
+                <input type="hidden" name="action" value="reset_defaults" />
+                <button type="submit" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset Defaults
+                </button>
+            </form>
+            <a href="/#about" target="_blank" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1 shadow-sm">
+                <i class="bi bi-box-arrow-up-right"></i> Live Preview on Site
+            </a>
+            <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCreate">
+                <i class="bi bi-plus-circle-fill"></i> Add New Item
+            </button>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 py-2 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill fs-5 text-success"></i>
+            <div>@Model.SuccessMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 py-2 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+            <div>@Model.ErrorMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Stat Badges Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-compass"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Total Items</div>
+                    <div class="fs-4 fw-bold text-dark">@totalItems</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-check-circle"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Active on Site</div>
+                    <div class="fs-4 fw-bold text-success">@activeItems</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-bullseye"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Mission &amp; Vision</div>
+                    <div class="fs-4 fw-bold text-info">@(missionCount + visionCount)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bi bi-gem"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Values &amp; Pillars</div>
+                    <div class="fs-4 fw-bold text-warning">@valuesCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Buttons -->
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+        <div class="btn-group shadow-sm" role="group">
+            <button type="button" class="btn btn-sm btn-outline-secondary active filter-btn" onclick="filterItems('all', this)">All (@totalItems)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary filter-btn" onclick="filterItems('Mission', this)">Mission (@missionCount)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary filter-btn" onclick="filterItems('Vision', this)">Vision (@visionCount)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary filter-btn" onclick="filterItems('Core Values', this)">Core Values</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary filter-btn" onclick="filterItems('Why Choose Us', this)">Why Choose Us</button>
+        </div>
+        <div class="text-muted small">
+            <i class="bi bi-info-circle me-1"></i>Items appear on the homepage ordered by Display Order.
+        </div>
+    </div>
+
+    <!-- Items Grid -->
+    @if (!Model.Items.Any())
+    {
+        <div class="card border-0 shadow-sm text-center py-5">
+            <div class="card-body">
+                <i class="bi bi-compass text-muted" style="font-size: 3.5rem; opacity: .4"></i>
+                <h5 class="mt-3 fw-bold">No Mission or Vision Items Found</h5>
+                <p class="text-muted small">Click "Reset Defaults" or "Add New Item" to create statements for your homepage.</p>
+                <button class="btn btn-primary btn-sm mt-2" data-bs-toggle="modal" data-bs-target="#modalCreate">
+                    <i class="bi bi-plus-circle me-1"></i> Add First Item
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4" id="itemsContainer">
+            @foreach (var item in Model.Items)
+            {
+                var cardColor = !string.IsNullOrEmpty(item.BadgeColor) ? item.BadgeColor : "#2E86AB";
+                var iconCls = !string.IsNullOrEmpty(item.IconClass) ? item.IconClass : "bi-bullseye";
+
+                <div class="col-md-6 col-xl-4 mv-item-col" data-type="@item.Type">
+                    <div class="mv-grid-card">
+                        <!-- Card Header -->
+                        <div class="mv-card-header">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="mv-icon-badge" style="background: @cardColor;">
+                                    <i class="bi @iconCls"></i>
+                                </div>
+                                <div>
+                                    <span class="mv-type-pill" style="background: @cardColor; color: #fff;">
+                                        @item.Type
+                                    </span>
+                                    <h5 class="fw-bold mb-0 mt-1 text-dark" style="font-size: 1.05rem;">@item.Title</h5>
+                                </div>
+                            </div>
+                            <div>
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2 py-1 small">
+                                        <i class="bi bi-eye me-1"></i>Active
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2 py-1 small">
+                                        <i class="bi bi-eye-slash me-1"></i>Hidden
+                                    </span>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Card Body -->
+                        <div class="mv-card-body">
+                            @if (!string.IsNullOrEmpty(item.Subtitle))
+                            {
+                                <div class="text-muted fw-semibold small mb-2" style="font-size: 0.82rem;">
+                                    <i class="bi bi-bookmark me-1 text-primary"></i>@item.Subtitle
+                                </div>
+                            }
+                            <p class="text-secondary small mb-3 flex-grow-1" style="line-height: 1.6; font-size: 0.88rem;">
+                                @item.Description
+                            </p>
+
+                            @if (!string.IsNullOrEmpty(item.ImageUrl))
+                            {
+                                <div class="rounded-3 overflow-hidden mb-2" style="max-height: 110px;">
+                                    <img src="@item.ImageUrl" alt="@item.Title" class="w-100 h-100 object-fit-cover" />
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Card Footer Controls -->
+                        <div class="mv-card-footer">
+                            <div class="d-flex align-items-center gap-1">
+                                <span class="badge bg-dark bg-opacity-75 text-white" title="Display Order">
+                                    #@item.DisplayOrder
+                                </span>
+                                <!-- Order Up -->
+                                <form method="post" class="d-inline">
+                                    <input type="hidden" name="action" value="order_up" />
+                                    <input type="hidden" name="Id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary px-2 py-0" title="Move Up">
+                                        <i class="bi bi-arrow-up"></i>
+                                    </button>
+                                </form>
+                                <!-- Order Down -->
+                                <form method="post" class="d-inline">
+                                    <input type="hidden" name="action" value="order_down" />
+                                    <input type="hidden" name="Id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary px-2 py-0" title="Move Down">
+                                        <i class="bi bi-arrow-down"></i>
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2">
+                                <!-- Quick Toggle Active -->
+                                <form method="post" class="d-inline">
+                                    <input type="hidden" name="action" value="toggle_active" />
+                                    <input type="hidden" name="Id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-outline-warning" : "btn-outline-success") px-2 py-1" title="@(item.IsActive ? "Hide item" : "Show item")">
+                                        <i class="bi @(item.IsActive ? "bi-eye-slash" : "bi-eye")"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Edit Button -->
+                                <button type="button" class="btn btn-sm btn-outline-primary px-2 py-1"
+                                        onclick="openEditModal(@item.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Type))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Title))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Subtitle ?? ""))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Description))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.IconClass ?? "bi-bullseye"))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.BadgeColor ?? "#2E86AB"))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.ImageUrl ?? ""))', @item.DisplayOrder, @(item.IsActive ? "true" : "false"))">
+                                    <i class="bi bi-pencil-square me-1"></i>Edit
+                                </button>
+
+                                <!-- Delete Button -->
+                                <form method="post" class="d-inline" onsubmit="return confirm('Delete this statement permanently?');">
+                                    <input type="hidden" name="action" value="delete" />
+                                    <input type="hidden" name="Id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger px-2 py-1" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</main>
+
+<!-- ════ MODAL CREATE ══════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalCreate" tabindex="-1" aria-labelledby="modalCreateLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form method="post" enctype="multipart/form-data">
+                <input type="hidden" name="action" value="create" />
+                <div class="modal-header bg-light border-bottom px-4 py-3">
+                    <h5 class="modal-title fw-bold" id="modalCreateLabel">
+                        <i class="bi bi-plus-circle-fill text-primary me-2"></i>Create Mission, Vision or Value Item
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body px-4 py-3">
+                    <!-- Live Preview Box -->
+                    <div class="live-preview-box">
+                        <div class="text-muted small fw-bold text-uppercase mb-2">Live Homepage Preview:</div>
+                        <div class="live-preview-card" id="createCardPreview">
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                <div class="mv-icon-badge" id="createPreviewIconBadge" style="background: #2E86AB;">
+                                    <i class="bi bi-bullseye" id="createPreviewIcon"></i>
+                                </div>
+                                <div>
+                                    <span class="mv-type-pill" id="createPreviewTypeBadge" style="background: #2E86AB; color: #fff;">Mission</span>
+                                    <h5 class="fw-bold mb-0 mt-1" id="createPreviewTitle">Our Mission</h5>
+                                </div>
+                            </div>
+                            <div class="text-muted small fw-semibold mb-2" id="createPreviewSubtitle">Clean, Healthy & Sustainable City</div>
+                            <p class="text-secondary small mb-0" id="createPreviewDesc" style="line-height: 1.6;">
+                                To deliver reliable, hygienic, environmentally sustainable, and fully digitized waste management services across all weredas.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Category / Type <span class="text-danger">*</span></label>
+                            <select class="form-select" name="Type" id="createType" onchange="updateCreatePreview()" required>
+                                <option value="Mission" selected>Mission (Primary Goal)</option>
+                                <option value="Vision">Vision (Future Target)</option>
+                                <option value="Core Values">Core Values (Principles)</option>
+                                <option value="Why Choose Us">Why Choose Us (Pillar)</option>
+                                <option value="Objectives">Strategic Objectives</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Title <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="Title" id="createTitle" placeholder="e.g. Our Mission / Expert Staff" value="Our Mission" oninput="updateCreatePreview()" required />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Subtitle / Catchphrase</label>
+                            <input type="text" class="form-control" name="Subtitle" id="createSubtitle" placeholder="e.g. Clean City, Better Life" value="Clean, Healthy & Sustainable City" oninput="updateCreatePreview()" />
+                        </div>
+
+                        <div class="col-md-3 col-6">
+                            <label class="form-label fw-semibold small">Display Order</label>
+                            <input type="number" class="form-control" name="DisplayOrder" value="0" min="0" />
+                        </div>
+
+                        <div class="col-md-3 col-6 d-flex align-items-end">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" name="IsActive" value="true" id="createActive" checked />
+                                <label class="form-check-label fw-semibold small" for="createActive">Active on Site</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Description / Statement <span class="text-danger">*</span></label>
+                            <textarea class="form-control" name="Description" id="createDesc" rows="3" placeholder="Enter detailed statement..." oninput="updateCreatePreview()" required>To deliver reliable, hygienic, environmentally sustainable, and fully digitized waste management services across all weredas.</textarea>
+                        </div>
+
+                        <!-- Accent Color Picker & Presets -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Badge &amp; Accent Color</label>
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <input type="color" class="form-control form-control-color" name="BadgeColor" id="createColor" value="#2E86AB" onchange="updateCreatePreview()" title="Choose custom color" />
+                                <input type="text" class="form-control form-control-sm" id="createColorText" value="#2E86AB" oninput="document.getElementById('createColor').value=this.value; updateCreatePreview();" />
+                            </div>
+                            <div class="color-presets">
+                                <span class="color-swatch selected" style="background:#2E86AB;" onclick="pickColor('create', '#2E86AB')"></span>
+                                <span class="color-swatch" style="background:#198754;" onclick="pickColor('create', '#198754')"></span>
+                                <span class="color-swatch" style="background:#A23B72;" onclick="pickColor('create', '#A23B72')"></span>
+                                <span class="color-swatch" style="background:#fd7e14;" onclick="pickColor('create', '#fd7e14')"></span>
+                                <span class="color-swatch" style="background:#6f42c1;" onclick="pickColor('create', '#6f42c1')"></span>
+                                <span class="color-swatch" style="background:#0dcaf0;" onclick="pickColor('create', '#0dcaf0')"></span>
+                                <span class="color-swatch" style="background:#e11d48;" onclick="pickColor('create', '#e11d48')"></span>
+                            </div>
+                        </div>
+
+                        <!-- Icon Picker -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Choose Icon</label>
+                            <input type="hidden" name="IconClass" id="createIconClass" value="bi-bullseye" />
+                            <div class="icon-selector-grid" id="createIconGrid">
+                                <div class="icon-option-btn selected" onclick="pickIcon('create', 'bi-bullseye', this)"><i class="bi bi-bullseye"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-eye-fill', this)"><i class="bi bi-eye-fill"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-gem', this)"><i class="bi bi-gem"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-award', this)"><i class="bi bi-award"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-shield-check', this)"><i class="bi bi-shield-check"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-clock-history', this)"><i class="bi bi-clock-history"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-stars', this)"><i class="bi bi-stars"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-tree-fill', this)"><i class="bi bi-tree-fill"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-recycle', this)"><i class="bi bi-recycle"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-heart-pulse-fill', this)"><i class="bi bi-heart-pulse-fill"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-lightbulb-fill', this)"><i class="bi bi-lightbulb-fill"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-building', this)"><i class="bi bi-building"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-truck', this)"><i class="bi bi-truck"></i></div>
+                                <div class="icon-option-btn" onclick="pickIcon('create', 'bi-check-all', this)"><i class="bi bi-check-all"></i></div>
+                            </div>
+                        </div>
+
+                        <!-- Optional Image -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Optional Image Upload</label>
+                            <input type="file" class="form-control" name="ImageFile" accept="image/*" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light px-4 py-3">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">
+                        <i class="bi bi-check-lg me-1"></i> Save Statement
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ════ MODAL EDIT ════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalEdit" tabindex="-1" aria-labelledby="modalEditLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form method="post" enctype="multipart/form-data">
+                <input type="hidden" name="action" value="update" />
+                <input type="hidden" name="Id" id="editId" />
+                <input type="hidden" name="ImageUrl" id="editImageUrl" />
+
+                <div class="modal-header bg-light border-bottom px-4 py-3">
+                    <h5 class="modal-title fw-bold" id="modalEditLabel">
+                        <i class="bi bi-pencil-square text-primary me-2"></i>Edit Mission / Vision Item
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body px-4 py-3">
+                    <!-- Live Preview Box -->
+                    <div class="live-preview-box">
+                        <div class="text-muted small fw-bold text-uppercase mb-2">Live Preview:</div>
+                        <div class="live-preview-card" id="editCardPreview">
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                <div class="mv-icon-badge" id="editPreviewIconBadge" style="background: #2E86AB;">
+                                    <i class="bi bi-bullseye" id="editPreviewIcon"></i>
+                                </div>
+                                <div>
+                                    <span class="mv-type-pill" id="editPreviewTypeBadge" style="background: #2E86AB; color: #fff;">Mission</span>
+                                    <h5 class="fw-bold mb-0 mt-1" id="editPreviewTitle">Title</h5>
+                                </div>
+                            </div>
+                            <div class="text-muted small fw-semibold mb-2" id="editPreviewSubtitle">Subtitle</div>
+                            <p class="text-secondary small mb-0" id="editPreviewDesc" style="line-height: 1.6;">
+                                Description text...
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Category / Type <span class="text-danger">*</span></label>
+                            <select class="form-select" name="Type" id="editType" onchange="updateEditPreview()" required>
+                                <option value="Mission">Mission (Primary Goal)</option>
+                                <option value="Vision">Vision (Future Target)</option>
+                                <option value="Core Values">Core Values (Principles)</option>
+                                <option value="Why Choose Us">Why Choose Us (Pillar)</option>
+                                <option value="Objectives">Strategic Objectives</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Title <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="Title" id="editTitle" oninput="updateEditPreview()" required />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Subtitle / Catchphrase</label>
+                            <input type="text" class="form-control" name="Subtitle" id="editSubtitle" oninput="updateEditPreview()" />
+                        </div>
+
+                        <div class="col-md-3 col-6">
+                            <label class="form-label fw-semibold small">Display Order</label>
+                            <input type="number" class="form-control" name="DisplayOrder" id="editOrder" min="0" />
+                        </div>
+
+                        <div class="col-md-3 col-6 d-flex align-items-end">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" name="IsActive" value="true" id="editActive" />
+                                <label class="form-check-label fw-semibold small" for="editActive">Active on Site</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Description / Statement <span class="text-danger">*</span></label>
+                            <textarea class="form-control" name="Description" id="editDesc" rows="3" oninput="updateEditPreview()" required></textarea>
+                        </div>
+
+                        <!-- Accent Color Picker & Presets -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Badge &amp; Accent Color</label>
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <input type="color" class="form-control form-control-color" name="BadgeColor" id="editColor" onchange="updateEditPreview()" title="Choose custom color" />
+                                <input type="text" class="form-control form-control-sm" id="editColorText" oninput="document.getElementById('editColor').value=this.value; updateEditPreview();" />
+                            </div>
+                            <div class="color-presets">
+                                <span class="color-swatch" style="background:#2E86AB;" onclick="pickColor('edit', '#2E86AB')"></span>
+                                <span class="color-swatch" style="background:#198754;" onclick="pickColor('edit', '#198754')"></span>
+                                <span class="color-swatch" style="background:#A23B72;" onclick="pickColor('edit', '#A23B72')"></span>
+                                <span class="color-swatch" style="background:#fd7e14;" onclick="pickColor('edit', '#fd7e14')"></span>
+                                <span class="color-swatch" style="background:#6f42c1;" onclick="pickColor('edit', '#6f42c1')"></span>
+                                <span class="color-swatch" style="background:#0dcaf0;" onclick="pickColor('edit', '#0dcaf0')"></span>
+                                <span class="color-swatch" style="background:#e11d48;" onclick="pickColor('edit', '#e11d48')"></span>
+                            </div>
+                        </div>
+
+                        <!-- Icon Picker -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Choose Icon</label>
+                            <input type="hidden" name="IconClass" id="editIconClass" value="bi-bullseye" />
+                            <div class="icon-selector-grid" id="editIconGrid">
+                                <div class="icon-option-btn" data-icon="bi-bullseye" onclick="pickIcon('edit', 'bi-bullseye', this)"><i class="bi bi-bullseye"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-eye-fill" onclick="pickIcon('edit', 'bi-eye-fill', this)"><i class="bi bi-eye-fill"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-gem" onclick="pickIcon('edit', 'bi-gem', this)"><i class="bi bi-gem"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-award" onclick="pickIcon('edit', 'bi-award', this)"><i class="bi bi-award"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-shield-check" onclick="pickIcon('edit', 'bi-shield-check', this)"><i class="bi bi-shield-check"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-clock-history" onclick="pickIcon('edit', 'bi-clock-history', this)"><i class="bi bi-clock-history"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-stars" onclick="pickIcon('edit', 'bi-stars', this)"><i class="bi bi-stars"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-tree-fill" onclick="pickIcon('edit', 'bi-tree-fill', this)"><i class="bi bi-tree-fill"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-recycle" onclick="pickIcon('edit', 'bi-recycle', this)"><i class="bi bi-recycle"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-heart-pulse-fill" onclick="pickIcon('edit', 'bi-heart-pulse-fill', this)"><i class="bi bi-heart-pulse-fill"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-lightbulb-fill" onclick="pickIcon('edit', 'bi-lightbulb-fill', this)"><i class="bi bi-lightbulb-fill"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-building" onclick="pickIcon('edit', 'bi-building', this)"><i class="bi bi-building"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-truck" onclick="pickIcon('edit', 'bi-truck', this)"><i class="bi bi-truck"></i></div>
+                                <div class="icon-option-btn" data-icon="bi-check-all" onclick="pickIcon('edit', 'bi-check-all', this)"><i class="bi bi-check-all"></i></div>
+                            </div>
+                        </div>
+
+                        <!-- Optional Image -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Update Image (optional)</label>
+                            <input type="file" class="form-control" name="ImageFile" accept="image/*" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light px-4 py-3">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">
+                        <i class="bi bi-check-lg me-1"></i> Update Statement
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+
+<script>
+    function toggleSidebar() {
+        document.getElementById('sidebarMenu').classList.toggle('show');
+        document.getElementById('sidebarBackdrop').classList.toggle('show');
+    }
+
+    // Filter cards
+    function filterItems(type, btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        document.querySelectorAll('.mv-item-col').forEach(col => {
+            if (type === 'all' || col.getAttribute('data-type').toLowerCase() === type.toLowerCase()) {
+                col.style.display = 'block';
+            } else {
+                col.style.display = 'none';
+            }
+        });
+    }
+
+    // Icon Picker Helper
+    function pickIcon(modalPrefix, iconClass, elem) {
+        document.getElementById(modalPrefix + 'IconClass').value = iconClass;
+        document.querySelectorAll('#' + modalPrefix + 'IconGrid .icon-option-btn').forEach(btn => btn.classList.remove('selected'));
+        if (elem) elem.classList.add('selected');
+
+        if (modalPrefix === 'create') updateCreatePreview();
+        else updateEditPreview();
+    }
+
+    // Color Picker Helper
+    function pickColor(modalPrefix, color) {
+        document.getElementById(modalPrefix + 'Color').value = color;
+        document.getElementById(modalPrefix + 'ColorText').value = color;
+        if (modalPrefix === 'create') updateCreatePreview();
+        else updateEditPreview();
+    }
+
+    // Update Create Modal Preview
+    function updateCreatePreview() {
+        const type = document.getElementById('createType').value || 'Mission';
+        const title = document.getElementById('createTitle').value || 'Title';
+        const subtitle = document.getElementById('createSubtitle').value || '';
+        const desc = document.getElementById('createDesc').value || 'Description text...';
+        const color = document.getElementById('createColor').value || '#2E86AB';
+        const icon = document.getElementById('createIconClass').value || 'bi-bullseye';
+
+        document.getElementById('createColorText').value = color;
+        document.getElementById('createPreviewTypeBadge').innerText = type;
+        document.getElementById('createPreviewTypeBadge').style.background = color;
+        document.getElementById('createPreviewTitle').innerText = title;
+        document.getElementById('createPreviewSubtitle').innerText = subtitle;
+        document.getElementById('createPreviewSubtitle').style.display = subtitle ? 'block' : 'none';
+        document.getElementById('createPreviewDesc').innerText = desc;
+        document.getElementById('createPreviewIconBadge').style.background = color;
+        document.getElementById('createPreviewIcon').className = 'bi ' + icon;
+    }
+
+    // Update Edit Modal Preview
+    function updateEditPreview() {
+        const type = document.getElementById('editType').value || 'Mission';
+        const title = document.getElementById('editTitle').value || 'Title';
+        const subtitle = document.getElementById('editSubtitle').value || '';
+        const desc = document.getElementById('editDesc').value || 'Description text...';
+        const color = document.getElementById('editColor').value || '#2E86AB';
+        const icon = document.getElementById('editIconClass').value || 'bi-bullseye';
+
+        document.getElementById('editColorText').value = color;
+        document.getElementById('editPreviewTypeBadge').innerText = type;
+        document.getElementById('editPreviewTypeBadge').style.background = color;
+        document.getElementById('editPreviewTitle').innerText = title;
+        document.getElementById('editPreviewSubtitle').innerText = subtitle;
+        document.getElementById('editPreviewSubtitle').style.display = subtitle ? 'block' : 'none';
+        document.getElementById('editPreviewDesc').innerText = desc;
+        document.getElementById('editPreviewIconBadge').style.background = color;
+        document.getElementById('editPreviewIcon').className = 'bi ' + icon;
+    }
+
+    // Open Edit Modal with Data
+    function openEditModal(id, type, title, subtitle, desc, icon, color, imgUrl, order, isActive) {
+        document.getElementById('editId').value = id;
+        document.getElementById('editType').value = type;
+        document.getElementById('editTitle').value = title;
+        document.getElementById('editSubtitle').value = subtitle;
+        document.getElementById('editDesc').value = desc;
+        document.getElementById('editIconClass').value = icon || 'bi-bullseye';
+        document.getElementById('editColor').value = color || '#2E86AB';
+        document.getElementById('editColorText').value = color || '#2E86AB';
+        document.getElementById('editImageUrl').value = imgUrl || '';
+        document.getElementById('editOrder').value = order;
+        document.getElementById('editActive').checked = isActive;
+
+        // Select active icon button in grid
+        document.querySelectorAll('#editIconGrid .icon-option-btn').forEach(btn => {
+            if (btn.getAttribute('data-icon') === icon) {
+                btn.classList.add('selected');
+            } else {
+                btn.classList.remove('selected');
+            }
+        });
+
+        updateEditPreview();
+        var modal = new bootstrap.Modal(document.getElementById('modalEdit'));
+        modal.show();
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Cleaning Services</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/images/logo.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/dashboard.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+    <style>
+        /* ── Google Translate: hide Google banner, style the select ── */
+        .goog-te-banner-frame,
+        #goog-gt-tt,
+        .goog-te-balloon-frame {
+            display: none !important;
+            visibility: hidden !important;
+            height: 0 !important;
+        }
+        body > .skiptranslate { display: none !important; }
+        body { top: 0 !important; }
+
+        /* Wrapper used inside any navbar */
+        .gt-nav-wrap {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(255,255,255,.15);
+            border: 1.5px solid rgba(255,255,255,.3);
+            border-radius: 8px;
+            padding: 3px 8px;
+        }
+        .gt-nav-wrap .goog-te-combo {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: .82rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+            padding: 2px 4px;
+            min-width: 80px;
+            color-scheme: dark;
+            -webkit-appearance: auto;
+            appearance: auto;
+        }
+        .gt-nav-wrap .goog-te-combo option { color: #1a1a2e; background: #fff; }
+    </style>
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    @RenderBody()
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/xlsx.full.min.js"></script>
+    <script src="~/js/translation.js"></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

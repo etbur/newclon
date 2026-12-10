@@ -1,0 +1,436 @@
+﻿@page
+@model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.CleanersModel
+@{
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+    <title>Cleaner Management â€“ Yeka Cleaning</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <link rel="stylesheet" href="~/css/dashboard.css"/>
+    <style>
+        .cleaner-card { border-radius:12px;border:none;box-shadow:0 2px 10px rgba(0,0,0,.07);transition:transform .15s,box-shadow .15s; }
+        .cleaner-card:hover { transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.12); }
+        .cleaner-avatar { width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:800;flex-shrink:0;color:#fff; }
+        .status-active   { color:#16a34a;background:#f0fdf4;border:1px solid #bbf7d0; }
+        .status-inactive { color:#dc2626;background:#fff5f5;border:1px solid #fecaca; }
+        .status-pill { padding:2px 10px;border-radius:99px;font-size:.7rem;font-weight:600; }
+        .kpi-mini { border-radius:12px;border:none;box-shadow:0 2px 8px rgba(0,0,0,.06); }
+        .mini-table td,.mini-table th { font-size:.8rem; }
+        .search-box { max-width:280px; }
+        .filter-bar { background:#f8fafc;border-radius:10px;padding:.5rem .75rem; }
+        .btn-action { padding:3px 10px;font-size:.72rem;border-radius:6px; }
+    </style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- NAVBAR desktop -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-lg-flex">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin"><i class="bi bi-droplet-fill"></i> Yeka Cleaning</a>
+        <div class="nav-user d-flex align-items-center gap-2">
+            <div class="gt-nav-wrap"><div id="google_translate_element"></div></div>
+            <button id="btnDarkMode" onclick="toggleDarkMode()" class="btn-logout border-0 bg-transparent text-white px-2" title="Toggle dark mode" style="cursor:pointer">
+                <i class="bi bi-moon-stars-fill" id="darkModeIcon"></i>
+            </button>
+            <span class="text-white-50 small">@userName</span>
+            <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i> Logout</a>
+        </div>
+    </div>
+</nav>
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+    <div class="container-fluid">
+        <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin"><i class="bi bi-droplet-fill"></i> Yeka</a>
+        <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-left"></i></a>
+    </div>
+</nav>
+
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-3 border-bottom flex-wrap gap-2">
+        <div>
+            <h1 class="h3 mb-0"><i class="bi bi-person-badge me-2 text-success"></i>Cleaner Management</h1>
+            <nav aria-label="breadcrumb" class="mt-1">
+                <ol class="breadcrumb mb-0" style="font-size:.78rem">
+                    <li class="breadcrumb-item"><a href="/Dashboard/SuperAdmin" class="text-decoration-none">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Cleaners</li>
+                </ol>
+            </nav>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="badge bg-danger px-3 py-2">Super Admin</span>
+            <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addCleanerModal">
+                <i class="bi bi-person-plus me-1"></i>Add Cleaner
+            </button>
+        </div>
+    </div>
+
+    <!-- Alerts -->
+    @if (!string.IsNullOrEmpty(Model.SuccessMsg))
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2" role="alert">
+            <i class="bi bi-check-circle-fill me-1"></i>@Model.SuccessMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMsg))
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>@Model.ErrorMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- KPI Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card kpi-mini p-3 h-100" style="border-left:4px solid #22c55e!important">
+                <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#6c757d">Total Cleaners</div>
+                <div class="fw-bold text-success" style="font-size:2rem;line-height:1">@Model.TotalCleaners</div>
+                <div class="text-muted" style="font-size:.73rem">All registered staff</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-mini p-3 h-100" style="border-left:4px solid #3b82f6!important">
+                <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#6c757d">Active</div>
+                <div class="fw-bold text-primary" style="font-size:2rem;line-height:1">@Model.ActiveCleaners</div>
+                <div class="text-muted" style="font-size:.73rem">Currently working</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-mini p-3 h-100" style="border-left:4px solid #ef4444!important">
+                <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#6c757d">Inactive</div>
+                <div class="fw-bold text-danger" style="font-size:2rem;line-height:1">@(Model.TotalCleaners - Model.ActiveCleaners)</div>
+                <div class="text-muted" style="font-size:.73rem">Not active</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-mini p-3 h-100" style="border-left:4px solid #f59e0b!important">
+                <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#6c757d">Departments</div>
+                <div class="fw-bold text-warning" style="font-size:2rem;line-height:1">@Model.DepartmentCount</div>
+                <div class="text-muted" style="font-size:.73rem">Unique departments</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <div class="input-group search-box">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted" style="font-size:.85rem"></i></span>
+                    <input type="text" id="searchInput" class="form-control border-start-0" placeholder="Search cleaners..." style="font-size:.85rem" onkeyup="filterTable()">
+                </div>
+                <select id="statusFilter" class="form-select form-select-sm" style="width:auto;font-size:.83rem" onchange="filterTable()">
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+                <select id="deptFilter" class="form-select form-select-sm" style="width:auto;font-size:.83rem" onchange="filterTable()">
+                    <option value="">All Departments</option>
+                    @foreach (var dept in Model.Departments)
+                    {
+                        <option value="@dept.ToLower()">@dept</option>
+                    }
+                </select>
+                <span class="text-muted ms-auto" style="font-size:.78rem" id="rowCount">@Model.Cleaners.Count cleaners</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cleaners Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+            <span class="fw-semibold small"><i class="bi bi-person-badge me-2 text-success"></i>All Cleaners</span>
+            <div class="d-flex gap-2">
+                <a href="/Dashboard/SuperAdmin/PdfReports" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:.72rem">
+                    <i class="bi bi-file-earmark-pdf me-1"></i>Export
+                </a>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            @if (!Model.Cleaners.Any())
+            {
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-person-badge fs-1 d-block mb-3 opacity-25"></i>
+                    <div class="fw-semibold">No cleaners found</div>
+                    <p class="small">Add staff members with the "Staff" or "Cleaner" role to see them here.</p>
+                    <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addCleanerModal">
+                        <i class="bi bi-person-plus me-1"></i>Add First Cleaner
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 mini-table" id="cleanersTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">#</th>
+                                <th>Cleaner</th>
+                                <th>Email / Phone</th>
+                                <th>Department</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Joined</th>
+                                <th class="text-end pe-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cleanerBody">
+                            @{
+                                var avatarGradients = new[]{
+                                    "linear-gradient(135deg,#3b82f6,#7c3aed)",
+                                    "linear-gradient(135deg,#10b981,#3b82f6)",
+                                    "linear-gradient(135deg,#f59e0b,#ef4444)",
+                                    "linear-gradient(135deg,#8b5cf6,#ec4899)",
+                                    "linear-gradient(135deg,#06b6d4,#10b981)",
+                                };
+                                int idx = 0;
+                            }
+                            @foreach (var c in Model.Cleaners)
+                            {
+                                var grad = avatarGradients[idx++ % avatarGradients.Length];
+                                <tr>
+                                    <td class="text-muted ps-3" style="font-size:.73rem">@c.Id</td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="cleaner-avatar" style="background:@grad">
+                                                @(c.Name?.Length>0?c.Name[0].ToString().ToUpper():"?")
+                                            </div>
+                                            <div>
+                                                <div class="fw-semibold">@c.Name</div>
+                                                @if (!string.IsNullOrEmpty(c.EmployeeId))
+                                                {
+                                                    <div class="text-muted" style="font-size:.68rem">ID: @c.EmployeeId</div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div style="font-size:.78rem">@c.Email</div>
+                                        @if (!string.IsNullOrEmpty(c.Phone))
+                                        {
+                                            <div class="text-muted" style="font-size:.7rem"><i class="bi bi-telephone me-1"></i>@c.Phone</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info bg-opacity-15 text-info border" style="border-color:#a5f3fc!important;font-size:.72rem">
+                                            @(string.IsNullOrEmpty(c.Department)?"General":c.Department)
+                                        </span>
+                                    </td>
+                                    <td><span class="badge bg-secondary">@(string.IsNullOrEmpty(c.Role)?"Staff":c.Role)</span></td>
+                                    <td>
+                                        <span class="status-pill @(c.IsActive?"status-active":"status-inactive")">
+                                            @(c.IsActive?"Active":"Inactive")
+                                        </span>
+                                    </td>
+                                    <td class="text-muted" style="font-size:.75rem">@c.CreatedAt.ToString("dd MMM yyyy")</td>
+                                    <td class="text-end pe-3">
+                                        <div class="d-flex gap-1 justify-content-end">
+                                            <button class="btn btn-outline-primary btn-action"
+                                                    onclick="openEdit(@c.Id,'@c.Name?.Replace("'","\\'")',@(c.IsActive?"true":"false"),'@c.Department?.Replace("'","\\'")','@c.Phone?.Replace("'","\\'")')"
+                                                    title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <form method="post" asp-page-handler="Toggle" style="display:inline">
+                                                <input type="hidden" name="cleanerId" value="@c.Id"/>
+                                                <button type="submit" class="btn @(c.IsActive?"btn-outline-warning":"btn-outline-success") btn-action"
+                                                        title="@(c.IsActive?"Deactivate":"Activate")">
+                                                    <i class="bi @(c.IsActive?"bi-pause-circle":"bi-play-circle")"></i>
+                                                </button>
+                                            </form>
+                                            <form method="post" asp-page-handler="Delete" style="display:inline"
+                                                  onsubmit="return confirm('Delete @c.Name? This cannot be undone.')">
+                                                <input type="hidden" name="cleanerId" value="@c.Id"/>
+                                                <button type="submit" class="btn btn-outline-danger btn-action" title="Delete">
+                                                    <i class="bi bi-trash3"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+        @if (Model.Cleaners.Any())
+        {
+            <div class="card-footer bg-transparent d-flex justify-content-between align-items-center py-2">
+                <span class="text-muted" style="font-size:.78rem">Showing @Model.Cleaners.Count cleaners total</span>
+                <a href="/Dashboard/SuperAdmin/Users" class="btn btn-sm btn-outline-primary" style="font-size:.78rem">
+                    <i class="bi bi-people me-1"></i>Manage All Users
+                </a>
+            </div>
+        }
+    </div>
+
+</main>
+
+<!-- ADD CLEANER MODAL -->
+<div class="modal fade" id="addCleanerModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header" style="background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff">
+                <h5 class="modal-title"><i class="bi bi-person-plus me-2"></i>Add New Cleaner</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-page-handler="Add">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Tigist Haile" required/>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Email Address <span class="text-danger">*</span></label>
+                        <input type="email" name="email" class="form-control" placeholder="tigist@yeka.et" required/>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col">
+                            <label class="form-label fw-semibold small">Password <span class="text-danger">*</span></label>
+                            <input type="password" name="password" class="form-control" placeholder="Set password" required/>
+                        </div>
+                        <div class="col">
+                            <label class="form-label fw-semibold small">Phone</label>
+                            <input type="text" name="phone" class="form-control" placeholder="+251 9..."/>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col">
+                            <label class="form-label fw-semibold small">Role</label>
+                            <select name="role" class="form-select">
+                                <option value="staff">Staff (Cleaner)</option>
+                                <option value="dispatchofficer">Dispatch Officer</option>
+                                <option value="driver">Driver</option>
+                            </select>
+                        </div>
+                        <div class="col">
+                            <label class="form-label fw-semibold small">Department</label>
+                            <input type="text" name="department" class="form-control" placeholder="e.g. Residential"/>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="isActive" id="isActiveAdd" checked/>
+                        <label class="form-check-label small" for="isActiveAdd">Active from day one</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-person-check me-1"></i>Add Cleaner</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT CLEANER MODAL -->
+<div class="modal fade" id="editCleanerModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header" style="background:linear-gradient(135deg,#0ea5e9,#10b981);color:#fff">
+                <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>Edit Cleaner</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-page-handler="Edit">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editId" name="cleanerId"/>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Full Name</label>
+                        <input type="text" id="editName" name="name" class="form-control" required/>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col">
+                            <label class="form-label fw-semibold small">Phone</label>
+                            <input type="text" id="editPhone" name="phone" class="form-control"/>
+                        </div>
+                        <div class="col">
+                            <label class="form-label fw-semibold small">Department</label>
+                            <input type="text" id="editDept" name="department" class="form-control"/>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="editActive" name="isActive"/>
+                        <label class="form-check-label small" for="editActive">Active</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+function toggleSidebar(){
+    document.getElementById('sidebarMenu').classList.toggle('show');
+    document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(l){
+    l.addEventListener('click',function(){ if(window.innerWidth<992) toggleSidebar(); });
+});
+function applyDarkMode(on){
+    document.body.setAttribute('data-bs-theme',on?'dark':'light');
+    document.getElementById('darkModeIcon').className=on?'bi bi-sun-fill':'bi bi-moon-stars-fill';
+}
+function toggleDarkMode(){
+    var on=document.body.getAttribute('data-bs-theme')!=='dark';
+    applyDarkMode(on); localStorage.setItem('darkMode',on?'1':'0');
+}
+(function(){ applyDarkMode(localStorage.getItem('darkMode')==='1'); })();
+
+function openEdit(id, name, isActive, dept, phone) {
+    document.getElementById('editId').value   = id;
+    document.getElementById('editName').value = name;
+    document.getElementById('editPhone').value = phone || '';
+    document.getElementById('editDept').value  = dept || '';
+    document.getElementById('editActive').checked = isActive;
+    new bootstrap.Modal(document.getElementById('editCleanerModal')).show();
+}
+
+function filterTable() {
+    var search = document.getElementById('searchInput').value.toLowerCase();
+    var status = document.getElementById('statusFilter').value.toLowerCase();
+    var dept   = document.getElementById('deptFilter').value.toLowerCase();
+    var rows = document.querySelectorAll('#cleanerBody tr');
+    var visible = 0;
+    rows.forEach(function(row) {
+        var text   = row.textContent.toLowerCase();
+        var rowSt  = row.querySelector('.status-pill')?.textContent.toLowerCase() || '';
+        var rowDept= row.querySelector('.badge.bg-info')?.textContent.trim().toLowerCase() || '';
+        var show = text.includes(search)
+            && (status === '' || rowSt.includes(status))
+            && (dept === '' || rowDept.includes(dept));
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    var rc = document.getElementById('rowCount');
+    if (rc) rc.textContent = visible + ' cleaners';
+}
+</script>
+
+@await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+</body>
+</html>

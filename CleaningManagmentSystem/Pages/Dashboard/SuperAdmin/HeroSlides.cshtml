@@ -1,0 +1,1368 @@
+﻿@page
+@model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.HeroSlidesModel
+@{
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+    int totalSlides = Model.Slides.Count;
+    int activeSlides = Model.Slides.Count(s => s.IsActive);
+    int hiddenSlides = totalSlides - activeSlides;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+    <title>Hero Slides Management - Yeka Cleaning</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <link rel="stylesheet" href="~/css/dashboard.css"/>
+    <style>
+        :root {
+            --brand-gradient: linear-gradient(135deg, #2E86AB 0%, #A23B72 100%);
+            --hero-bg: #0d1117;
+        }
+
+        /* ── Summary Stat Cards ── */
+        .stat-card {
+            background: #fff;
+            border-radius: 14px;
+            border: 1px solid #e2e8f0;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            transition: transform .2s, box-shadow .2s;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+        }
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            flex-shrink: 0;
+        }
+
+        /* ── Slide Card ── */
+        .slide-grid-card {
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.04);
+            transition: transform .2s, box-shadow .2s;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .slide-grid-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 28px rgba(46,134,171,0.12);
+            border-color: #cbd5e1;
+        }
+
+        /* ── Hero Slide Card Visual Banner ── */
+        .slide-banner-wrapper {
+            position: relative;
+            height: 180px;
+            background: #0f172a;
+            overflow: hidden;
+        }
+        .slide-banner-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform .35s ease;
+        }
+        .slide-grid-card:hover .slide-banner-img {
+            transform: scale(1.04);
+        }
+        .slide-banner-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(13,17,23,0.85) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px 14px;
+            color: #fff;
+        }
+        .slide-tag-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(255,255,255,0.22);
+            border: 1px solid rgba(255,255,255,0.35);
+            backdrop-filter: blur(4px);
+            border-radius: 20px;
+            padding: 2px 9px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            max-width: 180px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .slide-banner-title {
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 1.25;
+            color: #fff;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.7);
+            margin: 0;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* Inactive badge overlay */
+        .slide-inactive-badge {
+            background: rgba(239, 68, 68, 0.9);
+            color: #fff;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .slide-order-badge {
+            background: rgba(15, 23, 42, 0.85);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.25);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+
+        .action-icon-btn {
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            transition: all .15s;
+        }
+
+        /* ── Live Hero Banner Simulator (Inside Modal) ── */
+        .live-preview-container {
+            background: #0d1117;
+            border-radius: 14px;
+            position: relative;
+            min-height: 220px;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+            border: 1px solid #1e293b;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+        }
+        .live-preview-bg {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: background-image .3s ease;
+        }
+        .live-preview-gradient {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(15,23,42,0.85) 100%);
+        }
+        .live-preview-content {
+            position: relative;
+            z-index: 2;
+            padding: 24px;
+            width: 100%;
+            color: #fff;
+        }
+        .live-preview-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255,255,255,0.18);
+            border: 1px solid rgba(255,255,255,0.35);
+            border-radius: 20px;
+            padding: 3px 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            backdrop-filter: blur(4px);
+            margin-bottom: 8px;
+        }
+        .live-preview-title {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1.2;
+            margin-bottom: 6px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+        }
+        .live-preview-desc {
+            font-size: 0.82rem;
+            color: rgba(255,255,255,0.88);
+            max-width: 520px;
+            line-height: 1.45;
+            margin-bottom: 12px;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+        }
+        .live-preview-btn {
+            background: #fff;
+            color: #2E86AB;
+            font-weight: 700;
+            font-size: 0.8rem;
+            padding: 6px 16px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        /* ── Drag and Drop Image Dropzone ── */
+        .dropzone-box {
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all .2s;
+        }
+        .dropzone-box:hover, .dropzone-box.drag-over {
+            border-color: #2E86AB;
+            background: #f0f9ff;
+        }
+        .dropzone-box i {
+            font-size: 2rem;
+            color: #64748b;
+        }
+
+        /* Preset pills */
+        .url-preset-pill {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 3px 10px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: all .15s;
+            display: inline-block;
+            margin: 2px;
+        }
+        .url-preset-pill:hover {
+            background: #2E86AB;
+            color: #fff;
+            border-color: #2E86AB;
+        }
+    </style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Top Nav Desktop -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-lg-flex">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin">
+            <i class="bi bi-droplet-fill"></i> Yeka Cleaning Management
+        </a>
+        <div class="nav-user">
+            <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+            <span><i class="bi bi-person-circle me-1"></i>@userName</span>
+            <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i> Logout</a>
+        </div>
+    </div>
+</nav>
+
+<!-- Top Nav Mobile -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+    <div class="container-fluid">
+        <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin"><i class="bi bi-droplet-fill"></i> Yeka</a>
+        <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-left"></i></a>
+    </div>
+</nav>
+
+<!-- Sidebars -->
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+
+    <!-- Header & Breadcrumbs -->
+    <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-3 border-bottom flex-wrap gap-2">
+        <div>
+            <div class="text-muted small mb-1">
+                <a href="/Dashboard/SuperAdmin" class="text-decoration-none text-muted">Dashboard</a>
+                <span class="mx-1">/</span>
+                <span class="text-dark fw-semibold">Hero Slides & Banners</span>
+            </div>
+            <h1 class="h3 mb-0 fw-bold d-flex align-items-center gap-2">
+                <i class="bi bi-images text-primary"></i> Homepage Hero Slides
+                <span class="badge bg-primary rounded-pill fs-6 fw-normal ms-1">@totalSlides total</span>
+            </h1>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/" target="_blank" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1 shadow-sm">
+                <i class="bi bi-box-arrow-up-right"></i> Live Homepage
+            </a>
+            <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCreate">
+                <i class="bi bi-plus-circle-fill"></i> Add New Slide
+            </button>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 py-2 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill fs-5 text-success"></i>
+            <div>@Model.SuccessMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 py-2 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+            <div>@Model.ErrorMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Stat Badges Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-images"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-medium">Total Slides</div>
+                    <div class="h4 mb-0 fw-bold text-dark">@totalSlides</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-eye-fill"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-medium">Active (Live)</div>
+                    <div class="h4 mb-0 fw-bold text-success">@activeSlides</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-secondary bg-opacity-10 text-secondary">
+                    <i class="bi bi-eye-slash-fill"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-medium">Hidden (Drafts)</div>
+                    <div class="h4 mb-0 fw-bold text-muted">@hiddenSlides</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-arrow-down-up"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-medium">Order Range</div>
+                    <div class="h4 mb-0 fw-bold text-info">
+                        @(Model.Slides.Any() ? $"{Model.Slides.Min(s => s.DisplayOrder)} → {Model.Slides.Max(s => s.DisplayOrder)}" : "0")
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Info Banner -->
+    <div class="alert bg-white border d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 mb-4 rounded-3 shadow-sm">
+        <div class="small text-muted d-flex align-items-center gap-2">
+            <i class="bi bi-info-circle-fill text-primary"></i>
+            <span>
+                Hero slides appear in full-width rotation on the homepage header. Recommended image dimensions: <strong>1400 × 600 px</strong>.
+            </span>
+        </div>
+        <div class="small text-muted">
+            Click <i class="bi bi-pencil-square text-warning"></i> on any slide to edit its image, title, button, or visibility in real-time.
+        </div>
+    </div>
+
+    <!-- Slide Cards Grid -->
+    @if (!Model.Slides.Any())
+    {
+        <div class="card border-0 shadow-sm text-center py-5">
+            <div class="card-body">
+                <div class="mb-3 text-muted" style="opacity: 0.3;">
+                    <i class="bi bi-images" style="font-size: 4rem;"></i>
+                </div>
+                <h4 class="fw-bold">No Hero Slides Configured</h4>
+                <p class="text-muted small max-w-md mx-auto mb-4">
+                    Your homepage is currently using fallback default slides. Add your custom banner images, headings, and action buttons to customize your portal.
+                </p>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCreate">
+                    <i class="bi bi-plus-circle me-1"></i> Create First Slide
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var s in Model.Slides)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="slide-grid-card">
+                        <!-- Visual Banner Header -->
+                        <div class="slide-banner-wrapper">
+                            @if (!string.IsNullOrEmpty(s.ImageUrl))
+                            {
+                                @if (s.IsVideo)
+                                {
+                                    <video class="slide-banner-img" muted autoplay loop playsinline
+                                           style="width:100%;height:100%;object-fit:cover">
+                                        <source src="@s.ImageUrl" />
+                                    </video>
+                                    <div style="position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;border-radius:6px;padding:2px 8px;font-size:.7rem;font-weight:700;z-index:5">
+                                        <i class="bi bi-play-circle me-1"></i>VIDEO
+                                    </div>
+                                }
+                                else
+                                {
+                                    <img src="@s.ImageUrl" class="slide-banner-img" alt="@s.Title" onerror="this.src='https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1400&q=85'"/>
+                                }
+                            }
+                            else
+                            {
+                                <div class="w-100 h-100 d-flex align-items-center justify-content-center text-secondary bg-dark">
+                                    <i class="bi bi-image fs-1"></i>
+                                </div>
+                            }
+                            <div class="slide-banner-overlay">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="slide-order-badge">
+                                        <i class="bi bi-sort-numeric-down me-1"></i>#@s.DisplayOrder
+                                    </span>
+                                    @if (s.IsActive)
+                                    {
+                                        <span class="badge bg-success bg-opacity-90 px-2 py-1" style="font-size:0.72rem">
+                                            <i class="bi bi-check-circle me-1"></i>Active
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="slide-inactive-badge">
+                                            <i class="bi bi-eye-slash me-1"></i>Hidden
+                                        </span>
+                                    }
+                                </div>
+                                <div>
+                                    @if (!string.IsNullOrEmpty(s.Subtitle))
+                                    {
+                                        <div class="slide-tag-pill mb-1">
+                                            <i class="bi bi-stars"></i>@s.Subtitle
+                                        </div>
+                                    }
+                                    <h5 class="slide-banner-title">
+                                        @(string.IsNullOrWhiteSpace(s.Title) ? "(No Heading Set)" : s.Title)
+                                    </h5>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card Details -->
+                        <div class="p-3 flex-grow-1 d-flex flex-column justify-content-between">
+                            <div>
+                                <p class="text-muted small mb-2" style="font-size: 0.8rem; line-height: 1.45; min-height: 38px;">
+                                    @if (!string.IsNullOrEmpty(s.Description))
+                                    {
+                                        @(s.Description.Length > 95 ? s.Description[..95] + "…" : s.Description)
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fst-italic">No description provided.</span>
+                                    }
+                                </p>
+                                <div class="d-flex align-items-center gap-1 flex-wrap mb-2">
+                                    @if (!string.IsNullOrEmpty(s.ButtonText))
+                                    {
+                                        <span class="badge bg-light text-dark border px-2 py-1 small" style="font-size:0.74rem">
+                                            <i class="bi bi-cursor-fill text-primary me-1"></i>@s.ButtonText
+                                        </span>
+                                        <span class="text-muted font-monospace small" style="font-size:0.72rem">
+                                            @s.ButtonUrl
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="border-top pt-2 mt-2 d-flex align-items-center justify-content-between text-muted" style="font-size:0.72rem">
+                                <span><i class="bi bi-calendar3 me-1"></i>@(s.UpdatedAt?.ToString("dd MMM yyyy") ?? s.CreatedAt?.ToString("dd MMM yyyy") ?? "Saved")</span>
+                                <span class="font-monospace text-truncate ms-2" style="max-width:140px" title="@s.ImageUrl">
+                                    @(string.IsNullOrEmpty(s.ImageUrl) ? "No Image" : s.ImageUrl)
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Card Action Toolbar -->
+                        <div class="card-footer bg-light border-top p-2 d-flex align-items-center justify-content-between gap-1 flex-wrap">
+                            <!-- Reordering -->
+                            <div class="d-flex gap-1">
+                                <form method="post" class="d-inline m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="action" value="order_up"/>
+                                    <input type="hidden" name="Id" value="@s.Id"/>
+                                    <button type="submit" class="btn btn-outline-secondary action-icon-btn" title="Move Slide Up (Higher Priority)">
+                                        <i class="bi bi-arrow-up"></i>
+                                    </button>
+                                </form>
+                                <form method="post" class="d-inline m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="action" value="order_down"/>
+                                    <input type="hidden" name="Id" value="@s.Id"/>
+                                    <button type="submit" class="btn btn-outline-secondary action-icon-btn" title="Move Slide Down">
+                                        <i class="bi bi-arrow-down"></i>
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Actions -->
+                            <div class="d-flex gap-1 align-items-center">
+                                <!-- Preview Button -->
+                                <button type="button" class="btn btn-outline-info action-icon-btn btn-preview-slide"
+                                        data-title="@s.Title"
+                                        data-subtitle="@s.Subtitle"
+                                        data-description="@s.Description"
+                                        data-image-url="@s.ImageUrl"
+                                        data-button-text="@s.ButtonText"
+                                        data-button-url="@s.ButtonUrl"
+                                        title="Live Slide Preview">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+
+                                <!-- Edit Button (Uses HTML-safe data attributes) -->
+                                <button type="button" class="btn btn-warning action-icon-btn text-dark fw-bold btn-edit-slide"
+                                        data-id="@s.Id"
+                                        data-title="@s.Title"
+                                        data-subtitle="@s.Subtitle"
+                                        data-description="@s.Description"
+                                        data-image-url="@s.ImageUrl"
+                                        data-button-text="@s.ButtonText"
+                                        data-button-url="@s.ButtonUrl"
+                                        data-display-order="@s.DisplayOrder"
+                                        data-is-active="@(s.IsActive ? "true" : "false")"
+                                        title="Edit Slide Details & Image">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+
+                                <!-- Duplicate Button -->
+                                <form method="post" class="d-inline m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="action" value="duplicate"/>
+                                    <input type="hidden" name="Id" value="@s.Id"/>
+                                    <button type="submit" class="btn btn-outline-primary action-icon-btn" title="Duplicate Slide">
+                                        <i class="bi bi-copy"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Toggle Visibility -->
+                                <form method="post" class="d-inline m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="action" value="toggle"/>
+                                    <input type="hidden" name="Id" value="@s.Id"/>
+                                    <button type="submit" class="btn @(s.IsActive ? "btn-outline-secondary" : "btn-outline-success") action-icon-btn"
+                                            title="@(s.IsActive ? "Hide slide from homepage" : "Make slide active on homepage")">
+                                        <i class="bi @(s.IsActive ? "bi-eye-slash" : "bi-eye")"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Delete -->
+                                <button type="button" class="btn btn-outline-danger action-icon-btn btn-delete-slide"
+                                        data-id="@s.Id"
+                                        data-title="@(string.IsNullOrEmpty(s.Title) ? $"Slide #{s.Id}" : s.Title)"
+                                        title="Delete Slide">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+</main>
+
+<!-- ========================================================================= -->
+<!-- EDIT HERO SLIDE MODAL                                                    -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalEdit" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <form method="post" enctype="multipart/form-data" id="formEditSlide">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="action" value="update"/>
+                <input type="hidden" name="Id" id="eId"/>
+
+                <!-- Header -->
+                <div class="modal-header bg-warning text-dark py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="bg-white rounded-circle p-2 d-flex align-items-center justify-content-center shadow-sm" style="width:36px;height:36px">
+                            <i class="bi bi-pencil-square text-warning fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0">Edit Hero Slide <span id="eModalTitleId" class="badge bg-dark text-white fs-6"></span></h5>
+                            <span class="small text-dark opacity-75">Modify slide content, replace banner image, and preview changes in real time.</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <!-- REAL-TIME LIVE HERO BANNER PREVIEW -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-display text-primary"></i> Live Slide Preview (Homepage Style)
+                            </label>
+                            <span class="badge bg-light text-secondary border">Interactive Preview</span>
+                        </div>
+                        <div class="live-preview-container" id="ePreviewContainer">
+                            <div class="live-preview-bg" id="eLiveBg"></div>
+                            <div class="live-preview-gradient"></div>
+                            <div class="live-preview-content">
+                                <div class="live-preview-tag" id="eLiveTag" style="display:none;">
+                                    <i class="bi bi-stars"></i> <span id="eLiveTagText">Tagline</span>
+                                </div>
+                                <h3 class="live-preview-title" id="eLiveTitle">Slide Title Appears Here</h3>
+                                <p class="live-preview-desc" id="eLiveDesc">Slide description and details appear here in full clarity over the background image.</p>
+                                <div id="eLiveBtnWrapper">
+                                    <span class="live-preview-btn">
+                                        <i class="bi bi-arrow-right-circle"></i> <span id="eLiveBtnText">Learn More</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-4">
+                        <!-- LEFT COLUMN: Image & Visibility -->
+                        <div class="col-lg-6">
+                            <div class="card bg-light border-0 rounded-3 p-3 h-100">
+                                <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                                    <i class="bi bi-image text-primary"></i> Slide Banner Image
+                                </h6>
+
+                                <!-- Current Image Indicator -->
+                                <div class="mb-3" id="eCurrentImgBox">
+                                    <label class="form-label small fw-semibold text-muted">Current Saved Image:</label>
+                                    <div class="d-flex align-items-center gap-3 p-2 bg-white rounded-3 border">
+                                        <img id="eCurrentImgThumb" src="" alt="Current Image" style="width:80px;height:50px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;"/>
+                                        <div class="flex-grow-1 text-truncate">
+                                            <div id="eCurrentImgPath" class="small fw-semibold text-dark text-truncate font-monospace" style="font-size:0.75rem;"></div>
+                                            <span class="badge bg-success bg-opacity-10 text-success" style="font-size:0.68rem">Image Active</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Image Upload Option -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark">
+                                        Upload New Image File <small class="text-muted">(JPG, PNG, WEBP, GIF — max 10MB)</small>
+                                    </label>
+                                    <div class="dropzone-box" id="eDropzone">
+                                        <i class="bi bi-cloud-arrow-up"></i>
+                                        <p class="mb-1 fw-semibold text-dark small mt-2">Click to select image or drag & drop</p>
+                                        <p class="text-muted mb-0" style="font-size:0.72rem">Recommended dimensions: 1400 × 600 px</p>
+                                        <input type="file" class="form-control d-none" name="ImageFile" id="eFileInput" accept="image/*,video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogg,.mov,.avi,.mkv"/>
+                                    </div>
+                                    <div id="eFileSelectedInfo" class="mt-2 small text-success fw-semibold" style="display:none;"></div>
+                                </div>
+
+                                <!-- Or External Image URL -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark">
+                                        Or Use Direct Image URL
+                                    </label>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+                                        <input type="text" class="form-control" name="ImageUrl" id="eImgUrlInput" placeholder="https://images.unsplash.com/... or /uploads/slides/..."/>
+                                        <button type="button" class="btn btn-outline-secondary" id="eBtnTestUrl" title="Test image URL">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" style="font-size:0.72rem">Leave blank to keep current image.</small>
+                                </div>
+
+                                <!-- Display Order & Active Toggle -->
+                                <div class="row g-2 mt-auto pt-2 border-top">
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold text-dark">Display Order</label>
+                                        <div class="input-group input-group-sm">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="stepOrder('eOrder', -1)">-</button>
+                                            <input type="number" class="form-control text-center fw-bold" name="DisplayOrder" id="eOrder" value="0"/>
+                                            <button type="button" class="btn btn-outline-secondary" onclick="stepOrder('eOrder', 1)">+</button>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6 d-flex align-items-center pt-3">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" name="IsActive" value="true" id="eActive" checked style="cursor:pointer;"/>
+                                            <label class="form-check-label fw-bold small text-dark ms-1" for="eActive" style="cursor:pointer;">
+                                                Visible on Homepage
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <!-- RIGHT COLUMN: Text & Button Configuration -->
+                        <div class="col-lg-6">
+                            <div class="card bg-light border-0 rounded-3 p-3 h-100">
+                                <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                                    <i class="bi bi-type text-primary"></i> Slide Content & Action Button
+                                </h6>
+
+                                <!-- Title -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark d-flex justify-content-between">
+                                        <span>Slide Main Title / Heading</span>
+                                        <span class="text-muted" id="eTitleCount" style="font-size:0.72rem">0/120</span>
+                                    </label>
+                                    <input type="text" class="form-control" name="Title" id="eTitle" placeholder="e.g. Keeping Yeka Clean & Healthy" maxlength="120"/>
+                                </div>
+
+                                <!-- Subtitle / Tagline -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark d-flex justify-content-between">
+                                        <span>Subtitle / Small Tag Pill</span>
+                                        <span class="text-muted" id="eSubtitleCount" style="font-size:0.72rem">0/60</span>
+                                    </label>
+                                    <input type="text" class="form-control" name="Subtitle" id="eSubtitle" placeholder="e.g. Professional Cleaning Services" maxlength="60"/>
+                                </div>
+
+                                <!-- Description -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark d-flex justify-content-between">
+                                        <span>Description Text</span>
+                                        <span class="text-muted" id="eDescCount" style="font-size:0.72rem">0/300</span>
+                                    </label>
+                                    <textarea class="form-control" name="Description" id="eDesc" rows="3" placeholder="Brief summary displayed under the title..." maxlength="300"></textarea>
+                                </div>
+
+                                <!-- Button Configuration -->
+                                <div class="border-top pt-3 mt-auto">
+                                    <label class="form-label small fw-bold text-dark mb-2">Call to Action (Button)</label>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-sm-5">
+                                            <label class="form-label text-muted" style="font-size:0.72rem">Button Text</label>
+                                            <input type="text" class="form-control form-control-sm" name="ButtonText" id="eBtnTxt" placeholder="e.g. Learn More"/>
+                                        </div>
+                                        <div class="col-sm-7">
+                                            <label class="form-label text-muted" style="font-size:0.72rem">Button URL / Link</label>
+                                            <input type="text" class="form-control form-control-sm" name="ButtonUrl" id="eBtnUrl" placeholder="e.g. #services or /Contact"/>
+                                        </div>
+                                    </div>
+                                    <!-- Quick Presets -->
+                                    <div class="small text-muted mb-1" style="font-size:0.72rem">Quick Link Presets:</div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <span class="url-preset-pill" onclick="setPreset('eBtnUrl','eBtnTxt','#services','Our Services')">#services</span>
+                                        <span class="url-preset-pill" onclick="setPreset('eBtnUrl','eBtnTxt','#about','About Us')">#about</span>
+                                        <span class="url-preset-pill" onclick="setPreset('eBtnUrl','eBtnTxt','#gallery','Photo Gallery')">#gallery</span>
+                                        <span class="url-preset-pill" onclick="setPreset('eBtnUrl','eBtnTxt','#contact','Contact Info')">#contact</span>
+                                        <span class="url-preset-pill" onclick="setPreset('eBtnUrl','eBtnTxt','/Contact','Contact Us')">/Contact</span>
+                                        <span class="url-preset-pill" onclick="setPreset('eBtnUrl','eBtnTxt','/Login','Staff Login')">/Login</span>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold px-4 shadow-sm" id="eBtnSubmit">
+                        <i class="bi bi-check2-circle me-1"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- CREATE HERO SLIDE MODAL                                                  -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalCreate" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <form method="post" enctype="multipart/form-data" id="formCreateSlide">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="action" value="create"/>
+
+                <!-- Header -->
+                <div class="modal-header bg-primary text-white py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="bg-white rounded-circle p-2 d-flex align-items-center justify-content-center shadow-sm" style="width:36px;height:36px">
+                            <i class="bi bi-plus-circle-fill text-primary fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0">Create New Hero Slide</h5>
+                            <span class="small text-white opacity-75">Upload a banner image, write catchy headings, and customize the CTA button.</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <!-- Real-Time Live Preview -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-display text-primary"></i> Live Slide Preview (Homepage Style)
+                            </label>
+                            <span class="badge bg-light text-secondary border">Real-Time Preview</span>
+                        </div>
+                        <div class="live-preview-container" id="cPreviewContainer">
+                            <div class="live-preview-bg" id="cLiveBg" style="background-image:url('https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1400&q=85');"></div>
+                            <div class="live-preview-gradient"></div>
+                            <div class="live-preview-content">
+                                <div class="live-preview-tag" id="cLiveTag" style="display:none;">
+                                    <i class="bi bi-stars"></i> <span id="cLiveTagText">Tagline</span>
+                                </div>
+                                <h3 class="live-preview-title" id="cLiveTitle">Keeping Yeka Clean & Healthy</h3>
+                                <p class="live-preview-desc" id="cLiveDesc">Clean City, Better Life — Coordinating waste collection and public services.</p>
+                                <div id="cLiveBtnWrapper">
+                                    <span class="live-preview-btn">
+                                        <i class="bi bi-arrow-right-circle"></i> <span id="cLiveBtnText">Learn More</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-4">
+                        <!-- LEFT COLUMN: Image & Visibility -->
+                        <div class="col-lg-6">
+                            <div class="card bg-light border-0 rounded-3 p-3 h-100">
+                                <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                                    <i class="bi bi-image text-primary"></i> Slide Banner Image *
+                                </h6>
+
+                                <!-- Image Upload Option -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark">
+                                        Upload Image File <small class="text-muted">(JPG, PNG, WEBP, GIF — max 10MB)</small>
+                                    </label>
+                                    <div class="dropzone-box" id="cDropzone">
+                                        <i class="bi bi-cloud-arrow-up"></i>
+                                        <p class="mb-1 fw-semibold text-dark small mt-2">Click to select image or drag & drop</p>
+                                        <p class="text-muted mb-0" style="font-size:0.72rem">Recommended dimensions: 1400 × 600 px</p>
+                                        <input type="file" class="form-control d-none" name="ImageFile" id="cFileInput" accept="image/*,video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogg,.mov,.avi,.mkv"/>
+                                    </div>
+                                    <div id="cFileSelectedInfo" class="mt-2 small text-success fw-semibold" style="display:none;"></div>
+                                </div>
+
+                                <!-- Or External Image URL -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark">
+                                        Or Provide Image URL
+                                    </label>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+                                        <input type="text" class="form-control" name="ImageUrl" id="cImgUrlInput" placeholder="https://images.unsplash.com/... or /uploads/slides/..."/>
+                                        <button type="button" class="btn btn-outline-secondary" id="cBtnTestUrl" title="Test image URL">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" style="font-size:0.72rem">If empty, a high-res default city cleaning photo is used.</small>
+                                </div>
+
+                                <!-- Display Order & Active Toggle -->
+                                <div class="row g-2 mt-auto pt-2 border-top">
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold text-dark">Display Order</label>
+                                        <div class="input-group input-group-sm">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="stepOrder('cOrder', -1)">-</button>
+                                            <input type="number" class="form-control text-center fw-bold" name="DisplayOrder" id="cOrder" value="@(totalSlides + 1)"/>
+                                            <button type="button" class="btn btn-outline-secondary" onclick="stepOrder('cOrder', 1)">+</button>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6 d-flex align-items-center pt-3">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" name="IsActive" value="true" id="cActive" checked style="cursor:pointer;"/>
+                                            <label class="form-check-label fw-bold small text-dark ms-1" for="cActive" style="cursor:pointer;">
+                                                Visible on Homepage
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <!-- RIGHT COLUMN: Text & Button Configuration -->
+                        <div class="col-lg-6">
+                            <div class="card bg-light border-0 rounded-3 p-3 h-100">
+                                <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                                    <i class="bi bi-type text-primary"></i> Slide Content & Action Button
+                                </h6>
+
+                                <!-- Title -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark d-flex justify-content-between">
+                                        <span>Slide Main Title / Heading</span>
+                                        <span class="text-muted" id="cTitleCount" style="font-size:0.72rem">0/120</span>
+                                    </label>
+                                    <input type="text" class="form-control" name="Title" id="cTitle" placeholder="e.g. Keeping Yeka Clean & Healthy" maxlength="120"/>
+                                </div>
+
+                                <!-- Subtitle / Tagline -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark d-flex justify-content-between">
+                                        <span>Subtitle / Small Tag Pill</span>
+                                        <span class="text-muted" id="cSubtitleCount" style="font-size:0.72rem">0/60</span>
+                                    </label>
+                                    <input type="text" class="form-control" name="Subtitle" id="cSubtitle" placeholder="e.g. Professional Cleaning Services" maxlength="60"/>
+                                </div>
+
+                                <!-- Description -->
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark d-flex justify-content-between">
+                                        <span>Description Text</span>
+                                        <span class="text-muted" id="cDescCount" style="font-size:0.72rem">0/300</span>
+                                    </label>
+                                    <textarea class="form-control" name="Description" id="cDesc" rows="3" placeholder="Brief summary displayed under the title..." maxlength="300"></textarea>
+                                </div>
+
+                                <!-- Button Configuration -->
+                                <div class="border-top pt-3 mt-auto">
+                                    <label class="form-label small fw-bold text-dark mb-2">Call to Action (Button)</label>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-sm-5">
+                                            <label class="form-label text-muted" style="font-size:0.72rem">Button Text</label>
+                                            <input type="text" class="form-control form-control-sm" name="ButtonText" id="cBtnTxt" value="Learn More" placeholder="e.g. Learn More"/>
+                                        </div>
+                                        <div class="col-sm-7">
+                                            <label class="form-label text-muted" style="font-size:0.72rem">Button URL / Link</label>
+                                            <input type="text" class="form-control form-control-sm" name="ButtonUrl" id="cBtnUrl" value="#services" placeholder="e.g. #services or /Contact"/>
+                                        </div>
+                                    </div>
+                                    <!-- Quick Presets -->
+                                    <div class="small text-muted mb-1" style="font-size:0.72rem">Quick Link Presets:</div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <span class="url-preset-pill" onclick="setPreset('cBtnUrl','cBtnTxt','#services','Our Services')">#services</span>
+                                        <span class="url-preset-pill" onclick="setPreset('cBtnUrl','cBtnTxt','#about','About Us')">#about</span>
+                                        <span class="url-preset-pill" onclick="setPreset('cBtnUrl','cBtnTxt','#gallery','Photo Gallery')">#gallery</span>
+                                        <span class="url-preset-pill" onclick="setPreset('cBtnUrl','cBtnTxt','#contact','Contact Info')">#contact</span>
+                                        <span class="url-preset-pill" onclick="setPreset('cBtnUrl','cBtnTxt','/Contact','Contact Us')">/Contact</span>
+                                        <span class="url-preset-pill" onclick="setPreset('cBtnUrl','cBtnTxt','/Login','Staff Login')">/Login</span>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold px-4 shadow-sm" id="cBtnSubmit">
+                        <i class="bi bi-plus-circle me-1"></i> Save Hero Slide
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- FULLSCREEN LIVE PREVIEW MODAL                                            -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalSlidePreview" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg bg-dark">
+            <div class="modal-header border-0 bg-transparent text-white pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-display me-2 text-info"></i> Homepage Slide Preview</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="live-preview-container" style="min-height: 420px;" id="modalFullPreviewContainer">
+                    <div class="live-preview-bg" id="pModalBg"></div>
+                    <div class="live-preview-gradient"></div>
+                    <div class="live-preview-content p-5">
+                        <div class="live-preview-tag" id="pModalTag" style="display:none;">
+                            <i class="bi bi-stars"></i> <span id="pModalTagText"></span>
+                        </div>
+                        <h1 class="live-preview-title" id="pModalTitle" style="font-size: 2.4rem;"></h1>
+                        <p class="live-preview-desc" id="pModalDesc" style="font-size: 1.05rem; max-width: 650px;"></p>
+                        <div id="pModalBtnWrapper">
+                            <span class="live-preview-btn py-2 px-4 fs-6">
+                                <i class="bi bi-arrow-right-circle"></i> <span id="pModalBtnText"></span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 bg-transparent justify-content-between text-white-50 small">
+                <span>Exact visual replication of homepage hero slider animation &amp; typography.</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close Preview</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- DELETE CONFIRMATION MODAL                                                 -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalDelete" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg">
+            <form method="post" id="formDeleteSlide">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="action" value="delete"/>
+                <input type="hidden" name="Id" id="dId"/>
+                <div class="modal-body text-center p-4">
+                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle p-3 d-inline-flex mb-3">
+                        <i class="bi bi-trash3-fill fs-3"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark">Delete Hero Slide?</h5>
+                    <p class="text-muted small mb-0">
+                        Are you sure you want to delete <strong id="dSlideName" class="text-dark"></strong>? This action cannot be undone.
+                    </p>
+                </div>
+                <div class="modal-footer bg-light justify-content-center py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm fw-semibold">
+                        <i class="bi bi-trash3 me-1"></i> Confirm Delete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+function toggleSidebar(){
+    document.getElementById('sidebarMenu').classList.toggle('show');
+    document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+
+function stepOrder(elemId, delta) {
+    var el = document.getElementById(elemId);
+    if (el) {
+        var v = parseInt(el.value) || 0;
+        el.value = Math.max(0, v + delta);
+    }
+}
+
+function setPreset(urlElemId, txtElemId, urlVal, txtVal) {
+    var u = document.getElementById(urlElemId);
+    var t = document.getElementById(txtElemId);
+    if (u) u.value = urlVal;
+    if (t && (!t.value || t.value === 'Learn More')) t.value = txtVal;
+    triggerLivePreviewUpdate();
+}
+
+// ── Dropzone & File Preview Handler ──
+function setupDropzone(dropzoneId, fileInputId, infoElemId, previewBgId, isEdit) {
+    var dropzone = document.getElementById(dropzoneId);
+    var fileInput = document.getElementById(fileInputId);
+    var infoElem = document.getElementById(infoElemId);
+    var previewBg = document.getElementById(previewBgId);
+
+    if (!dropzone || !fileInput) return;
+
+    dropzone.addEventListener('click', function() {
+        fileInput.click();
+    });
+
+    ['dragenter', 'dragover'].forEach(function(evt) {
+        dropzone.addEventListener(evt, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.add('drag-over');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(function(evt) {
+        dropzone.addEventListener(evt, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.remove('drag-over');
+        });
+    });
+
+    dropzone.addEventListener('drop', function(e) {
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            handleFileSelection(fileInput.files[0], infoElem, previewBg);
+        }
+    });
+
+    fileInput.addEventListener('change', function() {
+        if (fileInput.files && fileInput.files[0]) {
+            handleFileSelection(fileInput.files[0], infoElem, previewBg);
+        }
+    });
+}
+
+function handleFileSelection(file, infoElem, previewBg) {
+    if (!file) return;
+    if (infoElem) {
+        var sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+        infoElem.style.display = 'block';
+        infoElem.innerHTML = '<i class="bi bi-file-earmark-image me-1"></i> Selected: ' + file.name + ' (' + sizeMb + ' MB)';
+    }
+
+    var reader = new FileReader();
+    reader.onload = function(e) {
+        if (previewBg) {
+            previewBg.style.backgroundImage = 'url("' + e.target.result + '")';
+        }
+    };
+    reader.readAsDataURL(file);
+}
+
+// ── Real-Time Live Preview Sync ──
+function syncLivePreview(prefix) {
+    var titleEl = document.getElementById(prefix + 'Title');
+    var subEl   = document.getElementById(prefix + 'Subtitle');
+    var descEl  = document.getElementById(prefix + 'Desc');
+    var btnTxt  = document.getElementById(prefix + 'BtnTxt');
+    var imgUrl  = document.getElementById(prefix + 'ImgUrlInput');
+
+    var lTitle = document.getElementById(prefix + 'LiveTitle');
+    var lTag   = document.getElementById(prefix + 'LiveTag');
+    var lTagTxt= document.getElementById(prefix + 'LiveTagText');
+    var lDesc  = document.getElementById(prefix + 'LiveDesc');
+    var lBtnTxt= document.getElementById(prefix + 'LiveBtnText');
+    var lBg    = document.getElementById(prefix + 'LiveBg');
+
+    function update() {
+        // Title
+        if (lTitle && titleEl) {
+            lTitle.innerText = titleEl.value.trim() || 'Slide Main Title Appears Here';
+        }
+        // Subtitle
+        if (lTag && lTagTxt && subEl) {
+            var subVal = subEl.value.trim();
+            if (subVal) {
+                lTag.style.display = 'inline-flex';
+                lTagTxt.innerText = subVal;
+            } else {
+                lTag.style.display = 'none';
+            }
+        }
+        // Desc
+        if (lDesc && descEl) {
+            lDesc.innerText = descEl.value.trim() || 'Slide description snippet is displayed in this location...';
+        }
+        // Button
+        if (lBtnTxt && btnTxt) {
+            lBtnTxt.innerText = btnTxt.value.trim() || 'Learn More';
+        }
+        // Character counters
+        var tCount = document.getElementById(prefix + 'TitleCount');
+        if (tCount && titleEl) tCount.innerText = titleEl.value.length + '/120';
+
+        var sCount = document.getElementById(prefix + 'SubtitleCount');
+        if (sCount && subEl) sCount.innerText = subEl.value.length + '/60';
+
+        var dCount = document.getElementById(prefix + 'DescCount');
+        if (dCount && descEl) dCount.innerText = descEl.value.length + '/300';
+    }
+
+    [titleEl, subEl, descEl, btnTxt].forEach(function(el) {
+        if (el) {
+            el.addEventListener('input', update);
+        }
+    });
+
+    if (imgUrl) {
+        imgUrl.addEventListener('input', function() {
+            var url = imgUrl.value.trim();
+            if (url && lBg) {
+                lBg.style.backgroundImage = 'url("' + url + '")';
+            }
+        });
+    }
+
+    var testBtn = document.getElementById(prefix + 'BtnTestUrl');
+    if (testBtn && imgUrl && lBg) {
+        testBtn.addEventListener('click', function() {
+            var url = imgUrl.value.trim();
+            if (url) {
+                lBg.style.backgroundImage = 'url("' + url + '")';
+            }
+        });
+    }
+
+    update();
+}
+
+function triggerLivePreviewUpdate() {
+    var event = new Event('input', { bubbles: true });
+    ['e', 'c'].forEach(function(p) {
+        var el = document.getElementById(p + 'Title');
+        if (el) el.dispatchEvent(event);
+    });
+}
+
+// ── Populate Edit Modal (Robust & HTML-safe) ──
+function fillEditModal(data) {
+    document.getElementById('eId').value             = data.id || '';
+    document.getElementById('eModalTitleId').innerText= '#' + (data.id || '');
+    document.getElementById('eTitle').value          = data.title || '';
+    document.getElementById('eSubtitle').value       = data.subtitle || '';
+    document.getElementById('eDesc').value           = data.description || '';
+    document.getElementById('eImgUrlInput').value    = data.imageUrl || '';
+    document.getElementById('eBtnTxt').value         = data.buttonText || 'Learn More';
+    document.getElementById('eBtnUrl').value         = data.buttonUrl || '#services';
+    document.getElementById('eOrder').value          = data.displayOrder || '0';
+    document.getElementById('eActive').checked       = (data.isActive === 'true' || data.isActive === true);
+
+    // Reset file input & selection info
+    document.getElementById('eFileInput').value      = '';
+    document.getElementById('eFileSelectedInfo').style.display = 'none';
+
+    // Current Image Thumb & Path
+    var curThumb = document.getElementById('eCurrentImgThumb');
+    var curPath  = document.getElementById('eCurrentImgPath');
+    var curBox   = document.getElementById('eCurrentImgBox');
+    var liveBg   = document.getElementById('eLiveBg');
+
+    var imgToUse = data.imageUrl || 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1400&q=85';
+
+    if (data.imageUrl) {
+        curBox.style.display = 'block';
+        curThumb.src = data.imageUrl;
+        curPath.innerText = data.imageUrl;
+    } else {
+        curBox.style.display = 'block';
+        curThumb.src = 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1400&q=85';
+        curPath.innerText = 'Default fallback image';
+    }
+
+    if (liveBg) {
+        liveBg.style.backgroundImage = 'url("' + imgToUse + '")';
+    }
+
+    // Trigger update
+    var event = new Event('input', { bubbles: true });
+    ['eTitle', 'eSubtitle', 'eDesc', 'eBtnTxt'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.dispatchEvent(event);
+    });
+}
+
+// ── Document Ready Event Bindings ──
+document.addEventListener('DOMContentLoaded', function() {
+    // Setup dropzones
+    setupDropzone('eDropzone', 'eFileInput', 'eFileSelectedInfo', 'eLiveBg', true);
+    setupDropzone('cDropzone', 'cFileInput', 'cFileSelectedInfo', 'cLiveBg', false);
+
+    // Setup live preview sync
+    syncLivePreview('e');
+    syncLivePreview('c');
+
+    // Bind Edit Buttons
+    document.querySelectorAll('.btn-edit-slide').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var data = {
+                id: this.getAttribute('data-id'),
+                title: this.getAttribute('data-title'),
+                subtitle: this.getAttribute('data-subtitle'),
+                description: this.getAttribute('data-description'),
+                imageUrl: this.getAttribute('data-image-url'),
+                buttonText: this.getAttribute('data-button-text'),
+                buttonUrl: this.getAttribute('data-button-url'),
+                displayOrder: this.getAttribute('data-display-order'),
+                isActive: this.getAttribute('data-is-active')
+            };
+            fillEditModal(data);
+            var modal = new bootstrap.Modal(document.getElementById('modalEdit'));
+            modal.show();
+        });
+    });
+
+    // Bind Live Preview Buttons
+    document.querySelectorAll('.btn-preview-slide').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var title = this.getAttribute('data-title') || '(No Title)';
+            var sub = this.getAttribute('data-subtitle') || '';
+            var desc = this.getAttribute('data-description') || '';
+            var img = this.getAttribute('data-image-url') || 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1400&q=85';
+            var btnTxt = this.getAttribute('data-button-text') || 'Learn More';
+
+            var pBg = document.getElementById('pModalBg');
+            var pTag = document.getElementById('pModalTag');
+            var pTagTxt = document.getElementById('pModalTagText');
+            var pTitle = document.getElementById('pModalTitle');
+            var pDesc = document.getElementById('pModalDesc');
+            var pBtnTxt = document.getElementById('pModalBtnText');
+
+            if (pBg) pBg.style.backgroundImage = 'url("' + img + '")';
+            if (pTitle) pTitle.innerText = title;
+            if (pDesc) pDesc.innerText = desc;
+            if (pBtnTxt) pBtnTxt.innerText = btnTxt;
+
+            if (pTag && pTagTxt) {
+                if (sub) {
+                    pTag.style.display = 'inline-flex';
+                    pTagTxt.innerText = sub;
+                } else {
+                    pTag.style.display = 'none';
+                }
+            }
+
+            var modal = new bootstrap.Modal(document.getElementById('modalSlidePreview'));
+            modal.show();
+        });
+    });
+
+    // Bind Delete Buttons
+    document.querySelectorAll('.btn-delete-slide').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var id = this.getAttribute('data-id');
+            var title = this.getAttribute('data-title') || ('Slide #' + id);
+            document.getElementById('dId').value = id;
+            document.getElementById('dSlideName').innerText = title;
+            var modal = new bootstrap.Modal(document.getElementById('modalDelete'));
+            modal.show();
+        });
+    });
+});
+</script>
+@await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+</body>
+</html>

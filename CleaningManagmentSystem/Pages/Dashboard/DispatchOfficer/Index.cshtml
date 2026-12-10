@@ -1,0 +1,585 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.DispatchOfficer.IndexModel
+@{
+    Layout = "_DispatchLayout";
+    ViewData["Title"] = "Dispatch Dashboard";
+    var uName    = HttpContext.Session.GetString("UserName") ?? "Dispatch Officer";
+    var hour     = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    var today    = DateTime.Now.ToString("dddd, dd MMMM yyyy");
+}
+@section Styles {
+<style>
+/* ── base ── */
+.dw{background:#f1f5f9;min-height:100vh;padding:1.25rem 1.5rem;}
+
+/* ── topbar ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:1.25rem;}
+.topbar-left h1{font-size:1.2rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:.5rem;}
+.topbar-left p{font-size:.75rem;color:#64748b;margin:.15rem 0 0;}
+.topbar-right{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;}
+
+/* ── pending alert ── */
+.palert{display:flex;align-items:center;gap:.85rem;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #f59e0b;border-radius:12px;padding:.85rem 1.1rem;margin-bottom:1.25rem;}
+.palert-icon{font-size:1.4rem;color:#f59e0b;flex-shrink:0;}
+.palert-text strong{font-size:.83rem;color:#92400e;display:block;}
+.palert-text span{font-size:.72rem;color:#b45309;}
+.palert-btn{margin-left:auto;flex-shrink:0;background:#f59e0b;color:#fff;border:none;border-radius:8px;padding:.35rem .9rem;font-size:.76rem;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem;transition:background .15s;}
+.palert-btn:hover{background:#d97706;color:#fff;}
+
+/* ── stat grid ── */
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;margin-bottom:1.25rem;}
+@@media(max-width:900px){.sgrid{grid-template-columns:repeat(2,1fr);}}
+@@media(max-width:480px){.sgrid{grid-template-columns:1fr 1fr;}}
+.sc{background:#fff;border-radius:12px;padding:1rem 1.1rem;border:1px solid #e2e8f0;display:flex;flex-direction:column;gap:.35rem;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s;}
+.sc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:12px 12px 0 0;}
+.sc:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.07);}
+.sc-icon{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:.88rem;margin-bottom:.1rem;}
+.sc-val{font-size:1.85rem;font-weight:900;line-height:1;}
+.sc-lbl{font-size:.67rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;}
+.sc-sub{font-size:.67rem;color:#94a3b8;}
+.c-amber::before{background:#f59e0b;} .c-amber .sc-icon{background:#fffbeb;color:#d97706;} .c-amber .sc-val{color:#d97706;}
+.c-violet::before{background:#8b5cf6;} .c-violet .sc-icon{background:#f5f3ff;color:#7c3aed;} .c-violet .sc-val{color:#7c3aed;}
+.c-green::before{background:#10b981;} .c-green .sc-icon{background:#ecfdf5;color:#059669;} .c-green .sc-val{color:#059669;}
+.c-blue::before{background:#3b82f6;} .c-blue .sc-icon{background:#eff6ff;color:#2563eb;} .c-blue .sc-val{color:#2563eb;}
+.c-cyan::before{background:#06b6d4;} .c-cyan .sc-icon{background:#ecfeff;color:#0891b2;} .c-cyan .sc-val{color:#0891b2;}
+.c-red::before{background:#ef4444;} .c-red .sc-icon{background:#fff1f2;color:#dc2626;} .c-red .sc-val{color:#dc2626;}
+.c-indigo::before{background:#6366f1;} .c-indigo .sc-icon{background:#eef2ff;color:#4f46e5;} .c-indigo .sc-val{color:#4f46e5;}
+.c-slate::before{background:#64748b;} .c-slate .sc-icon{background:#f8fafc;color:#475569;} .c-slate .sc-val{color:#475569;}
+
+/* ── fleet row ── */
+.fleet-row{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;margin-bottom:1.25rem;}
+@@media(max-width:768px){.fleet-row{grid-template-columns:repeat(2,1fr);}}
+.fp{background:#fff;border-radius:11px;border:1px solid #e2e8f0;padding:.75rem 1rem;display:flex;align-items:center;gap:.65rem;}
+.fp-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.fp-val{font-size:1.3rem;font-weight:800;line-height:1;color:#0f172a;}
+.fp-lbl{font-size:.65rem;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.3px;}
+
+/* ── quick actions ── */
+.qa-row{display:grid;grid-template-columns:repeat(5,1fr);gap:.75rem;margin-bottom:1.25rem;}
+@@media(max-width:1100px){.qa-row{grid-template-columns:repeat(3,1fr);}}
+@@media(max-width:600px){.qa-row{grid-template-columns:repeat(2,1fr);}}
+.qa{background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:.85rem .9rem;text-decoration:none;color:#0f172a;display:flex;align-items:center;gap:.65rem;font-weight:700;font-size:.78rem;transition:all .15s;}
+.qa:hover{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.1);color:#4f46e5;}
+.qa:hover .qa-ico{transform:scale(1.1);}
+.qa-ico{width:34px;height:34px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.9rem;transition:transform .15s;}
+.qa-sub{font-size:.64rem;color:#94a3b8;font-weight:500;margin-top:.1rem;}
+
+/* ── chart + notification row ── */
+.chart-row{display:grid;grid-template-columns:1fr 1fr 320px;gap:1rem;margin-bottom:1.25rem;}
+@@media(max-width:1200px){.chart-row{grid-template-columns:1fr 1fr;}}
+@@media(max-width:768px){.chart-row{grid-template-columns:1fr;}}
+
+/* ── panel ── */
+.panel{background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1rem;border-bottom:1px solid #f1f5f9;}
+.ph h3{font-size:.82rem;font-weight:700;margin:0;color:#0f172a;display:flex;align-items:center;gap:.4rem;}
+.ph a{font-size:.72rem;color:#6366f1;text-decoration:none;font-weight:600;}
+.ph a:hover{text-decoration:underline;}
+.pb{padding:.5rem 0;}
+
+/* ── chart containers ── */
+.chart-box{padding:.85rem 1rem;position:relative;}
+.chart-box canvas{max-height:220px;}
+
+/* ── notification panel ── */
+.notif-item{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;border-bottom:1px solid #f8fafc;transition:background .1s;cursor:default;}
+.notif-item:last-child{border-bottom:none;}
+.notif-item:hover{background:#fafafa;}
+.notif-ico{width:34px;height:34px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.88rem;}
+.notif-body{flex:1;min-width:0;}
+.notif-body strong{font-size:.79rem;color:#0f172a;display:block;line-height:1.3;}
+.notif-body span{font-size:.69rem;color:#94a3b8;}
+.notif-dot{width:7px;height:7px;border-radius:50%;background:#ef4444;flex-shrink:0;}
+.notif-dot.hidden{visibility:hidden;}
+.badge-count{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;background:#ef4444;color:#fff;border-radius:50%;font-size:.65rem;font-weight:800;}
+
+/* ── content row ── */
+.content-row{display:grid;grid-template-columns:1fr 320px;gap:1rem;}
+@@media(max-width:1024px){.content-row{grid-template-columns:1fr;}}
+
+/* ── transport table rows ── */
+.tr-row{display:grid;grid-template-columns:140px 1fr 1fr auto auto;gap:.5rem;align-items:center;padding:.6rem 1rem;border-bottom:1px solid #f8fafc;transition:background .1s;}
+.tr-row:last-child{border-bottom:none;}
+.tr-row:hover{background:#fafafa;}
+.tr-num{font-family:'Courier New',monospace;font-size:.74rem;font-weight:700;color:#6366f1;white-space:nowrap;}
+.tr-date{font-size:.66rem;color:#94a3b8;margin-top:.1rem;}
+.tr-from{font-size:.74rem;font-weight:600;color:#059669;}
+.tr-to{font-size:.7rem;color:#94a3b8;margin-top:.1rem;}
+.tr-name{font-size:.74rem;color:#475569;font-weight:500;}
+.tr-drv{font-size:.7rem;color:#64748b;}
+@@media(max-width:900px){
+  .tr-row{grid-template-columns:120px 1fr auto;}
+  .tr-row .tr-name,.tr-row .tr-drv{display:none;}
+}
+
+/* ── status badges ── */
+.sb{display:inline-flex;align-items:center;gap:.25rem;padding:.18rem .55rem;border-radius:999px;font-size:.65rem;font-weight:700;white-space:nowrap;border:1px solid transparent;}
+.s-pend{background:#fffbeb;border-color:#fde68a;color:#92400e;}
+.s-act {background:#eff6ff;border-color:#bfdbfe;color:#1e40af;}
+.s-prog{background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6;}
+.s-done{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;}
+.s-paid{background:#10b981;border-color:#10b981;color:#fff;}
+.s-rej {background:#fff1f2;border-color:#fecdd3;color:#9f1239;}
+
+/* ── activity feed ── */
+.feed-item{display:flex;gap:.65rem;padding:.65rem 1rem;border-bottom:1px solid #f8fafc;align-items:flex-start;}
+.feed-item:last-child{border-bottom:none;}
+.feed-dot{width:26px;height:26px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;margin-top:.05rem;}
+.feed-strong{font-size:.77rem;color:#0f172a;display:block;font-weight:700;}
+.feed-sub{font-size:.69rem;color:#94a3b8;}
+
+/* ── today glance ── */
+.tg-row{display:flex;align-items:center;justify-content:space-between;padding:.55rem 1rem;border-bottom:1px solid #f8fafc;font-size:.78rem;}
+.tg-row:last-child{border-bottom:none;}
+.tg-lbl{color:#64748b;font-weight:500;display:flex;align-items:center;gap:.4rem;}
+.tg-val{font-weight:800;color:#0f172a;}
+
+/* ── empty ── */
+.empty-b{text-align:center;padding:1.75rem 1rem;color:#94a3b8;}
+.empty-b i{font-size:1.8rem;display:block;margin-bottom:.4rem;opacity:.3;}
+.empty-b p{font-size:.75rem;margin:0;}
+
+/* ── spinner ── */
+.spin{width:2rem;height:2rem;border:3px solid rgba(99,102,241,.15);border-top-color:#6366f1;border-radius:50%;animation:sp .7s linear infinite;margin:.5rem auto;}
+@@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+}
+
+<main class="col-md-9 ms-sm-auto col-lg-10 dw">
+
+<!-- ── TOPBAR ── -->
+<div class="topbar">
+  <div class="topbar-left">
+    <h1><i class="bi bi-speedometer2" style="color:#6366f1"></i>Dispatch Dashboard</h1>
+    <p>@greeting, <strong>@uName</strong>&nbsp;·&nbsp;@today</p>
+  </div>
+  <div class="topbar-right">
+    @if (Model.UnreadCount > 0) {
+      <span style="font-size:.75rem;font-weight:700;background:#fff1f2;color:#e11d48;border:1px solid #fecdd3;border-radius:8px;padding:.3rem .7rem;display:flex;align-items:center;gap:.35rem;">
+        <i class="bi bi-bell-fill"></i> @Model.UnreadCount alert@(Model.UnreadCount==1?"":"s")
+      </span>
+    }
+    <a href="/Dashboard/DispatchOfficer/TransportRequests" class="btn btn-sm btn-primary fw-semibold px-3" style="border-radius:8px;font-size:.78rem;">
+      <i class="bi bi-truck me-1"></i>Transport
+      @if (Model.PendingTransport > 0) {
+        <span class="badge bg-warning text-dark ms-1">@Model.PendingTransport</span>
+      }
+    </a>
+    <a href="/Dashboard/DispatchOfficer/Vehicles" class="btn btn-sm btn-outline-secondary fw-semibold px-3" style="border-radius:8px;font-size:.78rem;">
+      <i class="bi bi-truck-front me-1"></i>Fleet
+    </a>
+  </div>
+</div>
+
+<!-- ── PENDING ALERT ── -->
+@if (Model.PendingTransport > 0) {
+<div class="palert">
+  <i class="bi bi-exclamation-triangle-fill palert-icon"></i>
+  <div class="palert-text">
+    <strong>@Model.PendingTransport request@(Model.PendingTransport==1?"":"s") waiting for driver assignment</strong>
+    <span>Assign a driver immediately to keep operations on track.</span>
+  </div>
+  <a href="/Dashboard/DispatchOfficer/TransportRequests?status=PendingDispatcher" class="palert-btn">
+    <i class="bi bi-person-plus-fill"></i> Assign Now
+  </a>
+</div>
+}
+
+<!-- ── STAT CARDS ── -->
+<div class="sgrid">
+  <div class="sc c-amber">
+    <div class="d-flex align-items-center justify-content-between">
+      <div class="sc-icon"><i class="bi bi-hourglass-split"></i></div>
+      @if(Model.PendingTransport>0){<span style="font-size:.6rem;color:#d97706;font-weight:700;background:#fef3c7;padding:.1rem .45rem;border-radius:5px;">URGENT</span>}
+    </div>
+    <div class="sc-val">@Model.PendingTransport</div>
+    <div class="sc-lbl">Pending</div>
+    <div class="sc-sub">Need assignment</div>
+  </div>
+  <div class="sc c-violet">
+    <div class="sc-icon"><i class="bi bi-send-check"></i></div>
+    <div class="sc-val">@Model.ActiveDispatches</div>
+    <div class="sc-lbl">Active Trips</div>
+    <div class="sc-sub">In progress</div>
+  </div>
+  <div class="sc c-green">
+    <div class="sc-icon"><i class="bi bi-check2-all"></i></div>
+    <div class="sc-val">@Model.PaidTotal</div>
+    <div class="sc-lbl">Completed</div>
+    <div class="sc-sub">Paid &amp; closed</div>
+  </div>
+  <div class="sc c-blue">
+    <div class="sc-icon"><i class="bi bi-collection"></i></div>
+    <div class="sc-val">@Model.TotalTransport</div>
+    <div class="sc-lbl">Total</div>
+    <div class="sc-sub">All requests</div>
+  </div>
+  <div class="sc c-cyan">
+    <div class="sc-icon"><i class="bi bi-person-badge"></i></div>
+    <div class="sc-val">@Model.TotalDrivers</div>
+    <div class="sc-lbl">Drivers</div>
+    <div class="sc-sub">Active app users</div>
+  </div>
+  <div class="sc c-indigo">
+    <div class="sc-icon"><i class="bi bi-plus-circle"></i></div>
+    <div class="sc-val">@Model.TodayNew</div>
+    <div class="sc-lbl">New Today</div>
+    <div class="sc-sub">Created today</div>
+  </div>
+  <div class="sc c-green" style="--x:1">
+    <div class="sc-icon" style="background:#dcfce7;color:#16a34a"><i class="bi bi-calendar-check"></i></div>
+    <div class="sc-val" style="color:#16a34a">@Model.TodayCompleted</div>
+    <div class="sc-lbl">Done Today</div>
+    <div class="sc-sub">Paid today</div>
+  </div>
+  <div class="sc c-red">
+    <div class="sc-icon"><i class="bi bi-x-circle"></i></div>
+    <div class="sc-val">@Model.RejectedTotal</div>
+    <div class="sc-lbl">Rejected</div>
+    <div class="sc-sub">All rejections</div>
+  </div>
+</div>
+
+<!-- ── FLEET ── -->
+@if (Model.TotalVehicles > 0) {
+<div class="fleet-row">
+  <div class="fp"><div class="fp-dot" style="background:#6366f1"></div><div><div class="fp-val">@Model.TotalVehicles</div><div class="fp-lbl">Total Vehicles</div></div></div>
+  <div class="fp"><div class="fp-dot" style="background:#10b981"></div><div><div class="fp-val" style="color:#059669">@Model.AvailableVehicles</div><div class="fp-lbl">Available</div></div></div>
+  <div class="fp"><div class="fp-dot" style="background:#f59e0b"></div><div><div class="fp-val" style="color:#d97706">@Model.AssignedVehicles</div><div class="fp-lbl">On Trip</div></div></div>
+  <div class="fp"><div class="fp-dot" style="background:#ef4444"></div><div><div class="fp-val" style="color:#dc2626">@Model.MaintVehicles</div><div class="fp-lbl">Maintenance</div></div></div>
+</div>
+}
+
+<!-- ── QUICK ACTIONS ── -->
+<div class="qa-row">
+  <a href="/Dashboard/DispatchOfficer/TransportRequests" class="qa">
+    <div class="qa-ico" style="background:#eff6ff;color:#2563eb"><i class="bi bi-truck"></i></div>
+    <div><div>Transport</div><div class="qa-sub">Assign &amp; track</div></div>
+  </a>
+  <a href="/Dashboard/DispatchOfficer/TransportRequests?status=PendingDispatcher" class="qa">
+    <div class="qa-ico" style="background:#fffbeb;color:#d97706"><i class="bi bi-person-plus"></i></div>
+    <div><div>Assign Drivers</div><div class="qa-sub">@Model.PendingTransport pending</div></div>
+  </a>
+  <a href="/Dashboard/DispatchOfficer/Vehicles" class="qa">
+    <div class="qa-ico" style="background:#ecfdf5;color:#059669"><i class="bi bi-truck-front"></i></div>
+    <div><div>Fleet</div><div class="qa-sub">Manage vehicles</div></div>
+  </a>
+  <a href="/Dashboard/DispatchOfficer/VehicleDriverReport" class="qa">
+    <div class="qa-ico" style="background:#f5f3ff;color:#7c3aed"><i class="bi bi-bar-chart-line"></i></div>
+    <div><div>Fleet Report</div><div class="qa-sub">Stats &amp; performance</div></div>
+  </a>
+  <a href="/Dashboard/DispatchOfficer/Requests" class="qa">
+    <div class="qa-ico" style="background:#ecfeff;color:#0891b2"><i class="bi bi-clipboard-list"></i></div>
+    <div><div>WMRAS</div><div class="qa-sub">Requests</div></div>
+  </a>
+</div>
+
+<!-- ── CHARTS + NOTIFICATIONS ROW ── -->
+<div class="chart-row">
+
+  <!-- Bar chart: 7-day activity -->
+  <div class="panel">
+    <div class="ph">
+      <h3><i class="bi bi-bar-chart-fill" style="color:#6366f1"></i> 7-Day Request Activity</h3>
+      <span style="font-size:.69rem;color:#94a3b8">Last 7 days</span>
+    </div>
+    <div class="chart-box">
+      <canvas id="barChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Donut chart: status distribution -->
+  <div class="panel">
+    <div class="ph">
+      <h3><i class="bi bi-pie-chart-fill" style="color:#8b5cf6"></i> Status Distribution</h3>
+      <span style="font-size:.69rem;color:#94a3b8">All requests</span>
+    </div>
+    <div class="chart-box" style="display:flex;align-items:center;gap:1rem;">
+      <div style="flex:0 0 160px;position:relative;">
+        <canvas id="donutChart"></canvas>
+        <div id="donutCenter" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;">
+          <div style="font-size:1.6rem;font-weight:900;color:#0f172a;line-height:1">@Model.TotalTransport</div>
+          <div style="font-size:.62rem;color:#94a3b8;font-weight:600">TOTAL</div>
+        </div>
+      </div>
+      <div id="donutLegend" style="flex:1;display:flex;flex-direction:column;gap:.35rem;font-size:.72rem;min-width:0;"></div>
+    </div>
+  </div>
+
+  <!-- Notifications -->
+  <div class="panel" style="display:flex;flex-direction:column;">
+    <div class="ph">
+      <h3>
+        <i class="bi bi-bell-fill" style="color:#f59e0b"></i> Notifications
+        @if(Model.UnreadCount > 0){
+          <span class="badge-count ms-1">@Model.UnreadCount</span>
+        }
+      </h3>
+    </div>
+    <div style="flex:1;overflow-y:auto;">
+      @if (Model.Notifications.Any()) {
+        @foreach (var n in Model.Notifications) {
+          string bg    = (string)n.bg;
+          string color = (string)n.color;
+          string icon  = (string)n.icon;
+          string title = (string)n.title;
+          string sub   = (string)n.sub;
+          string link  = (string)n.link;
+          bool   isNew = (bool)n.isNew;
+          <a href="@link" style="text-decoration:none;">
+            <div class="notif-item">
+              <div class="notif-ico" style="background:@bg;color:@color">
+                <i class="bi bi-@icon"></i>
+              </div>
+              <div class="notif-body">
+                <strong>@title</strong>
+                <span>@sub</span>
+              </div>
+              <div class="notif-dot @(isNew?"":"hidden")"></div>
+            </div>
+          </a>
+        }
+      } else {
+        <div class="empty-b">
+          <i class="bi bi-bell-slash"></i>
+          <p>No notifications</p>
+        </div>
+      }
+    </div>
+    <div style="padding:.6rem 1rem;border-top:1px solid #f1f5f9;text-align:center;">
+      <a href="/Dashboard/DispatchOfficer/TransportRequests" style="font-size:.72rem;color:#6366f1;text-decoration:none;font-weight:600;">
+        View all requests →
+      </a>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── CONTENT ROW: Recent requests + Activity feed ── -->
+<div class="content-row">
+
+  <!-- Recent Transport Requests -->
+  <div class="panel">
+    <div class="ph">
+      <h3><i class="bi bi-truck" style="color:#6366f1"></i> Recent Transport Requests</h3>
+      <a href="/Dashboard/DispatchOfficer/TransportRequests">View all →</a>
+    </div>
+    <div>
+      @if (Model.RecentTransport.Any()) {
+        @foreach (var r in Model.RecentTransport) {
+          string st     = (string)(r.status ?? "");
+          string pickup = (string?)r.pickup_location ?? "—";
+          string dest   = (string?)r.destination    ?? "—";
+          string driver = (string?)r.driver_name    ?? "";
+          string reqNum = (string?)r.request_number ?? "";
+          var created   = (DateTime?)r.created_at;
+
+          var (sc,sl) = st switch {
+            "PendingDispatcher"      => ("s-pend","Pending"),
+            "DriverAssigned"         => ("s-act", "Assigned"),
+            "DriverAccepted"         => ("s-act", "Accepted"),
+            "PickedUp"               => ("s-prog","Picked Up"),
+            "MahberatApprovedPickup" => ("s-prog","Pickup OK"),
+            "ReceiptSubmitted"       => ("s-prog","Receipt"),
+            "MahberatVerified"       => ("s-prog","Verified"),
+            "ReceiptVerified"        => ("s-prog","Verified"),
+            "StaffApproved"          => ("s-done","Approved"),
+            "Paid"                   => ("s-paid","Paid ✓"),
+            var s when s.Contains("Rejected") => ("s-rej","Rejected"),
+            _                        => ("s-act", st)
+          };
+          <div class="tr-row">
+            <div>
+              <div class="tr-num">@reqNum</div>
+              <div class="tr-date">@(created?.ToString("dd MMM, HH:mm") ?? "")</div>
+            </div>
+            <div>
+              <div class="tr-from"><i class="bi bi-geo-alt-fill" style="font-size:.6rem"></i> @(pickup.Length>20?pickup[..20]+"…":pickup)</div>
+              <div class="tr-to">→ @(dest.Length>20?dest[..20]+"…":dest)</div>
+            </div>
+            <div class="tr-name">@r.mahberat_user_name</div>
+            <div class="tr-drv">
+              @if (!string.IsNullOrEmpty(driver)) {
+                <span><i class="bi bi-person-fill" style="font-size:.65rem"></i> @driver</span>
+              } else {
+                <span style="color:#cbd5e1">—</span>
+              }
+            </div>
+            <div><span class="sb @sc">@sl</span></div>
+          </div>
+        }
+      } else {
+        <div class="empty-b"><i class="bi bi-inbox"></i><p>No requests yet</p></div>
+      }
+    </div>
+  </div>
+
+  <!-- Right column: Today + Activity -->
+  <div style="display:flex;flex-direction:column;gap:1rem;">
+
+    <!-- Today at a Glance -->
+    <div class="panel">
+      <div class="ph"><h3><i class="bi bi-calendar2-day" style="color:#f59e0b"></i> Today at a Glance</h3></div>
+      <div>
+        <div class="tg-row"><span class="tg-lbl"><i class="bi bi-plus-circle" style="color:#6366f1"></i>New Requests</span><span class="tg-val">@Model.TodayNew</span></div>
+        <div class="tg-row"><span class="tg-lbl"><i class="bi bi-check2-all" style="color:#10b981"></i>Completed</span><span class="tg-val" style="color:#059669">@Model.TodayCompleted</span></div>
+        <div class="tg-row"><span class="tg-lbl"><i class="bi bi-hourglass-split" style="color:#f59e0b"></i>Pending</span><span class="tg-val" style="color:#d97706">@Model.PendingTransport</span></div>
+        <div class="tg-row"><span class="tg-lbl"><i class="bi bi-send-check" style="color:#8b5cf6"></i>Active Trips</span><span class="tg-val" style="color:#7c3aed">@Model.ActiveDispatches</span></div>
+        <div class="tg-row"><span class="tg-lbl"><i class="bi bi-person-badge" style="color:#0891b2"></i>Active Drivers</span><span class="tg-val" style="color:#0891b2">@Model.TotalDrivers</span></div>
+        @if(Model.TotalVehicles>0){
+          <div class="tg-row"><span class="tg-lbl"><i class="bi bi-truck-front" style="color:#059669"></i>Available Vehicles</span><span class="tg-val" style="color:#059669">@Model.AvailableVehicles / @Model.TotalVehicles</span></div>
+        }
+      </div>
+    </div>
+
+    <!-- Activity Feed -->
+    <div class="panel">
+      <div class="ph">
+        <h3><i class="bi bi-activity" style="color:#6366f1"></i> Recent Activity</h3>
+      </div>
+      <div>
+        @if (Model.RecentActivity.Any()) {
+          @foreach (var a in Model.RecentActivity) {
+            string toSt  = (string?)a.to_status ?? "";
+            bool   good  = toSt is "Paid" or "StaffApproved" or "MahberatVerified" or "DriverAccepted" or "ReceiptVerified";
+            bool   bad   = toSt.Contains("Rejected");
+            string db    = bad ? "background:#fff1f2;color:#e11d48" : good ? "background:#ecfdf5;color:#059669" : "background:#eff6ff;color:#2563eb";
+            string di    = bad ? "x-lg" : good ? "check-lg" : "arrow-right";
+            string rn    = (string?)a.request_number ?? "";
+            var    cat   = (DateTime?)a.created_at;
+            <div class="feed-item">
+              <div class="feed-dot" style="@db"><i class="bi bi-@di"></i></div>
+              <div style="flex:1;min-width:0;">
+                <span class="feed-strong">@a.actor_name <span style="font-size:.65rem;font-weight:600;background:#f1f5f9;color:#64748b;padding:.1rem .35rem;border-radius:4px;">@a.actor_role</span></span>
+                <span class="feed-sub">
+                  <span style="font-family:'Courier New',monospace;color:#6366f1">@rn</span>
+                  → <span class="sb @(bad?"s-rej":good?"s-paid":"s-act")" style="font-size:.61rem;">@toSt.Replace("Mahberat","Mah.").Replace("Dispatcher","Disp.")</span>
+                </span>
+                <span class="feed-sub" style="display:block;margin-top:.1rem">@(cat?.ToString("dd MMM, HH:mm") ?? "")</span>
+              </div>
+            </div>
+          }
+        } else {
+          <div class="empty-b"><i class="bi bi-clock-history"></i><p>No activity yet</p></div>
+        }
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</main>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+/* ── data from server ── */
+const labelsData    = @Html.Raw(Model.ChartLabels);
+const newData       = @Html.Raw(Model.ChartNew);
+const completedData = @Html.Raw(Model.ChartCompleted);
+const donutLabels   = @Html.Raw(Model.DonutLabels);
+const donutData     = @Html.Raw(Model.DonutData);
+const donutColors   = @Html.Raw(Model.DonutColors);
+
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+Chart.defaults.font.size   = 11;
+
+/* ── Bar chart: 7-day activity ── */
+new Chart(document.getElementById('barChart'), {
+  type: 'bar',
+  data: {
+    labels: labelsData,
+    datasets: [
+      {
+        label: 'New Requests',
+        data: newData,
+        backgroundColor: 'rgba(99,102,241,0.85)',
+        borderRadius: 6,
+        borderSkipped: false,
+      },
+      {
+        label: 'Completed',
+        data: completedData,
+        backgroundColor: 'rgba(16,185,129,0.85)',
+        borderRadius: 6,
+        borderSkipped: false,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: {
+        position: 'top',
+        align: 'end',
+        labels: { boxWidth: 10, boxHeight: 10, borderRadius: 4, padding: 12, usePointStyle: true, pointStyle: 'circle' }
+      },
+      tooltip: {
+        backgroundColor: '#1e293b',
+        padding: 10,
+        cornerRadius: 8,
+        callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw}` }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, border: { display: false }, ticks: { color: '#94a3b8' } },
+      y: {
+        grid: { color: '#f1f5f9', lineWidth: 1 },
+        border: { display: false, dash: [4,4] },
+        ticks: { color: '#94a3b8', stepSize: 1, precision: 0 },
+        beginAtZero: true
+      }
+    }
+  }
+});
+
+/* ── Donut chart: status distribution ── */
+const donutChart = new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: donutLabels,
+    datasets: [{
+      data: donutData,
+      backgroundColor: donutColors,
+      borderWidth: 2,
+      borderColor: '#fff',
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: true,
+    cutout: '72%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1e293b',
+        padding: 10,
+        cornerRadius: 8,
+        callbacks: {
+          label: ctx => ` ${ctx.label}: ${ctx.raw} (${Math.round(ctx.parsed/ctx.dataset.data.reduce((a,b)=>a+b,0)*100)}%)`
+        }
+      }
+    }
+  }
+});
+
+/* ── Custom donut legend ── */
+const legendEl = document.getElementById('donutLegend');
+const total    = donutData.reduce((a,b) => a+b, 0);
+if (legendEl && donutLabels.length) {
+  legendEl.innerHTML = donutLabels.map((lbl, i) => {
+    const pct = total > 0 ? Math.round(donutData[i] / total * 100) : 0;
+    return `
+      <div style="display:flex;align-items:center;gap:.45rem;min-width:0">
+        <div style="width:9px;height:9px;border-radius:50%;background:${donutColors[i]};flex-shrink:0"></div>
+        <span style="color:#475569;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${lbl}</span>
+        <span style="font-weight:700;color:#0f172a;margin-left:auto">${donutData[i]}</span>
+        <span style="color:#94a3b8;font-size:.63rem;min-width:26px;text-align:right">${pct}%</span>
+      </div>`;
+  }).join('');
+}
+</script>
+}

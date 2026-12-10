@@ -1,0 +1,346 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.HR.TrainingModel
+@{
+    Layout = "_HRLayout";
+    ViewData["Title"] = "Training Management";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-3">
+    <div>
+        <h3 class="fw-bold mb-0"><i class="bi bi-mortarboard-fill text-warning me-2"></i>Training Management</h3>
+        <p class="text-muted small mb-0">Training programs and employee development tracking.</p>
+    </div>
+    @if (Model.ActiveTab == "programs")
+    {
+        <button class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold"
+                data-bs-toggle="modal" data-bs-target="#progModal">
+            <i class="bi bi-plus-lg me-1"></i>New Program
+        </button>
+    }
+    @if (Model.ActiveTab == "trainings")
+    {
+        <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold"
+                data-bs-toggle="modal" data-bs-target="#enrollModal">
+            <i class="bi bi-person-plus me-1"></i>Enroll Employee
+        </button>
+    }
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMsg))
+{ <div class="alert alert-success py-2 rounded-3"><i class="bi bi-check-circle me-1"></i>@Model.SuccessMsg</div> }
+
+<!-- Tab bar -->
+<div class="d-flex gap-1 mb-3" style="background:#f1f5f9;padding:.25rem;border-radius:1rem;width:fit-content">
+    <a href="/Dashboard/HR/Training?tab=programs"  class="btn btn-sm @(Model.ActiveTab=="programs" ?"btn-white shadow-sm fw-bold":"text-secondary") rounded-pill px-3">Programs</a>
+    <a href="/Dashboard/HR/Training?tab=trainings" class="btn btn-sm @(Model.ActiveTab=="trainings"?"btn-white shadow-sm fw-bold":"text-secondary") rounded-pill px-3">Employee Trainings</a>
+</div>
+
+<!-- ── Programs ─────────────────────────────────────────────────────────── -->
+@if (Model.ActiveTab == "programs")
+{
+    <!-- Search / filter -->
+    <form method="get" class="d-flex gap-2 mb-4 flex-wrap">
+        <input type="hidden" name="tab" value="programs"/>
+        <input type="text" name="search" value="@Model.SearchQ" class="form-control form-control-sm rounded-pill"
+               placeholder="Search programs…" style="max-width:220px"/>
+        <select name="status" class="form-select form-select-sm rounded-pill" style="max-width:150px"
+                onchange="this.form.submit()">
+            <option value="">All Statuses</option>
+            <option value="active"   selected="@(Model.StatusFilter=="active")">Active</option>
+            <option value="inactive" selected="@(Model.StatusFilter=="inactive")">Inactive</option>
+            <option value="archived" selected="@(Model.StatusFilter=="archived")">Archived</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill">Search</button>
+    </form>
+
+    @if (!Model.Programs.Any())
+    {
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-mortarboard fs-1 d-block mb-2"></i>No training programs yet.
+        </div>
+    }
+    <div class="row g-3">
+        @foreach (var p in Model.Programs)
+        {
+            var statusColor = p.Status == "active" ? "success" : p.Status == "inactive" ? "warning" : "secondary";
+            var pct = p.EnrolledCount > 0 ? (int)Math.Round((double)p.CompletedCount / p.EnrolledCount * 100) : 0;
+            <div class="col-md-6 col-lg-4">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0">@p.Title</h6>
+                            <span class="badge bg-@statusColor-subtle text-@statusColor-emphasis" style="font-size:.65rem">@p.Status</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(p.Description))
+                        { <p class="text-muted small mb-2">@p.Description</p> }
+                        <div class="row g-1 mb-3" style="font-size:.75rem">
+                            <div class="col-6 text-muted">Provider:</div><div class="col-6 fw-semibold">@(p.Provider.Length>0?p.Provider:"—")</div>
+                            <div class="col-6 text-muted">Duration:</div><div class="col-6 fw-semibold">@p.DurationHours hrs</div>
+                            <div class="col-6 text-muted">Cost (ETB):</div><div class="col-6 fw-semibold">@p.Cost.ToString("N0")</div>
+                            <div class="col-6 text-muted">Certificate:</div>
+                            <div class="col-6">
+                                @if (p.CertificateRequired)
+                                { <span class="badge bg-success-subtle text-success" style="font-size:.62rem">Required</span> }
+                                else { <span class="text-muted small">No</span> }
+                            </div>
+                        </div>
+                        <!-- Completion bar -->
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between" style="font-size:.72rem">
+                                <span class="text-muted">Enrolled: @p.EnrolledCount</span>
+                                <span class="text-success fw-semibold">Completed: @p.CompletedCount</span>
+                            </div>
+                            <div class="progress rounded-pill" style="height:5px">
+                                <div class="progress-bar bg-success" style="width:@pct%"></div>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2 mt-3">
+                            <button class="btn btn-sm btn-outline-primary rounded-pill flex-fill"
+                                    onclick="editProg(@p.Id,'@p.Title.Replace("'","\\'")',
+                                        '@p.Description.Replace("'","\\'")',
+                                        '@p.Provider.Replace("'","\\'")',
+                                        @p.DurationHours,@(p.CertificateRequired?"true":"false"),
+                                        @p.Cost,'@p.Status')">
+                                <i class="bi bi-pencil me-1"></i>Edit
+                            </button>
+                            <form method="post" asp-page-handler="DeleteProgram" class="flex-fill">
+                                <input type="hidden" name="id" value="@p.Id"/>
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill w-100"
+                                        onclick="return confirm('Delete this program?')">
+                                    <i class="bi bi-trash me-1"></i>Delete
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- ── Employee Trainings ────────────────────────────────────────────────── -->
+@if (Model.ActiveTab == "trainings")
+{
+    var statusColors = new Dictionary<string,string>{
+        {"pending","warning"},{"in_progress","primary"},{"completed","success"},{"failed","danger"}};
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size:.78rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Employee</th><th>Program</th><th>Start</th>
+                        <th>End</th><th>Status</th><th>Score</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Trainings.Any())
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">No training records yet.</td></tr>
+                    }
+                    @foreach (var t in Model.Trainings)
+                    {
+                        var sc = statusColors.GetValueOrDefault(t.Status, "secondary");
+                        <tr>
+                            <td class="ps-3">
+                                <div class="fw-semibold">@t.EmployeeName</div>
+                                <div class="text-muted" style="font-size:.68rem">@t.Department</div>
+                            </td>
+                            <td class="fw-semibold">@t.ProgramTitle</td>
+                            <td>@t.StartDate</td>
+                            <td>@(string.IsNullOrEmpty(t.EndDate)?"—":t.EndDate)</td>
+                            <td><span class="badge bg-@sc-subtle text-@sc-emphasis" style="font-size:.65rem">@t.Status</span></td>
+                            <td>
+                                @if (t.Score > 0)
+                                { <span class="fw-semibold text-primary">@t.Score.ToString("0.#")%</span> }
+                                else { <span class="text-muted">—</span> }
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary rounded-pill me-1"
+                                        data-bs-toggle="modal" data-bs-target="#updateTrainModal"
+                                        onclick="setUpdateTrain(@t.Id,'@t.Status',@t.Score,'@t.Notes.Replace("'","\\'")')">
+                                    <i class="bi bi-pencil" style="font-size:.7rem"></i>
+                                </button>
+                                <form method="post" asp-page-handler="DeleteTraining" class="d-inline">
+                                    <input type="hidden" name="id" value="@t.Id"/>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill"
+                                            onclick="return confirm('Remove training record?')">
+                                        <i class="bi bi-trash" style="font-size:.7rem"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- ── Program Modal ────────────────────────────────────────────────────── -->
+<div class="modal fade" id="progModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="progModalTitle">New Training Program</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-page-handler="SaveProgram">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="progId" value="0"/>
+                <div class="modal-body px-4 pt-2">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Title *</label>
+                            <input type="text" name="Title" id="pTitle" class="form-control rounded-3" required/>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Description</label>
+                            <textarea name="Description" id="pDesc" class="form-control rounded-3" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Provider</label>
+                            <input type="text" name="Provider" id="pProvider" class="form-control rounded-3"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small">Duration (hours)</label>
+                            <input type="number" name="DurationHours" id="pDuration" class="form-control rounded-3" value="8" min="1"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small">Cost (ETB)</label>
+                            <input type="number" name="Cost" id="pCost" class="form-control rounded-3" value="0" min="0" step="100"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Status</label>
+                            <select name="Status" id="pStatus" class="form-select rounded-3">
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="CertificateRequired" id="pCert"/>
+                                <label class="form-check-label small" for="pCert">Certificate Required</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Save Program</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Enroll Modal -->
+<div class="modal fade" id="enrollModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">Enroll Employee</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-page-handler="Enroll">
+                @Html.AntiForgeryToken()
+                <div class="modal-body px-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Employee *</label>
+                        <select name="EmployeeId" class="form-select rounded-3" required>
+                            <option value="">— Select —</option>
+                            @foreach (var e in Model.Employees)
+                            { <option value="@e.id">@e.full_name (@e.department)</option> }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Program *</label>
+                        <select name="ProgramId" class="form-select rounded-3" required>
+                            <option value="">— Select —</option>
+                            @foreach (var p in Model.Programs.Where(p=>p.Status=="active"))
+                            { <option value="@p.Id">@p.Title (@p.DurationHours h)</option> }
+                        </select>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Start Date *</label>
+                            <input type="date" name="StartDate" class="form-control rounded-3"
+                                   value="@DateTime.Today.ToString("yyyy-MM-dd")" required/>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">End Date</label>
+                            <input type="date" name="EndDate" class="form-control rounded-3"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4">Enroll</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Update Training Modal -->
+<div class="modal fade" id="updateTrainModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">Update Training</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-page-handler="UpdateTraining">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="utId"/>
+                <div class="modal-body px-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Status</label>
+                        <select name="Status" id="utStatus" class="form-select rounded-3">
+                            <option value="pending">Pending</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="failed">Failed</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Score (%)</label>
+                        <input type="number" name="Score" id="utScore" class="form-control rounded-3" min="0" max="100" step="0.1"/>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Notes</label>
+                        <textarea name="Notes" id="utNotes" class="form-control rounded-3" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function editProg(id,title,desc,provider,duration,cert,cost,status){
+    document.getElementById('progId').value       = id;
+    document.getElementById('pTitle').value       = title;
+    document.getElementById('pDesc').value        = desc;
+    document.getElementById('pProvider').value    = provider;
+    document.getElementById('pDuration').value    = duration;
+    document.getElementById('pCost').value        = cost;
+    document.getElementById('pStatus').value      = status;
+    document.getElementById('pCert').checked      = cert;
+    document.getElementById('progModalTitle').textContent = 'Edit Training Program';
+    new bootstrap.Modal(document.getElementById('progModal')).show();
+}
+function setUpdateTrain(id,status,score,notes){
+    document.getElementById('utId').value     = id;
+    document.getElementById('utStatus').value = status;
+    document.getElementById('utScore').value  = score || '';
+    document.getElementById('utNotes').value  = notes;
+}
+</script>
+}

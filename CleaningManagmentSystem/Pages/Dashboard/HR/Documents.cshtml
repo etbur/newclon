@@ -1,0 +1,906 @@
+@page "{handler?}"
+@model CleaningManagmentSystem.Pages.Dashboard.HR.DocumentsModel
+@{
+    Layout = "_HRLayout";
+    ViewData["Title"] = "Employee Documents";
+
+    int totalDocs    = Model.Documents.Count;
+    int totalEmp     = Model.Documents.Select(d => d.EmployeeId).Distinct().Count();
+    int expiringSoon = Model.Documents.Count(d => d.ExpiryDate.HasValue
+                           && d.ExpiryDate.Value > DateTime.Today
+                           && d.ExpiryDate.Value <= DateTime.Today.AddDays(30));
+    int expired      = Model.Documents.Count(d => d.ExpiryDate.HasValue
+                           && d.ExpiryDate.Value < DateTime.Today);
+
+    var departments = Model.AllEmployees.Select(e => e.Department).Distinct().OrderBy(d => d).ToList();
+}
+
+<style>
+/* ── Page ─────────────────────────────────────────────────────────── */
+body { background: #f0f4f8; }
+
+/* ── Stat cards ───────────────────────────────────────────────────── */
+.kpi-card {
+    border-radius: 18px;
+    padding: 1.2rem 1.4rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border: none;
+    box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    transition: transform .2s;
+}
+.kpi-card:hover { transform: translateY(-3px); }
+.kpi-icon {
+    width: 52px; height: 52px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; flex-shrink: 0;
+}
+.kpi-num { font-size: 1.9rem; font-weight: 800; line-height: 1; }
+.kpi-lbl { font-size: .75rem; color: #94a3b8; font-weight: 500; margin-top: 2px; }
+
+/* ── Search & Filter Bar ──────────────────────────────────────────── */
+.filter-bar {
+    background: #fff;
+    border-radius: 18px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 12px rgba(0,0,0,.06);
+}
+.search-box {
+    position: relative;
+    flex: 1;
+}
+.search-box input {
+    width: 100%;
+    padding: .75rem 1rem .75rem 2.8rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: .9rem;
+    transition: all .2s;
+}
+.search-box input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102,126,234,.1);
+}
+.search-box i {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 1.1rem;
+}
+.filter-select {
+    padding: .75rem 1rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: .9rem;
+    background: #fff;
+    min-width: 180px;
+    transition: all .2s;
+}
+.filter-select:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102,126,234,.1);
+}
+.btn-filter-clear {
+    padding: .75rem 1.5rem;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    color: #fff;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+    font-size: .9rem;
+}
+.btn-filter-clear:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(239,68,68,.3);
+}
+
+/* ── Active filters display ───────────────────────────────────────── */
+.active-filters {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+.filter-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .4rem .9rem;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    border-radius: 50px;
+    font-size: .8rem;
+    font-weight: 600;
+}
+.filter-tag i {
+    font-size: .7rem;
+    cursor: pointer;
+    opacity: .8;
+    transition: opacity .2s;
+}
+.filter-tag i:hover {
+    opacity: 1;
+}
+
+/* ── Employee sidebar filter ──────────────────────────────────────── */
+.emp-sidebar {
+    background: #fff;
+    border-radius: 18px;
+    padding: 1.3rem;
+    box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    max-height: calc(100vh - 280px);
+    overflow-y: auto;
+    position: sticky;
+    top: 20px;
+}
+.emp-sidebar h6 {
+    font-size: .85rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 1rem;
+}
+.emp-item {
+    display: flex; align-items: center; gap:.75rem;
+    padding: .6rem 1rem; border-radius: 12px;
+    cursor: pointer; transition: background .15s;
+    text-decoration: none; color: inherit;
+    font-size: .85rem;
+    margin-bottom: .4rem;
+}
+.emp-item:hover { background: #f1f5f9; }
+.emp-item.active { background: #ede9fe; color: #6d28d9; font-weight: 600; }
+.emp-avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .78rem; font-weight: 700; flex-shrink: 0;
+    color: #fff;
+}
+.emp-count {
+    margin-left: auto;
+    background: #e2e8f0;
+    color: #64748b;
+    padding: .15rem .5rem;
+    border-radius: 50px;
+    font-size: .7rem;
+    font-weight: 600;
+}
+.emp-item.active .emp-count {
+    background: #6d28d9;
+    color: #fff;
+}
+
+/* ── Doc cards ────────────────────────────────────────────────────── */
+.doc-card {
+    border-radius: 16px;
+    border: 1.5px solid #e8edf3;
+    background: #fff;
+    transition: all .25s;
+    overflow: hidden;
+}
+.doc-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(0,0,0,.1);
+    border-color: #a5b4fc;
+}
+.doc-top {
+    padding: 1.1rem 1.2rem .8rem;
+    display: flex; align-items: flex-start; gap: .9rem;
+}
+.file-icon {
+    width: 54px; height: 54px; border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; flex-shrink: 0;
+}
+.doc-info h6 {
+    font-size: .95rem;
+    font-weight: 700;
+    margin-bottom: .25rem;
+    color: #1e293b;
+}
+.doc-meta {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    font-size: .75rem;
+    color: #64748b;
+    margin-top: .3rem;
+}
+.doc-meta i {
+    font-size: .7rem;
+}
+.doc-footer {
+    padding: .7rem 1.2rem;
+    background: #f8fafc;
+    border-top: 1px solid #e8edf3;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.badge-exp {
+    padding: .25rem .7rem;
+    border-radius: 50px;
+    font-size: .7rem;
+    font-weight: 600;
+}
+.badge-exp.ok { background: #d1fae5; color: #065f46; }
+.badge-exp.warn { background: #fef3c7; color: #92400e; }
+.badge-exp.bad { background: #fee2e2; color: #991b1b; }
+.doc-actions {
+    display: flex;
+    gap: .4rem;
+}
+.doc-actions .btn {
+    padding: .4rem .8rem;
+    font-size: .75rem;
+    border-radius: 8px;
+}
+
+/* ── Upload section ───────────────────────────────────────────────── */
+.btn-upload-trigger {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    border: none;
+    padding: .8rem 1.8rem;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: .9rem;
+    cursor: pointer;
+    transition: all .2s;
+    box-shadow: 0 4px 14px rgba(102,126,234,.4);
+}
+.btn-upload-trigger:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(102,126,234,.5);
+}
+
+/* ── Modal Overlay ────────────────────────────────────────────────── */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,.6);
+    backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn .2s ease;
+}
+.modal-overlay.active {
+    display: flex;
+}
+@@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.upload-modal {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 24px;
+    padding: 2rem;
+    max-width: 700px;
+    width: 90%;
+    max-height: 85vh;
+    overflow-y: auto;
+    color: #fff;
+    box-shadow: 0 24px 64px rgba(0,0,0,.4);
+    animation: slideUp .3s ease;
+    position: relative;
+}
+@@keyframes slideUp {
+    from { transform: translateY(50px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-header-custom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(255,255,255,.2);
+}
+.modal-header-custom h5 {
+    font-size: 1.4rem;
+    font-weight: 800;
+    margin: 0;
+}
+.modal-header-custom p {
+    opacity: .9;
+    font-size: .85rem;
+    margin: .3rem 0 0 0;
+}
+.btn-close-modal {
+    background: rgba(255,255,255,.2);
+    border: none;
+    color: #fff;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all .2s;
+    font-size: 1.2rem;
+}
+.btn-close-modal:hover {
+    background: rgba(255,255,255,.3);
+    transform: rotate(90deg);
+}
+
+.upload-modal .form-label {
+    color: rgba(255,255,255,.95);
+    font-weight: 600;
+    font-size: .85rem;
+    margin-bottom: .5rem;
+}
+.upload-modal .form-control,
+.upload-modal .form-select {
+    background: rgba(255,255,255,.15);
+    border: 1.5px solid rgba(255,255,255,.3);
+    color: #fff;
+    backdrop-filter: blur(10px);
+    padding: .75rem 1rem;
+    border-radius: 10px;
+}
+.upload-modal .form-control::placeholder {
+    color: rgba(255,255,255,.6);
+}
+.upload-modal .form-control:focus,
+.upload-modal .form-select:focus {
+    background: rgba(255,255,255,.2);
+    border-color: rgba(255,255,255,.6);
+    color: #fff;
+    box-shadow: 0 0 0 3px rgba(255,255,255,.1);
+    outline: none;
+}
+.upload-modal .form-select option {
+    background: #5b21b6;
+    color: #fff;
+}
+.btn-upload-submit {
+    background: rgba(255,255,255,.95);
+    color: #6d28d9;
+    border: none;
+    padding: .85rem 2rem;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: .95rem;
+    transition: all .2s;
+    width: 100%;
+    cursor: pointer;
+}
+.btn-upload-submit:hover {
+    background: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,.15);
+}
+.drag-drop-zone {
+    border: 2px dashed rgba(255,255,255,.4);
+    border-radius: 12px;
+    padding: 2rem;
+    text-align: center;
+    background: rgba(255,255,255,.05);
+    transition: all .2s;
+    cursor: pointer;
+}
+.drag-drop-zone:hover {
+    background: rgba(255,255,255,.1);
+    border-color: rgba(255,255,255,.6);
+}
+.drag-drop-zone i {
+    font-size: 2.5rem;
+    opacity: .7;
+    display: block;
+    margin-bottom: .5rem;
+}
+.file-chosen-label {
+    margin-top: .75rem;
+    font-size: .85rem;
+    opacity: .9;
+    padding: .5rem 1rem;
+    background: rgba(255,255,255,.1);
+    border-radius: 8px;
+    display: inline-block;
+}
+
+/* ── Empty state ──────────────────────────────────────────────────── */
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.06);
+}
+.empty-state i {
+    font-size: 4rem;
+    color: #cbd5e1;
+    margin-bottom: 1rem;
+}
+.empty-state h5 {
+    color: #64748b;
+    font-weight: 700;
+    margin-bottom: .5rem;
+}
+.empty-state p {
+    color: #94a3b8;
+    font-size: .9rem;
+}
+</style>
+
+<!-- Header Row -->
+<div class="row mb-3 align-items-center">
+    <div class="col">
+        <h4 class="mb-0" style="font-weight:800; color:#1e293b;">
+            <i class="bi bi-folder2-open me-2" style="color:#667eea;"></i>
+            Employee Documents
+        </h4>
+        <p class="text-muted mb-0" style="font-size:.85rem;">Manage and track employee documentation</p>
+    </div>
+    <div class="col-auto">
+        <button type="button" class="btn-upload-trigger" onclick="openUploadModal()">
+            <i class="bi bi-cloud-arrow-up me-2"></i>Upload Document
+        </button>
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="kpi-card" style="background:#fff;">
+            <div class="kpi-icon" style="background:linear-gradient(135deg,#667eea,#764ba2);">
+                <i class="bi bi-files text-white"></i>
+            </div>
+            <div>
+                <div class="kpi-num" style="color:#667eea;">@totalDocs</div>
+                <div class="kpi-lbl">TOTAL DOCUMENTS</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="kpi-card" style="background:#fff;">
+            <div class="kpi-icon" style="background:linear-gradient(135deg,#06b6d4,#0284c7);">
+                <i class="bi bi-people text-white"></i>
+            </div>
+            <div>
+                <div class="kpi-num" style="color:#06b6d4;">@totalEmp</div>
+                <div class="kpi-lbl">EMPLOYEES</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="kpi-card" style="background:#fff;">
+            <div class="kpi-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+                <i class="bi bi-clock-history text-white"></i>
+            </div>
+            <div>
+                <div class="kpi-num" style="color:#f59e0b;">@expiringSoon</div>
+                <div class="kpi-lbl">EXPIRING SOON</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="kpi-card" style="background:#fff;">
+            <div class="kpi-icon" style="background:linear-gradient(135deg,#ef4444,#dc2626);">
+                <i class="bi bi-exclamation-triangle text-white"></i>
+            </div>
+            <div>
+                <div class="kpi-num" style="color:#ef4444;">@expired</div>
+                <div class="kpi-lbl">EXPIRED</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" class="mb-4">
+    <div class="filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label mb-2" style="font-size:.8rem; font-weight:600; color:#64748b;">
+                    <i class="bi bi-search me-1"></i> Search
+                </label>
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" name="SearchQuery" value="@Model.SearchQuery" 
+                           placeholder="Search by employee name, document name, or type..." />
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-2" style="font-size:.8rem; font-weight:600; color:#64748b;">
+                    <i class="bi bi-building me-1"></i> Department
+                </label>
+                <select name="FilterDepartment" class="filter-select">
+                    <option value="">All Departments</option>
+                    @foreach (var dept in departments)
+                    {
+                        <option value="@dept" selected="@(dept == Model.FilterDepartment)">@dept</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-2" style="font-size:.8rem; font-weight:600; color:#64748b;">
+                    <i class="bi bi-file-earmark me-1"></i> Document Type
+                </label>
+                <select name="FilterDocType" class="filter-select">
+                    <option value="">All Types</option>
+                    @foreach (var type in Model.DocTypes)
+                    {
+                        <option value="@type" selected="@(type == Model.FilterDocType)">@type</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-filter-clear w-100">
+                    <i class="bi bi-funnel-fill me-1"></i> Apply
+                </button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Model.SearchQuery) || !string.IsNullOrEmpty(Model.FilterDepartment) || !string.IsNullOrEmpty(Model.FilterDocType) || Model.FilterEmployeeId.HasValue)
+        {
+            <div class="active-filters">
+                <span style="font-size:.8rem; color:#64748b; font-weight:600; padding-top:.4rem;">Active Filters:</span>
+                
+                @if (!string.IsNullOrEmpty(Model.SearchQuery))
+                {
+                    <span class="filter-tag">
+                        Search: @Model.SearchQuery
+                        <a href="?FilterDepartment=@Model.FilterDepartment&FilterDocType=@Model.FilterDocType&FilterEmployeeId=@Model.FilterEmployeeId" 
+                           style="color:#fff;"><i class="bi bi-x"></i></a>
+                    </span>
+                }
+                
+                @if (!string.IsNullOrEmpty(Model.FilterDepartment))
+                {
+                    <span class="filter-tag">
+                        Dept: @Model.FilterDepartment
+                        <a href="?SearchQuery=@Model.SearchQuery&FilterDocType=@Model.FilterDocType&FilterEmployeeId=@Model.FilterEmployeeId" 
+                           style="color:#fff;"><i class="bi bi-x"></i></a>
+                    </span>
+                }
+                
+                @if (!string.IsNullOrEmpty(Model.FilterDocType))
+                {
+                    <span class="filter-tag">
+                        Type: @Model.FilterDocType
+                        <a href="?SearchQuery=@Model.SearchQuery&FilterDepartment=@Model.FilterDepartment&FilterEmployeeId=@Model.FilterEmployeeId" 
+                           style="color:#fff;"><i class="bi bi-x"></i></a>
+                    </span>
+                }
+                
+                @if (Model.FilterEmployeeId.HasValue)
+                {
+                    var empName = Model.AllEmployees.FirstOrDefault(e => e.Id == Model.FilterEmployeeId.Value)?.FullName ?? "Unknown";
+                    <span class="filter-tag">
+                        Employee: @empName
+                        <a href="?SearchQuery=@Model.SearchQuery&FilterDepartment=@Model.FilterDepartment&FilterDocType=@Model.FilterDocType" 
+                           style="color:#fff;"><i class="bi bi-x"></i></a>
+                    </span>
+                }
+                
+                <a href="/Dashboard/HR/Documents" class="filter-tag" style="background:#64748b; text-decoration:none;">
+                    Clear All <i class="bi bi-x-circle"></i>
+                </a>
+            </div>
+        }
+    </div>
+</form>
+
+<!-- Main Content Area -->
+<div class="row">
+    <!-- Left Sidebar: Employees -->
+    <div class="col-md-3 mb-4">
+        <div class="emp-sidebar">
+            <h6><i class="bi bi-people-fill me-2"></i>Filter by Employee</h6>
+            
+            <a href="?SearchQuery=@Model.SearchQuery&FilterDepartment=@Model.FilterDepartment&FilterDocType=@Model.FilterDocType" 
+               class="emp-item @(Model.FilterEmployeeId == null ? "active" : "")">
+                <div class="emp-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2);">
+                    <i class="bi bi-grid-fill"></i>
+                </div>
+                <span>All Employees</span>
+                <span class="emp-count">@totalDocs</span>
+            </a>
+
+            @foreach (var emp in Model.AllEmployees)
+            {
+                var empDocs = Model.Documents.Count(d => d.EmployeeId == emp.Id);
+                if (empDocs == 0 && Model.FilterEmployeeId != emp.Id) continue;
+                
+                var initials = $"{emp.FirstName.FirstOrDefault()}{emp.LastName.FirstOrDefault()}".ToUpper();
+                var colors = new[] { "#f97316", "#06b6d4", "#8b5cf6", "#10b981", "#ef4444", "#f59e0b" };
+                var color = colors[emp.Id % colors.Length];
+                
+                <a href="?FilterEmployeeId=@emp.Id&SearchQuery=@Model.SearchQuery&FilterDepartment=@Model.FilterDepartment&FilterDocType=@Model.FilterDocType" 
+                   class="emp-item @(Model.FilterEmployeeId == emp.Id ? "active" : "")">
+                    <div class="emp-avatar" style="background:@color;">@initials</div>
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            @emp.FullName
+                        </div>
+                        <div style="font-size:.7rem; color:#94a3b8;">@emp.Department</div>
+                    </div>
+                    @if (empDocs > 0)
+                    {
+                        <span class="emp-count">@empDocs</span>
+                    }
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- Right Content: Documents -->
+    <div class="col-md-9">
+        <!-- Documents Grid -->
+        @if (Model.Documents.Any())
+        {
+            <div class="row g-3">
+                @foreach (var doc in Model.Documents)
+                {
+                    var ext = System.IO.Path.GetExtension(doc.FilePath).ToLower();
+                    var isPdf = (ext == ".pdf");
+                    var isImage = (ext == ".jpg" || ext == ".jpeg" || ext == ".png");
+                    var isWord = (ext == ".doc" || ext == ".docx");
+                    var isExcel = (ext == ".xls" || ext == ".xlsx");
+                    
+                    var iconClass = isPdf ? "bi-file-pdf" :
+                                    isImage ? "bi-file-image" :
+                                    isWord ? "bi-file-word" :
+                                    isExcel ? "bi-file-excel" : "bi-file-earmark";
+                    
+                    var iconBg = isPdf ? "#dc2626" :
+                                 isImage ? "#8b5cf6" :
+                                 isWord ? "#2563eb" :
+                                 isExcel ? "#059669" : "#64748b";
+                    
+                    var expStatus = "ok";
+                    var expLabel = "No Expiry";
+                    if (doc.ExpiryDate.HasValue)
+                    {
+                        var daysLeft = (doc.ExpiryDate.Value - DateTime.Today).Days;
+                        if (daysLeft < 0) { expStatus = "bad"; expLabel = $"Expired {-daysLeft}d ago"; }
+                        else if (daysLeft <= 30) { expStatus = "warn"; expLabel = $"Expires in {daysLeft}d"; }
+                        else { expStatus = "ok"; expLabel = $"Expires {doc.ExpiryDate.Value:MMM dd, yyyy}"; }
+                    }
+                    
+                    <div class="col-md-6 col-lg-4">
+                        <div class="doc-card">
+                            <div class="doc-top">
+                                <div class="file-icon" style="background:@iconBg;">
+                                    <i class="bi @iconClass text-white"></i>
+                                </div>
+                                <div class="doc-info flex-fill" style="min-width:0;">
+                                    <h6 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" 
+                                        title="@doc.DocumentName">
+                                        @doc.DocumentName
+                                    </h6>
+                                    <div class="doc-meta">
+                                        <span><i class="bi bi-person-circle me-1"></i>@doc.EmployeeName</span>
+                                    </div>
+                                    <div class="doc-meta">
+                                        <span><i class="bi bi-tag me-1"></i>@doc.DocumentType</span>
+                                    </div>
+                                    <div class="doc-meta">
+                                        <span><i class="bi bi-building me-1"></i>@doc.Department</span>
+                                    </div>
+                                    <div class="doc-meta">
+                                        <span><i class="bi bi-clock me-1"></i>@doc.UploadedAt.ToString("MMM dd, yyyy")</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="doc-footer">
+                                <span class="badge-exp @expStatus">@expLabel</span>
+                                <div class="doc-actions">
+                                    <a href="/Dashboard/HR/Documents/ViewFile?id=@doc.Id" target="_blank" class="btn btn-sm btn-primary" 
+                                       style="background:linear-gradient(135deg,#06b6d4,#0284c7); border:none;">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="@doc.FilePath" download="@doc.DocumentName" class="btn btn-sm btn-success" 
+                                       style="background:linear-gradient(135deg,#10b981,#059669); border:none;">
+                                        <i class="bi bi-download"></i>
+                                    </a>
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@doc.Id" class="d-inline"
+                                          onsubmit="return confirm('Delete this document?');">
+                                        <button type="submit" class="btn btn-sm btn-danger"
+                                                style="background:linear-gradient(135deg,#ef4444,#dc2626); border:none;">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <i class="bi bi-inbox"></i>
+                <h5>No Documents Found</h5>
+                <p>@(Model.FilterEmployeeId.HasValue || !string.IsNullOrEmpty(Model.FilterDocType) || !string.IsNullOrEmpty(Model.FilterDepartment) || !string.IsNullOrEmpty(Model.SearchQuery) 
+                    ? "Try adjusting your filters or search query" 
+                    : "Upload your first employee document using the form above")</p>
+            </div>
+        }
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            alert('@TempData["Success"]');
+        });
+    </script>
+}
+
+@if (TempData["Error"] != null)
+{
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            alert('@TempData["Error"]');
+        });
+    </script>
+}
+
+<!-- Upload Modal -->
+<div class="modal-overlay" id="uploadModal" onclick="closeUploadModal(event)">
+    <div class="upload-modal" onclick="event.stopPropagation()">
+        <div class="modal-header-custom">
+            <div>
+                <h5><i class="bi bi-cloud-arrow-up me-2"></i>Upload New Document</h5>
+                <p>Add employee documentation with expiry tracking</p>
+            </div>
+            <button type="button" class="btn-close-modal" onclick="closeUploadModal()">
+                <i class="bi bi-x"></i>
+            </button>
+        </div>
+
+        <form method="post" enctype="multipart/form-data" asp-page-handler="Upload" id="uploadForm">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Employee *</label>
+                    <select asp-for="EmployeeId" class="form-select" required>
+                        <option value="">-- Select Employee --</option>
+                        @foreach (var emp in Model.AllEmployees)
+                        {
+                            <option value="@emp.Id">@emp.FullName (@emp.Department)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Document Type *</label>
+                    <select asp-for="DocumentType" class="form-select" required>
+                        <option value="">-- Select Type --</option>
+                        @foreach (var type in Model.DocTypes)
+                        {
+                            <option value="@type">@type</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Document Name <span style="opacity:.7; font-weight:400;">(optional)</span></label>
+                    <input asp-for="DocumentName" class="form-control" placeholder="Auto-filled from filename" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Expiry Date <span style="opacity:.7; font-weight:400;">(optional)</span></label>
+                    <input asp-for="ExpiryDate" type="date" class="form-control" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Document File *</label>
+                    <div class="drag-drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click();">
+                        <i class="bi bi-cloud-arrow-up"></i>
+                        <div style="font-weight:600; margin-bottom:.3rem;">Click to browse or drag & drop</div>
+                        <div style="font-size:.8rem; opacity:.7;">PDF, DOC, DOCX, JPG, PNG (Max 10MB)</div>
+                    </div>
+                    <input asp-for="DocumentFile" id="fileInput" type="file" class="form-control mt-2" required 
+                           accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="display:none;" 
+                           onchange="updateFileName(this)" />
+                    <div class="file-chosen-label" id="fileLabel" style="display:none;">
+                        <i class="bi bi-file-earmark-check me-2"></i>
+                        <span id="fileName">No file chosen</span>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Notes <span style="opacity:.7; font-weight:400;">(optional)</span></label>
+                    <textarea asp-for="Notes" class="form-control" rows="2" 
+                              placeholder="Additional notes or remarks"></textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn-upload-submit">
+                        <i class="bi bi-upload me-2"></i>Upload Document
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Modal functions
+function openUploadModal() {
+    document.getElementById('uploadModal').classList.add('active');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeUploadModal(event) {
+    if (!event || event.target.id === 'uploadModal') {
+        document.getElementById('uploadModal').classList.remove('active');
+        document.body.style.overflow = 'auto';
+    }
+}
+
+// File name display
+function updateFileName(input) {
+    const fileLabel = document.getElementById('fileLabel');
+    const fileName = document.getElementById('fileName');
+    
+    if (input.files && input.files[0]) {
+        fileName.textContent = input.files[0].name;
+        fileLabel.style.display = 'inline-block';
+    } else {
+        fileName.textContent = 'No file chosen';
+        fileLabel.style.display = 'none';
+    }
+}
+
+// Drag & drop enhancement for modal
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+if (dropZone && fileInput) {
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+            dropZone.style.background = 'rgba(255,255,255,.15)';
+            dropZone.style.borderColor = 'rgba(255,255,255,.8)';
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+            dropZone.style.background = 'rgba(255,255,255,.05)';
+            dropZone.style.borderColor = 'rgba(255,255,255,.4)';
+        }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            updateFileName(fileInput);
+        }
+    }, false);
+}
+
+// Close modal with Escape key
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeUploadModal({ target: { id: 'uploadModal' } });
+    }
+});
+</script>

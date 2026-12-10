@@ -1,0 +1,401 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.MahberatsModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Mahberats";
+    int totalCount = Model.Mahberats.Count;
+    int activeCount = Model.Mahberats.Count(m => m.IsActive);
+    int inactiveCount = Model.Mahberats.Count(m => !m.IsActive);
+    int weredaCount = Model.Weredas.Count;
+}
+@section Styles {
+<style>
+.page-header { margin-bottom:18px; }
+.page-header h4 { font-weight:800; margin:0; }
+.stat-chip { display:inline-flex;align-items:center;gap:5px;font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:20px;background:#f1f5f9;color:#475569; }
+.chip-dot  { width:7px;height:7px;border-radius:50%;display:inline-block; }
+.tbl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
+.tbl-card table th { background:#f8fafc; font-size:.7rem; text-transform:uppercase; letter-spacing:.4px; color:#64748b; font-weight:700; padding:11px 14px !important; }
+.tbl-card table td { font-size:.83rem; padding:10px 14px !important; border-color:#f1f5f9 !important; vertical-align:middle; }
+.tbl-card table tr:last-child td { border-bottom:none !important; }
+.sbadge { display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.7rem;font-weight:700; }
+.sbadge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;}
+.s-active   { background:#d1fae5;color:#065f46; }
+.s-inactive { background:#f1f5f9;color:#64748b; }
+
+.toolbar-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+}
+.filter-btn {
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.filter-btn:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+    border-color: #cbd5e1;
+}
+.filter-btn.active {
+    background: #1e293b;
+    color: #fff;
+    border-color: #1e293b;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.filter-btn.active .filter-badge {
+    background: rgba(255, 255, 255, 0.25);
+    color: #fff;
+}
+.filter-badge {
+    font-size: 0.7rem;
+    padding: 2px 7px;
+    border-radius: 12px;
+    background: #e2e8f0;
+    color: #475569;
+    font-weight: 700;
+}
+</style>
+}
+
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div>
+        <h4><i class="bi bi-people text-primary me-2"></i>Mahberats</h4>
+        <div class="d-flex flex-wrap gap-2 mt-1">
+            <span class="stat-chip">@totalCount Total</span>
+            <span class="stat-chip"><span class="chip-dot" style="background:#16a34a"></span>@activeCount Active</span>
+            <span class="stat-chip"><span class="chip-dot" style="background:#64748b"></span>@inactiveCount Inactive</span>
+            <span class="stat-chip"><span class="chip-dot" style="background:#0284c7"></span>@weredaCount Weredas</span>
+        </div>
+    </div>
+    <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="bi bi-plus-lg me-1"></i>Add Mahberat
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.ErrorMessage)) {
+    <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-3">
+        <i class="bi bi-exclamation-circle me-2"></i>@Model.ErrorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
+    <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-3">
+        <i class="bi bi-check-circle me-2"></i>@Model.SuccessMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ── Live Search & Filter Bar (Top of Table) ─────────────────────── -->
+<div class="toolbar-card d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0" style="min-width: 260px; max-width: 340px;">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+            <input type="text" id="mahberatSearchInput" class="form-control border-start-0 ps-0" placeholder="Search mahberat, wereda, contact, phone..." oninput="filterMahberats()" />
+            <button class="btn btn-outline-secondary border-start-0 d-none" id="clearSearchBtn" type="button" onclick="clearMahberatSearch()" title="Clear search">
+                <i class="bi bi-x"></i>
+            </button>
+        </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="filter-btn active" data-status="all" onclick="setStatusFilter('all')">
+            <i class="bi bi-grid-fill me-1"></i>All
+            <span class="filter-badge">@totalCount</span>
+        </button>
+        <button type="button" class="filter-btn" data-status="active" onclick="setStatusFilter('active')">
+            <i class="bi bi-check-circle-fill me-1 text-success"></i>Active
+            <span class="filter-badge">@activeCount</span>
+        </button>
+        <button type="button" class="filter-btn" data-status="inactive" onclick="setStatusFilter('inactive')">
+            <i class="bi bi-slash-circle me-1 text-secondary"></i>Inactive
+            <span class="filter-badge">@inactiveCount</span>
+        </button>
+    </div>
+</div>
+
+<div class="tbl-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="mahberatsTable">
+            <thead>
+                <tr><th style="width:40px;">#</th><th>Name</th><th>Wereda</th><th>Contact</th><th>Phone</th><th>Email</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @if (!Model.Mahberats.Any()) {
+                    <tr id="emptyTotalRow"><td colspan="8" class="text-center py-5 text-muted"><i class="bi bi-people fs-2 opacity-25 d-block mb-2"></i>No mahberats found</td></tr>
+                }
+                @{ int n=0; }
+                @foreach (var m in Model.Mahberats) { n++;
+                    string statusStr = m.IsActive ? "active" : "inactive";
+                    string searchStr = $"{m.Name} {m.WeredaName} {m.ContactPerson} {m.Phone} {m.Email} {m.Address} {(m.IsActive ? "Active" : "Inactive")}".ToLower();
+                    <tr class="mahberat-row"
+                        data-status="@statusStr"
+                        data-search="@searchStr">
+                        <td class="row-num text-muted">@n</td>
+                        <td><span class="fw-semibold">@m.Name</span></td>
+                        <td class="text-muted">@(string.IsNullOrEmpty(m.WeredaName)?"—":m.WeredaName)</td>
+                        <td class="text-muted">@(string.IsNullOrEmpty(m.ContactPerson)?"—":m.ContactPerson)</td>
+                        <td class="text-muted">@(string.IsNullOrEmpty(m.Phone)?"—":m.Phone)</td>
+                        <td class="text-muted">@(string.IsNullOrEmpty(m.Email)?"—":m.Email)</td>
+                        <td><span class="sbadge @(m.IsActive?"s-active":"s-inactive")">@(m.IsActive?"Active":"Inactive")</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary rounded-pill me-1" data-bs-toggle="modal" data-bs-target="#editModal"
+                                data-id="@m.Id" data-name="@m.Name" data-weredaid="@m.WeredaId"
+                                data-contactperson="@m.ContactPerson" data-phone="@m.Phone"
+                                data-email="@m.Email" data-address="@m.Address"
+                                data-isactive="@m.IsActive.ToString().ToLower()">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger rounded-pill" data-bs-toggle="modal" data-bs-target="#deleteModal"
+                                data-id="@m.Id" data-name="@m.Name">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                <tr id="noResultsRow" style="display:none;">
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="bi bi-search fs-2 opacity-25 d-block mb-2"></i>
+                        <span>No mahberats found matching the search criteria.</span>
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="resetMahberatFilters()">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Filters
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ADD -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form method="post" asp-page-handler="Add">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i>Add Mahberat</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body pt-2">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" name="Name" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Wereda <span class="text-danger">*</span></label>
+                            <select class="form-select rounded-3" name="WeredaId" required>
+                                <option value="">— Select Wereda —</option>
+                                @foreach (var w in Model.Weredas) {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Contact Person</label>
+                            <input type="text" class="form-control rounded-3" name="ContactPerson" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Phone</label>
+                            <input type="text" class="form-control rounded-3" name="Phone" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Email</label>
+                            <input type="email" class="form-control rounded-3" name="Email" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Address</label>
+                            <input type="text" class="form-control rounded-3" name="Address" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" name="IsActive" value="true" id="aIsActive" checked />
+                                <label class="form-check-label fw-semibold small" for="aIsActive">Active</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form method="post" asp-page-handler="Update">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-pencil text-warning me-2"></i>Edit Mahberat</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body pt-2">
+                    <input type="hidden" name="Id" id="eId" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" name="Name" id="eName" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Wereda</label>
+                            <select class="form-select rounded-3" name="WeredaId" id="eWeredaId">
+                                <option value="">— Select Wereda —</option>
+                                @foreach (var w in Model.Weredas) {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Contact Person</label>
+                            <input type="text" class="form-control rounded-3" name="ContactPerson" id="eContact" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Phone</label>
+                            <input type="text" class="form-control rounded-3" name="Phone" id="ePhone" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Email</label>
+                            <input type="email" class="form-control rounded-3" name="Email" id="eEmail" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Address</label>
+                            <input type="text" class="form-control rounded-3" name="Address" id="eAddress" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" name="IsActive" value="true" id="eIsActive" />
+                                <label class="form-check-label fw-semibold small" for="eIsActive">Active</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning rounded-pill px-4">Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- DELETE -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form method="post" asp-page-handler="Delete">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold text-danger"><i class="bi bi-trash me-2"></i>Delete Mahberat</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="dId" />
+                    <p class="mb-0">Delete <strong id="dName"></strong>? This cannot be undone.</p>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+var currentStatus = 'all';
+
+function setStatusFilter(status) {
+    currentStatus = (status || 'all').toLowerCase();
+    document.querySelectorAll('.filter-btn').forEach(function(btn) {
+        if (btn.getAttribute('data-status') === currentStatus) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    filterMahberats();
+}
+
+function filterMahberats() {
+    var searchInput = document.getElementById('mahberatSearchInput');
+    var query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    var clearBtn = document.getElementById('clearSearchBtn');
+    if (clearBtn) {
+        if (query) clearBtn.classList.remove('d-none');
+        else clearBtn.classList.add('d-none');
+    }
+
+    var rows = document.querySelectorAll('.mahberat-row');
+    var visibleCount = 0;
+
+    rows.forEach(function(row) {
+        var rowStatus = (row.getAttribute('data-status') || '').toLowerCase();
+        var rowSearch = (row.getAttribute('data-search') || '').toLowerCase();
+
+        var statusMatch = (currentStatus === 'all' || rowStatus === currentStatus);
+        var searchMatch = (!query || rowSearch.indexOf(query) !== -1);
+
+        if (statusMatch && searchMatch) {
+            row.style.display = '';
+            visibleCount++;
+            var numCell = row.querySelector('.row-num');
+            if (numCell) numCell.textContent = visibleCount;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    var noResRow = document.getElementById('noResultsRow');
+    if (noResRow) {
+        noResRow.style.display = (visibleCount === 0 && rows.length > 0) ? '' : 'none';
+    }
+}
+
+function clearMahberatSearch() {
+    var input = document.getElementById('mahberatSearchInput');
+    if (input) {
+        input.value = '';
+        filterMahberats();
+        input.focus();
+    }
+}
+
+function resetMahberatFilters() {
+    var input = document.getElementById('mahberatSearchInput');
+    if (input) input.value = '';
+    setStatusFilter('all');
+}
+
+document.getElementById('editModal').addEventListener('show.bs.modal', function(e) {
+    var b = e.relatedTarget;
+    document.getElementById('eId').value       = b.dataset.id;
+    document.getElementById('eName').value     = b.dataset.name;
+    document.getElementById('eWeredaId').value = b.dataset.weredaid;
+    document.getElementById('eContact').value  = b.dataset.contactperson;
+    document.getElementById('ePhone').value    = b.dataset.phone;
+    document.getElementById('eEmail').value    = b.dataset.email;
+    document.getElementById('eAddress').value  = b.dataset.address;
+    document.getElementById('eIsActive').checked = b.dataset.isactive === 'true';
+});
+document.getElementById('deleteModal').addEventListener('show.bs.modal', function(e) {
+    var b = e.relatedTarget;
+    document.getElementById('dId').value = b.dataset.id;
+    document.getElementById('dName').textContent = b.dataset.name;
+});
+</script>
+}

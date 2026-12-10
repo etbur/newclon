@@ -1,0 +1,537 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.PrivateCleaningCompanyModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Private Cleaning Companies";
+}
+@section Styles {
+<style>
+.tbl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; margin-bottom:24px; }
+.tbl-card table th { background:#f8fafc; font-size:.7rem; text-transform:uppercase; letter-spacing:.4px; color:#64748b; font-weight:700; padding:10px 14px !important; }
+.tbl-card table td { font-size:.83rem; padding:10px 14px !important; border-color:#f1f5f9 !important; vertical-align:middle; }
+.tbl-card table tr:last-child td { border-bottom:none !important; }
+</style>
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-briefcase text-primary me-2"></i>Private Cleaning Companies</h4>
+        <p class="text-muted small mb-0">Manage companies and link mobile app representatives</p>
+    </div>
+    <button class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalAdd">
+        <i class="bi bi-plus-lg me-1"></i>Add Company
+    </button>
+</div>
+
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2">
+            <i class="bi bi-check-circle-fill me-1"></i>@Model.SuccessMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>@Model.ErrorMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Stats -->
+    <div class="d-flex gap-2 flex-wrap mb-3">
+        <span class="badge bg-primary px-3 py-2">Total: @Model.Companies.Count</span>
+        <span class="badge bg-success px-3 py-2">Active: @Model.Companies.Count(c => c.Status == "Active")</span>
+        <span class="badge bg-info text-dark px-3 py-2">
+            <i class="bi bi-phone me-1"></i>Linked: @Model.Companies.Count(c => c.RepUserId.HasValue)
+        </span>
+        <span class="badge bg-warning text-dark px-3 py-2">
+            <i class="bi bi-exclamation-triangle me-1"></i>No mobile user: @Model.Companies.Count(c => !c.RepUserId.HasValue)
+        </span>
+    </div>
+
+    <!-- Companies Table -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size:.85rem">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Company Name</th>
+                        <th>License No</th>
+                        <th>Contact Person</th>
+                        <th>Phone</th>
+                        <th>Services</th>
+                        <th>Status</th>
+                        <th><i class="bi bi-phone me-1"></i>Mobile Rep</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.Companies.Any())
+                {
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            No companies yet. Click <strong>Add Company</strong> to register one.
+                        </td>
+                    </tr>
+                }
+                @foreach (var c in Model.Companies)
+                {
+                    <tr>
+                        <td class="text-muted small">@c.Id</td>
+                        <td class="fw-semibold">@c.CompanyName</td>
+                        <td><code class="small">@(string.IsNullOrEmpty(c.LicenseNumber) ? "—" : c.LicenseNumber)</code></td>
+                        <td>@(string.IsNullOrEmpty(c.ContactPerson) ? "—" : c.ContactPerson)</td>
+                        <td class="small">@(string.IsNullOrEmpty(c.Phone) ? "—" : c.Phone)</td>
+                        <td style="max-width:140px">
+                            <small class="text-muted">@(string.IsNullOrEmpty(c.ServicesOffered) ? "—" : c.ServicesOffered)</small>
+                        </td>
+                        <td>
+                            @if (c.Status == "Active")
+                            {
+                                <span class="badge bg-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">@c.Status</span>
+                            }
+                        </td>
+                        <td>
+                            @if (c.RepUserId.HasValue && !string.IsNullOrEmpty(c.RepUserEmail))
+                            {
+                                <div>
+                                    <i class="bi bi-person-check-fill text-success me-1"></i>
+                                    <strong class="small">@c.RepUserName</strong><br/>
+                                    <code class="small text-muted">@c.RepUserEmail</code>
+                                    @if (c.RepUserActive == false)
+                                    {
+                                        <span class="badge bg-danger ms-1 small">Inactive</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>No mobile user
+                                </span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            <div class="d-flex gap-1 justify-content-center flex-wrap">
+                                <!-- Edit -->
+                                <button class="btn btn-sm btn-outline-warning edit-company-btn"
+                                        title="Edit company"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalEdit"
+                                        data-id="@c.Id"
+                                        data-name="@c.CompanyName"
+                                        data-license="@(c.LicenseNumber ?? "")"
+                                        data-contact="@(c.ContactPerson ?? "")"
+                                        data-phone="@(c.Phone ?? "")"
+                                        data-email="@(c.Email ?? "")"
+                                        data-address="@(c.Address ?? "")"
+                                        data-services="@(c.ServicesOffered ?? "")"
+                                        data-status="@c.Status"
+                                        data-repuserid="@(c.RepUserId.HasValue ? c.RepUserId.Value.ToString() : "0")">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <!-- Link mobile rep -->
+                                <button class="btn btn-sm btn-outline-success"
+                                        title="Link mobile rep user"
+                                        onclick='fillLinkUser(
+                                            @c.Id,
+                                            @Html.Raw(System.Text.Json.JsonSerializer.Serialize(c.CompanyName)),
+                                            @(c.RepUserId.HasValue ? c.RepUserId.Value.ToString() : "0"),
+                                            @Html.Raw(System.Text.Json.JsonSerializer.Serialize(c.ContactPerson ?? "")),
+                                            @Html.Raw(System.Text.Json.JsonSerializer.Serialize(c.Email ?? "")),
+                                            @Html.Raw(System.Text.Json.JsonSerializer.Serialize(c.Phone ?? "")),
+                                            @Html.Raw(System.Text.Json.JsonSerializer.Serialize(c.Address ?? ""))
+                                        )'
+                                        data-bs-toggle="modal" data-bs-target="#modalLinkUser">
+                                    <i class="bi bi-person-plus"></i>
+                                </button>
+                                <!-- Unlink rep -->
+                                @if (c.RepUserId.HasValue)
+                                {
+                                    <form method="post" class="m-0"
+                                          onsubmit="return confirm('Unlink rep user from this company?')">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="action" value="unlink_user" />
+                                        <input type="hidden" name="Id"     value="@c.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                                title="Unlink mobile user">
+                                            <i class="bi bi-person-dash"></i>
+                                        </button>
+                                    </form>
+                                }
+                                <!-- Toggle status -->
+                                <form method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="action" value="toggle" />
+                                    <input type="hidden" name="Id"     value="@c.Id" />
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-@(c.Status == "Active" ? "danger" : "success")"
+                                            title="@(c.Status == "Active" ? "Deactivate" : "Activate")">
+                                        <i class="bi bi-power"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<!-- ════ ADD COMPANY MODAL ════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalAdd" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="action" value="create" />
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-briefcase me-1"></i> Add Private Cleaning Company
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Company Name *</label>
+                        <input class="form-control" name="CompanyName" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">License Number</label>
+                        <input class="form-control" name="LicenseNumber" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Contact Person</label>
+                        <input class="form-control" name="ContactPerson" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Phone</label>
+                        <input type="tel" class="form-control" name="Phone" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Email</label>
+                        <input type="email" class="form-control" name="Email" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Status</label>
+                        <select class="form-select" name="Status">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold"><i class="bi bi-phone me-1"></i>Mobile App Representative</label>
+                        <select class="form-select" name="RepUserId">
+                            <option value="">— Select registered user (optional) —</option>
+                            @foreach (var u in Model.AvailableUsers)
+                            {
+                                var label = $"{u.Name} ({u.Email})";
+                                if (!string.IsNullOrEmpty(u.LinkedCompany))
+                                    label += $" [linked: {u.LinkedCompany}]";
+                                var roleTag = u.Role.ToLower() switch {
+                                    "driver"            => " [Driver]",
+                                    "outsource"         => " [Outsource]",
+                                    "privatecompanyrep" => " [Private Rep]",
+                                    "manager"           => " [Manager]",
+                                    "staff"             => " [Staff]",
+                                    _                   => $" [{u.Role}]"
+                                };
+                                <option value="@u.Id">@label @roleTag</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Address</label>
+                        <input class="form-control" name="Address" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Services Offered</label>
+                        <textarea class="form-control" name="ServicesOffered" rows="2"
+                                  placeholder="e.g. Waste collection, Street cleaning"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i>Save Company
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ════ EDIT COMPANY MODAL ══════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalEdit" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" id="editCompanyForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="action" value="update" />
+                <input type="hidden" name="Id" id="eId" value="" />
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title"><i class="bi bi-pencil me-1"></i> Edit Company</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Company Name *</label>
+                        <input class="form-control" name="CompanyName" id="eName" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">License Number</label>
+                        <input class="form-control" name="LicenseNumber" id="eLicense" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Contact Person</label>
+                        <input class="form-control" name="ContactPerson" id="eContact" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Phone</label>
+                        <input type="tel" class="form-control" name="Phone" id="ePhone" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Email</label>
+                        <input type="email" class="form-control" name="Email" id="eEmail" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Status</label>
+                        <select class="form-select" name="Status" id="eStatus">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold"><i class="bi bi-phone me-1"></i>Mobile App Representative</label>
+                        <select class="form-select" name="RepUserId" id="eRepUserId">
+                            <option value="">— Select registered user (optional) —</option>
+                            @foreach (var u in Model.AvailableUsers)
+                            {
+                                var label = $"{u.Name} ({u.Email})";
+                                if (!string.IsNullOrEmpty(u.LinkedCompany))
+                                    label += $" [linked: {u.LinkedCompany}]";
+                                var roleTag = u.Role.ToLower() switch {
+                                    "driver"            => " [Driver]",
+                                    "outsource"         => " [Outsource]",
+                                    "privatecompanyrep" => " [Private Rep]",
+                                    "manager"           => " [Manager]",
+                                    "staff"             => " [Staff]",
+                                    _                   => $" [{u.Role}]"
+                                };
+                                <option value="@u.Id">@label @roleTag</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Address</label>
+                        <input class="form-control" name="Address" id="eAddress" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Services Offered</label>
+                        <textarea class="form-control" name="ServicesOffered" id="eServices" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning" onclick="return validateEditForm()">
+                        <i class="bi bi-save me-1"></i>Update
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ════ LINK USER MODAL ═════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalLinkUser" tabindex="-1">
+    <div class="modal-dialog modal-md">
+        <div class="modal-content">
+            <form method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="action"  id="lAction" value="link_user" />
+                <input type="hidden" name="Id"      id="lId" />
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-person-plus me-1"></i> Link Mobile App User
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-pills mb-3 justify-content-center" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active btn-sm" data-bs-toggle="pill"
+                                    data-bs-target="#tab-link-existing" type="button"
+                                    onclick="setLinkAction('link_user')">
+                                Link Existing User
+                            </button>
+                        </li>
+                        <li class="nav-item ms-2" role="presentation">
+                            <button class="nav-link btn-sm" data-bs-toggle="pill"
+                                    data-bs-target="#tab-register-new" type="button"
+                                    onclick="setLinkAction('register_and_link_user')">
+                                Register &amp; Link New User
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <!-- Tab: Link Existing -->
+                        <div class="tab-pane fade show active" id="tab-link-existing" role="tabpanel">
+                            <div class="alert alert-info small py-2 mb-3">
+                                <i class="bi bi-info-circle-fill me-1"></i>
+                                Select a registered user as <strong>PrivateCompanyRep</strong> for
+                                <strong id="lblCompanyName"></strong>.
+                                Their role will be updated automatically.
+                            </div>
+                            <label class="form-label fw-semibold">Select User *</label>
+                            <select class="form-select" name="UserId" id="lUserId">
+                                <option value="">— Select a registered user —</option>
+                                @foreach (var u in Model.AvailableUsers)
+                                {
+                                    var label = $"{u.Name} ({u.Email})";
+                                    if (!string.IsNullOrEmpty(u.LinkedCompany))
+                                        label += $" — linked to: {u.LinkedCompany}";
+                                    var roleTag = u.Role.ToLower() switch {
+                                        "driver"            => " [Driver]",
+                                        "outsource"         => " [Outsource]",
+                                        "privatecompanyrep" => " [Private Rep]",
+                                        "manager"           => " [Manager]",
+                                        "staff"             => " [Staff]",
+                                        _                   => $" [{u.Role}]"
+                                    };
+                                    <option value="@u.Id">@label @roleTag</option>
+                                }
+                            </select>
+                            <div class="mt-2">
+                                <input type="text" class="form-control form-control-sm"
+                                       id="userSearchInput"
+                                       placeholder="Type to filter users…"
+                                       oninput="filterUsers(this.value)" />
+                            </div>
+                        </div>
+
+                        <!-- Tab: Register & Link New -->
+                        <div class="tab-pane fade" id="tab-register-new" role="tabpanel">
+                            <div class="alert alert-info small py-2 mb-3">
+                                <i class="bi bi-info-circle-fill me-1"></i>
+                                Register a new <strong>PrivateCompanyRep</strong> and link them to
+                                <strong id="lblCompanyName2"></strong>.
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold">Full Name *</label>
+                                <input class="form-control" name="NewUserName" placeholder="Representative Full Name" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold">Email *</label>
+                                <input type="email" class="form-control" name="NewUserEmail" placeholder="rep@company.com" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold">Password *</label>
+                                <input type="password" class="form-control" name="NewUserPassword" minlength="6" placeholder="Min 6 characters" />
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label fw-semibold">Phone</label>
+                                    <input type="tel" class="form-control" name="NewUserPhone" placeholder="+251 9..." />
+                                </div>
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label fw-semibold">Address</label>
+                                    <input class="form-control" name="NewUserAddress" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-person-check me-1"></i>Link User
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// ── Edit modal: populate fields from data-* attributes ──────────────────────
+// Using 'show.bs.modal' event is more reliable than onclick — it fires
+// after Bootstrap processes the trigger, guaranteeing the modal exists in DOM.
+document.getElementById('modalEdit').addEventListener('show.bs.modal', function(event) {
+    var btn = event.relatedTarget; // the button that triggered the modal
+    if (!btn) return;
+
+    var id = btn.getAttribute('data-id') || '';
+    document.getElementById('eId').value              = id;
+    document.getElementById('eName').value            = btn.getAttribute('data-name')     || '';
+    document.getElementById('eLicense').value         = btn.getAttribute('data-license')  || '';
+    document.getElementById('eContact').value         = btn.getAttribute('data-contact')  || '';
+    document.getElementById('ePhone').value           = btn.getAttribute('data-phone')    || '';
+    document.getElementById('eEmail').value           = btn.getAttribute('data-email')    || '';
+    document.getElementById('eAddress').value         = btn.getAttribute('data-address')  || '';
+    document.getElementById('eServices').value        = btn.getAttribute('data-services') || '';
+
+    // Status dropdown
+    var status  = btn.getAttribute('data-status') || 'Active';
+    var statusSel = document.getElementById('eStatus');
+    for (var i = 0; i < statusSel.options.length; i++)
+        statusSel.options[i].selected = (statusSel.options[i].value === status);
+
+    // Rep user dropdown
+    var repId  = btn.getAttribute('data-repuserid') || '0';
+    var repSel = document.getElementById('eRepUserId');
+    repSel.selectedIndex = 0; // default: no selection
+    for (var i = 0; i < repSel.options.length; i++) {
+        if (String(repSel.options[i].value) === String(repId) && repId !== '0') {
+            repSel.selectedIndex = i;
+            break;
+        }
+    }
+});
+
+function validateEditForm() {
+    var idVal = document.getElementById('eId').value;
+    if (!idVal || idVal === '0' || idVal.trim() === '') {
+        alert('Error: Company ID not set. Please close and re-click Edit.');
+        return false;
+    }
+    return true;
+}
+
+// ── Link user modal ──────────────────────────────────────────────────────────
+function fillLinkUser(id, companyName, currentRepUserId, contact, email, phone, address) {
+    document.getElementById('lId').value = id;
+    document.getElementById('lAction').value = 'link_user';
+    var label = document.getElementById('lblCompanyName');
+    if (label) label.textContent = companyName;
+    var label2 = document.getElementById('lblCompanyName2');
+    if (label2) label2.textContent = companyName;
+    var sel = document.getElementById('lUserId');
+    if (sel && currentRepUserId > 0)
+        for (var i = 0; i < sel.options.length; i++)
+            sel.options[i].selected = (sel.options[i].value == currentRepUserId);
+
+    document.querySelector('input[name="NewUserName"]').value    = contact || '';
+    document.querySelector('input[name="NewUserEmail"]').value   = email   || '';
+    document.querySelector('input[name="NewUserPhone"]').value   = phone   || '';
+    document.querySelector('input[name="NewUserAddress"]').value = address || '';
+}
+function setLinkAction(action) { document.getElementById('lAction').value = action; }
+function filterUsers(query) {
+    var sel   = document.getElementById('lUserId');
+    var lower = query.toLowerCase();
+    for (var i = 0; i < sel.options.length; i++) {
+        var opt = sel.options[i];
+        opt.style.display = (i === 0 || opt.text.toLowerCase().includes(lower)) ? '' : 'none';
+    }
+}
+</script>
+}

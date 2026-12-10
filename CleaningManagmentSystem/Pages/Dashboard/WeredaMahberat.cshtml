@@ -1,0 +1,826 @@
+﻿@page
+@using MySqlConnector
+@using Dapper
+@using System.Text.Json
+@inject IConfiguration _cfg
+@{
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+    var userId = HttpContext.Session.GetInt32("UserId") ?? 0;
+    var cs = _cfg.GetConnectionString("DefaultConnection") ?? "";
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    var today = DateTime.Now.ToString("dddd, dd MMMM yyyy");
+
+    int pendingReceipts=0, approvedReceipts=0, totalReceipts=0;
+    int pendingOutsource=0, approvedOutsource=0, totalOutsource=0;
+    int totalTransport=0, pendingTransport=0, activeTransport=0, paidTransport=0, rejectedTransport=0;
+    int needsPickupApproval=0, needsReceiptApproval=0;  // action-required counts
+    decimal totalKgMonth=0, totalAmtMonth=0, totalKgAll=0;
+    decimal totalOutsourceKgMonth=0;
+    int todayNew=0, todayPaid=0;
+
+    var bar7Labels  = new List<string>();
+    var bar7New     = new List<int>();
+    var bar7Paid    = new List<int>();
+    var bar14Labels = new List<string>();
+    var bar14Kg     = new List<decimal>();
+
+    var rcpDLabels = new List<string>{ "Pending","Approved","Rejected" };
+    var rcpDData   = new List<int>{ 0,0,0 };
+    var rcpDColors = new List<string>{ "#f59e0b","#10b981","#ef4444" };
+
+    var trDLabels = new List<string>{ "Pending","Active","Paid","Rejected" };
+    var trDData   = new List<int>{ 0,0,0,0 };
+    var trDColors = new List<string>{ "#f59e0b","#6366f1","#10b981","#ef4444" };
+
+    var recentReceipts  = new List<dynamic>();
+    var recentTransport = new List<dynamic>();
+    string dbErr = "";
+
+    try {
+        using var db = new MySqlConnection(cs);
+        var d0 = DateTime.Today.ToString("yyyy-MM-dd");
+        var m1 = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
+        var d13 = DateTime.Today.AddDays(-13).ToString("yyyy-MM-dd");
+        var d6  = DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd");
+
+        // ÔöÇÔöÇ Receipt KPIs: staff + outsource combined ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+        var rcpStats = db.QueryFirstOrDefault<dynamic>(@"
+            SELECT
+              SUM(CASE WHEN mahberat_approved IS NULL AND status='Pending' THEN 1 ELSE 0 END) AS pending_s,
+              SUM(CASE WHEN mahberat_approved=1                            THEN 1 ELSE 0 END) AS approved_s,
+              COUNT(*)                                                                         AS total_s,
+              COALESCE(SUM(CASE WHEN receipt_date BETWEEN @m1 AND @d0 THEN kilogram      ELSE 0 END),0) AS kg_month,
+              COALESCE(SUM(CASE WHEN receipt_date BETWEEN @m1 AND @d0 THEN kilogram*price ELSE 0 END),0) AS amt_month,
+              COALESCE(SUM(kilogram),0) AS kg_all
+            FROM staff_receipts
+            WHERE mahberat_user_id=@uid",
+            new{uid=userId,m1,d0});
+
+        pendingReceipts  = (int)(rcpStats?.pending_s  ?? 0);
+        approvedReceipts = (int)(rcpStats?.approved_s ?? 0);
+        totalReceipts    = (int)(rcpStats?.total_s    ?? 0);
+        totalKgMonth     = (decimal)(rcpStats?.kg_month  ?? 0m);
+        totalAmtMonth    = (decimal)(rcpStats?.amt_month ?? 0m);
+        totalKgAll       = (decimal)(rcpStats?.kg_all    ?? 0m);
+
+        // Outsource receipt KPIs
+        try {
+        var oStats = db.QueryFirstOrDefault<dynamic>(@"
+            SELECT
+              SUM(CASE WHEN mahberat_approved IS NULL AND status='Pending' THEN 1 ELSE 0 END) AS pending_o,
+              SUM(CASE WHEN mahberat_approved=1                            THEN 1 ELSE 0 END) AS approved_o,
+              COUNT(*) AS total_o,
+              COALESCE(SUM(CASE WHEN receipt_date BETWEEN @m1 AND @d0 THEN kilogram ELSE 0 END),0) AS kg_month_o
+            FROM outsource_receipts
+            WHERE mahberat_user_id=@uid",
+            new{uid=userId,m1,d0});
+
+        pendingOutsource      = (int)(oStats?.pending_o  ?? 0);
+        approvedOutsource     = (int)(oStats?.approved_o ?? 0);
+        totalOutsource        = (int)(oStats?.total_o    ?? 0);
+        totalOutsourceKgMonth = (decimal)(oStats?.kg_month_o ?? 0m);
+        } catch { /* column not yet migrated ÔÇö silently skip */ }
+
+        // ÔöÇÔöÇ Transport KPIs: one grouped query ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+        var trStats = db.Query<dynamic>(@"
+            SELECT status,
+                   COUNT(*) AS cnt,
+                   SUM(CASE WHEN DATE(created_at)=CURDATE()                 THEN 1 ELSE 0 END) AS today_new,
+                   SUM(CASE WHEN status='Paid' AND DATE(updated_at)=CURDATE() THEN 1 ELSE 0 END) AS today_paid
+            FROM transport_requests
+            WHERE mahberat_user_id=@uid
+            GROUP BY status", new{uid=userId}).ToList();
+
+        int TrCount(params string[] keys) => trStats.Where(r => keys.Contains((string)r.status)).Sum(r => (int)r.cnt);
+        totalTransport    = trStats.Sum(r => (int)r.cnt);
+        pendingTransport  = TrCount("PendingDispatcher");
+        activeTransport   = TrCount("DriverAssigned","DriverAccepted","PickedUp","MahberatApprovedPickup","ReceiptSubmitted","MahberatVerified","StaffApproved");
+        paidTransport     = TrCount("Paid");
+        rejectedTransport = TrCount("DispatcherRejected","DriverRejected","StaffRejected");
+        todayNew          = trStats.Sum(r => (int)(r.today_new  ?? 0));
+        todayPaid         = trStats.Sum(r => (int)(r.today_paid ?? 0));
+
+        // Action-required: pickups and receipts waiting on Mahberat
+        needsPickupApproval  = TrCount("PickedUp");
+        needsReceiptApproval = TrCount("ReceiptSubmitted");
+
+        rcpDData[0] = pendingReceipts + pendingOutsource;
+        rcpDData[1] = approvedReceipts + approvedOutsource;
+        rcpDData[2] = (totalReceipts + totalOutsource) - rcpDData[0] - rcpDData[1];
+        trDData[0]  = pendingTransport;
+        trDData[1]  = activeTransport;
+        trDData[2]  = paidTransport;
+        trDData[3]  = rejectedTransport;
+
+        // ÔöÇÔöÇ 7-day transport bar: ONE grouped query ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+        var tr7Rows = db.Query<dynamic>(@"
+            SELECT DATE(created_at) AS day, COUNT(*) AS new_cnt
+            FROM transport_requests
+            WHERE mahberat_user_id=@uid AND DATE(created_at) BETWEEN @d6 AND @d0
+            GROUP BY DATE(created_at)", new{uid=userId,d6,d0})
+            .ToDictionary(r => ((DateTime)r.day).ToString("yyyy-MM-dd"), r => (int)r.new_cnt);
+
+        var tr7PaidRows = db.Query<dynamic>(@"
+            SELECT DATE(updated_at) AS day, COUNT(*) AS paid_cnt
+            FROM transport_requests
+            WHERE mahberat_user_id=@uid AND status='Paid' AND DATE(updated_at) BETWEEN @d6 AND @d0
+            GROUP BY DATE(updated_at)", new{uid=userId,d6,d0})
+            .ToDictionary(r => ((DateTime)r.day).ToString("yyyy-MM-dd"), r => (int)r.paid_cnt);
+
+        for (int i = 6; i >= 0; i--) {
+            var d = DateTime.Today.AddDays(-i);
+            var ds = d.ToString("yyyy-MM-dd");
+            bar7Labels.Add(d.ToString("ddd dd"));
+            bar7New.Add(tr7Rows.TryGetValue(ds, out var nv) ? nv : 0);
+            bar7Paid.Add(tr7PaidRows.TryGetValue(ds, out var pv) ? pv : 0);
+        }
+
+        // ÔöÇÔöÇ 14-day KG bar ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+        var kgRows = db.Query<dynamic>(@"
+            SELECT DATE_FORMAT(receipt_date,'%d/%m') AS lbl, ROUND(SUM(kilogram),1) AS kg
+            FROM staff_receipts
+            WHERE mahberat_user_id=@uid AND receipt_date BETWEEN @d13 AND @d0
+            GROUP BY receipt_date ORDER BY receipt_date ASC",
+            new{uid=userId,d13,d0}).ToList();
+        bar14Labels = kgRows.Select(r=>(string)(r.lbl??"")).ToList();
+        bar14Kg     = kgRows.Select(r=>(decimal)(r.kg??0m)).ToList();
+
+        recentReceipts  = db.Query<dynamic>(@"
+            SELECT wereda_name, mahberat_name, driver_name, kilogram, kilogram*price AS total,
+                   status, mahberat_approved, DATE_FORMAT(registered_at,'%d %b %H:%i') AS ts
+            FROM staff_receipts WHERE mahberat_user_id=@uid
+            ORDER BY registered_at DESC LIMIT 8", new{uid=userId}).ToList();
+
+        recentTransport = db.Query<dynamic>(@"
+            SELECT request_number, pickup_location, destination, status,
+                   driver_name, transport_cost, DATE_FORMAT(created_at,'%d %b %H:%i') AS ts
+            FROM transport_requests WHERE mahberat_user_id=@uid
+            ORDER BY created_at DESC LIMIT 8", new{uid=userId}).ToList();
+    }
+    catch (Exception ex) { dbErr = ex.Message; }
+
+    string J(object o) => JsonSerializer.Serialize(o);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Wereda Mahberat Dashboard ÔÇö Cleaning</title>
+<link rel="icon" type="image/png" href="/images/favicon.png" />
+<link rel="shortcut icon" href="/favicon.ico" />
+<link rel="apple-touch-icon" href="/images/logo.png" />
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+<link rel="stylesheet" href="~/css/dashboard.css"/>
+<style>
+body{background:#f1f5f9!important}
+/* ÔöÇÔöÇ top bar ÔöÇÔöÇ */
+.dw{padding:1.25rem 1.5rem;min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:1.25rem}
+.topbar h1{font-size:1.2rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:.5rem}
+.topbar p{font-size:.74rem;color:#64748b;margin:.1rem 0 0}
+.topbar-right{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+
+/* ÔöÇÔöÇ alert banner ÔöÇÔöÇ */
+.palert{display:flex;align-items:center;gap:.85rem;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #f59e0b;border-radius:12px;padding:.8rem 1.1rem;margin-bottom:1.25rem}
+.palert-btn{margin-left:auto;flex-shrink:0;background:#f59e0b;color:#fff;border:none;border-radius:8px;padding:.32rem .85rem;font-size:.76rem;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem}
+.palert-btn:hover{background:#d97706;color:#fff}
+
+/* ÔöÇÔöÇ stat grid ÔöÇÔöÇ */
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;margin-bottom:1.25rem}
+@@media(max-width:900px){.sgrid{grid-template-columns:repeat(2,1fr)}}
+@@media(max-width:480px){.sgrid{grid-template-columns:1fr 1fr}}
+.sc{background:#fff;border-radius:12px;padding:.95rem 1.1rem;border:1px solid #e2e8f0;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.sc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:12px 12px 0 0}
+.sc:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.07)}
+.sc-icon{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:.85rem;margin-bottom:.25rem}
+.sc-val{font-size:1.75rem;font-weight:900;line-height:1}
+.sc-lbl{font-size:.67rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px}
+.sc-sub{font-size:.66rem;color:#94a3b8;margin-top:.1rem}
+.c-amber::before{background:#f59e0b}.c-amber .sc-icon{background:#fffbeb;color:#d97706}.c-amber .sc-val{color:#d97706}
+.c-green::before{background:#10b981}.c-green .sc-icon{background:#ecfdf5;color:#059669}.c-green .sc-val{color:#059669}
+.c-blue::before{background:#3b82f6}.c-blue .sc-icon{background:#eff6ff;color:#2563eb}.c-blue .sc-val{color:#2563eb}
+.c-violet::before{background:#8b5cf6}.c-violet .sc-icon{background:#f5f3ff;color:#7c3aed}.c-violet .sc-val{color:#7c3aed}
+.c-cyan::before{background:#06b6d4}.c-cyan .sc-icon{background:#ecfeff;color:#0891b2}.c-cyan .sc-val{color:#0891b2}
+.c-red::before{background:#ef4444}.c-red .sc-icon{background:#fff1f2;color:#dc2626}.c-red .sc-val{color:#dc2626}
+.c-indigo::before{background:#6366f1}.c-indigo .sc-icon{background:#eef2ff;color:#4f46e5}.c-indigo .sc-val{color:#4f46e5}
+.c-teal::before{background:#14b8a6}.c-teal .sc-icon{background:#f0fdfa;color:#0d9488}.c-teal .sc-val{color:#0d9488}
+
+/* ÔöÇÔöÇ panel ÔöÇÔöÇ */
+.panel{background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1rem;border-bottom:1px solid #f1f5f9}
+.ph h3{font-size:.82rem;font-weight:700;margin:0;color:#0f172a;display:flex;align-items:center;gap:.4rem}
+.ph a{font-size:.72rem;color:#6366f1;text-decoration:none;font-weight:600}
+.ph a:hover{text-decoration:underline}
+
+/* ÔöÇÔöÇ chart/layout rows ÔöÇÔöÇ */
+.chart-row{display:grid;grid-template-columns:1fr 1fr 280px;gap:1rem;margin-bottom:1.25rem}
+@@media(max-width:1100px){.chart-row{grid-template-columns:1fr 1fr}}
+@@media(max-width:700px){.chart-row{grid-template-columns:1fr}}
+.content-row{display:grid;grid-template-columns:1fr 320px;gap:1rem;margin-bottom:1.25rem}
+@@media(max-width:960px){.content-row{grid-template-columns:1fr}}
+
+/* ÔöÇÔöÇ quick actions ÔöÇÔöÇ */
+.qa-row{display:grid;grid-template-columns:repeat(6,1fr);gap:.75rem;margin-bottom:1.25rem}
+@@media(max-width:1000px){.qa-row{grid-template-columns:repeat(3,1fr)}}
+@@media(max-width:560px){.qa-row{grid-template-columns:repeat(2,1fr)}}
+.qa{background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:.8rem .85rem;text-decoration:none;color:#0f172a;display:flex;align-items:center;gap:.6rem;font-weight:700;font-size:.78rem;transition:all .15s}
+.qa:hover{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.1);color:#4f46e5}
+.qa:hover .qa-ico{transform:scale(1.1)}
+.qa-ico{width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.88rem;transition:transform .15s}
+.qa-sub{font-size:.63rem;color:#94a3b8;font-weight:500;margin-top:.1rem}
+
+/* ÔöÇÔöÇ report card ÔöÇÔöÇ */
+.report-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem}
+@@media(max-width:700px){.report-grid{grid-template-columns:1fr}}
+.rcard{background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:1rem}
+.rcard-head{font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:.65rem;display:flex;align-items:center;gap:.4rem}
+.rcard-val{font-size:1.6rem;font-weight:900;color:#0f172a;line-height:1}
+.rcard-sub{font-size:.7rem;color:#94a3b8;margin-top:.2rem}
+.rbar{height:6px;border-radius:3px;background:#f1f5f9;overflow:hidden;margin-top:.5rem}
+.rbar-fill{height:100%;border-radius:3px;transition:width .6s ease}
+
+/* ÔöÇÔöÇ table rows ÔöÇÔöÇ */
+.tr-row{display:grid;grid-template-columns:1fr 1fr auto auto;gap:.5rem;align-items:center;padding:.6rem 1rem;border-bottom:1px solid #f8fafc;font-size:.8rem;transition:background .1s}
+.tr-row:last-child{border-bottom:none}
+.tr-row:hover{background:#fafafa}
+.tr-num{font-family:'Courier New',monospace;font-size:.74rem;font-weight:700;color:#6366f1}
+.tr-date{font-size:.67rem;color:#94a3b8;margin-top:.1rem}
+.tr-from{font-size:.75rem;font-weight:600;color:#059669}
+.tr-to{font-size:.7rem;color:#94a3b8;margin-top:.1rem}
+
+/* ÔöÇÔöÇ receipt row ÔöÇÔöÇ */
+.rc-row{display:grid;grid-template-columns:1fr 1fr auto auto auto;gap:.5rem;align-items:center;padding:.6rem 1rem;border-bottom:1px solid #f8fafc;font-size:.8rem;transition:background .1s}
+.rc-row:last-child{border-bottom:none}
+.rc-row:hover{background:#fafafa}
+
+/* ÔöÇÔöÇ status badges ÔöÇÔöÇ */
+.sb{display:inline-flex;align-items:center;gap:.25rem;padding:.18rem .55rem;border-radius:999px;font-size:.65rem;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.s-pend{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.s-act{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+.s-done{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.s-paid{background:#10b981;border-color:#10b981;color:#fff}
+.s-rej{background:#fff1f2;border-color:#fecdd3;color:#9f1239}
+.s-prog{background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6}
+
+/* ÔöÇÔöÇ donut legend ÔöÇÔöÇ */
+.dl-item{display:flex;align-items:center;gap:.45rem;font-size:.72rem;margin-bottom:.3rem}
+.dl-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+/* ÔöÇÔöÇ empty ÔöÇÔöÇ */
+.empty-b{text-align:center;padding:1.75rem 1rem;color:#94a3b8}
+.empty-b i{font-size:1.8rem;display:block;margin-bottom:.4rem;opacity:.3}
+.empty-b p{font-size:.75rem;margin:0}
+</style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" /> Yeka Cleaning</a>
+        <div class="nav-user">
+            <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+            @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_NavProfileDropdown.cshtml")
+        </div>
+    </div>
+</nav>
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+    <div class="container-fluid">
+        <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+        <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" /> Yeka Cleaning</a>
+        <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-left"></i></a>
+    </div>
+</nav>
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+</nav>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 dw">
+
+@if (!string.IsNullOrEmpty(dbErr)) {
+    <div class="alert alert-warning py-2 mb-3"><i class="bi bi-exclamation-triangle me-1"></i>@dbErr</div>
+}
+
+<!-- ÔöÇÔöÇ TOP BAR ÔöÇÔöÇ -->
+<div class="topbar">
+    <div>
+        <h1><i class="bi bi-speedometer2" style="color:#6366f1"></i>Wereda Mahberat Dashboard</h1>
+        <p>@greeting, <strong>@userName</strong>&nbsp;┬À&nbsp;@today</p>
+    </div>
+    <div class="topbar-right">
+        @{ int totalPendingBadge = pendingReceipts + pendingOutsource; }
+        @if (totalPendingBadge > 0) {
+            <span style="font-size:.75rem;font-weight:700;background:#fff1f2;color:#e11d48;border:1px solid #fecdd3;border-radius:8px;padding:.3rem .7rem;display:flex;align-items:center;gap:.35rem">
+                <i class="bi bi-bell-fill"></i> @totalPendingBadge pending
+            </span>
+        }
+        @if (needsPickupApproval > 0 || needsReceiptApproval > 0) {
+            <span style="font-size:.75rem;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;padding:.3rem .7rem;display:flex;align-items:center;gap:.35rem">
+                <i class="bi bi-truck"></i> @(needsPickupApproval + needsReceiptApproval) transport action@(needsPickupApproval+needsReceiptApproval==1?"":"s")
+            </span>
+        }
+        <a href="/Dashboard/WeredaMahberat/TransportRequests" class="btn btn-sm btn-primary fw-semibold px-3" style="border-radius:8px;font-size:.78rem">
+            <i class="bi bi-truck me-1"></i>Transport
+            @if (pendingTransport > 0) { <span class="badge bg-warning text-dark ms-1">@pendingTransport</span> }
+        </a>
+        <a href="/Dashboard/WeredaMahberat/ReceiptApprovals" class="btn btn-sm btn-success fw-semibold px-3" style="border-radius:8px;font-size:.78rem">
+            <i class="bi bi-check2-circle me-1"></i>Approvals
+        </a>
+    </div>
+</div>
+
+<!-- ÔöÇÔöÇ ACTION-REQUIRED BANNERS ÔöÇÔöÇ -->
+@{ int totalPendingApprovals = pendingReceipts + pendingOutsource; }
+@if (totalPendingApprovals > 0) {
+<div class="palert">
+    <i class="bi bi-receipt text-warning" style="font-size:1.4rem;flex-shrink:0"></i>
+    <div>
+        <strong style="font-size:.83rem;color:#92400e;display:block">
+            @totalPendingApprovals receipt@(totalPendingApprovals==1?"":"s") waiting for your Level-1 approval
+        </strong>
+        <span style="font-size:.72rem;color:#b45309">
+            @if (pendingReceipts > 0) { <span>@pendingReceipts Mahberat</span> }
+            @if (pendingOutsource > 0) { <span> ┬À @pendingOutsource Outsource</span> }
+            ÔÇö review and forward to Staff.
+        </span>
+    </div>
+    <a href="/Dashboard/WeredaMahberat/ReceiptApprovals" class="palert-btn"><i class="bi bi-check2-circle"></i> Review Now</a>
+</div>
+}
+@if (needsPickupApproval > 0) {
+<div class="palert" style="background:#eff6ff;border-color:#bfdbfe;border-left-color:#3b82f6">
+    <i class="bi bi-box-seam" style="font-size:1.4rem;flex-shrink:0;color:#2563eb"></i>
+    <div>
+        <strong style="font-size:.83rem;color:#1e40af;display:block">
+            @needsPickupApproval pickup@(needsPickupApproval==1?"":"s") awaiting your confirmation
+        </strong>
+        <span style="font-size:.72rem;color:#3b82f6">Driver has marked the item as picked up ÔÇö confirm or reject.</span>
+    </div>
+    <a href="/Dashboard/WeredaMahberat/TransportRequests" class="palert-btn" style="background:#2563eb"><i class="bi bi-truck"></i> Go to Transport</a>
+</div>
+}
+@if (needsReceiptApproval > 0) {
+<div class="palert" style="background:#f0fdf4;border-color:#a7f3d0;border-left-color:#10b981">
+    <i class="bi bi-receipt-cutoff" style="font-size:1.4rem;flex-shrink:0;color:#059669"></i>
+    <div>
+        <strong style="font-size:.83rem;color:#065f46;display:block">
+            @needsReceiptApproval receipt@(needsReceiptApproval==1?"":"s") submitted ÔÇö verify &amp; forward to Staff
+        </strong>
+        <span style="font-size:.72rem;color:#059669">Check KG, photo, and notes then approve or request correction.</span>
+    </div>
+    <a href="/Dashboard/WeredaMahberat/TransportRequests" class="palert-btn" style="background:#059669"><i class="bi bi-patch-check"></i> Verify Receipt</a>
+</div>
+}
+
+<!-- ÔöÇÔöÇ STAT CARDS ÔöÇÔöÇ -->
+<div class="sgrid">
+    <div class="sc c-amber">
+        <div class="sc-icon"><i class="bi bi-hourglass-split"></i></div>
+        <div class="sc-val">@(pendingReceipts + pendingOutsource)</div>
+        <div class="sc-lbl">Pending Approvals</div>
+        <div class="sc-sub">@pendingReceipts Mahberat ┬À @pendingOutsource Outsource</div>
+    </div>
+    <div class="sc c-green">
+        <div class="sc-icon"><i class="bi bi-check-circle"></i></div>
+        <div class="sc-val">@(approvedReceipts + approvedOutsource)</div>
+        <div class="sc-lbl">Approved</div>
+        <div class="sc-sub">Forwarded to Staff</div>
+    </div>
+    <div class="sc c-blue">
+        <div class="sc-icon"><i class="bi bi-truck"></i></div>
+        <div class="sc-val">@totalTransport</div>
+        <div class="sc-lbl">Total Transport</div>
+        <div class="sc-sub">All requests</div>
+    </div>
+    <div class="sc c-violet">
+        <div class="sc-icon"><i class="bi bi-send-check"></i></div>
+        <div class="sc-val">@activeTransport</div>
+        <div class="sc-lbl">Active Trips</div>
+        <div class="sc-sub">In progress</div>
+    </div>
+    <div class="sc c-teal">
+        <div class="sc-icon"><i class="bi bi-boxes"></i></div>
+        <div class="sc-val">@((totalKgMonth + totalOutsourceKgMonth).ToString("N0"))</div>
+        <div class="sc-lbl">KG (30 days)</div>
+        <div class="sc-sub">Staff + Outsource</div>
+    </div>
+    <div class="sc c-cyan">
+        <div class="sc-icon"><i class="bi bi-cash-stack"></i></div>
+        <div class="sc-val">@totalAmtMonth.ToString("N0")</div>
+        <div class="sc-lbl">ETB (30 days)</div>
+        <div class="sc-sub">Revenue</div>
+    </div>
+    <div class="sc c-indigo">
+        <div class="sc-icon"><i class="bi bi-plus-circle"></i></div>
+        <div class="sc-val">@todayNew</div>
+        <div class="sc-lbl">New Today</div>
+        <div class="sc-sub">Requests today</div>
+    </div>
+    <div class="sc c-green" style="--c:#059669">
+        <div class="sc-icon" style="background:#ecfdf5;color:#059669"><i class="bi bi-cash-coin"></i></div>
+        <div class="sc-val" style="color:#059669">@paidTransport</div>
+        <div class="sc-lbl">Completed</div>
+        <div class="sc-sub">Paid transport</div>
+    </div>
+</div>
+
+<!-- ÔöÇÔöÇ QUICK ACTIONS ÔöÇÔöÇ -->
+<div class="qa-row">
+    <a href="/Dashboard/WeredaMahberat/TransportRequests" class="qa">
+        <div class="qa-ico" style="background:#eff6ff;color:#2563eb"><i class="bi bi-truck"></i></div>
+        <div><div>Transport</div><div class="qa-sub">Track requests</div></div>
+    </a>
+    <a href="/Dashboard/WeredaMahberat/ReceiptApprovals" class="qa">
+        <div class="qa-ico" style="background:#ecfdf5;color:#059669"><i class="bi bi-check2-circle"></i></div>
+        <div><div>Approvals</div><div class="qa-sub">Level-1 review</div></div>
+    </a>
+    <a href="/Dashboard/WeredaMahberat/MonthlyReceipt" class="qa">
+        <div class="qa-ico" style="background:#f5f3ff;color:#7c3aed"><i class="bi bi-receipt-cutoff"></i></div>
+        <div><div>Monthly Bill</div><div class="qa-sub">Paid receipts</div></div>
+    </a>
+    <a href="/Dashboard/WeredaMahberat/PayrollReport" class="qa">
+        <div class="qa-ico" style="background:#fffbeb;color:#d97706"><i class="bi bi-cash-stack"></i></div>
+        <div><div>Payroll</div><div class="qa-sub">Report</div></div>
+    </a>
+    <a href="/Dashboard/WeredaMahberat/Capital" class="qa">
+        <div class="qa-ico" style="background:#ecfeff;color:#0891b2"><i class="bi bi-bank"></i></div>
+        <div><div>Capital</div><div class="qa-sub">Transactions</div></div>
+    </a>
+    <a href="/Dashboard/WeredaMahberat/Gallery" class="qa">
+        <div class="qa-ico" style="background:#fff1f2;color:#e11d48"><i class="bi bi-images"></i></div>
+        <div><div>Gallery</div><div class="qa-sub">Photos</div></div>
+    </a>
+</div>
+
+<!-- ÔöÇÔöÇ CHARTS ROW ÔöÇÔöÇ -->
+<div class="chart-row">
+
+    <!-- Bar: 7-day transport -->
+    <div class="panel">
+        <div class="ph">
+            <h3><i class="bi bi-bar-chart-fill" style="color:#6366f1"></i> 7-Day Transport Activity</h3>
+            <span style="font-size:.68rem;color:#94a3b8">New vs Paid</span>
+        </div>
+        <div style="padding:.85rem 1rem">
+            <canvas id="barTransport" style="max-height:200px"></canvas>
+        </div>
+    </div>
+
+    <!-- Bar: 14-day KG -->
+    <div class="panel">
+        <div class="ph">
+            <h3><i class="bi bi-graph-up" style="color:#0891b2"></i> 14-Day KG Collected</h3>
+            <span style="font-size:.68rem;color:#94a3b8">Receipts</span>
+        </div>
+        <div style="padding:.85rem 1rem">
+            <canvas id="barKg" style="max-height:200px"></canvas>
+        </div>
+    </div>
+
+    <!-- Donut: transport status -->
+    <div class="panel">
+        <div class="ph">
+            <h3><i class="bi bi-pie-chart-fill" style="color:#8b5cf6"></i> Transport Status</h3>
+        </div>
+        <div style="padding:.85rem 1rem;display:flex;flex-direction:column;align-items:center;gap:.75rem">
+            <div style="position:relative;width:140px;height:140px">
+                <canvas id="donutTransport"></canvas>
+                <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center">
+                    <div style="font-size:1.5rem;font-weight:900;color:#0f172a;line-height:1">@totalTransport</div>
+                    <div style="font-size:.6rem;color:#94a3b8;font-weight:600">TOTAL</div>
+                </div>
+            </div>
+            <div id="trDonutLegend" style="width:100%"></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ÔöÇÔöÇ REPORT SECTION ÔöÇÔöÇ -->
+<div style="margin-bottom:1.25rem">
+    <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#64748b;margin-bottom:.75rem;display:flex;align-items:center;gap:.5rem">
+        <i class="bi bi-clipboard-data" style="color:#6366f1"></i> Summary Report
+    </div>
+    <div class="report-grid">
+        <!-- Receipt Summary -->
+        <div class="rcard">
+            <div class="rcard-head"><i class="bi bi-receipt" style="color:#10b981"></i> Receipt Summary</div>
+            <div class="rcard-val">@(totalReceipts + totalOutsource)</div>
+            <div class="rcard-sub">Total receipts (Mahberat + Outsource)</div>
+            @{ int combinedApproved = approvedReceipts + approvedOutsource;
+               int combinedPending  = pendingReceipts  + pendingOutsource;
+               int combinedTotal    = totalReceipts    + totalOutsource; }
+            <div class="rbar mt-2"><div class="rbar-fill" style="width:@(combinedTotal>0?(combinedApproved*100/combinedTotal):0)%;background:#10b981"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:.68rem;margin-top:.35rem">
+                <span style="color:#059669">Ô£ô @combinedApproved approved</span>
+                <span style="color:#f59e0b">ÔÅ│ @combinedPending pending</span>
+            </div>
+            <div style="margin-top:.5rem;padding-top:.5rem;border-top:1px solid #f1f5f9">
+                <div style="display:flex;justify-content:space-between;font-size:.72rem;font-weight:600">
+                    <span style="color:#64748b">Total KG (all time)</span>
+                    <span style="color:#0f172a">@totalKgAll.ToString("N1") kg</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:.72rem;font-weight:600;margin-top:.2rem">
+                    <span style="color:#64748b">Revenue (30 days)</span>
+                    <span style="color:#059669">ETB @totalAmtMonth.ToString("N0")</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:.72rem;font-weight:600;margin-top:.2rem">
+                    <span style="color:#64748b">Outsource KG (30 days)</span>
+                    <span style="color:#0891b2">@totalOutsourceKgMonth.ToString("N1") kg</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transport Summary -->
+        <div class="rcard">
+            <div class="rcard-head"><i class="bi bi-truck" style="color:#6366f1"></i> Transport Summary</div>
+            <div class="rcard-val">@totalTransport</div>
+            <div class="rcard-sub">Total transport requests</div>
+            <div class="rbar mt-2"><div class="rbar-fill" style="width:@(totalTransport>0?(paidTransport*100/totalTransport):0)%;background:#10b981"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:.68rem;margin-top:.35rem">
+                <span style="color:#059669">Ô£ô @paidTransport paid</span>
+                <span style="color:#ef4444">Ô£ù @rejectedTransport rejected</span>
+            </div>
+            <div style="margin-top:.5rem;padding-top:.5rem;border-top:1px solid #f1f5f9">
+                @{
+                    var trRows = new[]{
+                        ("Pending",  pendingTransport,  "#f59e0b"),
+                        ("Active",   activeTransport,   "#6366f1"),
+                        ("Paid",     paidTransport,     "#10b981"),
+                        ("Rejected", rejectedTransport, "#ef4444"),
+                    };
+                }
+                @foreach (var row in trRows) {
+                    <div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.2rem">
+                        <div style="width:7px;height:7px;border-radius:50%;background:@row.Item3;flex-shrink:0"></div>
+                        <span style="font-size:.7rem;color:#64748b;flex:1">@row.Item1</span>
+                        <span style="font-size:.72rem;font-weight:700;color:#0f172a">@row.Item2</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Today Summary -->
+        <div class="rcard">
+            <div class="rcard-head"><i class="bi bi-calendar2-day" style="color:#f59e0b"></i> Today at a Glance</div>
+            <div class="rcard-val">@(todayNew + todayPaid)</div>
+            <div class="rcard-sub">Total activity today</div>
+            <div style="margin-top:.75rem;display:flex;flex-direction:column;gap:.4rem">
+                @{
+                    var todayRows = new[]{
+                        ("bi-plus-circle","#6366f1", "New Requests",   todayNew.ToString()),
+                        ("bi-check2-all", "#10b981", "Completed",      todayPaid.ToString()),
+                        ("bi-hourglass",  "#f59e0b", "Pending",        pendingTransport.ToString()),
+                        ("bi-send-check", "#8b5cf6", "Active Trips",   activeTransport.ToString()),
+                        ("bi-receipt",    "#0891b2", "Pending Approvals", pendingReceipts.ToString()),
+                        ("bi-boxes",      "#0d9488", "KG (30 days)",   totalKgMonth.ToString("N0")+" kg"),
+                    };
+                }
+                @foreach (var r in todayRows) {
+                    <div style="display:flex;align-items:center;justify-content:space-between;font-size:.78rem;padding:.3rem 0;border-bottom:1px solid #f8fafc">
+                        <span style="display:flex;align-items:center;gap:.4rem;color:#64748b">
+                            <i class="bi @r.Item1" style="color:@r.Item2"></i>@r.Item3
+                        </span>
+                        <span style="font-weight:800;color:#0f172a">@r.Item4</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ÔöÇÔöÇ CONTENT ROW: Tables ÔöÇÔöÇ -->
+<div class="content-row">
+
+    <!-- Recent Transport -->
+    <div class="panel">
+        <div class="ph">
+            <h3><i class="bi bi-truck" style="color:#6366f1"></i> Recent Transport Requests</h3>
+            <a href="/Dashboard/WeredaMahberat/TransportRequests">View all ÔåÆ</a>
+        </div>
+        <div>
+            @if (recentTransport.Any()) {
+                @foreach (dynamic t in recentTransport) {
+                    string tst  = Convert.ToString(t.status) ?? "";
+                    string tsn  = Convert.ToString(t.request_number) ?? "";
+                    string tdrv = Convert.ToString(t.driver_name) ?? "";
+                    string tpts = Convert.ToString(t.pickup_location) ?? "ÔÇö";
+                    string tdst = Convert.ToString(t.destination) ?? "ÔÇö";
+                    decimal tcst = t.transport_cost == null ? 0m : (decimal)t.transport_cost;
+
+                    string sc = tst switch {
+                        "PendingDispatcher" => "s-pend",
+                        "DriverAssigned" or "DriverAccepted" => "s-act",
+                        "PickedUp" or "MahberatApprovedPickup" or "ReceiptSubmitted" or "MahberatVerified" or "StaffApproved" => "s-prog",
+                        "Paid" => "s-paid",
+                        var s when s.Contains("Rejected") => "s-rej",
+                        _ => "s-act"
+                    };
+                    string sl = tst switch {
+                        "PendingDispatcher" => "Pending", "DriverAssigned" => "Assigned",
+                        "DriverAccepted" => "Accepted", "PickedUp" => "Picked Up",
+                        "MahberatApprovedPickup" => "Pickup OK", "ReceiptSubmitted" => "Receipt",
+                        "MahberatVerified" => "Verified", "StaffApproved" => "Approved",
+                        "Paid" => "Paid Ô£ô", var s when s.Contains("Rejected") => "Rejected",
+                        _ => tst
+                    };
+
+                    <div class="tr-row">
+                        <div>
+                            <div class="tr-num">@tsn</div>
+                            <div class="tr-date">@t.ts</div>
+                        </div>
+                        <div>
+                            <div class="tr-from"><i class="bi bi-geo-alt-fill" style="font-size:.62rem"></i> @(tpts.Length>20?tpts[..20]+"ÔÇª":tpts)</div>
+                            <div class="tr-to">ÔåÆ @(tdst.Length>20?tdst[..20]+"ÔÇª":tdst)</div>
+                        </div>
+                        <div style="font-size:.73rem;color:#64748b">
+                            @if (!string.IsNullOrEmpty(tdrv)) { <span><i class="bi bi-person-fill" style="font-size:.62rem"></i> @tdrv</span> }
+                            @if (tcst > 0) { <div style="color:#059669;font-weight:700;font-size:.7rem">ETB @tcst.ToString("N0")</div> }
+                        </div>
+                        <div><span class="sb @sc">@sl</span></div>
+                    </div>
+                }
+            } else {
+                <div class="empty-b"><i class="bi bi-inbox"></i><p>No transport requests yet</p></div>
+            }
+        </div>
+    </div>
+
+    <!-- Right: Receipt approvals + donut -->
+    <div style="display:flex;flex-direction:column;gap:1rem">
+
+        <!-- Receipt Donut -->
+        <div class="panel">
+            <div class="ph">
+                <h3><i class="bi bi-pie-chart" style="color:#10b981"></i> Receipt Status</h3>
+            </div>
+            <div style="padding:.85rem 1rem;display:flex;align-items:center;gap:1rem">
+                <div style="position:relative;width:110px;height:110px;flex-shrink:0">
+                    <canvas id="donutReceipt"></canvas>
+                    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center">
+                        <div style="font-size:1.3rem;font-weight:900;color:#0f172a">@totalReceipts</div>
+                        <div style="font-size:.58rem;color:#94a3b8;font-weight:600">TOTAL</div>
+                    </div>
+                </div>
+                <div id="rcpDonutLegend" style="flex:1"></div>
+            </div>
+        </div>
+
+        <!-- Recent Receipts -->
+        <div class="panel" style="flex:1">
+            <div class="ph">
+                <h3><i class="bi bi-receipt" style="color:#10b981"></i> Recent Receipts</h3>
+                <a href="/Dashboard/WeredaMahberat/ReceiptApprovals">View all ÔåÆ</a>
+            </div>
+            <div>
+                @if (recentReceipts.Any()) {
+                    @foreach (dynamic r in recentReceipts) {
+                        string rst = Convert.ToString(r.status) ?? "";
+                        int rma   = r.mahberat_approved == null ? -1 : Convert.ToInt32(r.mahberat_approved);
+                        decimal rkg = r.kilogram == null ? 0m : (decimal)r.kilogram;
+                        decimal rtot = r.total == null ? 0m : (decimal)r.total;
+                        string rdrv = Convert.ToString(r.driver_name) ?? "ÔÇö";
+                        string rw   = Convert.ToString(r.wereda_name) ?? "ÔÇö";
+
+                        string rsc = rma == 1 ? "s-done" : rma == 0 ? "s-rej" : "s-pend";
+                        string rsl = rma == 1 ? "Approved" : rma == 0 ? "Rejected" : "Pending";
+
+                        <div class="rc-row">
+                            <div>
+                                <div style="font-size:.78rem;font-weight:700;color:#0f172a">@rw</div>
+                                <div style="font-size:.68rem;color:#94a3b8">@r.ts</div>
+                            </div>
+                            <div>
+                                <div style="font-size:.75rem;font-weight:600;color:#475569">@rdrv</div>
+                                <div style="font-size:.68rem;color:#94a3b8">@rkg.ToString("N1") kg</div>
+                            </div>
+                            <div style="font-size:.74rem;font-weight:700;color:#059669;text-align:right">
+                                @if (rtot > 0) { <span>@rtot.ToString("N0")</span> }
+                            </div>
+                            <div><span class="sb @rsc">@rsl</span></div>
+                        </div>
+                    }
+                } else {
+                    <div class="empty-b"><i class="bi bi-receipt"></i><p>No receipts yet</p></div>
+                }
+            </div>
+        </div>
+
+    </div>
+</div>
+
+</main>
+
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+function toggleSidebar(){
+    document.getElementById('sidebarMenu').classList.toggle('show');
+    document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+document.querySelectorAll('#sidebarMenu .nav-link').forEach(l=>{
+    l.addEventListener('click',()=>{ if(window.innerWidth<992) toggleSidebar(); });
+});
+
+Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+Chart.defaults.font.size   = 11;
+
+const _tpl = {
+    backgroundColor:'#1e293b', padding:10, cornerRadius:8,
+    callbacks:{ label: ctx => ` ${ctx.dataset.label||ctx.label}: ${ctx.raw}` }
+};
+
+// ÔöÇÔöÇ Bar: 7-day transport ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+new Chart(document.getElementById('barTransport'),{
+    type:'bar',
+    data:{
+        labels: @Html.Raw(J(bar7Labels)),
+        datasets:[
+            { label:'New',       data:@Html.Raw(J(bar7New)),  backgroundColor:'rgba(99,102,241,.85)',  borderRadius:5, borderSkipped:false },
+            { label:'Completed', data:@Html.Raw(J(bar7Paid)), backgroundColor:'rgba(16,185,129,.85)', borderRadius:5, borderSkipped:false }
+        ]
+    },
+    options:{
+        responsive:true, maintainAspectRatio:true,
+        plugins:{ legend:{ position:'top', align:'end', labels:{ boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'circle', padding:12 } }, tooltip:_tpl },
+        scales:{
+            x:{ grid:{display:false}, border:{display:false}, ticks:{color:'#94a3b8'} },
+            y:{ grid:{color:'#f1f5f9'}, border:{display:false,dash:[4,4]}, ticks:{color:'#94a3b8',stepSize:1,precision:0}, beginAtZero:true }
+        }
+    }
+});
+
+// ÔöÇÔöÇ Bar: 14-day KG ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+const kgLabels = @Html.Raw(J(bar14Labels));
+const kgVals   = @Html.Raw(J(bar14Kg));
+if (kgLabels.length > 0) {
+    new Chart(document.getElementById('barKg'),{
+        type:'bar',
+        data:{
+            labels: kgLabels,
+            datasets:[{ label:'KG', data:kgVals, backgroundColor:'rgba(6,182,212,.8)', borderRadius:5, borderSkipped:false }]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:true,
+            plugins:{ legend:{display:false}, tooltip:_tpl },
+            scales:{
+                x:{ grid:{display:false}, border:{display:false}, ticks:{color:'#94a3b8', maxTicksLimit:7} },
+                y:{ grid:{color:'#f1f5f9'}, border:{display:false,dash:[4,4]}, ticks:{color:'#94a3b8'}, beginAtZero:true }
+            }
+        }
+    });
+} else {
+    document.getElementById('barKg').parentElement.innerHTML =
+        '<div style="text-align:center;padding:2.5rem 1rem;color:#94a3b8"><i class="bi bi-graph-up" style="font-size:2rem;opacity:.2;display:block;margin-bottom:.5rem"></i><small>No KG data in last 14 days</small></div>';
+}
+
+// ÔöÇÔöÇ Donut: transport status ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+const trLabels = @Html.Raw(J(trDLabels));
+const trData   = @Html.Raw(J(trDData));
+const trColors = @Html.Raw(J(trDColors));
+const trTotal  = trData.reduce((a,b)=>a+b,0);
+
+new Chart(document.getElementById('donutTransport'),{
+    type:'doughnut',
+    data:{ labels:trLabels, datasets:[{ data:trData, backgroundColor:trColors, borderWidth:2, borderColor:'#fff', hoverOffset:6 }] },
+    options:{ responsive:true, maintainAspectRatio:true, cutout:'72%', plugins:{ legend:{display:false}, tooltip:_tpl } }
+});
+document.getElementById('trDonutLegend').innerHTML = trLabels.map((l,i)=>{
+    const pct = trTotal>0 ? Math.round(trData[i]/trTotal*100) : 0;
+    return `<div class="dl-item"><div class="dl-dot" style="background:${trColors[i]}"></div>
+      <span style="color:#475569;flex:1">${l}</span>
+      <span style="font-weight:700;color:#0f172a">${trData[i]}</span>
+      <span style="color:#94a3b8;font-size:.63rem;min-width:28px;text-align:right">${pct}%</span></div>`;
+}).join('');
+
+// ÔöÇÔöÇ Donut: receipt status ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+const rcpLabels = @Html.Raw(J(rcpDLabels));
+const rcpData   = @Html.Raw(J(rcpDData));
+const rcpColors = @Html.Raw(J(rcpDColors));
+const rcpTotal  = rcpData.reduce((a,b)=>a+b,0);
+
+new Chart(document.getElementById('donutReceipt'),{
+    type:'doughnut',
+    data:{ labels:rcpLabels, datasets:[{ data:rcpData, backgroundColor:rcpColors, borderWidth:2, borderColor:'#fff', hoverOffset:5 }] },
+    options:{ responsive:true, maintainAspectRatio:true, cutout:'70%', plugins:{ legend:{display:false}, tooltip:_tpl } }
+});
+document.getElementById('rcpDonutLegend').innerHTML = rcpLabels.map((l,i)=>{
+    const pct = rcpTotal>0 ? Math.round(rcpData[i]/rcpTotal*100) : 0;
+    return `<div class="dl-item"><div class="dl-dot" style="background:${rcpColors[i]}"></div>
+      <span style="color:#475569;flex:1">${l}</span>
+      <span style="font-weight:700;color:#0f172a">${rcpData[i]}</span>
+      <span style="color:#94a3b8;font-size:.63rem;min-width:28px;text-align:right">${pct}%</span></div>`;
+}).join('');
+</script>
+</body>
+</html>

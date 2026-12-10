@@ -1,0 +1,456 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityManager.CityReportModel
+@{
+    Layout = "/Pages/Dashboard/CityManager/_CityManagerLayout.cshtml";
+    ViewData["Title"] = "City-Wide Report";
+
+    // Build JS arrays for charts
+    var scLabels   = Model.SubCityTransport.Select(s => (string)s.sub_city_name ?? "").ToList();
+    var scTotal    = Model.SubCityTransport.Select(s => (int)(s.total         ?? 0)).ToList();
+    var scClosed   = Model.SubCityTransport.Select(s => (int)(s.closed        ?? 0)).ToList();
+    var scCost     = Model.SubCityTransport.Select(s => (decimal)(s.total_cost ?? 0m)).ToList();
+
+    var trendLabels = Model.MonthlyTrend.Select(m => (string)m.month_label ?? "").ToList();
+    var trendTotal  = Model.MonthlyTrend.Select(m => (int)(m.total  ?? 0)).ToList();
+    var trendClosed = Model.MonthlyTrend.Select(m => (int)(m.closed ?? 0)).ToList();
+    var trendCost   = Model.MonthlyTrend.Select(m => (decimal)(m.total_cost ?? 0m)).ToList();
+
+    var statusLabels = Model.StatusDist.Select(s => (string)s.status ?? "").ToList();
+    var statusCounts = Model.StatusDist.Select(s => (int)(s.cnt     ?? 0)).ToList();
+
+    string JsArr(IEnumerable<string>  v) => "[" + string.Join(",", v.Select(x => $"\"{x}\""))  + "]";
+    string JsNum(IEnumerable<int>     v) => "[" + string.Join(",", v) + "]";
+    string JsDec(IEnumerable<decimal> v) => "[" + string.Join(",", v.Select(x => x.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))) + "]";
+
+    // Month/year pickers
+    var currentYear  = DateTime.Now.Year;
+    var years        = Enumerable.Range(currentYear - 2, 4).Reverse().ToList();
+    var months       = new[] {
+        ("01","January"),("02","February"),("03","March"),("04","April"),
+        ("05","May"),("06","June"),("07","July"),("08","August"),
+        ("09","September"),("10","October"),("11","November"),("12","December")
+    };
+}
+
+@section Styles {
+<style>
+    :root{--c1:#2563eb;--c2:#16a34a;--c3:#f59e0b;--c4:#7c3aed;--c5:#ef4444;--c6:#0891b2;}
+    .kpi{border-radius:16px;border:none;transition:transform .18s,box-shadow .18s;}
+    .kpi:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(0,0,0,.12)!important;}
+    .kpi-icon{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;
+              justify-content:center;font-size:1.4rem;flex-shrink:0;}
+    .chart-card{border-radius:16px;border:1px solid #eaecf0;background:#fff;padding:20px;}
+    .chart-wrap{position:relative;height:240px;}
+    .chart-wrap-sm{position:relative;height:200px;}
+    .sec-lbl{font-size:.68rem;font-weight:700;text-transform:uppercase;
+             letter-spacing:.1em;color:#94a3b8;margin-bottom:.8rem;}
+    .top-driver-row:hover{background:#f8faff;}
+    .stat-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
+               border-radius:20px;font-size:.72rem;font-weight:600;}
+</style>
+}
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+<!-- Header + filter -->
+<div class="d-flex justify-content-between align-items-start pt-2 pb-3 mb-4 border-bottom flex-wrap gap-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0">
+            <i class="bi bi-file-earmark-bar-graph me-2 text-primary"></i>City-Wide Report
+        </h1>
+        <small class="text-muted">
+            Addis Ababa · All Sub-Cities ·
+            <strong>@(months.FirstOrDefault(m => m.Item1 == Model.Month).Item2) @Model.Year</strong>
+        </small>
+    </div>
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+        <select name="Month" class="form-select form-select-sm rounded-3" style="width:130px">
+            @foreach (var (num, name) in months)
+            {
+                @if (Model.Month == num) { <option value="@num" selected>@name</option> }
+                else                     { <option value="@num">@name</option> }
+            }
+        </select>
+        <select name="Year" class="form-select form-select-sm rounded-3" style="width:90px">
+            @foreach (var y in years)
+            {
+                @if (Model.Year == y.ToString()) { <option value="@y" selected>@y</option> }
+                else                             { <option value="@y">@y</option> }
+            }
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm rounded-3 px-3">
+            <i class="bi bi-search me-1"></i>Filter
+        </button>
+        <a href="/Dashboard/CityManager/CityReport" class="btn btn-outline-secondary btn-sm rounded-3">
+            Reset
+        </a>
+    </form>
+</div>
+
+<!-- ── TRANSPORT KPIs ─────────────────────────────────────────────── -->
+<div class="sec-lbl"><i class="bi bi-truck me-1"></i>Transport Requests</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#eff6ff;color:#2563eb"><i class="bi bi-collection"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold text-primary">@Model.TrTotal</div>
+                    <div class="small text-muted">Total</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fef9c3;color:#b45309"><i class="bi bi-hourglass-split"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold" style="color:#b45309">@Model.TrPending</div>
+                    <div class="small text-muted">Pending</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#e0f2fe;color:#0284c7"><i class="bi bi-arrow-repeat"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold text-info">@Model.TrInProgress</div>
+                    <div class="small text-muted">In Progress</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#dcfce7;color:#15803d"><i class="bi bi-check2-circle"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold text-success">@Model.TrClosed</div>
+                    <div class="small text-muted">Closed</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fce7f3;color:#9d174d"><i class="bi bi-x-circle"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold" style="color:#9d174d">@Model.TrRejected</div>
+                    <div class="small text-muted">Rejected</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#f0fdf4;color:#15803d"><i class="bi bi-cash-stack"></i></div>
+                <div>
+                    <div class="fw-bold" style="font-size:.88rem;color:#15803d">@Model.TrTotalCost.ToString("N0")</div>
+                    <div class="small text-muted">ETB</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── RECEIPT KPIs ───────────────────────────────────────────────── -->
+<div class="sec-lbl"><i class="bi bi-receipt me-1"></i>Receipts (Mahberat)</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#eff6ff;color:#2563eb"><i class="bi bi-receipt"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold text-primary">@Model.RcTotal</div>
+                    <div class="small text-muted">Total Receipts</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#dcfce7;color:#15803d"><i class="bi bi-truck"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold text-success">@Model.RcTotalKg.ToString("N0")</div>
+                    <div class="small text-muted">Total KG</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fef9c3;color:#b45309"><i class="bi bi-currency-exchange"></i></div>
+                <div>
+                    <div class="fw-bold" style="font-size:.88rem;color:#b45309">@Model.RcTotalAmount.ToString("N2")</div>
+                    <div class="small text-muted">ETB</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fce7f3;color:#9d174d"><i class="bi bi-x-circle"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold" style="color:#9d174d">@Model.RcRejected</div>
+                    <div class="small text-muted">Rejected</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── CHARTS ROW ─────────────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+
+    <!-- Bar chart: requests per sub-city -->
+    <div class="col-lg-7">
+        <div class="chart-card shadow-sm">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-bar-chart-line me-2 text-primary"></i>Requests per Sub-City
+                </h6>
+                <span class="badge bg-primary-subtle text-primary" style="font-size:.65rem">
+                    @(months.FirstOrDefault(m => m.Item1 == Model.Month).Item2) @Model.Year
+                </span>
+            </div>
+            <div class="chart-wrap">
+                <canvas id="subCityBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Doughnut: status distribution -->
+    <div class="col-lg-5">
+        <div class="chart-card shadow-sm">
+            <div class="mb-3">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-pie-chart me-2 text-secondary"></i>Status Distribution
+                </h6>
+            </div>
+            <div class="chart-wrap-sm">
+                <canvas id="statusDoughnut"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── TREND CHART ────────────────────────────────────────────────── -->
+<div class="chart-card shadow-sm mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-graph-up-arrow me-2 text-success"></i>6-Month Trend
+        </h6>
+        <small class="text-muted">Total requests vs. closed</small>
+    </div>
+    <div class="chart-wrap">
+        <canvas id="trendLineChart"></canvas>
+    </div>
+</div>
+
+<!-- ── SUB-CITY TABLE + TOP DRIVERS ──────────────────────────────── -->
+<div class="row g-4 mb-4">
+
+    <!-- Sub-city breakdown table -->
+    <div class="col-lg-7">
+        <div class="chart-card shadow-sm">
+            <h6 class="fw-bold mb-3">
+                <i class="bi bi-table me-2 text-primary"></i>Sub-City Breakdown
+            </h6>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" style="font-size:.82rem">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sub-City</th>
+                            <th class="text-center">Total</th>
+                            <th class="text-center">In Progress</th>
+                            <th class="text-center">Finance Paid</th>
+                            <th class="text-center">Closed</th>
+                            <th class="text-end">Cost (ETB)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @if (!Model.SubCityTransport.Any())
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-3">No data for this period.</td></tr>
+                    }
+                    @foreach (var sc in Model.SubCityTransport)
+                    {
+                        int tot = (int)(sc.total ?? 0);
+                        int cls = (int)(sc.closed ?? 0);
+                        int pct = tot > 0 ? (int)(cls * 100.0 / tot) : 0;
+                        <tr>
+                            <td class="fw-semibold">
+                                <span class="badge bg-primary me-1" style="font-size:.58rem">@sc.code</span>
+                                @sc.sub_city_name
+                            </td>
+                            <td class="text-center">@tot</td>
+                            <td class="text-center">
+                                @if ((int)(sc.in_progress??0) > 0)
+                                { <span class="badge bg-info text-dark">@sc.in_progress</span> }
+                                else { <span class="text-muted">0</span> }
+                            </td>
+                            <td class="text-center">
+                                @if ((int)(sc.finance_paid??0) > 0)
+                                { <span class="badge bg-primary">@sc.finance_paid</span> }
+                                else { <span class="text-muted">0</span> }
+                            </td>
+                            <td class="text-center">
+                                <span>@cls</span>
+                                @if (pct > 0)
+                                {
+                                    <span class="text-muted ms-1" style="font-size:.7rem">@pct%</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold" style="color:#15803d">
+                                @(((decimal)(sc.total_cost??0m)).ToString("N2"))
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top drivers -->
+    <div class="col-lg-5">
+        <div class="chart-card shadow-sm">
+            <h6 class="fw-bold mb-3">
+                <i class="bi bi-trophy me-2 text-warning"></i>Top Drivers
+                <small class="text-muted fw-normal ms-1">(by closed trips)</small>
+            </h6>
+            @if (!Model.TopDrivers.Any())
+            {
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-person-x fs-3 d-block mb-2"></i>No driver data for this period.
+                </div>
+            }
+            @{ int drvRank = 1; }
+            @foreach (var d in Model.TopDrivers)
+            {
+                string medalColor = drvRank switch { 1 => "#f59e0b", 2 => "#94a3b8", 3 => "#b45309", _ => "#cbd5e1" };
+                <div class="d-flex align-items-center gap-3 py-2 top-driver-row px-2 rounded-3 mb-1">
+                    <div class="fw-bold fs-5" style="color:@medalColor;width:24px;text-align:center">
+                        @(drvRank == 1 ? "🥇" : drvRank == 2 ? "🥈" : drvRank == 3 ? "🥉" : $"#{drvRank}")
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold" style="font-size:.85rem">@d.driver_name</div>
+                        <div class="text-muted" style="font-size:.7rem">@d.sub_city_name</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold text-success" style="font-size:.85rem">@d.closed_trips trips</div>
+                        <div class="text-muted" style="font-size:.7rem">
+                            @(((decimal)(d.total_kg??0m)).ToString("N0")) KG ·
+                            @(((decimal)(d.total_cost??0m)).ToString("N0")) ETB
+                        </div>
+                    </div>
+                </div>
+                drvRank++;
+            }
+        </div>
+    </div>
+</div>
+
+</div><!-- /container -->
+</div><!-- /main-content -->
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// ── Colour palette ────────────────────────────────────────────────────────────
+const C = ['#2563eb','#16a34a','#f59e0b','#7c3aed','#ef4444',
+           '#0891b2','#db2777','#65a30d','#ea580c','#0284c7'];
+
+// ── Sub-city bar chart ────────────────────────────────────────────────────────
+(function(){
+    const labels  = @Html.Raw(JsArr(scLabels));
+    const total   = @Html.Raw(JsNum(scTotal));
+    const closed  = @Html.Raw(JsNum(scClosed));
+    new Chart(document.getElementById('subCityBarChart'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label:'Total',  data: total,  backgroundColor:'rgba(37,99,235,.25)',
+                  borderColor:'#2563eb', borderWidth:2, borderRadius:5 },
+                { label:'Closed', data: closed, backgroundColor:'rgba(22,163,74,.35)',
+                  borderColor:'#16a34a', borderWidth:2, borderRadius:5 }
+            ]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{ position:'top', labels:{ font:{size:11} } } },
+            scales:{
+                y:{ beginAtZero:true, ticks:{stepSize:1}, grid:{color:'#f1f5f9'} },
+                x:{ grid:{display:false}, ticks:{ font:{size:10} } }
+            }
+        }
+    });
+})();
+
+// ── Status doughnut ───────────────────────────────────────────────────────────
+(function(){
+    const labels = @Html.Raw(JsArr(statusLabels));
+    const data   = @Html.Raw(JsNum(statusCounts));
+    if (!labels.length) return;
+    new Chart(document.getElementById('statusDoughnut'), {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets: [{ data, backgroundColor: C.slice(0, labels.length),
+                         borderWidth:2, borderColor:'#fff' }]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:false,
+            plugins:{
+                legend:{ position:'right', labels:{ font:{size:10}, boxWidth:12 } },
+                tooltip:{ callbacks:{
+                    label: ctx => ` ${ctx.label}: ${ctx.parsed} (${Math.round(ctx.parsed/ctx.dataset.data.reduce((a,b)=>a+b,0)*100)}%)`
+                }}
+            },
+            cutout:'65%'
+        }
+    });
+})();
+
+// ── 6-month trend line chart ──────────────────────────────────────────────────
+(function(){
+    const labels  = @Html.Raw(JsArr(trendLabels));
+    const total   = @Html.Raw(JsNum(trendTotal));
+    const closed  = @Html.Raw(JsNum(trendClosed));
+    const cost    = @Html.Raw(JsDec(trendCost));
+    if (!labels.length) return;
+    new Chart(document.getElementById('trendLineChart'), {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                { label:'Total Requests', data:total,  borderColor:'#2563eb',
+                  backgroundColor:'rgba(37,99,235,.08)', fill:true,
+                  tension:.35, pointRadius:5, pointBackgroundColor:'#2563eb' },
+                { label:'Closed', data:closed, borderColor:'#16a34a',
+                  backgroundColor:'rgba(22,163,74,.08)', fill:true,
+                  tension:.35, pointRadius:5, pointBackgroundColor:'#16a34a' }
+            ]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{ position:'top', labels:{ font:{size:11} } } },
+            scales:{
+                y:{ beginAtZero:true, ticks:{stepSize:1}, grid:{color:'#f1f5f9'} },
+                x:{ grid:{display:false} }
+            }
+        }
+    });
+})();
+</script>
+}

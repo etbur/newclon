@@ -1,0 +1,1514 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.HR.EmployeesModel
+@{
+    Layout = "_HRLayout";
+    ViewData["Title"] = "Employee Management";
+
+    var palette = new[]{"#4361ee","#3a86ff","#06d6a0","#f72585","#7209b7","#fb8500","#e63946","#2ec4b6","#0ea5e9","#10b981"};
+    var total   = Model.Employees.Count;
+    var active  = Model.Employees.Count(e => e.employment_status == "Active");
+    var inactive= Model.Employees.Count(e => e.employment_status == "Inactive");
+    var onleave = Model.Employees.Count(e => e.employment_status == "On Leave");
+    var depts   = Model.Employees.Where(e => !string.IsNullOrEmpty(e.department))
+                       .GroupBy(e => e.department).OrderByDescending(g => g.Count()).Take(7).ToList();
+
+    string DotClass(string s) => s switch {
+        "Active"   => "dot-a",
+        "On Leave" => "dot-l",
+        _          => "dot-i"
+    };
+    string TagClass(string s) => s switch {
+        "Active"   => "tag-act",
+        "On Leave" => "tag-lve",
+        _          => "tag-ina"
+    };
+}
+
+@section Styles {
+<style>
+/* ──────────────── TOKENS ──────────────── */
+:root{
+  --c-primary:#4361ee;
+  --c-primary-soft:#eef2ff;
+  --c-success:#16a34a;
+  --c-warn:#ea580c;
+  --c-danger:#dc2626;
+  --c-muted:#6b7280;
+  --c-border:#e5e7eb;
+  --c-bg:#f4f6fb;
+  --radius-card:16px;
+  --shadow-card:0 1px 4px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.06);
+  --shadow-hover:0 8px 32px rgba(67,97,238,.14);
+}
+
+/* ──────────────── PAGE LAYOUT ──────────────── */
+.hr-page{display:block}
+@@media(max-width:1100px){.hr-page{display:block}}
+@@media(max-width:900px) {.hr-page{display:block}}
+
+/* ──────────────── PAGE HEADER ──────────────── */
+.page-hero{
+  background:linear-gradient(135deg,#1d4ed8 0%,#4361ee 55%,#7c3aed 100%);
+  border-radius:var(--radius-card);
+  padding:1.75rem 2rem;
+  margin-bottom:1.5rem;
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 4px 24px rgba(67,97,238,.28);
+}
+.page-hero::before{
+  content:'';position:absolute;top:-60px;right:-60px;
+  width:220px;height:220px;border-radius:50%;
+  background:rgba(255,255,255,.07);pointer-events:none;
+}
+.page-hero::after{
+  content:'';position:absolute;bottom:-70px;left:40px;
+  width:160px;height:160px;border-radius:50%;
+  background:rgba(255,255,255,.04);pointer-events:none;
+}
+.hero-title{font-size:1.35rem;font-weight:800;color:#fff;margin:0;position:relative;z-index:1}
+.hero-sub{font-size:.8rem;color:rgba(255,255,255,.72);margin:.2rem 0 0;position:relative;z-index:1}
+.hero-actions{position:relative;z-index:1;display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.btn-hero{
+  display:inline-flex;align-items:center;gap:.4rem;
+  padding:.55rem 1.3rem;border-radius:30px;font-size:.82rem;font-weight:700;
+  background:#fff;color:var(--c-primary);border:none;
+  box-shadow:0 2px 10px rgba(0,0,0,.12);
+  text-decoration:none;cursor:pointer;transition:all .18s;white-space:nowrap;
+}
+.btn-hero:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.18);color:var(--c-primary)}
+.btn-hero-outline{background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.4)}
+.btn-hero-outline:hover{background:rgba(255,255,255,.25);color:#fff}
+
+/* ──────────────── STAT COUNTERS ──────────────── */
+.stat-strip{display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.stat-chip{
+  flex:1;min-width:110px;
+  background:#fff;border-radius:12px;
+  padding:.85rem 1rem;
+  box-shadow:var(--shadow-card);
+  display:flex;align-items:center;gap:.75rem;
+  transition:transform .15s,box-shadow .15s;
+}
+.stat-chip:hover{transform:translateY(-2px);box-shadow:var(--shadow-hover)}
+.stat-ico{
+  width:42px;height:42px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;flex-shrink:0;
+}
+.stat-val{font-size:1.45rem;font-weight:800;line-height:1}
+.stat-lbl{font-size:.67rem;text-transform:uppercase;letter-spacing:.6px;color:var(--c-muted);font-weight:700;margin-top:2px}
+
+/* ──────────────── SIDEBAR ──────────────── */
+.emp-side{position:sticky;top:76px;display:flex;flex-direction:column;gap:1rem}
+.side-card{
+  background:#fff;border-radius:var(--radius-card);
+  box-shadow:var(--shadow-card);overflow:hidden;
+}
+.side-card-head{
+  padding:1rem 1.25rem .85rem;
+  border-bottom:1px solid var(--c-border);
+  display:flex;align-items:center;gap:.5rem;
+}
+.side-card-head span{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--c-muted)}
+.side-body{padding:1rem 1.25rem}
+
+/* stat rows in sidebar */
+.srow{
+  display:flex;align-items:center;gap:.8rem;
+  padding:.6rem .5rem;border-radius:10px;cursor:default;
+  transition:background .15s;
+}
+.srow:hover{background:#f5f7ff}
+.sico{
+  width:36px;height:36px;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.9rem;flex-shrink:0;
+}
+.sval{font-size:1.2rem;font-weight:800;line-height:1}
+.slbl{font-size:.65rem;text-transform:uppercase;letter-spacing:.6px;color:var(--c-muted);font-weight:700}
+
+/* dept bars */
+.dbar{margin-bottom:.7rem}
+.dbar-labels{display:flex;justify-content:space-between;font-size:.75rem;font-weight:600;margin-bottom:.22rem;color:#374151}
+.dbar-track{height:5px;border-radius:5px;background:#f0f2f7;overflow:hidden}
+.dbar-fill{height:100%;border-radius:5px;transition:width .7s cubic-bezier(.4,0,.2,1)}
+
+/* quick filter buttons */
+.qf{
+  display:flex;align-items:center;gap:.55rem;
+  padding:.48rem .8rem;border-radius:9px;font-size:.8rem;font-weight:600;
+  border:1.5px solid;cursor:pointer;text-decoration:none;
+  transition:all .15s;margin-bottom:.32rem;
+}
+.qf:hover{transform:translateX(4px)}
+.qf i{font-size:.78rem}
+
+/* ──────────────── SEARCH BAR ──────────────── */
+.search-panel{
+  background:#fff;border-radius:var(--radius-card);
+  box-shadow:var(--shadow-card);padding:1rem 1.25rem;margin-bottom:1rem;
+}
+.field-label{
+  font-size:.68rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.5px;color:var(--c-muted);
+  margin-bottom:.25rem;display:block;
+}
+.input-modern{
+  border-radius:9px;border:1.5px solid var(--c-border);
+  padding:.55rem .8rem;font-size:.86rem;
+  transition:border-color .2s,box-shadow .2s;
+  background:#f9fafb;width:100%;
+}
+.input-modern:focus{border-color:#93c5fd;background:#fff;box-shadow:0 0 0 3px rgba(67,97,238,.1);outline:none}
+.input-modern:hover:not(:focus){border-color:#c7d2fe}
+
+/* view toggle */
+.vtog .btn{padding:.3rem .65rem;font-size:.8rem;border-radius:7px}
+.vtog .btn.active{background:var(--c-primary);color:#fff;border-color:var(--c-primary)}
+
+/* result count badge */
+.result-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;padding:0 .1rem}
+
+/* ──────────────── EMPLOYEE CARDS ──────────────── */
+.emp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
+
+.ecard{
+  background:#fff;border-radius:var(--radius-card);
+  box-shadow:var(--shadow-card);overflow:hidden;
+  display:flex;flex-direction:column;
+  transition:transform .2s,box-shadow .2s;
+  border:1.5px solid transparent;
+}
+.ecard:hover{transform:translateY(-4px);box-shadow:var(--shadow-hover);border-color:#c7d2fe}
+
+/* top stripe bar per status */
+.ecard-bar{height:4px;width:100%;flex-shrink:0}
+.ecard-bar.bar-a{background:linear-gradient(90deg,#16a34a,#4ade80)}
+.ecard-bar.bar-l{background:linear-gradient(90deg,#ea580c,#fb923c)}
+.ecard-bar.bar-i{background:linear-gradient(90deg,#dc2626,#f87171)}
+
+.ecard-top{padding:1.1rem 1.1rem .75rem;display:flex;gap:.85rem;align-items:flex-start;position:relative}
+
+.eavatar{
+  width:52px;height:52px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:1.15rem;color:#fff;flex-shrink:0;
+  box-shadow:0 4px 12px rgba(0,0,0,.15);
+}
+.eavatar-img{width:52px;height:52px;border-radius:14px;object-fit:cover;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+
+/* status dot on avatar */
+.edot{
+  width:11px;height:11px;border-radius:50%;border:2.5px solid #fff;
+  position:absolute;top:1.3rem;left:calc(1.1rem + 41px);
+}
+.dot-a{background:#16a34a}.dot-l{background:#ea580c}.dot-i{background:#dc2626}
+
+.ecode{font-size:.66rem;font-weight:700;letter-spacing:.8px;color:#9ca3af;text-transform:uppercase;margin-bottom:1px}
+.ename{font-size:.91rem;font-weight:700;color:#111827;line-height:1.25}
+.epos{font-size:.74rem;color:var(--c-muted);margin-top:.08rem}
+
+.etags{display:flex;flex-wrap:wrap;gap:.28rem;margin-top:.45rem}
+.tag{font-size:.65rem;font-weight:700;padding:2px 9px;border-radius:20px;white-space:nowrap}
+.tag-dept{background:#dbeafe;color:#1d4ed8}
+.tag-type{background:#f3e8ff;color:#7e22ce}
+.tag-act {background:#dcfce7;color:#15803d}
+.tag-ina {background:#fee2e2;color:#b91c1c}
+.tag-lve {background:#ffedd5;color:#c2410c}
+.tag-city{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0}
+
+.edivider{height:1px;background:#f4f6f9;margin:0 1.1rem}
+
+.emeta{padding:.7rem 1.1rem;display:flex;flex-direction:column;gap:.26rem;flex:1}
+.emrow{display:flex;align-items:center;gap:.4rem;font-size:.77rem;color:var(--c-muted)}
+.emrow i{width:13px;color:#d1d5db;flex-shrink:0;font-size:.75rem}
+.emrow span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+.efoot{
+  padding:.65rem 1.1rem;
+  background:#fafbff;
+  display:flex;gap:.3rem;justify-content:flex-end;align-items:center;
+  border-top:1px solid #f0f2f7;
+}
+
+/* action buttons */
+.abtn{
+  width:30px;height:30px;border-radius:8px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:.77rem;border:1.5px solid;transition:all .15s;text-decoration:none;
+}
+.abtn:hover{transform:scale(1.12)}
+
+/* ──────────────── TABLE VIEW ──────────────── */
+.emp-tbl thead th{
+  font-size:.67rem;font-weight:800;text-transform:uppercase;
+  letter-spacing:.5px;color:#9ca3af;padding:.75rem 1rem;
+  background:#f9fafc;border:none;white-space:nowrap;
+}
+.emp-tbl tbody tr{border-bottom:1px solid #f3f4f6;transition:background .12s}
+.emp-tbl tbody tr:hover{background:#f5f8ff}
+.emp-tbl td{padding:.7rem 1rem;border:none;vertical-align:middle}
+
+/* ──────────────── EMPTY STATE ──────────────── */
+.empty-state{
+  text-align:center;padding:4rem 1.5rem;color:#d1d5db;
+  grid-column:1/-1;
+}
+.empty-state i{font-size:3.2rem;display:block;margin-bottom:.9rem;opacity:.4}
+.empty-state .empty-title{font-size:.95rem;font-weight:700;color:#9ca3af}
+.empty-state .empty-sub{font-size:.82rem;color:#c4c9d4;margin-top:.2rem}
+
+/* ──────────────── MODAL ──────────────── */
+.req{color:#ef4444;font-size:.7rem}
+.input-modern:focus{border-color:#93c5fd;background:#fff;box-shadow:0 0 0 3px rgba(67,97,238,.1);outline:none}
+
+/* modal edit header */
+.em-header{background:linear-gradient(135deg,#1d4ed8 0%,#4361ee 50%,#7c3aed 100%);padding:0;position:relative;overflow:hidden}
+.em-header::before{content:'';position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.07);pointer-events:none}
+.em-header::after {content:'';position:absolute;bottom:-50px;left:20px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.05);pointer-events:none}
+.em-header-inner{padding:1.1rem 1.4rem;display:flex;align-items:center;gap:1rem;position:relative;z-index:1}
+.em-avatar-wrap{position:relative;flex-shrink:0}
+.em-avatar-big {width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.6);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.em-avatar-ini {width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;color:#fff;border:3px solid rgba(255,255,255,.45)}
+.em-status-dot {position:absolute;bottom:2px;right:2px;width:13px;height:13px;border-radius:50%;border:2.5px solid #fff}
+.em-status-dot.active  {background:#22c55e}
+.em-status-dot.inactive{background:#ef4444}
+.em-status-dot.leave   {background:#f59e0b}
+.em-header-info{flex:1;min-width:0}
+.em-header-name{font-size:1rem;font-weight:800;color:#fff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.em-header-meta{font-size:.73rem;color:rgba(255,255,255,.75);margin-top:3px}
+.em-header-badges{display:flex;gap:.4rem;margin-top:.4rem;flex-wrap:wrap}
+.em-hbadge{font-size:.62rem;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.28)}
+/* step tabs */
+.em-steps{display:flex;gap:0;border-bottom:1px solid #f1f5f9;background:#fff;overflow-x:auto;scrollbar-width:none}
+.em-steps::-webkit-scrollbar{display:none}
+.em-step{flex:1;min-width:100px;padding:.7rem .5rem;display:flex;flex-direction:column;align-items:center;gap:.25rem;cursor:pointer;border:none;background:transparent;border-bottom:3px solid transparent;transition:all .18s;font-size:.72rem;font-weight:600;color:#9ca3af;white-space:nowrap}
+.em-step:hover{background:#f8fafc;color:var(--c-primary)}
+.em-step.active{color:var(--c-primary);border-bottom-color:var(--c-primary);background:#f5f8ff}
+.em-step .step-num{width:22px;height:22px;border-radius:50%;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:800;color:#9ca3af;margin-bottom:1px;transition:all .18s}
+.em-step.active .step-num{background:var(--c-primary);color:#fff}
+.em-step.done .step-num {background:#22c55e;color:#fff}
+.em-step.done{color:#16a34a}
+/* sections inside modal */
+.em-section{display:flex;align-items:center;gap:.6rem;margin:1.2rem 0 .75rem}
+.em-section-line{flex:1;height:1px;background:linear-gradient(90deg,#e2e8f0,transparent)}
+.em-section-title{font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#94a3b8;white-space:nowrap}
+.em-field{position:relative}
+.em-field .field-icon{position:absolute;left:.72rem;top:50%;transform:translateY(-50%);font-size:.8rem;color:#94a3b8;pointer-events:none;z-index:3}
+.em-field.textarea-field .field-icon{top:.75rem;transform:none}
+.em-field input.has-icon,.em-field select.has-icon{padding-left:2.1rem!important}
+.em-footer{padding:.9rem 1.4rem;background:#f8fafc;border-top:1px solid #eaecf0;display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.em-footer-left{font-size:.73rem;color:#94a3b8;display:flex;align-items:center;gap:.4rem}
+.btn-save-emp{display:inline-flex;align-items:center;gap:.4rem;background:linear-gradient(135deg,var(--c-primary),#7c3aed);color:#fff;border:none;border-radius:30px;padding:.55rem 1.5rem;font-size:.84rem;font-weight:700;cursor:pointer;transition:all .18s;box-shadow:0 4px 12px rgba(67,97,238,.3)}
+.btn-save-emp:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(67,97,238,.4)}
+.btn-save-emp:disabled{opacity:.65;transform:none}
+.em-panel{animation:fadeIn .15s ease}
+@@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ──────────────── DELETE MODAL ──────────────── */
+.del-warn{background:#fff5f5;border:1.5px solid #fecaca;border-radius:12px;padding:.9rem 1rem;display:flex;gap:.7rem;margin-bottom:1rem}
+</style>
+}
+
+<!-- ─── PAGE HERO ──────────────────────────────────────────────────────── -->
+<div class="page-hero">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h1 class="hero-title"><i class="bi bi-people-fill me-2" style="opacity:.85"></i>Employee Management</h1>
+            <p class="hero-sub">Register, view and manage all employees.
+                @if (Model.IsCityWide) {
+                    <span style="opacity:.6">· City-Wide scope</span>
+                } else {
+                    <span style="opacity:.6">· @Model.SessionSubCityName sub-city scope</span>
+                }
+            </p>
+        </div>
+        <div class="hero-actions">
+            <button type="button" class="btn-hero" onclick="exportEmployeesToExcel()" style="background:#10b981;color:#fff;border:none" title="Export all matching employees to Excel (.xlsx)">
+                <i class="bi bi-file-earmark-excel-fill"></i>Export to Excel
+            </button>
+            <a href="/Dashboard/HR/AddEmployee" class="btn-hero">
+                <i class="bi bi-person-plus-fill"></i>Add Employee
+            </a>
+            <a href="/Dashboard/HR" class="btn-hero btn-hero-outline">
+                <i class="bi bi-speedometer2"></i>Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
+<div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-3 d-flex gap-2 align-items-center">
+    <i class="bi bi-check-circle-fill fs-5"></i>
+    <div class="flex-grow-1">@Model.SuccessMessage</div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage)) {
+<div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-3 d-flex gap-2 align-items-center">
+    <i class="bi bi-exclamation-circle-fill fs-5"></i>
+    <div class="flex-grow-1">@Model.ErrorMessage</div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>}
+
+<!-- ─── STAT STRIP ──────────────────────────────────────────────────────── -->
+<div class="stat-strip">
+    <div class="stat-chip">
+        <div class="stat-ico" style="background:#eef2ff;color:var(--c-primary)"><i class="bi bi-people-fill"></i></div>
+        <div><div class="stat-val text-primary">@total</div><div class="stat-lbl">Total</div></div>
+    </div>
+    <div class="stat-chip">
+        <div class="stat-ico" style="background:#dcfce7;color:#15803d"><i class="bi bi-check-circle-fill"></i></div>
+        <div><div class="stat-val text-success">@active</div><div class="stat-lbl">Active</div></div>
+    </div>
+    <div class="stat-chip">
+        <div class="stat-ico" style="background:#ffedd5;color:#ea580c"><i class="bi bi-clock-fill"></i></div>
+        <div><div class="stat-val" style="color:#ea580c">@onleave</div><div class="stat-lbl">On Leave</div></div>
+    </div>
+    <div class="stat-chip">
+        <div class="stat-ico" style="background:#fee2e2;color:#dc2626"><i class="bi bi-dash-circle-fill"></i></div>
+        <div><div class="stat-val text-danger">@inactive</div><div class="stat-lbl">Inactive</div></div>
+    </div>
+    <div class="stat-chip">
+        <div class="stat-ico" style="background:#f3f0ff;color:#7c3aed"><i class="bi bi-diagram-3-fill"></i></div>
+        <div><div class="stat-val" style="color:#7c3aed">@depts.Count</div><div class="stat-lbl">Departments</div></div>
+    </div>
+</div>
+
+<!-- ─── MAIN GRID ──────────────────────────────────────────────────────── -->
+<div class="hr-page">
+
+  <!-- ═══ MAIN CONTENT ═════════════════════════════════════════════== -->
+  <div>
+
+    <!-- ── Quick filter pills ─────────────────────────────────────── -->
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <a href="?" class="btn btn-sm @(string.IsNullOrEmpty(Model.StatusFilter) ? "btn-primary" : "btn-outline-secondary") rounded-pill px-3">
+            <i class="bi bi-people me-1"></i>All <span class="badge bg-white text-primary ms-1 rounded-pill" style="font-size:.65rem">@total</span>
+        </a>
+        <a href="?status=Active" class="btn btn-sm @(Model.StatusFilter=="Active" ? "btn-success" : "btn-outline-success") rounded-pill px-3">
+            <i class="bi bi-check-circle me-1"></i>Active <span class="badge bg-white text-success ms-1 rounded-pill" style="font-size:.65rem">@active</span>
+        </a>
+        <a href="?status=On+Leave" class="btn btn-sm @(Model.StatusFilter=="On Leave" ? "btn-warning" : "btn-outline-warning") rounded-pill px-3">
+            <i class="bi bi-clock me-1"></i>On Leave <span class="badge bg-white text-warning ms-1 rounded-pill" style="font-size:.65rem">@onleave</span>
+        </a>
+        <a href="?status=Inactive" class="btn btn-sm @(Model.StatusFilter=="Inactive" ? "btn-danger" : "btn-outline-danger") rounded-pill px-3">
+            <i class="bi bi-dash-circle me-1"></i>Inactive <span class="badge bg-white text-danger ms-1 rounded-pill" style="font-size:.65rem">@inactive</span>
+        </a>
+        @if (!Model.IsCityWide && !string.IsNullOrEmpty(Model.SessionSubCityName)) {
+        <span class="ms-2 badge rounded-pill text-bg-success px-3 py-2" style="font-size:.75rem">
+            <i class="bi bi-geo-alt-fill me-1"></i>@Model.SessionSubCityName
+        </span>
+        }
+        @{ var dc2 = new[]{"#4361ee","#3a86ff","#06d6a0","#f72585","#fb8500","#7209b7","#e63946"}; var di2 = 0; }
+        @if (depts.Any()) {
+        <span class="vr mx-1"></span>
+        @foreach (var dg in depts) {
+            var c2 = dc2[di2++ % dc2.Length];
+            <a href="?dept=@Uri.EscapeDataString(dg.Key)"
+               class="badge rounded-pill border text-decoration-none"
+               style="background:@(Model.DeptFilter==dg.Key?""+c2:"#f8fafc");color:@(Model.DeptFilter==dg.Key?"#fff":c2);border-color:@c2!important;font-size:.72rem;padding:.3rem .7rem">
+                @dg.Key <span style="opacity:.7">@dg.Count()</span>
+            </a>
+        }
+        }
+    </div>
+
+    <!-- Search / filter bar -->
+    <div class="search-panel">
+        <form method="get" id="filterForm">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="field-label"><i class="bi bi-search me-1"></i>Search</label>
+                    <input type="text" name="search" id="searchQ" value="@Model.Search"
+                           class="input-modern" placeholder="Name, email, phone, code…">
+                </div>
+                <div class="col-md-2">
+                    <label class="field-label">Department</label>
+                    <select name="dept" class="input-modern" onchange="this.form.submit()">
+                        <option value="">All Departments</option>
+                        @foreach (var d in Model.Employees.Select(e => e.department).Where(d => !string.IsNullOrEmpty(d)).Distinct().OrderBy(d => d)) {
+                            <option value="@d" selected="@(Model.DeptFilter == d)">@d</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="field-label">Status</label>
+                    <select name="status" class="input-modern" onchange="this.form.submit()">
+                        <option value="">All Statuses</option>
+                        <option value="Active"   selected="@(Model.StatusFilter == "Active")">🟢 Active</option>
+                        <option value="Inactive" selected="@(Model.StatusFilter == "Inactive")">🔴 Inactive</option>
+                        <option value="On Leave" selected="@(Model.StatusFilter == "On Leave")">🟡 On Leave</option>
+                    </select>
+                </div>
+                @if (Model.IsCityWide) {
+                <div class="col-md-2">
+                    <label class="field-label">Sub-City</label>
+                    <select name="subcity" class="input-modern" onchange="this.form.submit()">
+                        <option value="">All Sub-Cities</option>
+                        @foreach (var sc in Model.SubCities) {
+                            <option value="@sc.name" selected="@(Model.SubCityFilter == (string)sc.name)">@sc.name</option>
+                        }
+                    </select>
+                </div>
+                } else {
+                <div class="col-md-2">
+                    <label class="field-label">Sub-City</label>
+                    <div class="d-flex align-items-center bg-success-subtle text-success-emphasis border border-success-subtle rounded-3 px-2 py-2" style="font-size:.8rem;font-weight:700;height:38px">
+                        <i class="bi bi-geo-alt-fill me-1"></i>@Model.SessionSubCityName
+                    </div>
+                </div>
+                }
+                <div class="col-md-3 d-flex gap-2 align-items-end justify-content-between">
+                    <div class="d-flex gap-1">
+                        <button type="submit" class="btn btn-primary rounded-pill px-3 fw-semibold" title="Search">
+                            <i class="bi bi-search"></i>
+                        </button>
+                        <a href="/Dashboard/HR/Employees" class="btn btn-outline-secondary rounded-pill px-3" title="Clear search & filters">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-success rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm" onclick="exportEmployeesToExcel()" title="Export Employees to Excel">
+                            <i class="bi bi-file-earmark-excel-fill"></i>
+                            <span class="d-none d-xl-inline">Excel</span>
+                        </button>
+                        <div class="vtog btn-group" role="group">
+                            <button type="button" id="btnGrid" class="btn btn-outline-secondary active" onclick="setView('grid')" title="Cards">
+                                <i class="bi bi-grid-3x3-gap-fill"></i>
+                            </button>
+                            <button type="button" id="btnList" class="btn btn-outline-secondary" onclick="setView('list')" title="Table">
+                                <i class="bi bi-list-ul"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Result count row -->
+    <div class="result-row">
+        <span class="text-muted small">
+            Showing <strong id="empCount">@Model.Employees.Count</strong> employee@(Model.Employees.Count != 1 ? "s" : "")
+            @if (!string.IsNullOrEmpty(Model.Search) || !string.IsNullOrEmpty(Model.DeptFilter) || !string.IsNullOrEmpty(Model.StatusFilter)) {
+                <span class="badge bg-primary-subtle text-primary ms-1 rounded-pill px-2" style="font-size:.68rem">Filtered</span>
+            }
+        </span>
+        <span class="text-muted small d-none d-sm-inline">@DateTime.Now.ToString("MMMM yyyy")</span>
+    </div>
+
+    <!-- ── CARD GRID ──────────────────────────────────────────────── -->
+    <div id="viewGrid" class="emp-grid">
+    @if (!Model.Employees.Any()) {
+        <div class="empty-state">
+            <i class="bi bi-people"></i>
+            <div class="empty-title">No employees found</div>
+            <div class="empty-sub">Try adjusting your filters or search term</div>
+        </div>
+    }
+    @foreach (var (e, idx) in Model.Employees.Select((e, i) => (e, i))) {
+        var bg   = palette[idx % palette.Length];
+        var bar  = e.employment_status == "Active" ? "bar-a" : e.employment_status == "On Leave" ? "bar-l" : "bar-i";
+        var dot  = DotClass(e.employment_status ?? "");
+        var stag = TagClass(e.employment_status ?? "");
+        <div class="ecard emp-item"
+             data-id="@e.Id"
+             data-name="@e.FullName.ToLower()" data-email="@(e.email_address?.ToLower() ?? "")"
+             data-phone="@(e.phone_number ?? "")"  data-code="@(e.employee_code?.ToLower() ?? "")"
+             data-dept="@(e.department?.ToLower() ?? "")" data-status="@(e.employment_status?.ToLower() ?? "")">
+            <div class="ecard-bar @bar"></div>
+            <div class="ecard-top">
+                @if (!string.IsNullOrEmpty(e.photo_url)) {
+                    <img src="@e.photo_url" alt="" class="eavatar-img">
+                } else {
+                    <div class="eavatar" style="background:@bg">@(e.Initials ?? "?")</div>
+                }
+                <span class="edot @dot"></span>
+                <div class="flex-grow-1" style="min-width:0">
+                    <div class="ecode">@(string.IsNullOrEmpty(e.employee_code) ? "—" : e.employee_code)</div>
+                    <div class="ename">@e.FullName</div>
+                    <div class="epos">@(string.IsNullOrEmpty(e.position) ? "—" : e.position)</div>
+                    <div class="etags">
+                        @if (!string.IsNullOrEmpty(e.department)) {
+                            <span class="tag tag-dept">@e.department</span>
+                        }
+                        @if (!string.IsNullOrEmpty(e.employment_type)) {
+                            <span class="tag tag-type">@e.employment_type</span>
+                        }
+                        <span class="tag @stag">@e.employment_status</span>
+                        @if (!string.IsNullOrEmpty(e.subcity)) {
+                            <span class="tag tag-city"><i class="bi bi-geo-alt text-warning me-1"></i>@e.subcity</span>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="edivider"></div>
+            <div class="emeta">
+                <div class="emrow"><i class="bi bi-telephone-fill"></i><span>@(string.IsNullOrEmpty(e.phone_number) ? "—" : e.phone_number)</span></div>
+                <div class="emrow"><i class="bi bi-envelope-fill"></i><span>@(string.IsNullOrEmpty(e.email_address) ? "—" : e.email_address)</span></div>
+                <div class="emrow"><i class="bi bi-geo-alt-fill"></i>
+                    <span>@(string.IsNullOrEmpty(e.city) ? "—" : e.city)@(!string.IsNullOrEmpty(e.subcity) ? ", " + e.subcity : "")</span>
+                </div>
+                <div class="emrow"><i class="bi bi-calendar3"></i>
+                    <span>Hired @(e.hire_date?.ToString("MMM d, yyyy") ?? "—")</span>
+                </div>
+            </div>
+            <div class="efoot" style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 12px;">
+                <!-- View Profile - Blue Gradient -->
+                <a href="/Dashboard/HR/EmployeeProfile?id=@e.Id" 
+                   class="abtn shadow-sm" 
+                   title="View Profile"
+                   style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; transition: all 0.3s; transform: scale(1)"
+                   onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 6px 20px rgba(102, 126, 234, 0.5)'"
+                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow=''">
+                    <i class="bi bi-eye-fill"></i>
+                </a>
+                
+                @if (e.user_id.HasValue && e.user_id > 0) {
+                    <!-- User Account - Teal Gradient -->
+                    <a href="/Dashboard/Profile?userId=@e.user_id" 
+                       class="abtn shadow-sm" 
+                       title="User Account"
+                       style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; border: none; transition: all 0.3s; transform: scale(1)"
+                       onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 6px 20px rgba(67, 233, 123, 0.5)'"
+                       onmouseout="this.style.transform='scale(1)'; this.style.boxShadow=''">
+                        <i class="bi bi-person-badge-fill"></i>
+                    </a>
+                }
+                
+                <!-- Edit - Purple Gradient -->
+                <button class="abtn shadow-sm" 
+                        title="Edit"
+                        onclick="window.location='/Dashboard/HR/AddEmployee?id=@e.Id'"
+                        style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #5a5a5a; border: none; transition: all 0.3s; transform: scale(1)"
+                        onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 6px 20px rgba(168, 237, 234, 0.5)'"
+                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow=''">
+                    <i class="bi bi-pencil-square"></i>
+                </button>
+                
+                <!-- Documents - Cyan Gradient -->
+                <a href="/Dashboard/HR/Documents?FilterEmployeeId=@e.Id" 
+                   class="abtn shadow-sm" 
+                   title="Documents"
+                   style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; transition: all 0.3s; transform: scale(1)"
+                   onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 6px 20px rgba(79, 172, 254, 0.5)'"
+                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow=''">
+                    <i class="bi bi-folder-fill"></i>
+                </a>
+                
+                <!-- Toggle Status - Orange/Green Gradient -->
+                <form method="post" asp-page-handler="ToggleStatus" class="d-inline">
+                    <input type="hidden" name="id" value="@e.Id"/>
+                    <input type="hidden" name="status" value="@e.employment_status"/>
+                    <button type="submit"
+                            class="abtn shadow-sm"
+                            title="@(e.employment_status == "Active" ? "Deactivate" : "Activate")"
+                            style="background: linear-gradient(135deg, @(e.employment_status == "Active" ? "#fa709a 0%, #fee140 100%" : "#30cfd0 0%, #330867 100%")); color: white; border: none; transition: all 0.3s; transform: scale(1)"
+                            onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 6px 20px rgba(250, 112, 154, 0.5)'"
+                            onmouseout="this.style.transform='scale(1)'; this.style.boxShadow=''">
+                        <i class="bi @(e.employment_status == "Active" ? "bi-toggle-on" : "bi-toggle-off")"></i>
+                    </button>
+                </form>
+                
+                <!-- Delete - Red Gradient -->
+                <button class="abtn shadow-sm" 
+                        title="Delete"
+                        data-bs-toggle="modal" data-bs-target="#deleteEmpModal"
+                        data-id="@e.Id" data-name="@e.FullName" data-code="@e.employee_code"
+                        style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; transition: all 0.3s; transform: scale(1)"
+                        onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 6px 20px rgba(245, 87, 108, 0.5)'"
+                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow=''">
+                    <i class="bi bi-trash-fill"></i>
+                </button>
+            </div>
+        </div>
+    }
+    </div>
+
+    <!-- ── TABLE VIEW ─────────────────────────────────────────────── -->
+    <div id="viewList" style="display:none">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <div class="rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px">
+                    <i class="bi bi-table"></i>
+                </div>
+                <div>
+                    <span class="fw-bold text-dark d-block" style="font-size:.9rem;line-height:1.2">Employee Directory Table</span>
+                    <span class="text-muted small">Showing @Model.Employees.Count registered records</span>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-success rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-2 fw-semibold" onclick="exportEmployeesToExcel()" title="Export table data to Excel">
+                    <i class="bi bi-file-earmark-excel-fill"></i>
+                    <span>Export to Excel</span>
+                </button>
+            </div>
+        </div>
+    <div class="table-responsive">
+    <table class="table emp-tbl align-middle mb-0" id="employeeDirectoryTable">
+        <thead>
+            <tr>
+                <th class="ps-4">#</th>
+                <th>Employee</th>
+                <th>Code</th>
+                <th>Department</th>
+                <th>Sub-City</th>
+                <th>Contact</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th class="text-end pe-4">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (!Model.Employees.Any()) {
+            <tr><td colspan="9" class="text-center py-5">
+                <div class="empty-state" style="padding:2.5rem">
+                    <i class="bi bi-people"></i>
+                    <div class="empty-title">No employees found</div>
+                </div>
+            </td></tr>
+        }
+        @foreach (var (e, idx) in Model.Employees.Select((e, i) => (e, i))) {
+            var bg2  = palette[idx % palette.Length];
+            var stag2 = TagClass(e.employment_status ?? "");
+            <tr class="emp-item"
+                data-id="@e.Id"
+                data-name="@e.FullName.ToLower()" data-email="@(e.email_address?.ToLower() ?? "")"
+                data-phone="@(e.phone_number ?? "")"  data-code="@(e.employee_code?.ToLower() ?? "")"
+                data-dept="@(e.department?.ToLower() ?? "")" data-status="@(e.employment_status?.ToLower() ?? "")">
+                <td class="ps-4 text-muted small fw-semibold">@(idx + 1)</td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (!string.IsNullOrEmpty(e.photo_url)) {
+                            <img src="@e.photo_url" style="width:36px;height:36px;border-radius:10px;object-fit:cover">
+                        } else {
+                            <div style="width:36px;height:36px;border-radius:10px;background:@bg2;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:.77rem;flex-shrink:0">@(e.Initials ?? "?")</div>
+                        }
+                        <div>
+                            <div class="fw-semibold" style="font-size:.85rem">@e.FullName</div>
+                            <div class="text-muted" style="font-size:.72rem">@(string.IsNullOrEmpty(e.position) ? "—" : e.position)</div>
+                        </div>
+                    </div>
+                </td>
+                <td><span class="tag tag-dept">@(string.IsNullOrEmpty(e.employee_code) ? "—" : e.employee_code)</span></td>
+                <td style="font-size:.82rem">@(string.IsNullOrEmpty(e.department) ? "—" : e.department)</td>
+                <td>
+                    <span class="badge bg-light text-dark border" style="font-size:.72rem">
+                        @(string.IsNullOrEmpty(e.subcity) ? "City-Wide" : e.subcity)
+                    </span>
+                </td>
+                <td style="font-size:.78rem">
+                    <div>@(string.IsNullOrEmpty(e.phone_number) ? "—" : e.phone_number)</div>
+                    <div class="text-muted">@(string.IsNullOrEmpty(e.email_address) ? "—" : e.email_address)</div>
+                </td>
+                <td><span class="tag tag-type">@(string.IsNullOrEmpty(e.employment_type) ? "—" : e.employment_type)</span></td>
+                <td><span class="tag @stag2">@e.employment_status</span></td>
+                <td class="text-end pe-4">
+                    <div class="d-flex gap-1 justify-content-end flex-wrap">
+                        <!-- View Profile - Blue Gradient -->
+                        <a href="/Dashboard/HR/EmployeeProfile?id=@e.Id" 
+                           class="abtn shadow-sm" 
+                           title="View Profile"
+                           style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none"
+                           onmouseover="this.style.transform='scale(1.1)'"
+                           onmouseout="this.style.transform='scale(1)'">
+                            <i class="bi bi-eye-fill"></i>
+                        </a>
+                        
+                        <!-- Documents - Cyan Gradient -->
+                        <a href="/Dashboard/HR/Documents?FilterEmployeeId=@e.Id" 
+                           class="abtn shadow-sm" 
+                           title="Documents"
+                           style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none"
+                           onmouseover="this.style.transform='scale(1.1)'"
+                           onmouseout="this.style.transform='scale(1)'">
+                            <i class="bi bi-folder-fill"></i>
+                        </a>
+                        
+                        <!-- Edit - Purple Gradient -->
+                        <button class="abtn shadow-sm" 
+                                title="Edit"
+                                onclick="window.location='/Dashboard/HR/AddEmployee?id=@e.Id'"
+                                style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #5a5a5a; border: none"
+                                onmouseover="this.style.transform='scale(1.1)'"
+                                onmouseout="this.style.transform='scale(1)'">
+                            <i class="bi bi-pencil-square"></i>
+                        </button>
+                        
+                        <!-- Toggle Status -->
+                        <form method="post" asp-page-handler="ToggleStatus" class="d-inline">
+                            <input type="hidden" name="id" value="@e.Id"/>
+                            <input type="hidden" name="status" value="@e.employment_status"/>
+                            <button type="submit"
+                                    class="abtn shadow-sm"
+                                    title="@(e.employment_status == "Active" ? "Deactivate" : "Activate")"
+                                    style="background: linear-gradient(135deg, @(e.employment_status == "Active" ? "#fa709a 0%, #fee140 100%" : "#30cfd0 0%, #330867 100%")); color: white; border: none"
+                                    onmouseover="this.style.transform='scale(1.1)'"
+                                    onmouseout="this.style.transform='scale(1)'">
+                                <i class="bi @(e.employment_status == "Active" ? "bi-toggle-on" : "bi-toggle-off")"></i>
+                            </button>
+                        </form>
+                        
+                        <!-- Delete - Red Gradient -->
+                        <button class="abtn shadow-sm" 
+                                title="Delete"
+                                data-bs-toggle="modal" data-bs-target="#deleteEmpModal"
+                                data-id="@e.Id" data-name="@e.FullName" data-code="@e.employee_code"
+                                style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none"
+                                onmouseover="this.style.transform='scale(1.1)'"
+                                onmouseout="this.style.transform='scale(1)'">
+                            <i class="bi bi-trash-fill"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+    </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /hr-page grid -->
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     DELETE MODAL
+═════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="deleteEmpModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content rounded-4 border-0 shadow-lg">
+    <div class="modal-header bg-danger text-white rounded-top-4 border-0">
+        <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete Employee</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    </div>
+    <div class="modal-body p-4">
+        <div class="del-warn">
+            <i class="bi bi-exclamation-octagon-fill text-danger fs-5 flex-shrink-0 mt-1"></i>
+            <div><strong>This is permanent and cannot be undone.</strong><br>
+            <span class="text-muted small">All records (attendance, payroll, documents) will be deleted.</span></div>
+        </div>
+        <div class="bg-light rounded-3 p-3 mb-3">
+            <div class="fw-bold" id="dEmpName"></div>
+            <div class="text-muted small" id="dEmpCode"></div>
+        </div>
+        <label class="field-label">Type <code>DELETE</code> to confirm:</label>
+        <input type="text" id="dConfirmInput" class="form-control input-modern rounded-3"
+               placeholder="Type DELETE here" autocomplete="off">
+    </div>
+    <div class="modal-footer border-0 px-4 pb-4">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+        <form method="post" asp-page-handler="Delete" id="formDeleteEmp" class="d-inline">
+            <input type="hidden" name="id" id="dEmpId">
+            <button type="button" id="dDeleteBtn" class="btn btn-danger rounded-pill px-4" disabled onclick="confirmDeleteSubmit()">
+                <i class="bi bi-trash3-fill me-1"></i>Permanently Delete
+            </button>
+        </form>
+    </div>
+</div>
+</div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     EDIT MODAL
+═════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="editEmpModal" tabindex="-1" aria-labelledby="editEmpModalLabel">
+<div class="modal-dialog modal-xl modal-dialog-scrollable" style="max-width:860px">
+<div class="modal-content border-0 shadow-lg" style="border-radius:18px;overflow:hidden">
+
+  <!-- HEADER with gradient -->
+  <div class="em-header">
+    <div class="em-header-inner">
+      <div class="em-avatar-wrap">
+        <img id="ePhotoPreview" src="" alt="" class="em-avatar-big" style="display:none">
+        <div id="ePhotoInitials" class="em-avatar-ini"></div>
+        <span class="em-status-dot active" id="eStatusDot"></span>
+      </div>
+      <div class="em-header-info">
+        <div class="em-header-name" id="eHeaderName">Employee Name</div>
+        <div class="em-header-meta">
+            <i class="bi bi-hash me-1" style="font-size:.65rem"></i><span id="eHeaderCode">—</span>
+            &nbsp;·&nbsp;
+            <i class="bi bi-briefcase me-1" style="font-size:.65rem"></i><span id="eHeaderPos">—</span>
+        </div>
+        <div class="em-header-badges">
+            <span class="em-hbadge" id="eHeaderDept"><i class="bi bi-building me-1"></i>—</span>
+            <span class="em-hbadge" id="eHeaderStatus"><i class="bi bi-circle-fill me-1" style="font-size:.4rem"></i>—</span>
+        </div>
+      </div>
+      <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" style="opacity:.8"></button>
+    </div>
+    <!-- Step tabs -->
+    <div class="em-steps" id="emSteps">
+      <button class="em-step active" type="button" data-step="0" onclick="goStep(0)">
+        <span class="step-num">1</span>Personal
+      </button>
+      <button class="em-step" type="button" data-step="1" onclick="goStep(1)">
+        <span class="step-num">2</span>Employment
+      </button>
+      <button class="em-step" type="button" data-step="2" onclick="goStep(2)">
+        <span class="step-num">3</span>Education
+      </button>
+      <button class="em-step" type="button" data-step="3" onclick="goStep(3)">
+        <span class="step-num">4</span>Financial
+      </button>
+    </div>
+  </div>
+
+  <!-- FORM -->
+  <form method="post" asp-page-handler="Update" enctype="multipart/form-data" id="formEditEmp" novalidate>
+  <input type="hidden" name="Id"               id="eId">
+  <input type="hidden" name="EmployeeCode"     id="eCode">
+  <input type="hidden" name="ExistingPhotoUrl" id="eExistingPhoto">
+
+  <div class="modal-body p-0" style="background:#f8fafc">
+  <div class="p-4">
+
+    <!-- ── PANEL 0: PERSONAL ─────────────────────────────── -->
+    <div class="em-panel" id="epanel-0">
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-camera me-1"></i>Profile Photo</span><div class="em-section-line"></div></div>
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="position-relative flex-shrink-0">
+          <img id="ePhotoPreview2" src="" alt="" style="width:72px;height:72px;border-radius:14px;object-fit:cover;display:none;border:3px solid #e2e8f0;box-shadow:0 2px 8px rgba(0,0,0,.12)">
+          <div id="ePhotoInitials2" class="d-flex align-items-center justify-content-center rounded-3 fw-bold text-white" style="width:72px;height:72px;font-size:1.5rem;background:linear-gradient(135deg,#4361ee,#7c3aed);border:3px solid #e2e8f0;border-radius:14px!important"></div>
+          <label for="ePhotoFile" class="position-absolute bottom-0 end-0 rounded-circle d-flex align-items-center justify-content-center" style="width:24px;height:24px;background:var(--c-primary);cursor:pointer;border:2px solid #fff">
+            <i class="bi bi-camera-fill text-white" style="font-size:.55rem"></i>
+          </label>
+        </div>
+        <div class="flex-grow-1">
+          <label class="field-label">Replace Photo <span class="text-muted fw-normal">(optional)</span></label>
+          <input type="file" name="PhotoFile" id="ePhotoFile" accept="image/*" class="form-control input-modern">
+          <div class="text-muted mt-1" style="font-size:.72rem"><i class="bi bi-info-circle me-1"></i>JPG, PNG up to 5MB. Leave blank to keep current photo.</div>
+        </div>
+      </div>
+
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-person me-1"></i>Basic Information</span><div class="em-section-line"></div></div>
+      <div class="row g-3 mb-1">
+        <div class="col-md-4"><label class="field-label">First Name <span class="req">*</span></label>
+          <div class="em-field"><i class="bi bi-person field-icon"></i><input type="text" name="FirstName" id="eFn" class="form-control input-modern has-icon" required placeholder="First name"></div></div>
+        <div class="col-md-4"><label class="field-label">Last Name <span class="req">*</span></label>
+          <div class="em-field"><i class="bi bi-person field-icon"></i><input type="text" name="LastName" id="eLn" class="form-control input-modern has-icon" required placeholder="Last name"></div></div>
+        <div class="col-md-4"><label class="field-label">Middle Name</label>
+          <div class="em-field"><i class="bi bi-person field-icon"></i><input type="text" name="MiddleName" id="eMn" class="form-control input-modern has-icon" placeholder="Middle name"></div></div>
+        <div class="col-md-3"><label class="field-label">Gender</label>
+          <div class="em-field"><i class="bi bi-gender-ambiguous field-icon"></i><select name="Gender" id="eGender" class="form-select input-modern has-icon"><option value="">— Select —</option><option>Male</option><option>Female</option></select></div></div>
+        <div class="col-md-3"><label class="field-label">Date of Birth</label>
+          <div class="em-field"><i class="bi bi-calendar3 field-icon"></i><input type="date" name="DateOfBirth" id="eDob" class="form-control input-modern has-icon" max="@DateTime.Today.AddYears(-18).ToString("yyyy-MM-dd")"></div></div>
+        <div class="col-md-3"><label class="field-label">Nationality</label>
+          <div class="em-field"><i class="bi bi-globe field-icon"></i><input type="text" name="Nationality" id="eNat" class="form-control input-modern has-icon" placeholder="e.g. Ethiopian"></div></div>
+        <div class="col-md-3"><label class="field-label">Marital Status</label>
+          <div class="em-field"><i class="bi bi-heart field-icon"></i><select name="MaritalStatus" id="eMarital" class="form-select input-modern has-icon"><option value="">—</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option></select></div></div>
+        <div class="col-md-3"><label class="field-label">Religion</label>
+          <div class="em-field"><i class="bi bi-star field-icon"></i><select name="Religion" id="eReligion" class="form-select input-modern has-icon"><option value="">—</option><option>Orthodox</option><option>Muslim</option><option>Protestant</option><option>Catholic</option><option>Other</option></select></div></div>
+        <div class="col-md-3"><label class="field-label">Blood Type</label>
+          <div class="em-field"><i class="bi bi-droplet field-icon"></i><select name="BloodType" id="eBloodType" class="form-select input-modern has-icon"><option value="">—</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div></div>
+        <div class="col-md-3"><label class="field-label">National ID</label>
+          <div class="em-field"><i class="bi bi-card-text field-icon"></i><input type="text" name="NationalId" id="eNationalId" class="form-control input-modern has-icon" placeholder="ID number"></div></div>
+        <div class="col-md-3"><label class="field-label">Disability</label>
+          <div class="em-field"><i class="bi bi-universal-access field-icon"></i><select name="DisabilityStatus" id="eDisability" class="form-select input-modern has-icon"><option value="None">None</option><option>Visual</option><option>Hearing</option><option>Physical</option><option>Cognitive</option><option>Other</option></select></div></div>
+        <div class="col-md-6"><label class="field-label">Phone Number</label>
+          <div class="em-field"><i class="bi bi-telephone field-icon"></i><input type="text" name="PhoneNumber" id="ePhone" class="form-control input-modern has-icon" placeholder="e.g. 0911 000 000"></div></div>
+        <div class="col-md-6"><label class="field-label">Email Address</label>
+          <div class="em-field"><i class="bi bi-envelope field-icon"></i><input type="email" name="EmailAddress" id="eEmail" class="form-control input-modern has-icon" placeholder="name@example.com"></div></div>
+      </div>
+
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-geo-alt me-1"></i>Address</span><div class="em-section-line"></div></div>
+      <div class="row g-3 mb-1">
+        <div class="col-md-4"><label class="field-label">Region</label>
+          <div class="em-field"><i class="bi bi-map field-icon"></i>
+            <select name="Region" id="eRegion" class="form-select input-modern has-icon">
+              <option value="">— Select Region —</option>
+              <option>Addis Ababa</option><option>Afar</option><option>Amhara</option>
+              <option>Benishangul-Gumuz</option><option>Dire Dawa</option><option>Gambela</option>
+              <option>Harari</option><option>Oromia</option><option>Sidama</option>
+              <option>Somali</option><option>South West Ethiopia</option><option>SNNPR</option>
+            </select>
+          </div></div>
+        <div class="col-md-4"><label class="field-label">City</label>
+          <div class="em-field"><i class="bi bi-building field-icon"></i><input type="text" name="City" id="eCity" class="form-control input-modern has-icon" placeholder="City"></div></div>
+        <div class="col-md-4"><label class="field-label">Subcity</label>
+          <div class="em-field">
+            <i class="bi bi-geo field-icon"></i>
+            @if (!Model.IsCityWide) {
+              <input type="text" class="form-control input-modern has-icon bg-light" value="@Model.SessionSubCityName (Locked)" readonly />
+              <input type="hidden" name="Subcity" id="eSubcity" value="@Model.SessionSubCityName" />
+            } else {
+              <select name="Subcity" id="eSubcity" class="form-select input-modern has-icon">
+                <option value="">— Select Sub-City —</option>
+                @foreach (var sc in Model.SubCities) { <option value="@sc.name">@sc.name</option> }
+              </select>
+            }
+          </div></div>
+        <div class="col-12"><label class="field-label">Woreda / Kebele / House No.</label>
+          <div class="em-field textarea-field"><i class="bi bi-signpost field-icon"></i><input type="text" name="Address" id="eAddress" class="form-control input-modern has-icon" placeholder="Woreda, Kebele, House No."></div></div>
+      </div>
+
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-telephone-forward me-1"></i>Emergency Contacts</span><div class="em-section-line"></div></div>
+      <div class="row g-2 mb-2 align-items-center">
+        <div class="col-12"><span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1" style="font-size:.68rem"><i class="bi bi-1-circle me-1"></i>Primary Contact</span></div>
+        <div class="col-md-4"><div class="em-field"><i class="bi bi-person-fill field-icon"></i><input type="text" name="EmergencyContact" id="eEc" class="form-control input-modern has-icon" placeholder="Full name"></div></div>
+        <div class="col-md-4"><div class="em-field"><i class="bi bi-telephone field-icon"></i><input type="text" name="EmergencyContactPhone" id="eEcp" class="form-control input-modern has-icon" placeholder="Phone number"></div></div>
+        <div class="col-md-4"><div class="em-field"><i class="bi bi-people field-icon"></i><input type="text" name="EmergencyContactRelation" id="eEcr" class="form-control input-modern has-icon" placeholder="e.g. Spouse, Parent"></div></div>
+        <div class="col-12 mt-2"><span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1" style="font-size:.68rem"><i class="bi bi-2-circle me-1"></i>Secondary Contact</span></div>
+        <div class="col-md-4"><div class="em-field"><i class="bi bi-person-fill field-icon"></i><input type="text" name="SecondEmergencyContact" id="eEc2" class="form-control input-modern has-icon" placeholder="Full name"></div></div>
+        <div class="col-md-4"><div class="em-field"><i class="bi bi-telephone field-icon"></i><input type="text" name="SecondEmergencyPhone" id="eEcp2" class="form-control input-modern has-icon" placeholder="Phone number"></div></div>
+        <div class="col-md-4"><div class="em-field"><i class="bi bi-people field-icon"></i><input type="text" name="SecondEmergencyRelation" id="eEcr2" class="form-control input-modern has-icon" placeholder="e.g. Sibling, Friend"></div></div>
+      </div>
+      <div class="d-flex justify-content-end mt-3">
+        <button type="button" class="btn btn-primary rounded-pill px-4" onclick="goStep(1)"><i class="bi bi-arrow-right me-1"></i>Next: Employment</button>
+      </div>
+    </div>
+
+    <!-- ── PANEL 1: EMPLOYMENT ────────────────────────────── -->
+    <div class="em-panel" id="epanel-1" style="display:none">
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-briefcase me-1"></i>Job Details</span><div class="em-section-line"></div></div>
+      <div class="row g-3 mb-1">
+        <div class="col-md-4"><label class="field-label">Department <span class="req">*</span></label>
+          <div class="em-field"><i class="bi bi-building field-icon"></i>
+            <input type="text" name="Department" id="eDept" class="form-control input-modern has-icon" required placeholder="e.g. Operations, Finance, IT" list="eDeptList">
+            <datalist id="eDeptList">
+              <option value="Operations"></option>
+              <option value="Finance"></option>
+              <option value="HR"></option>
+              <option value="Logistics"></option>
+              <option value="IT"></option>
+              <option value="Administration"></option>
+              <option value="Cleaning"></option>
+              <option value="Maintenance"></option>
+              <option value="Transport"></option>
+            </datalist>
+          </div></div>
+        <div class="col-md-4"><label class="field-label">Position <span class="req">*</span></label>
+          <div class="em-field"><i class="bi bi-person-workspace field-icon"></i><input type="text" name="Position" id="ePos" class="form-control input-modern has-icon" required placeholder="e.g. Cleaner, Supervisor"></div></div>
+        <div class="col-md-4"><label class="field-label">System Role</label>
+          <div class="em-field"><i class="bi bi-shield-lock field-icon"></i>
+            <select name="Role" id="eRole" class="form-select input-modern has-icon">
+              <option value="">— None —</option>
+              <option value="hr">HR</option><option value="manager">Manager</option>
+              <option value="staff">Staff</option><option value="driver">Driver</option>
+              <option value="dispatchofficer">Dispatch Officer</option>
+              <option value="wereda_mahberat">Wereda Mahberat</option>
+              <option value="outsource">Outsource</option>
+              <option value="PrivateCompanyRep">Private Company Rep</option>
+              <option value="superadmin">Super Admin</option>
+            </select>
+          </div></div>
+        <div class="col-md-3"><label class="field-label">Job Grade</label>
+          <div class="em-field"><i class="bi bi-layers field-icon"></i><input type="text" name="JobGrade" id="eGrade" class="form-control input-modern has-icon" placeholder="e.g. G-5"></div></div>
+        <div class="col-md-3"><label class="field-label">Employment Type</label>
+          <div class="em-field"><i class="bi bi-clock field-icon"></i>
+            <select name="EmploymentType" id="eEmpType" class="form-select input-modern has-icon">
+              <option>Full-Time</option><option>Part-Time</option><option>Contract</option><option>Intern</option>
+            </select>
+          </div></div>
+        <div class="col-md-3"><label class="field-label">Hire Date <span class="req">*</span></label>
+          <div class="em-field"><i class="bi bi-calendar-check field-icon"></i><input type="date" name="HireDate" id="eHireDate" class="form-control input-modern has-icon" required max="@DateTime.Today.ToString("yyyy-MM-dd")"></div></div>
+        <div class="col-md-3"><label class="field-label">Contract End Date</label>
+          <div class="em-field"><i class="bi bi-calendar-x field-icon"></i><input type="date" name="ContractEndDate" id="eCed" class="form-control input-modern has-icon"></div></div>
+        <div class="col-md-4"><label class="field-label">Employment Status</label>
+          <div class="em-field"><i class="bi bi-activity field-icon"></i>
+            <select name="EmploymentStatus" id="eStatus" class="form-select input-modern has-icon" onchange="updateStatusDot(this.value)">
+              <option value="Active">🟢 Active</option>
+              <option value="Inactive">🔴 Inactive</option>
+              <option value="On Leave">🟡 On Leave</option>
+              <option value="Terminated">⚫ Terminated</option>
+              <option value="Resigned">🔵 Resigned</option>
+            </select>
+          </div></div>
+        <div class="col-md-8"><label class="field-label">Work Location</label>
+          <div class="em-field"><i class="bi bi-geo-alt field-icon"></i><input type="text" name="WorkLocation" id="eWorkLoc" class="form-control input-modern has-icon" placeholder="e.g. Head Office, Site A"></div></div>
+        <div class="col-12"><label class="field-label">Notes / Remarks</label>
+          <textarea name="Notes" id="eNotes" class="form-control input-modern" rows="3" placeholder="Any additional notes…"></textarea></div>
+      </div>
+      <div class="d-flex justify-content-between mt-3">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" onclick="goStep(0)"><i class="bi bi-arrow-left me-1"></i>Back</button>
+        <button type="button" class="btn btn-primary rounded-pill px-4" onclick="goStep(2)"><i class="bi bi-arrow-right me-1"></i>Next: Education</button>
+      </div>
+    </div>
+
+    <!-- ── PANEL 2: EDUCATION ─────────────────────────────── -->
+    <div class="em-panel" id="epanel-2" style="display:none">
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-mortarboard me-1"></i>Education &amp; Skills</span><div class="em-section-line"></div></div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-6"><label class="field-label">Highest Education</label>
+          <div class="em-field"><i class="bi bi-mortarboard field-icon"></i>
+            <select name="HighestEducation" id="eEdu" class="form-select input-modern has-icon">
+              <option value="">—</option><option>High School</option><option>Diploma</option>
+              <option>Bachelor's Degree</option><option>Master's Degree</option><option>PhD</option>
+            </select>
+          </div></div>
+        <div class="col-md-6"><label class="field-label">Field of Study</label>
+          <div class="em-field"><i class="bi bi-book field-icon"></i><input type="text" name="FieldOfStudy" id="eFos" class="form-control input-modern has-icon" placeholder="e.g. Business Administration"></div></div>
+        <div class="col-md-8"><label class="field-label">Institution / University</label>
+          <div class="em-field"><i class="bi bi-bank field-icon"></i><input type="text" name="Institution" id="eInst" class="form-control input-modern has-icon" placeholder="Name of institution"></div></div>
+        <div class="col-md-4"><label class="field-label">Graduation Year</label>
+          <div class="em-field"><i class="bi bi-calendar field-icon"></i><input type="number" name="GraduationYear" id="eGradYr" class="form-control input-modern has-icon" min="1950" max="@DateTime.Now.Year" placeholder="@DateTime.Now.Year"></div></div>
+        <div class="col-12"><label class="field-label">Skills &amp; Certifications</label>
+          <textarea name="Skills" id="eSkills" class="form-control input-modern" rows="3" placeholder="List relevant skills, certifications, languages…"></textarea></div>
+      </div>
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-paperclip me-1"></i>Upload Documents</span><div class="em-section-line"></div></div>
+      <div id="eEduFilesContainer" class="d-flex flex-column gap-2 mb-2">
+        <div class="border rounded-3 p-2 bg-white d-flex flex-wrap gap-2 align-items-center shadow-sm">
+          <select name="EduFileTypes" class="form-select input-modern" style="max-width:160px">
+            <option value="Education">🎓 Education</option><option value="ID">🪪 ID</option>
+            <option value="Contract">📄 Contract</option><option value="Certificate">🏅 Certificate</option><option value="Other">📎 Other</option>
+          </select>
+          <input type="text" name="EduFileLabels" class="form-control input-modern" placeholder="Document label" style="max-width:185px">
+          <input type="file" name="EduFiles" class="form-control input-modern" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="max-width:240px">
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-circle edu-remove-btn" style="display:none;width:30px;height:30px;padding:0"><i class="bi bi-x-lg"></i></button>
+        </div>
+      </div>
+      <button type="button" id="eAddEduFile" class="btn btn-outline-primary btn-sm rounded-pill">
+        <i class="bi bi-plus-circle me-1"></i>Add Another Document
+      </button>
+      <div class="d-flex justify-content-between mt-4">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" onclick="goStep(1)"><i class="bi bi-arrow-left me-1"></i>Back</button>
+        <button type="button" class="btn btn-primary rounded-pill px-4" onclick="goStep(3)"><i class="bi bi-arrow-right me-1"></i>Next: Financial</button>
+      </div>
+    </div>
+
+    <!-- ── PANEL 3: FINANCIAL ─────────────────────────────── -->
+    <div class="em-panel" id="epanel-3" style="display:none">
+      <div class="em-section"><span class="em-section-title"><i class="bi bi-cash-coin me-1"></i>Salary &amp; Banking</span><div class="em-section-line"></div></div>
+      <div class="row g-3 mb-1">
+        <div class="col-md-6"><label class="field-label">Basic Salary (ETB)</label>
+          <div class="em-field"><i class="bi bi-currency-exchange field-icon"></i><input type="number" name="Salary" id="eSalary" class="form-control input-modern has-icon" step="0.01" min="0" placeholder="0.00"></div></div>
+        <div class="col-md-6"><label class="field-label">Bank Name</label>
+          <div class="em-field"><i class="bi bi-bank field-icon"></i><input type="text" name="BankName" id="eBankName" class="form-control input-modern has-icon" placeholder="e.g. Commercial Bank of Ethiopia"></div></div>
+        <div class="col-md-6"><label class="field-label">Bank Account Number</label>
+          <div class="em-field"><i class="bi bi-credit-card field-icon"></i><input type="text" name="BankAccount" id="eBank" class="form-control input-modern has-icon" placeholder="Account number"></div></div>
+        <div class="col-md-6"><label class="field-label">Tax ID (TIN)</label>
+          <div class="em-field"><i class="bi bi-receipt field-icon"></i><input type="text" name="TaxId" id="eTaxId" class="form-control input-modern has-icon" placeholder="TIN number"></div></div>
+        <div class="col-md-6"><label class="field-label">Pension ID</label>
+          <div class="em-field"><i class="bi bi-piggy-bank field-icon"></i><input type="text" name="PensionId" id="ePension" class="form-control input-modern has-icon" placeholder="Pension ID"></div></div>
+      </div>
+      <div class="alert border-0 rounded-3 mt-3 py-2 d-flex gap-2 align-items-start" style="background:#fffbeb;border-left:3px solid #f59e0b!important">
+        <i class="bi bi-shield-lock text-warning mt-1 flex-shrink-0"></i>
+        <div style="font-size:.78rem"><strong>Confidential:</strong> Financial data is only visible to HR and Super Admin roles.</div>
+      </div>
+      <div class="d-flex justify-content-between mt-3">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" onclick="goStep(2)"><i class="bi bi-arrow-left me-1"></i>Back</button>
+        <div></div>
+      </div>
+    </div>
+
+  </div>
+  </div>
+
+  <!-- MODAL FOOTER -->
+  <div class="em-footer">
+    <div class="em-footer-left">
+        <i class="bi bi-shield-check text-success"></i>Changes saved to database immediately on submit
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn-save-emp" id="btnSaveEmp" onclick="disableEditBtn()">
+            <i class="bi bi-floppy me-1"></i>Save All Changes
+        </button>
+    </div>
+  </div>
+
+  </form>
+</div></div></div>
+
+
+@section Scripts {
+<script>
+/* ── Employee Dataset for Export ─────────────────────────────────── */
+var _employeesData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Employees.Select(e => new {
+    id = e.Id,
+    code = e.employee_code ?? "",
+    firstName = e.first_name ?? "",
+    lastName = e.last_name ?? "",
+    fullName = e.FullName,
+    dept = e.department ?? "",
+    pos = e.position ?? "",
+    grade = e.job_grade ?? "",
+    role = e.role ?? "",
+    type = e.employment_type ?? "",
+    status = e.employment_status ?? "",
+    subcity = string.IsNullOrEmpty(e.subcity) ? "City-Wide" : e.subcity,
+    city = e.city ?? "",
+    phone = e.phone_number ?? "",
+    email = e.email_address ?? "",
+    hireDate = e.hire_date.HasValue ? e.hire_date.Value.ToString("yyyy-MM-dd") : "",
+    contractEnd = e.contract_end_date.HasValue ? e.contract_end_date.Value.ToString("yyyy-MM-dd") : "",
+    salary = e.salary,
+    bankName = e.bank_name ?? "",
+    bankAccount = e.bank_account ?? "",
+    taxId = e.tax_id ?? "",
+    pensionId = e.pension_id ?? "",
+    nationalId = e.national_id ?? "",
+    education = e.highest_education ?? "",
+    emergencyContact = e.emergency_contact ?? "",
+    emergencyPhone = e.emergency_contact_phone ?? ""
+})));
+
+function exportEmployeesToExcel() {
+    if (!_employeesData || _employeesData.length === 0) {
+        alert("No employees available to export.");
+        return;
+    }
+
+    // Determine if live search is filtering the display
+    var searchVal = (document.getElementById('searchQ')?.value || '').trim();
+    var listToExport = _employeesData;
+
+    if (searchVal.length > 0) {
+        // Collect visible IDs from table or card view
+        var visibleIds = new Set();
+        document.querySelectorAll('#viewList tr.emp-item').forEach(function(row) {
+            if (row.style.display !== 'none' && row.dataset.id) {
+                visibleIds.add(row.dataset.id);
+            }
+        });
+        if (visibleIds.size === 0) {
+            document.querySelectorAll('#viewGrid .emp-item').forEach(function(card) {
+                if (card.style.display !== 'none' && card.dataset.id) {
+                    visibleIds.add(card.dataset.id);
+                }
+            });
+        }
+
+        if (visibleIds.size > 0) {
+            listToExport = _employeesData.filter(function(e) {
+                return visibleIds.has(String(e.id));
+            });
+        }
+    }
+
+    if (listToExport.length === 0) {
+        alert("No matching employees found to export.");
+        return;
+    }
+
+    var now = new Date();
+    var dateStamp = now.toISOString().slice(0, 10);
+    var timeStamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    var scopeName = '@(Model.IsCityWide ? (string.IsNullOrEmpty(Model.SubCityFilter) ? "City-Wide" : Model.SubCityFilter) : Model.SessionSubCityName)';
+
+    // Build Sheet Data with Professional Header & Details
+    var sheetData = [];
+    sheetData.push(["CLEANING MANAGEMENT SYSTEM - EMPLOYEE DIRECTORY"]);
+    sheetData.push([
+        "Scope: " + scopeName,
+        "Department: " + ('@(string.IsNullOrEmpty(Model.DeptFilter) ? "All Departments" : Model.DeptFilter)'),
+        "Status: " + ('@(string.IsNullOrEmpty(Model.StatusFilter) ? "All Statuses" : Model.StatusFilter)'),
+        "Exported: " + dateStamp + " " + timeStamp,
+        "Total Count: " + listToExport.length
+    ]);
+    sheetData.push([]); // blank spacer row
+
+    // Table Column Headers
+    var headers = [
+        "#",
+        "Employee Code",
+        "Full Name",
+        "Department",
+        "Position",
+        "Role",
+        "Employment Type",
+        "Status",
+        "Sub-City",
+        "City",
+        "Phone Number",
+        "Email Address",
+        "Hire Date",
+        "Contract End",
+        "Job Grade",
+        "Salary (ETB)",
+        "Bank Name",
+        "Bank Account",
+        "TIN / Tax ID",
+        "Pension ID",
+        "National ID",
+        "Education",
+        "Emergency Contact",
+        "Emergency Phone"
+    ];
+    sheetData.push(headers);
+
+    var totalSalary = 0;
+    listToExport.forEach(function(e, i) {
+        var sal = Number(e.salary) || 0;
+        totalSalary += sal;
+        sheetData.push([
+            i + 1,
+            e.code || "—",
+            e.fullName || (e.firstName + " " + e.lastName).trim() || "—",
+            e.dept || "—",
+            e.pos || "—",
+            e.role || "—",
+            e.type || "—",
+            e.status || "—",
+            e.subcity || "—",
+            e.city || "—",
+            e.phone || "—",
+            e.email || "—",
+            e.hireDate || "—",
+            e.contractEnd || "—",
+            e.grade || "—",
+            sal,
+            e.bankName || "—",
+            e.bankAccount || "—",
+            e.taxId || "—",
+            e.pensionId || "—",
+            e.nationalId || "—",
+            e.education || "—",
+            e.emergencyContact || "—",
+            e.emergencyPhone || "—"
+        ]);
+    });
+
+    // Summary footer row
+    sheetData.push([]);
+    var summaryRow = new Array(headers.length).fill("");
+    summaryRow[0] = "TOTAL:";
+    summaryRow[1] = listToExport.length + " Employees";
+    summaryRow[14] = "Total Salary:";
+    summaryRow[15] = totalSalary;
+    sheetData.push(summaryRow);
+
+    // Filename
+    var safeScope = (scopeName || 'Directory').replace(/[^a-zA-Z0-9_-]/g, '_');
+    var fileName = 'Employees_' + safeScope + '_' + dateStamp + '.xlsx';
+
+    if (typeof XLSX !== 'undefined') {
+        var wb = XLSX.utils.book_new();
+        var ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+        ws['!cols'] = [
+            { wch: 6 },  // #
+            { wch: 16 }, // Employee Code
+            { wch: 24 }, // Full Name
+            { wch: 20 }, // Department
+            { wch: 22 }, // Position
+            { wch: 18 }, // Role
+            { wch: 16 }, // Employment Type
+            { wch: 14 }, // Status
+            { wch: 16 }, // Sub-City
+            { wch: 14 }, // City
+            { wch: 18 }, // Phone
+            { wch: 26 }, // Email
+            { wch: 14 }, // Hire Date
+            { wch: 14 }, // Contract End
+            { wch: 14 }, // Job Grade
+            { wch: 16 }, // Salary (ETB)
+            { wch: 20 }, // Bank Name
+            { wch: 22 }, // Bank Account
+            { wch: 18 }, // Tax ID
+            { wch: 18 }, // Pension ID
+            { wch: 18 }, // National ID
+            { wch: 20 }, // Education
+            { wch: 22 }, // Emergency Contact
+            { wch: 18 }  // Emergency Phone
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, "Employee Directory");
+        XLSX.writeFile(wb, fileName);
+    } else {
+        // Fallback to CSV if SheetJS isn't available
+        var csv = sheetData.map(function(row) {
+            return row.map(function(val) {
+                if (val === null || val === undefined) return '""';
+                var str = String(val).replace(/"/g, '""');
+                return '"' + str + '"';
+            }).join(',');
+        }).join('\r\n');
+
+        var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName.replace(/\.xlsx$/i, '.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+}
+
+/* ── view toggle ─────────────────────────────────────────────────── */
+function setView(v) {
+    document.getElementById('viewGrid').style.display = v === 'grid' ? '' : 'none';
+    document.getElementById('viewList').style.display = v === 'list' ? '' : 'none';
+    document.getElementById('btnGrid').classList.toggle('active', v === 'grid');
+    document.getElementById('btnList').classList.toggle('active', v === 'list');
+    localStorage.setItem('empView', v);
+}
+document.addEventListener('DOMContentLoaded', function () {
+    setView(localStorage.getItem('empView') || 'grid');
+});
+
+/* ── live search ─────────────────────────────────────────────────── */
+var searchTimer;
+document.getElementById('searchQ').addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    var q = this.value.toLowerCase().trim();
+    searchTimer = setTimeout(function () {
+        var items = document.querySelectorAll('.emp-item');
+        var visible = 0;
+        items.forEach(function (el) {
+            var match = !q || el.dataset.name.includes(q) || el.dataset.email.includes(q) ||
+                        el.dataset.phone.includes(q) || el.dataset.code.includes(q) ||
+                        el.dataset.dept.includes(q);
+            el.style.display = match ? '' : 'none';
+            if (match) visible++;
+        });
+        document.getElementById('empCount').textContent = visible;
+    }, 200);
+});
+
+/* ── delete modal ─────────────────────────────────────────────────── */
+document.getElementById('deleteEmpModal').addEventListener('show.bs.modal', function (ev) {
+    var b = ev.relatedTarget;
+    document.getElementById('dEmpId').value = b.dataset['id'];
+    document.getElementById('dEmpName').textContent = b.dataset['name'];
+    document.getElementById('dEmpCode').textContent = b.dataset['code'];
+    document.getElementById('dConfirmInput').value = '';
+    document.getElementById('dDeleteBtn').disabled = true;
+});
+document.getElementById('dConfirmInput').addEventListener('input', function () {
+    document.getElementById('dDeleteBtn').disabled = (this.value.trim() !== 'DELETE');
+});
+function confirmDeleteSubmit() {
+    var btn = document.getElementById('dDeleteBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting…';
+    document.getElementById('formDeleteEmp').submit();
+}
+
+/* ── edit modal: step navigation ──────────────────────────────────── */
+var currentStep = 0;
+function goStep(n) {
+    document.querySelectorAll('.em-panel').forEach(function (p, i) { p.style.display = i === n ? '' : 'none'; });
+    document.querySelectorAll('.em-step').forEach(function (s, i) {
+        s.classList.toggle('active', i === n);
+        if (i < n) s.classList.add('done'); else s.classList.remove('done');
+    });
+    currentStep = n;
+    var mb = document.querySelector('#editEmpModal .modal-body');
+    if (mb) mb.scrollTop = 0;
+}
+
+/* ── edit modal: status dot ───────────────────────────────────────── */
+function updateStatusDot(val) {
+    var dot = document.getElementById('eStatusDot');
+    if (!dot) return;
+    dot.className = 'em-status-dot ' + (val === 'Active' ? 'active' : val === 'On Leave' ? 'leave' : 'inactive');
+    var hb = document.getElementById('eHeaderStatus');
+    if (hb) hb.textContent = val || '—';
+}
+
+/* ── edit modal: photo preview ────────────────────────────────────── */
+function syncPhotoPreviews(src, initials) {
+    var img  = document.getElementById('ePhotoPreview'),
+        ini  = document.getElementById('ePhotoInitials'),
+        img2 = document.getElementById('ePhotoPreview2'),
+        ini2 = document.getElementById('ePhotoInitials2');
+    if (src) {
+        if (img)  { img.src  = src; img.style.display  = 'block'; }
+        if (ini)  { ini.style.display = 'none'; }
+        if (img2) { img2.src = src; img2.style.display = 'block'; }
+        if (ini2) { ini2.style.display = 'none'; }
+    } else {
+        if (img)  { img.style.display  = 'none'; }
+        if (ini)  { ini.style.display  = 'flex'; ini.textContent  = initials; }
+        if (img2) { img2.style.display = 'none'; }
+        if (ini2) { ini2.style.display = 'flex'; ini2.textContent = initials; }
+    }
+}
+document.getElementById('ePhotoFile').addEventListener('change', function () {
+    var f = this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function (e) { syncPhotoPreviews(e.target.result, ''); };
+    r.readAsDataURL(f);
+});
+
+/* ── edit modal: populate ─────────────────────────────────────────── */
+document.getElementById('editEmpModal').addEventListener('show.bs.modal', function (ev) {
+    var b = ev.relatedTarget, g = k => b.dataset[k] ?? '';
+    goStep(0);
+    document.getElementById('eId').value            = g('id');
+    document.getElementById('eCode').value          = g('code');
+    document.getElementById('eExistingPhoto').value = g('photourl');
+    var fn = g('fn'), ln = g('ln');
+    var initials = (fn[0] || '').toUpperCase() + (ln[0] || '').toUpperCase();
+    syncPhotoPreviews(g('photourl'), initials);
+    // header
+    var hname = document.getElementById('eHeaderName'); if (hname) hname.textContent = (fn + ' ' + ln).trim() || 'Employee';
+    var hcode = document.getElementById('eHeaderCode'); if (hcode) hcode.textContent = g('code') || '—';
+    var hpos  = document.getElementById('eHeaderPos');  if (hpos)  hpos.textContent  = g('pos')  || '—';
+    var hdept = document.getElementById('eHeaderDept'); if (hdept) hdept.innerHTML = '<i class="bi bi-building me-1"></i>' + (g('dept') || '—');
+    var hst   = document.getElementById('eHeaderStatus'); if (hst) hst.textContent = g('status') || '—';
+    updateStatusDot(g('status'));
+    // fields
+    var flds = {
+        eFn:eFn, eLn:eLn, eMn:eMn, eDob:eDob, eNat:eNat, ePhone:ePhone, eEmail:eEmail,
+        eCity:eCity, eAddress:eAddress, eEc:eEc, eEcp:eEcp, eEcr:eEcr,
+        eEc2:eEc2, eEcp2:eEcp2, eEcr2:eEcr2,
+        ePos:ePos, eGrade:eGrade, eHireDate:eHireDate, eCed:eCed, eWorkLoc:eWorkLoc, eNotes:eNotes,
+        eFos:eFos, eInst:eInst, eGradYr:eGradYr, eSkills:eSkills,
+        eSalary:eSalary, eBankName:eBankName, eBank:eBank, eTaxId:eTaxId, ePension:ePension, eNationalId:eNationalId
+    };
+    // set text inputs by id from dataset key mapping
+    var map = {
+        eFn:'fn', eLn:'ln', eMn:'mn', eDob:'dob', eNat:'nationality', ePhone:'phone', eEmail:'email',
+        eCity:'city', eAddress:'address',
+        eEc:'ec', eEcp:'ecp', eEcr:'ecr', eEc2:'ec2', eEcp2:'ecp2', eEcr2:'ecr2',
+        ePos:'pos', eGrade:'grade', eHireDate:'hiredate', eCed:'ced', eWorkLoc:'workloc', eNotes:'notes',
+        eFos:'fos', eInst:'inst', eGradYr:'gradyr', eSkills:'skills',
+        eSalary:'salary', eBankName:'bankname', eBank:'bank', eTaxId:'taxid', ePension:'pension', eNationalId:'nationalid'
+    };
+    for (var id in map) {
+        var el = document.getElementById(id);
+        if (el) el.value = g(map[id]);
+    }
+    // selects
+    document.getElementById('eGender').value    = g('gender');
+    document.getElementById('eReligion').value  = g('religion');
+    document.getElementById('eMarital').value   = g('marital');
+    document.getElementById('eBloodType').value = g('bloodtype');
+    document.getElementById('eDisability').value= g('disability') || 'None';
+    document.getElementById('eRegion').value    = g('region');
+    document.getElementById('eSubcity').value   = g('subcity');
+    document.getElementById('eDept').value      = g('dept');
+    document.getElementById('eRole').value      = g('role');
+    document.getElementById('eEmpType').value   = g('emptype');
+    document.getElementById('eStatus').value    = g('status');
+    document.getElementById('eEdu').value       = g('edu');
+    // reset file input
+    document.getElementById('ePhotoFile').value = '';
+});
+
+function disableEditBtn() {
+    var btn = document.getElementById('btnSaveEmp');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving Changes…'; }
+}
+
+/* ── edu file rows ────────────────────────────────────────────────── */
+document.getElementById('eAddEduFile').addEventListener('click', function () {
+    var row = document.createElement('div');
+    row.className = 'border rounded-3 p-2 bg-white d-flex flex-wrap gap-2 align-items-center shadow-sm';
+    row.innerHTML = '<select name="EduFileTypes" class="form-select input-modern" style="max-width:160px">'
+        + '<option value="Education">🎓 Education</option><option value="ID">🪪 ID</option>'
+        + '<option value="Contract">📄 Contract</option><option value="Certificate">🏅 Certificate</option><option value="Other">📎 Other</option>'
+        + '</select>'
+        + '<input type="text" name="EduFileLabels" class="form-control input-modern" placeholder="Document label" style="max-width:185px">'
+        + '<input type="file" name="EduFiles" class="form-control input-modern" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="max-width:240px">'
+        + '<button type="button" class="btn btn-outline-danger btn-sm rounded-circle edu-remove-btn" style="width:30px;height:30px;padding:0"><i class="bi bi-x-lg"></i></button>';
+    document.getElementById('eEduFilesContainer').appendChild(row);
+    row.querySelector('.edu-remove-btn').addEventListener('click', () => row.remove());
+});
+
+@if (Model.EditId.HasValue) {
+<text>
+document.addEventListener('DOMContentLoaded', function () {
+    var t = document.querySelector('[data-id="@Model.EditId"][data-bs-target="#editEmpModal"]');
+    if (t) t.click();
+});
+</text>}
+</script>
+}

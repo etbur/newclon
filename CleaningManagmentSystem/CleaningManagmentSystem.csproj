@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <UseAppHost>false</UseAppHost>
+    <!-- Use default bin folder - required for Application Control policy compatibility -->
+    <BaseOutputPath>bin</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj\</BaseIntermediateOutputPath>
+    <Nullable>disable</Nullable>
+    <NoWarn>CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS8632;CS8669</NoWarn>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Use our hand-crafted web.config instead of the auto-generated one -->
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Scripts\**" />
+    <Content Remove="Scripts\**" />
+    <EmbeddedResource Remove="Scripts\**" />
+    <None Remove="Scripts\**" />
+    <!-- Exclude publish output folders from build inputs -->
+    <Compile Remove="publish_net8\**" />
+    <Content Remove="publish_net8\**" />
+    <EmbeddedResource Remove="publish_net8\**" />
+    <None Remove="publish_net8\**" />
+    <!-- Exclude stale nested publish and Flutter subproject folders from build inputs -->
+    <Compile Remove="publish_net8\**;bin2\**;bin3\**;bin4\**;bin5\**;out\**;outsource_company\**" />
+    <Content Remove="publish_net8\**;bin2\**;bin3\**;bin4\**;bin5\**;out\**;outsource_company\**" />
+    <EmbeddedResource Remove="publish_net8\**;bin2\**;bin3\**;bin4\**;bin5\**;out\**;outsource_company\**" />
+    <None Remove="publish_net8\**;bin2\**;bin3\**;bin4\**;bin5\**;out\**;outsource_company\**" />
+  </ItemGroup>
+
+  <!-- Ensure our custom web.config is always copied to publish output (never auto-generated) -->
+  <ItemGroup>
+    <Content Update="web.config" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" Version="2.4.0" />
+    <PackageReference Include="Dapper" Version="2.1.35" />
+  </ItemGroup>
+
+</Project>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

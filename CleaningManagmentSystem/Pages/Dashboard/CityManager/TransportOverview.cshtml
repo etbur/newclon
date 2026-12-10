@@ -1,0 +1,144 @@
+﻿@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityManager.TransportOverviewModel
+@{
+    Layout = "/Pages/Dashboard/CityManager/_CityManagerLayout.cshtml";
+    ViewData["Title"] = "Transport Overview";
+
+    string Badge(string s) => (s ?? "") switch {
+        "PendingDispatcher"   => "bg-warning text-dark",
+        "DriverAssigned"      => "bg-info text-dark",
+        "DriverAccepted"      => "bg-info text-dark",
+        "PickedUp"            => "bg-primary",
+        "MahberatApprovedPickup" => "bg-primary",
+        "ReceiptSubmitted"    => "bg-secondary",
+        "MahberatVerified"    => "bg-secondary",
+        "StaffApproved"       => "bg-success",
+        "SubCityFinancePaid"  => "bg-primary",
+        "Paid"                => "bg-primary",
+        "AgencyFinalPayment"  => "bg-success",
+        "Closed"              => "bg-dark",
+        _                     => "bg-danger"
+    };
+}
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+<div class="d-flex align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-0">
+            <i class="bi bi-truck me-2 text-primary"></i>Transport Overview
+        </h1>
+        <small class="text-muted">All transport requests across every sub-city · @Model.TotalCount result(s)</small>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="row g-2 mb-4">
+    <div class="col-12 col-md-3">
+        <select name="SubCityId" class="form-select form-select-sm rounded-3">
+            <option value="">— All Sub-Cities —</option>
+            @foreach (var sc in Model.SubCities)
+            {
+                @if (Model.SubCityId == (int)sc.id) {
+                    <option value="@sc.id" selected>@sc.name</option>
+                } else {
+                    <option value="@sc.id">@sc.name</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-2">
+        <select name="Status" class="form-select form-select-sm rounded-3">
+            <option value="">— All Statuses —</option>
+            @foreach (var st in new[]{"PendingDispatcher","DriverAssigned","DriverAccepted",
+                "PickedUp","MahberatApprovedPickup","ReceiptSubmitted","MahberatVerified",
+                "StaffApproved","SubCityFinancePaid","AgencyFinalPayment","Closed",
+                "DispatcherRejected","DriverRejected","StaffRejected"})
+            {
+                @if (Model.Status == st) {
+                    <option value="@st" selected>@st</option>
+                } else {
+                    <option value="@st">@st</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <input type="date" name="DateFrom" value="@Model.DateFrom" class="form-control form-control-sm rounded-3" placeholder="From"/>
+    </div>
+    <div class="col-6 col-md-2">
+        <input type="date" name="DateTo" value="@Model.DateTo" class="form-control form-control-sm rounded-3" placeholder="To"/>
+    </div>
+    <div class="col-6 col-md-1">
+        <button type="submit" class="btn btn-primary btn-sm rounded-3 w-100">
+            <i class="bi bi-search"></i>
+        </button>
+    </div>
+    <div class="col-6 col-md-1">
+        <a href="/Dashboard/CityManager/TransportOverview" class="btn btn-outline-secondary btn-sm rounded-3 w-100">
+            Clear
+        </a>
+    </div>
+</form>
+
+<!-- Results table -->
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body px-0 pb-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.82rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Request #</th>
+                        <th>Sub-City</th>
+                        <th>Route</th>
+                        <th>Driver</th>
+                        <th class="text-center">KG</th>
+                        <th class="text-end">Cost (ETB)</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-end pe-4">Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.Requests.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>No requests found.
+                    </td></tr>
+                }
+                @foreach (var r in Model.Requests)
+                {
+                    string status = (string?)r.status ?? "";
+                    <tr>
+                        <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">
+                            @r.request_number
+                        </td>
+                        <td>
+                            <span class="badge bg-primary" style="font-size:.6rem">@r.sub_city_code</span>
+                            <span class="ms-1">@r.sub_city_name</span>
+                        </td>
+                        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+                            title="@r.pickup_location → @r.destination">
+                            @r.pickup_location → @r.destination
+                        </td>
+                        <td>@(string.IsNullOrEmpty((string?)r.driver_name) ? "—" : r.driver_name)</td>
+                        <td class="text-center">@(r.actual_kilogram != null ? ((decimal)r.actual_kilogram).ToString("N1") : "—")</td>
+                        <td class="text-end fw-semibold" style="color:#15803d">
+                            @(r.transport_cost != null ? ((decimal)r.transport_cost).ToString("N2") : "—")
+                        </td>
+                        <td class="text-center">
+                            <span class="badge @Badge(status)" style="font-size:.62rem">@status</span>
+                        </td>
+                        <td class="text-end pe-4 text-muted" style="font-size:.75rem">
+                            @(r.created_at != null ? ((DateTime)r.created_at).ToString("dd MMM yyyy") : "—")
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</div>
+</div>

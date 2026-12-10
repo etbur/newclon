@@ -1,0 +1,148 @@
+@{
+    var currentPath = Context.Request.Path.Value ?? "";
+    bool IsActive(string path, bool exact = false)
+    {
+        if (exact) return currentPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+        return currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
+    }
+    var navUser = Context.Session.GetString("UserName") ?? "";
+}
+<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Expand / Collapse">
+    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+</button>
+
+<div style="height:100%;overflow-y:auto;overflow-x:hidden;padding-top:.5rem" class="sidebar-scroll">
+
+    <!-- Logo -->
+    <div class="sidebar-logo-area pb-2 mb-1 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:50px">
+        <i class="bi bi-bank2 flex-shrink-0" style="color:#fcd34d;font-size:1.2rem"></i>
+        <div class="sidebar-brand-text">
+            <div class="text-white fw-bold" style="font-size:.88rem;line-height:1.2">Agency</div>
+            <div style="font-size:.6rem;color:rgba(255,255,255,.4);letter-spacing:.06em;text-transform:uppercase">Addis Ababa</div>
+        </div>
+    </div>
+
+    <ul class="nav flex-column px-2 pb-4" style="margin-top:.35rem">
+
+        <!-- MAIN -->
+        <li class="nav-item"><span class="sb-lbl">Main</span></li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Agency/Index",true)?"active":"")"
+               href="/Dashboard/Agency/Index" title="Dashboard">
+                <i class="bi bi-speedometer2 flex-shrink-0"></i>
+                <span class="nav-label ms-2">Dashboard</span>
+            </a>
+        </li>
+
+        <!-- PAYMENTS -->
+        <li class="nav-item" style="margin-top:.7rem"><span class="sb-lbl">Payments</span></li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Agency/PendingPayments")?"active":"")"
+               href="/Dashboard/Agency/PendingPayments" title="Pending Final Payments">
+                <i class="bi bi-hourglass-split flex-shrink-0"></i>
+                <span class="nav-label ms-2">Pending Payments</span>
+                @{
+                    // Badge is populated by the Index page JS via session or a cookie
+                }
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Agency/WorkReports")?"active":"")"
+               href="/Dashboard/Agency/WorkReports" title="Work Reports">
+                <i class="bi bi-file-earmark-text flex-shrink-0"></i>
+                <span class="nav-label ms-2">Work Reports</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Agency/PaymentHistory")?"active":"")"
+               href="/Dashboard/Agency/PaymentHistory" title="Payment History">
+                <i class="bi bi-clock-history flex-shrink-0"></i>
+                <span class="nav-label ms-2">Payment History</span>
+            </a>
+        </li>
+
+        <!-- ACCOUNT -->
+        <li class="nav-item" style="margin-top:.7rem"><span class="sb-lbl">Account</span></li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Profile")?"active":"")" href="/Dashboard/Profile" title="My Profile">
+                <i class="bi bi-person-circle flex-shrink-0"></i>
+                <span class="nav-label ms-2">My Profile</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/ChangePassword")?"active":"")" href="/ChangePassword" title="Change Password">
+                <i class="bi bi-key flex-shrink-0"></i>
+                <span class="nav-label ms-2">Change Password</span>
+            </a>
+        </li>
+
+        <!-- BOTTOM -->
+        <li class="nav-item border-top mt-3 pt-2">
+            <div class="d-flex align-items-center gap-2 px-2 py-1"
+                 style="font-size:.69rem;color:rgba(255,255,255,.38)">
+                <span class="sb-dot"></span>
+                <span class="nav-label text-truncate">@navUser &nbsp;·&nbsp; Agency</span>
+            </div>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link sb-logout" href="/Login?logout=1" title="Logout">
+                <i class="bi bi-box-arrow-left flex-shrink-0"></i>
+                <span class="nav-label ms-2">Logout</span>
+            </a>
+        </li>
+
+    </ul>
+</div>
+
+<style>
+.sb-lbl {
+    display:block; font-size:.57rem; font-weight:700; letter-spacing:.14em;
+    text-transform:uppercase; color:rgba(255,255,255,.27);
+    padding:.05rem .5rem .2rem; white-space:nowrap; overflow:hidden;
+}
+.sidebar-collapsed .sb-lbl { visibility:hidden; height:0; margin:0; padding:0 !important; }
+.sidebar .nav-link {
+    border-radius:7px; padding:.43rem .65rem; font-size:.81rem;
+    color:rgba(255,255,255,.8); display:flex; align-items:center;
+    transition:background .13s; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; min-width:0;
+}
+.sidebar .nav-link i { font-size:.98rem; flex-shrink:0; }
+.sidebar .nav-link.active { background:rgba(255,255,255,.17)!important; color:#fff!important; }
+.sidebar .nav-link:hover:not(.active) { background:rgba(255,255,255,.09)!important; color:#fff; }
+.sb-dot {
+    width:7px; height:7px; border-radius:50%; background:#fcd34d; flex-shrink:0;
+    box-shadow:0 0 0 2px rgba(252,211,77,.2); animation:sbP 2.5s infinite;
+}
+@@keyframes sbP { 0%,100%{opacity:1} 50%{opacity:.28} }
+.sb-logout { color:#fca5a5!important; }
+.sb-logout:hover { background:rgba(220,38,38,.15)!important; color:#fca5a5!important; }
+.sidebar-collapsed .sidebar .nav-label { display:none!important; }
+.sidebar-collapsed .sidebar .sidebar-brand-text { display:none!important; }
+.sidebar-collapsed .sidebar .sidebar-logo-area { justify-content:center!important; }
+.sidebar-collapsed .sidebar .nav-link { justify-content:center; padding:.43rem 0; }
+.sidebar-collapsed .sidebar .nav-link i { font-size:1.2rem; margin:0!important; }
+.sidebar-collapsed .sidebar .nav-link { position:relative; }
+.sidebar-collapsed .sidebar .nav-link:hover::after {
+    content:attr(title); position:absolute; left:66px; top:50%;
+    transform:translateY(-50%); background:rgba(15,23,42,.92); color:#fff;
+    padding:4px 10px; border-radius:6px; font-size:.73rem; white-space:nowrap;
+    z-index:999; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,.22);
+}
+</style>
+
+<script>
+(function(){
+    var c=localStorage.getItem('sidebarCollapsed')==='1';
+    if(c) _a(true);
+    function _a(c){
+        var b=document.body,ic=document.getElementById('sidebarToggleIcon');
+        c?b.classList.add('sidebar-collapsed'):b.classList.remove('sidebar-collapsed');
+        if(ic) ic.className=c?'bi bi-chevron-right':'bi bi-chevron-left';
+    }
+    window.toggleSidebarCollapse=function(){
+        var c=!document.body.classList.contains('sidebar-collapsed');
+        _a(c); localStorage.setItem('sidebarCollapsed',c?'1':'0');
+    };
+})();
+</script>

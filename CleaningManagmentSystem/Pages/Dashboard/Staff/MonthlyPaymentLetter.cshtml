@@ -1,0 +1,315 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Staff.MonthlyPaymentLetterModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Monthly Payment Letter - @Model.FromDate to @Model.ToDate</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 30mm 20mm;
+            background: #f5f5f5;
+        }
+        .page {
+            background: white;
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 15mm;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 3px solid #0d6efd;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            font-size: 24px;
+            color: #0d6efd;
+            margin-bottom: 5px;
+        }
+        .header .subtitle {
+            font-size: 14px;
+            color: #666;
+        }
+        .meta-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+        .meta-info strong {
+            color: #333;
+        }
+        .driver-section {
+            margin-bottom: 25px;
+            page-break-inside: avoid;
+        }
+        .driver-header {
+            background: linear-gradient(135deg, #0d6efd, #0a58ca);
+            color: white;
+            padding: 12px 15px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .driver-name {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .driver-summary {
+            text-align: right;
+            font-size: 13px;
+        }
+        .category-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            margin-left: 5px;
+            font-weight: 600;
+        }
+        .badge-mahberat { background: #cfe2ff; color: #084298; }
+        .badge-outsource { background: #fff3cd; color: #664d03; }
+        .badge-private { background: #cff4fc; color: #055160; }
+        .badge-direct { background: #d1e7dd; color: #0f5132; }
+        .receipt-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 11px;
+        }
+        .receipt-table th {
+            background: #f8f9fa;
+            padding: 8px;
+            text-align: left;
+            border-bottom: 2px solid #dee2e6;
+            font-size: 10px;
+            text-transform: uppercase;
+            color: #666;
+        }
+        .receipt-table td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .receipt-table tr:hover {
+            background: #f8f9fa;
+        }
+        .text-end { text-align: right; }
+        .text-center { text-align: center; }
+        .driver-total {
+            background: #e7f1ff;
+            padding: 10px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        .driver-total .amount {
+            font-size: 16px;
+            color: #0d6efd;
+        }
+        .grand-total {
+            background: linear-gradient(135deg, #198754, #157347);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 30px;
+            text-align: center;
+        }
+        .grand-total .label {
+            font-size: 14px;
+            margin-bottom: 5px;
+            opacity: 0.9;
+        }
+        .grand-total .amount {
+            font-size: 32px;
+            font-weight: bold;
+        }
+        .grand-total .details {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.3);
+        }
+        .grand-total .detail-item {
+            text-align: center;
+        }
+        .grand-total .detail-value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .grand-total .detail-label {
+            font-size: 11px;
+            opacity: 0.8;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 1px solid #dee2e6;
+            font-size: 11px;
+            color: #666;
+            text-align: center;
+        }
+        .no-print {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .print-btn {
+            background: #0d6efd;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .print-btn:hover {
+            background: #0a58ca;
+        }
+        @@media print {
+            body { background: white; padding: 0; }
+            .page { box-shadow: none; }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button class="print-btn" onclick="window.print()">🖨️ Print Letter</button>
+    </div>
+
+    <div class="page">
+        <!-- Header -->
+        <div class="header">
+            <h1>Monthly Driver Payment Report</h1>
+            <div class="subtitle">Waste Collection Services - Payment Summary</div>
+        </div>
+
+        <!-- Meta Info -->
+        <div class="meta-info">
+            <div>
+                <strong>Period:</strong> @Model.FromDate to @Model.ToDate
+            </div>
+            <div>
+                <strong>Generated:</strong> @DateTime.Now.ToString("dd MMM yyyy HH:mm")
+            </div>
+            <div>
+                <strong>Total Drivers:</strong> @Model.DriverPayments.Count
+            </div>
+        </div>
+
+        <!-- Driver Sections -->
+        @foreach (var driver in Model.DriverPayments.OrderByDescending(d => d.TotalAmount))
+        {
+            <div class="driver-section">
+                <div class="driver-header">
+                    <div>
+                        <div class="driver-name">👤 @driver.DriverName</div>
+                        <div style="font-size:11px; margin-top:3px">
+                            @foreach (var cat in driver.Categories)
+                            {
+                                var badgeClass = cat.Key.ToLower() switch {
+                                    "mahberat" => "badge-mahberat",
+                                    "outsource" => "badge-outsource",
+                                    "private" => "badge-private",
+                                    _ => "badge-direct"
+                                };
+                                <span class="category-badge @badgeClass">@cat.Key: @cat.Value.Count</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="driver-summary">
+                        <div>@driver.TotalKg.ToString("N2") kg</div>
+                        <div style="font-size:16px; font-weight:bold">@driver.TotalAmount.ToString("N2") ETB</div>
+                        <div style="opacity:0.8">@driver.Receipts.Count receipt(s)</div>
+                    </div>
+                </div>
+
+                <table class="receipt-table">
+                    <thead>
+                        <tr>
+                            <th style="width:15%">Receipt #</th>
+                            <th style="width:10%">Date</th>
+                            <th style="width:12%">Type</th>
+                            <th style="width:15%">Plate</th>
+                            <th style="width:20%">Location</th>
+                            <th class="text-end" style="width:10%">KG</th>
+                            <th class="text-end" style="width:8%">Rate</th>
+                            <th class="text-end" style="width:10%">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var receipt in driver.Receipts)
+                        {
+                            <tr>
+                                <td>@receipt.ReceiptNumber</td>
+                                <td>@receipt.ReceiptDate?.ToString("dd MMM")</td>
+                                <td>@receipt.Type</td>
+                                <td>@receipt.PlateNumber</td>
+                                <td>@(receipt.Location ?? "-")</td>
+                                <td class="text-end">@receipt.Kilogram.ToString("N2")</td>
+                                <td class="text-end">@receipt.Price.ToString("N2")</td>
+                                <td class="text-end" style="font-weight:600">@receipt.TotalPrice.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                <div class="driver-total">
+                    <span>Driver Total</span>
+                    <span>
+                        <span>@driver.TotalKg.ToString("N2") kg</span>
+                        <span style="margin:0 10px">•</span>
+                        <span class="amount">@driver.TotalAmount.ToString("N2") ETB</span>
+                    </span>
+                </div>
+            </div>
+        }
+
+        <!-- Grand Total -->
+        <div class="grand-total">
+            <div class="label">GRAND TOTAL PAYMENT</div>
+            <div class="amount">@Model.GrandTotalAmount.ToString("N2") ETB</div>
+            <div class="details">
+                <div class="detail-item">
+                    <div class="detail-value">@Model.DriverPayments.Count</div>
+                    <div class="detail-label">Drivers</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-value">@Model.TotalReceipts</div>
+                    <div class="detail-label">Receipts</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-value">@Model.GrandTotalKg.ToString("N2")</div>
+                    <div class="detail-label">Total KG</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-value">@Model.AverageRate.ToString("N2")</div>
+                    <div class="detail-label">Avg. Rate/KG</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p><strong>Payment Authorization:</strong> This document serves as official payment authorization for the drivers listed above.</p>
+            <p style="margin-top:10px">Generated by Yeka Cleaning Management System • @DateTime.Now.ToString("dd MMM yyyy")</p>
+        </div>
+    </div>
+</body>
+</html>

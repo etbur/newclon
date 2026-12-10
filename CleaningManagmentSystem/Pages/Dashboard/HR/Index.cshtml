@@ -1,0 +1,410 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.HR.IndexModel
+@{
+    Layout = "_HRLayout";
+    ViewData["Title"] = "HR Dashboard";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h3 class="fw-bold mb-0"><i class="bi bi-person-hearts text-warning me-2"></i>Human Resources Dashboard</h3>
+            @if (Model.IsCityWide)
+            {
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill" style="font-size:.78rem">
+                    <i class="bi bi-buildings-fill me-1"></i>City-Wide Scope
+                </span>
+            }
+            else
+            {
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-1 rounded-pill fw-bold" style="font-size:.78rem">
+                    <i class="bi bi-geo-alt-fill text-warning me-1"></i>@Model.SessionSubCityName Sub-City HR
+                </span>
+            }
+        </div>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <p class="text-muted mb-0 small">
+                @if (Model.IsCityWide)
+                {
+                    <span>Live city-wide overview of workforce, attendance, payroll and performance.</span>
+                }
+                else
+                {
+                    <span>Live municipal overview scoped strictly to <strong>@Model.SessionSubCityName Sub-City</strong>.</span>
+                }
+            </p>
+            @if (Model.IsCityWide && Model.UserRole != "cityhr" && Model.SubCities.Any())
+            {
+                <form method="get" class="d-inline-flex align-items-center gap-1">
+                    <span class="small text-muted fw-semibold">Filter:</span>
+                    <select name="subcity" class="form-select form-select-sm rounded-pill" style="min-width:160px;font-weight:600;font-size:.8rem" onchange="this.form.submit()">
+                        <option value="">All Sub-Cities (City-Wide)</option>
+                        @foreach (var sc in Model.SubCities)
+                        {
+                            <option value="@sc.name" selected="@(Model.SelectedSubCity == (string)sc.name)">@sc.name</option>
+                        }
+                    </select>
+                    @if (!string.IsNullOrEmpty(Model.SelectedSubCity))
+                    {
+                        <a href="/Dashboard/HR" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Reset filter"><i class="bi bi-x-lg"></i></a>
+                    }
+                </form>
+            }
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Dashboard/HR/Employees" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
+            <i class="bi bi-person-plus me-1"></i>New Employee
+        </a>
+        <a href="/Dashboard/HR/Attendance" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold">
+            <i class="bi bi-clock-history me-1"></i>Record Attendance
+        </a>
+    </div>
+</div>
+
+<!-- KPI Row 1 -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card text-center p-3">
+            <div class="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-circle mx-auto mb-2" style="width:52px;height:52px;font-size:1.5rem">
+                <i class="bi bi-people-fill"></i>
+            </div>
+            <div class="fs-2 fw-bold">@Model.TotalEmployees</div>
+            <div class="text-muted small fw-semibold">
+                @(Model.IsCityWide && string.IsNullOrEmpty(Model.SelectedSubCity) ? "City-Wide Employees" : $"{Model.SelectedSubCity} Employees")
+            </div>
+            <div class="small mt-1"><span class="text-success fw-semibold">@Model.ActiveEmployees Active</span></div>
+            <a href="/Dashboard/HR/Employees@(string.IsNullOrEmpty(Model.SelectedSubCity)?"":"?subcity="+Model.SelectedSubCity)" class="stretched-link"></a>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card text-center p-3">
+            <div class="d-inline-flex align-items-center justify-content-center bg-warning-subtle text-warning rounded-circle mx-auto mb-2" style="width:52px;height:52px;font-size:1.5rem">
+                <i class="bi bi-calendar-event"></i>
+            </div>
+            <div class="fs-2 fw-bold text-warning">@Model.PendingLeaves</div>
+            <div class="text-muted small fw-semibold">Pending Leaves</div>
+            <div class="small mt-1 text-muted">Awaiting approval</div>
+            <a href="/Dashboard/HR/LeaveManagement?status=Pending" class="stretched-link"></a>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card text-center p-3">
+            <div class="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle mx-auto mb-2" style="width:52px;height:52px;font-size:1.5rem">
+                <i class="bi bi-person-check-fill"></i>
+            </div>
+            <div class="fs-2 fw-bold text-success">@Model.PresentToday</div>
+            <div class="text-muted small fw-semibold">Present Today</div>
+            <div class="small mt-1 text-danger fw-semibold">@Model.AbsentToday Absent</div>
+            <a href="/Dashboard/HR/Attendance" class="stretched-link"></a>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card text-center p-3">
+            <div class="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle mx-auto mb-2" style="width:52px;height:52px;font-size:1.5rem">
+                <i class="bi bi-cash-stack"></i>
+            </div>
+            <div class="fs-4 fw-bold text-success">@Model.TotalNetPayroll.ToString("N0")</div>
+            <div class="text-muted small fw-semibold">Net Payroll (This Month)</div>
+            <div class="small mt-1 text-muted">ETB</div>
+            <a href="/Dashboard/HR/PayrollManagement" class="stretched-link"></a>
+        </div>
+    </div>
+</div>
+
+<!-- KPI Row 2 -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card text-center p-3">
+            <div class="d-inline-flex align-items-center justify-content-center bg-warning-subtle text-warning rounded-circle mx-auto mb-2" style="width:52px;height:52px;font-size:1.5rem">
+                <i class="bi bi-star-fill"></i>
+            </div>
+            <div class="fs-2 fw-bold text-warning">@Model.HighPerformers</div>
+            <div class="text-muted small fw-semibold">High Performers (4★+)</div>
+            <a href="/Dashboard/HR/PerformanceReview" class="stretched-link"></a>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card text-center p-3">
+            <div class="d-inline-flex align-items-center justify-content-center bg-info-subtle text-info rounded-circle mx-auto mb-2" style="width:52px;height:52px;font-size:1.5rem">
+                <i class="bi bi-arrow-up-circle-fill"></i>
+            </div>
+            <div class="fs-2 fw-bold text-info">@Model.PromoRecommended</div>
+            <div class="text-muted small fw-semibold">Promo Recommended</div>
+            <a href="/Dashboard/HR/PerformanceReview" class="stretched-link"></a>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100 p-3 d-flex flex-row align-items-center gap-3" style="background:linear-gradient(135deg,#0d6efd15,#0dcaf015)">
+            <div class="flex-shrink-0">
+                <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width:60px;height:60px">
+                    <i class="bi bi-person-workspace text-white fs-4"></i>
+                </div>
+            </div>
+            <div>
+                <div class="fw-bold fs-6 mb-1">Quick Actions</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/Dashboard/HR/Employees" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-person-badge me-1"></i>Employees</a>
+                    <a href="/Dashboard/HR/Attendance" class="btn btn-sm btn-outline-success rounded-pill"><i class="bi bi-clock me-1"></i>Attendance</a>
+                    <a href="/Dashboard/HR/LeaveManagement" class="btn btn-sm btn-outline-warning rounded-pill"><i class="bi bi-calendar-check me-1"></i>Leaves</a>
+                    <a href="/Dashboard/HR/PayrollManagement" class="btn btn-sm btn-outline-success rounded-pill"><i class="bi bi-cash me-1"></i>Payroll</a>
+                    <a href="/Dashboard/HR/PerformanceReview" class="btn btn-sm btn-outline-info rounded-pill"><i class="bi bi-star me-1"></i>Reviews</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Employees + Pending Leaves -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-transparent border-0 d-flex align-items-center justify-content-between pt-3 px-4">
+                <h6 class="fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>Recently Added Employees</h6>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 d-inline-flex align-items-center gap-1 shadow-sm" onclick="exportRecentEmployeesToExcel()" title="Export recently added employees to Excel">
+                        <i class="bi bi-file-earmark-excel-fill text-success"></i>
+                        <span>Export</span>
+                    </button>
+                    <a href="/Dashboard/HR/Employees" class="btn btn-sm btn-outline-primary rounded-pill">View All</a>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Employee</th><th>Department</th><th>Sub-City</th><th>Hire Date</th><th>Status</th></tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.RecentEmployees.Any())
+                            {
+                                <tr><td colspan="5" class="text-center text-muted py-4">No employees yet in this scope. <a href="/Dashboard/HR/Employees">Add one now.</a></td></tr>
+                            }
+                            @foreach (var e in Model.RecentEmployees)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width:34px;height:34px;font-size:.75rem">
+                                                @(((string)e.first_name)[0])@(((string)e.last_name)[0])
+                                            </div>
+                                            <div>
+                                                <div class="fw-semibold small">@e.first_name @e.last_name</div>
+                                                <div class="text-muted" style="font-size:.75rem">@e.position</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="small">@e.department</td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border" style="font-size:.72rem">
+                                            @(string.IsNullOrEmpty((string?)e.subcity) ? "City-Wide" : (string)e.subcity)
+                                        </span>
+                                    </td>
+                                    <td class="small text-muted">@(((DateTime)e.hire_date).ToString("MMM dd, yyyy"))</td>
+                                    <td>
+                                        @if ((string)e.employment_status == "Active")
+                                        { <span class="badge bg-success-subtle text-success border border-success">Active</span> }
+                                        else
+                                        { <span class="badge bg-danger-subtle text-danger border border-danger">Inactive</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-transparent border-0 d-flex align-items-center justify-content-between pt-3 px-4">
+                <h6 class="fw-bold mb-0"><i class="bi bi-hourglass-split me-2 text-warning"></i>Pending Leave Requests</h6>
+                <a href="/Dashboard/HR/LeaveManagement?status=Pending" class="btn btn-sm btn-outline-warning rounded-pill">Manage</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.PendingLeaveList.Any())
+                {
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-check2-all text-success fs-2"></i>
+                        <div class="mt-2 small fw-semibold">All leave requests have been processed!</div>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var lv in Model.PendingLeaveList)
+                        {
+                            <li class="list-group-item d-flex align-items-center justify-content-between px-4 py-3">
+                                <div>
+                                    <div class="fw-semibold small">@lv.employee_name</div>
+                                    <div class="text-muted" style="font-size:.75rem">
+                                        <span class="badge bg-info-subtle text-info border me-1">@lv.leave_type</span>
+                                        @if (!string.IsNullOrEmpty((string?)lv.subcity))
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border me-1">@lv.subcity</span>
+                                        }
+                                        @(((DateTime)lv.start_date).ToString("MMM dd")) – @(((DateTime)lv.end_date).ToString("MMM dd"))
+                                        • @lv.number_of_days days
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <form method="post" action="/Dashboard/HR/LeaveManagement?handler=Approve">
+                                        <input type="hidden" name="id" value="@lv.id" />
+                                        <button class="btn btn-sm btn-success" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                    </form>
+                                    <form method="post" action="/Dashboard/HR/LeaveManagement?handler=Reject">
+                                        <input type="hidden" name="id" value="@lv.id" />
+                                        <button class="btn btn-sm btn-danger" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                    </form>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.IsCityWide && Model.UserRole != "cityhr" && string.IsNullOrEmpty(Model.SelectedSubCity) && Model.SubCityBreakdowns.Any())
+{
+    <!-- City-Wide Sub-City Breakdown for City HR -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-0 d-flex align-items-center justify-content-between pt-3 px-4">
+            <div>
+                <h6 class="fw-bold mb-0"><i class="bi bi-buildings me-2 text-primary"></i>Sub-City Workforce &amp; Operations Breakdown</h6>
+                <small class="text-muted">Real-time status across all 10 Addis Ababa municipal sub-cities</small>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sub-City</th>
+                            <th class="text-center">Total Staff</th>
+                            <th class="text-center">Active Staff</th>
+                            <th class="text-center">Present Today</th>
+                            <th class="text-center">Pending Leaves</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sc in Model.SubCityBreakdowns)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge bg-primary text-white fw-bold px-2 py-1">@sc.SubCityCode</span>
+                                        <span class="fw-bold">@sc.SubCityName</span>
+                                    </div>
+                                </td>
+                                <td class="text-center fw-bold">@sc.TotalEmployees</td>
+                                <td class="text-center">
+                                    <span class="badge bg-success-subtle text-success border border-success">@sc.ActiveEmployees Active</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="fw-semibold text-primary">@sc.PresentToday</span>
+                                </td>
+                                <td class="text-center">
+                                    @if (sc.PendingLeaves > 0)
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning">@sc.PendingLeaves Pending</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">0</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a href="/Dashboard/HR/Employees?subcity=@sc.SubCityName" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                        <i class="bi bi-people me-1"></i>View Staff
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+.kpi-card { transition: transform .2s, box-shadow .2s; cursor: pointer; position: relative; }
+.kpi-card:hover { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(0,0,0,.08) !important; }
+</style>
+
+@section Scripts {
+<script>
+function exportRecentEmployeesToExcel() {
+    var rows = document.querySelectorAll('.card table tbody tr');
+    if (!rows || rows.length === 0) {
+        alert("No employees available to export.");
+        return;
+    }
+
+    var sheetData = [];
+    sheetData.push(["CLEANING MANAGEMENT SYSTEM - RECENT EMPLOYEES"]);
+    sheetData.push(["Exported: " + new Date().toISOString().slice(0, 10)]);
+    sheetData.push([]);
+    sheetData.push(["#", "Full Name", "Position", "Department", "Sub-City", "Hire Date", "Status"]);
+
+    var count = 0;
+    rows.forEach(function(row) {
+        var cells = row.querySelectorAll('td');
+        if (cells.length >= 5) {
+            count++;
+            var nameEl = cells[0].querySelector('.fw-semibold');
+            var posEl = cells[0].querySelector('.text-muted');
+            var name = nameEl ? nameEl.textContent.trim() : cells[0].textContent.trim();
+            var pos = posEl ? posEl.textContent.trim() : "";
+            var dept = cells[1].textContent.trim();
+            var subcity = cells[2].textContent.trim();
+            var hireDate = cells[3].textContent.trim();
+            var status = cells[4].textContent.trim();
+            sheetData.push([count, name, pos, dept, subcity, hireDate, status]);
+        }
+    });
+
+    if (count === 0) {
+        alert("No employees found in table.");
+        return;
+    }
+
+    var fileName = 'Recent_Employees_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+
+    if (typeof XLSX !== 'undefined') {
+        var wb = XLSX.utils.book_new();
+        var ws = XLSX.utils.aoa_to_sheet(sheetData);
+        ws['!cols'] = [
+            { wch: 6 },
+            { wch: 24 },
+            { wch: 22 },
+            { wch: 20 },
+            { wch: 18 },
+            { wch: 16 },
+            { wch: 14 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws, "Recent Employees");
+        XLSX.writeFile(wb, fileName);
+    } else {
+        var csv = sheetData.map(function(row) {
+            return row.map(function(val) {
+                if (val === null || val === undefined) return '""';
+                var str = String(val).replace(/"/g, '""');
+                return '"' + str + '"';
+            }).join(',');
+        }).join('\r\n');
+        var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName.replace(/\.xlsx$/i, '.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+}
+</script>
+}

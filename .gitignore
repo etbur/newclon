@@ -1,0 +1,65 @@
+# ── Published output (large self-contained binaries) ──────────────────────────
+publish_net8/
+pupl/
+cleanapp/new/
+
+# ── SQL dumps & archives ──────────────────────────────────────────────────────
+*.sql
+*.zip
+*.rar
+*.apk
+*.aab
+*.binlog
+
+# ── ASP.NET Core ───────────────────────────────────────────────────────────────
+CleaningManagmentSystem/bin/
+CleaningManagmentSystem/bin2/
+CleaningManagmentSystem/bin3/
+CleaningManagmentSystem/bin4/
+CleaningManagmentSystem/bin_new/
+CleaningManagmentSystem/obj/
+CleaningManagmentSystem/out/
+CleaningManagmentSystem/publish_net8/
+CleaningManagmentSystem/.vs/
+CleaningManagmentSystem/logs/
+CleaningManagmentSystem/.nuget/
+CleaningManagmentSystem/.dotnet/
+CleaningManagmentSystem/release/
+CleaningManagmentSystem/Scripts/bin/
+CleaningManagmentSystem/Scripts/obj/
+
+# ── Flutter / Dart (all apps) ─────────────────────────────────────────────────
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/android/.gradle/
+**/android/app/build/
+**/android/app/.cxx/
+**/android/.kotlin/
+**/ios/.symlinks/
+**/ios/Pods/
+**/ios/Runner.xcworkspace/xcshareddata/
+**/ios/Flutter/ephemeral/
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+**/macos/Flutter/ephemeral/
+cleanapp/temp_apk/
+cleanapp/temp_apk_latest/
+CleaningManagmentSystem/build.binlog
+
+# ── Secrets / local config ─────────────────────────────────────────────────────
+appsettings.Production.json
+CleaningManagmentSystem/appsettings.Production.json
+**/appsettings.Production.json
+local.properties
+**/local.properties
+*.user
+*.suo
+.env
+
+# ── OS & editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.log

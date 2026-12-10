@@ -1,0 +1,235 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.HR.AnalyticsModel
+@{
+    Layout = "_HRLayout";
+    ViewData["Title"] = "HR Analytics";
+}
+
+<div class="mb-3">
+    <h3 class="fw-bold mb-0"><i class="bi bi-bar-chart-line-fill text-primary me-2"></i>HR Analytics</h3>
+    <p class="text-muted small mb-0">Live workforce, payroll, leave and performance overview.</p>
+</div>
+
+<!-- ── KPI strip ────────────────────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+    @foreach (var (label, value, color, icon) in new[]{
+        ("Total Employees",  Model.TotalEmployees.ToString(),   "primary",  "bi-people-fill"),
+        ("Active",           Model.ActiveEmployees.ToString(),  "success",  "bi-person-check-fill"),
+        ("Inactive",         Model.InactiveEmployees.ToString(),"secondary","bi-person-dash-fill"),
+        ("Present Today",    Model.PresentToday.ToString(),     "success",  "bi-person-check"),
+        ("Absent Today",     Model.AbsentToday.ToString(),      "danger",   "bi-person-x"),
+        ("Pending Leaves",   Model.PendingLeaves.ToString(),    "warning",  "bi-calendar-event"),
+        ("Warnings",         Model.TotalWarnings.ToString(),    "danger",   "bi-exclamation-triangle"),
+        ("Active Trainings", Model.ActiveTrainings.ToString(),  "info",     "bi-mortarboard")})
+    {
+        <div class="col-6 col-sm-4 col-md-3 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 text-center p-3 h-100">
+                <i class="bi @icon text-@color fs-3 mb-1"></i>
+                <div class="fw-bold fs-3 text-@color">@value</div>
+                <div class="text-muted small">@label</div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- ── Payroll summary ───────────────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="text-muted small fw-semibold mb-2"><i class="bi bi-cash-stack me-1 text-success"></i>Payroll Summary</div>
+            <div class="mb-2">
+                <div class="text-muted small">Monthly Payroll (Active)</div>
+                <div class="fw-bold fs-4 text-success">ETB @Model.TotalPayroll.ToString("N0")</div>
+            </div>
+            <div>
+                <div class="text-muted small">Average Salary</div>
+                <div class="fw-bold text-primary">ETB @Model.AvgSalary.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="text-muted small fw-semibold mb-2"><i class="bi bi-gender-ambiguous me-1 text-info"></i>Gender Distribution</div>
+            <div class="d-flex align-items-center gap-3 mb-1">
+                <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center text-white fw-bold"
+                     style="width:44px;height:44px">M</div>
+                <div>
+                    <div class="fw-bold">@Model.MaleCount</div>
+                    <div class="text-muted small">Male</div>
+                </div>
+                <div class="ms-auto rounded-circle bg-pink d-flex align-items-center justify-content-center text-white fw-bold"
+                     style="width:44px;height:44px;background:#e879a0">F</div>
+                <div>
+                    <div class="fw-bold">@Model.FemaleCount</div>
+                    <div class="text-muted small">Female</div>
+                </div>
+            </div>
+            @{
+                var total = Model.MaleCount + Model.FemaleCount;
+                var malePct  = total > 0 ? (int)Math.Round((double)Model.MaleCount  / total * 100) : 0;
+                var femPct   = 100 - malePct;
+            }
+            <div class="progress rounded-pill" style="height:6px">
+                <div class="progress-bar bg-primary" style="width:@malePct%"></div>
+                <div class="progress-bar" style="width:@femPct%;background:#e879a0"></div>
+            </div>
+            <div class="d-flex justify-content-between mt-1" style="font-size:.7rem">
+                <span class="text-primary">@malePct% Male</span>
+                <span style="color:#e879a0">@femPct% Female</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="text-muted small fw-semibold mb-2"><i class="bi bi-calendar-check me-1 text-warning"></i>Leave Summary</div>
+            <div class="row g-2" style="font-size:.82rem">
+                <div class="col-6">
+                    <div class="text-muted small">Pending</div>
+                    <div class="fw-bold text-warning">@Model.PendingLeaves</div>
+                </div>
+                <div class="col-6">
+                    <div class="text-muted small">Approved</div>
+                    <div class="fw-bold text-success">@Model.ApprovedLeaves</div>
+                </div>
+            </div>
+            @if (Model.LeaveTypeSummary.Any())
+            {
+                <hr class="my-2"/>
+                @foreach (var lt in Model.LeaveTypeSummary.Take(4))
+                {
+                    <div class="d-flex justify-content-between small">
+                        <span class="text-muted">@lt.LeaveType</span>
+                        <span class="fw-semibold">@lt.Total requests · @lt.TotalDays days</span>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<!-- ── Department Breakdown ──────────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-transparent border-0 pt-3 px-4 fw-bold">
+                <i class="bi bi-diagram-3 me-1 text-primary"></i>Department Breakdown
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.78rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Department</th>
+                                <th class="text-center">Total</th>
+                                <th class="text-center">Active</th>
+                                <th class="text-end pe-4">Avg Salary (ETB)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in Model.DeptBreakdown)
+                            {
+                                var dPct = Model.TotalEmployees > 0 ? (int)Math.Round((double)d.Total / Model.TotalEmployees * 100) : 0;
+                                <tr>
+                                    <td class="ps-4">
+                                        <div class="fw-semibold">@(string.IsNullOrEmpty(d.Dept)?"—":d.Dept)</div>
+                                        <div class="progress rounded-pill mt-1" style="height:3px;width:80px">
+                                            <div class="progress-bar bg-primary" style="width:@dPct%"></div>
+                                        </div>
+                                    </td>
+                                    <td class="text-center fw-bold">@d.Total</td>
+                                    <td class="text-center text-success fw-semibold">@d.Active</td>
+                                    <td class="text-end pe-4">@d.AvgSalary.ToString("N0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-transparent border-0 pt-3 px-4 fw-bold">
+                <i class="bi bi-trophy me-1 text-warning"></i>Top Earners
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    @{int rank = 1;}
+                    @foreach (var e in Model.TopEarners)
+                    {
+                        <li class="list-group-item d-flex align-items-center gap-3 px-4 py-2" style="font-size:.78rem">
+                            <span class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white"
+                                  style="width:26px;height:26px;font-size:.7rem;background:@(rank==1?"#f59e0b":rank==2?"#94a3b8":"#d97706")">
+                                @rank
+                            </span>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="fw-semibold text-truncate">@e.Name</div>
+                                <div class="text-muted" style="font-size:.68rem">@e.Dept</div>
+                            </div>
+                            <span class="fw-bold text-success">ETB @(((decimal)e.Salary).ToString("N0"))</span>
+                        </li>
+                        rank++;
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Monthly Payroll Trend ─────────────────────────────────────────────── -->
+@if (Model.MonthlyPayroll.Any())
+{
+    var maxPay = Model.MonthlyPayroll.Max(m => m.TotalNet);
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-0 pt-3 px-4 fw-bold">
+            <i class="bi bi-graph-up-arrow me-1 text-success"></i>Monthly Net Payroll – @DateTime.Now.Year
+        </div>
+        <div class="card-body px-4 pb-4">
+            <div class="d-flex align-items-end gap-2" style="height:140px">
+                @foreach (var m in Model.MonthlyPayroll)
+                {
+                    var barH = maxPay > 0 ? (int)Math.Round((double)m.TotalNet / (double)maxPay * 120) : 0;
+                    var isCurrentMonth = m.Month == DateTime.Now.ToString("MMMM");
+                    <div class="d-flex flex-column align-items-center flex-fill" style="min-width:0">
+                        <span style="font-size:.6rem;color:#64748b;margin-bottom:2px">@m.TotalNet.ToString("N0")</span>
+                        <div class="rounded-top w-100" style="height:@barH px;background:@(isCurrentMonth?"#3b82f6":"#bfdbfe");min-height:4px;max-width:36px"></div>
+                        <span style="font-size:.6rem;color:#94a3b8;margin-top:3px">@m.Month.Substring(0,3)</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Sub-City Breakdown (city-wide roles only) ─────────────────────────── -->
+@if (Model.IsCityWide && Model.SubCityBreakdown.Any() && Model.UserRole != "cityhr")
+{
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-transparent border-0 pt-3 px-4 fw-bold">
+            <i class="bi bi-buildings me-1 text-primary"></i>Sub-City Workforce Distribution
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size:.78rem">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Sub-City</th>
+                            <th class="text-center">Users</th>
+                            <th class="text-center">Employees</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sc in Model.SubCityBreakdown)
+                        {
+                            <tr>
+                                <td class="ps-4 fw-semibold">@sc.SubCityName</td>
+                                <td class="text-center">@sc.TotalUsers</td>
+                                <td class="text-center text-primary fw-semibold">@sc.TotalEmployees</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,447 @@
+@page
+@model LoginModel
+@using Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    Layout = null;
+    ViewData["Title"] = "Login";
+    var error = TempData["Error"] as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+    <title>Login – Cleaning Services</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/images/logo.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="~/css/site.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <style>
+        *{ box-sizing:border-box; }
+        body {
+            font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+            min-height:100vh;
+            background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 40%,#2E86AB 70%,#A23B72 100%);
+            display:flex; flex-direction:column;
+        }
+        /* ── Floating particles bg ── */
+        .bg-particles { position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:0; }
+        .particle { position:absolute;border-radius:50%;background:rgba(255,255,255,.06);animation:float 8s infinite ease-in-out; }
+        @@keyframes float { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-30px) scale(1.05)} }
+
+        /* ── Navbar ── */
+        .login-navbar {
+            position:fixed;top:0;left:0;right:0;z-index:100;
+            background:rgba(15,23,42,.6);
+            backdrop-filter:blur(12px);
+            border-bottom:1px solid rgba(255,255,255,.08);
+            padding:.6rem 1.5rem;
+            display:flex;justify-content:space-between;align-items:center;
+        }
+        .login-navbar .brand { font-weight:700;font-size:1.15rem;color:#fff;text-decoration:none;display:flex;align-items:center;gap:.5rem; }
+        .login-navbar .brand i { color:#7dd3fc; }
+        .login-navbar .nav-right { display:flex;align-items:center;gap:.75rem; }
+
+        /* ── Card ── */
+        .login-wrap { flex:1;display:flex;align-items:center;justify-content:center;padding:90px 16px 40px; position:relative;z-index:1; }
+        .login-card {
+            width:100%;max-width:520px;
+            background:rgba(255,255,255,.97);
+            border-radius:20px;
+            box-shadow:0 25px 60px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.1);
+        }
+        .login-card-top {
+            background:linear-gradient(135deg,#1d4ed8,#7c3aed,#A23B72);
+            padding:1.6rem 1.8rem 1.3rem;
+            color:#fff;
+            border-radius:20px 20px 0 0;
+            position:relative;overflow:hidden;
+        }
+        .login-card-top::before { content:'';position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.07); }
+        .login-card-top::after  { content:'';position:absolute;bottom:-50px;left:20px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.05); }
+        .login-card-top .logo-circle {
+            width:52px;height:52px;border-radius:50%;
+            background:rgba(255,255,255,.18);
+            display:flex;align-items:center;justify-content:center;
+            font-size:1.4rem;margin-bottom:.8rem;
+            border:2px solid rgba(255,255,255,.3);
+            position:relative;z-index:1;
+        }
+        .login-card-top h4 { font-size:1.2rem;font-weight:800;margin-bottom:2px;position:relative;z-index:1; }
+        .login-card-top p { font-size:.82rem;opacity:.8;margin:0;position:relative;z-index:1; }
+
+        .login-card-body { padding:1.6rem 1.8rem; }
+
+        /* ── Input ── */
+        .form-floating>.form-control { border-radius:10px;border:1.5px solid #e2e8f0;font-size:.9rem; }
+        .form-floating>.form-control:focus { border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.12); }
+        .form-floating>label { font-size:.85rem;color:#64748b; }
+        .input-group .form-control { border-radius:10px 0 0 10px!important; }
+        .input-group .input-group-text { border-radius:0 10px 10px 0!important;cursor:pointer;background:#f8fafc;border-color:#e2e8f0; }
+        .input-group .form-control:focus { border-color:#7c3aed;box-shadow:none; }
+        .input-group:focus-within .input-group-text { border-color:#7c3aed; }
+
+        /* ── Button ── */
+        .btn-login {
+            background:linear-gradient(135deg,#1d4ed8,#7c3aed);
+            border:none;color:#fff;border-radius:10px;
+            padding:.7rem;font-size:.95rem;font-weight:600;
+            width:100%;transition:all .2s;
+            box-shadow:0 4px 15px rgba(124,58,237,.3);
+        }
+        .btn-login:hover { transform:translateY(-1px);box-shadow:0 6px 20px rgba(124,58,237,.45);color:#fff; }
+        .btn-login:active { transform:translateY(0); }
+
+        /* ── System status strip ── */
+        .system-strip {
+            display:flex;gap:1rem;padding:.6rem 1.8rem;
+            background:#f8fafc;border-top:1px solid #f1f5f9;
+            flex-wrap:wrap;
+        }
+        .strip-item { display:flex;align-items:center;gap:.35rem;font-size:.7rem;color:#64748b; }
+        .strip-dot  { width:7px;height:7px;border-radius:50%;flex-shrink:0; }
+
+        /* ── Footer ── */
+        .login-footer { text-align:center;color:rgba(255,255,255,.45);font-size:.72rem;padding-bottom:1.2rem;position:relative;z-index:1; }
+
+        /* ── Live-search dropdown ── */
+        .ls-wrap { position:relative; }
+        .ls-dropdown {
+            display:none;
+            position:absolute; top:calc(100% + 3px); left:0; right:0; z-index:999;
+            background:#fff;
+            border:1.5px solid #c4b5fd;
+            border-radius:10px;
+            box-shadow:0 8px 24px rgba(124,58,237,.15);
+            max-height:260px; overflow-y:auto;
+        }
+        .ls-dropdown.open { display:block; }
+        .ls-item {
+            display:flex; align-items:center; gap:.6rem;
+            padding:.45rem .75rem; cursor:pointer;
+            border-bottom:1px solid #f1f5f9;
+            transition:background .1s;
+        }
+        .ls-item:last-child { border-bottom:none; }
+        .ls-item:hover, .ls-item.active { background:#ede9fe; }
+        .ls-item .ls-uname { font-weight:700; font-size:.85rem; color:#1e293b; flex:1; min-width:0; }
+        .ls-item .ls-uname mark { background:#ddd6fe; color:#5b21b6; border-radius:2px; padding:0 2px; }
+        .ls-item .ls-dname { font-size:.72rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px; }
+        .ls-item .ls-role  { font-size:.62rem; padding:2px 6px; border-radius:99px; color:#fff; white-space:nowrap; flex-shrink:0; }
+        .ls-spinner { text-align:center; padding:.6rem; color:#94a3b8; font-size:.78rem; }
+        .ls-empty   { text-align:center; padding:.6rem; color:#94a3b8; font-size:.78rem; }
+    </style>
+</head>
+<body>
+
+<!-- Particles -->
+<div class="bg-particles" aria-hidden="true">
+    <div class="particle" style="width:120px;height:120px;left:5%;top:15%;animation-duration:9s"></div>
+    <div class="particle" style="width:80px;height:80px;right:8%;top:25%;animation-duration:7s;animation-delay:1s"></div>
+    <div class="particle" style="width:60px;height:60px;left:20%;bottom:20%;animation-duration:11s;animation-delay:2s"></div>
+    <div class="particle" style="width:100px;height:100px;right:15%;bottom:15%;animation-duration:8s;animation-delay:.5s"></div>
+    <div class="particle" style="width:50px;height:50px;left:50%;top:60%;animation-duration:10s;animation-delay:3s"></div>
+</div>
+
+<!-- Navbar -->
+<nav class="login-navbar">
+    <a class="brand" href="/">
+        <img src="/images/logo.png" alt="Logo" style="width:30px;height:30px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex-shrink:0" /> Cleaning Services
+    </a>
+    <div class="nav-right">
+        <div id="google_translate_element"></div>
+        <a href="/" class="btn btn-sm" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;font-size:.8rem">
+            <i class="bi bi-house me-1"></i>Home
+        </a>
+    </div>
+</nav>
+
+<!-- Main -->
+<div class="login-wrap">
+    <div>
+        <div class="login-card">
+
+            <!-- Card top gradient header -->
+            <div class="login-card-top">
+                <div class="logo-circle" style="background:#fff;padding:5px"><img src="/images/logo.png" alt="Logo" style="width:100%;height:100%;object-fit:contain" /></div>
+                <h4>Cleaning Services</h4>
+                <p>Sign in to your management dashboard</p>
+            </div>
+
+            <!-- Alerts -->
+            <div class="px-4 pt-3">
+                @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+                {
+                    <div class="alert alert-danger d-flex align-items-center gap-2 py-2" role="alert">
+                        <i class="bi bi-exclamation-circle-fill flex-shrink-0"></i>
+                        <span>@Model.ErrorMessage</span>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="alert alert-warning d-flex align-items-center gap-2 py-2" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                        <span>@error</span>
+                    </div>
+                }
+            </div>
+
+            <!-- Form -->
+            <div class="login-card-body pt-2">
+                <form id="loginForm" method="post" asp-page="/Login" autocomplete="on">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.84rem">
+                            <i class="bi bi-person me-1 text-primary"></i>Username
+                        </label>
+                        <div class="ls-wrap">
+                            <input type="text" id="loginEmail" name="Email"
+                                   class="form-control" placeholder="Type to search username…"
+                                   required autocomplete="off"
+                                   style="border-radius:10px;border:1.5px solid #e2e8f0;font-size:.9rem"/>
+                            <div id="lsDropdown" class="ls-dropdown" role="listbox"></div>
+                        </div>
+                        <div class="form-text" style="font-size:.74rem;color:#64748b">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Enter your username — <strong>no @@ symbol needed</strong> unless your account uses an email address.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label fw-semibold mb-0" style="font-size:.84rem">
+                                <i class="bi bi-lock me-1 text-primary"></i>Password
+                            </label>
+                            <a href="/ForgotPassword" class="text-decoration-none" style="font-size:.78rem;color:#7c3aed">Forgot?</a>
+                        </div>
+                        <div class="input-group">
+                            <input type="password" id="loginPassword" name="Password"
+                                   class="form-control" placeholder="Enter your password"
+                                   required autocomplete="current-password"
+                                   style="border-radius:10px 0 0 10px!important;border:1.5px solid #e2e8f0;font-size:.9rem"/>
+                            <span class="input-group-text" onclick="togglePwd()" title="Show/hide password"
+                                  style="border:1.5px solid #e2e8f0;border-left:none">
+                                <i class="bi bi-eye" id="pwdEyeIcon" style="font-size:.9rem;color:#64748b"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="rememberMe"/>
+                            <label class="form-check-label" for="rememberMe" style="font-size:.8rem;color:#64748b">Remember me</label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-login">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                    </button>
+                </form>
+
+                <!-- Loading indicator -->
+                <div id="loginSpinner" class="text-center mt-3" style="display:none">
+                    <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                    <span class="small text-muted">Signing in…</span>
+                </div>
+
+                <!-- Quick-fill credentials panel removed for production -->
+
+            </div>
+
+            <!-- System status strip -->
+            <div class="system-strip">
+                <div class="strip-item">
+                    <span class="strip-dot" style="background:#22c55e"></span>System Online
+                </div>
+                <div class="strip-item">
+                    <span class="strip-dot" style="background:#22c55e"></span>DB Connected
+                </div>
+                <div class="strip-item">
+                    <span class="strip-dot" style="background:#22c55e"></span>Auth Active
+                </div>
+                <div class="strip-item ms-auto" style="color:#94a3b8">
+                    <i class="bi bi-clock me-1"></i>@DateTime.Now.ToString("HH:mm")
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer links -->
+        <div class="text-center mt-3" style="color:rgba(255,255,255,.55);font-size:.78rem">
+            <a href="/ForgotPassword" class="text-white-50 text-decoration-none me-3">Forgot Password</a>
+            <span class="text-white-25">·</span>
+            <a href="/Contact" class="text-white-50 text-decoration-none ms-3">Contact Support</a>
+        </div>
+    </div>
+</div>
+
+<div class="login-footer">
+    © @DateTime.Now.Year  Cleaning Management System · All rights reserved
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+// Password eye toggle
+function togglePwd() {
+    var inp = document.getElementById('loginPassword');
+    var ico = document.getElementById('pwdEyeIcon');
+    if (inp.type === 'password') {
+        inp.type = 'text';
+        ico.className = 'bi bi-eye-slash';
+    } else {
+        inp.type = 'password';
+        ico.className = 'bi bi-eye';
+    }
+}
+
+// ── Live username search ─────────────────────────────────────────────────
+(function () {
+    var inp      = document.getElementById('loginEmail');
+    var dropdown = document.getElementById('lsDropdown');
+    var activeIdx = -1;
+    var debounceTimer = null;
+    var currentItems  = [];
+
+    inp.addEventListener('input', function () {
+        clearTimeout(debounceTimer);
+        var q = this.value.trim();
+        activeIdx = -1;
+        if (q.length === 0) { closeDropdown(); return; }
+        // Show spinner immediately
+        showSpinner();
+        debounceTimer = setTimeout(function () { fetchResults(q); }, 220);
+    });
+
+    inp.addEventListener('keydown', function (e) {
+        if (!dropdown.classList.contains('open')) return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeIdx = Math.min(activeIdx + 1, currentItems.length - 1);
+            highlightItem();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeIdx = Math.max(activeIdx - 1, 0);
+            highlightItem();
+        } else if (e.key === 'Enter') {
+            if (activeIdx >= 0 && currentItems[activeIdx]) {
+                e.preventDefault();
+                selectItem(currentItems[activeIdx]);
+            }
+        } else if (e.key === 'Escape') {
+            closeDropdown();
+        }
+    });
+
+    // Close when clicking outside
+    document.addEventListener('click', function (e) {
+        if (!inp.contains(e.target) && !dropdown.contains(e.target)) closeDropdown();
+    });
+
+    function fetchResults(q) {
+        fetch('/api/users/search-usernames?q=' + encodeURIComponent(q))
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                currentItems = data;
+                renderResults(data, q);
+            })
+            .catch(function () { closeDropdown(); });
+    }
+
+    function renderResults(items, q) {
+        dropdown.innerHTML = '';
+        if (!items || items.length === 0) {
+            dropdown.innerHTML = '<div class="ls-empty"><i class="bi bi-search me-1"></i>No users found</div>';
+            openDropdown();
+            return;
+        }
+        items.forEach(function (item, idx) {
+            var div = document.createElement('div');
+            div.className = 'ls-item';
+            div.setAttribute('role', 'option');
+            div.setAttribute('data-idx', idx);
+
+            // Highlight matching part in username
+            var uname = item.username || '';
+            var highlighted = uname.replace(
+                new RegExp('(' + escapeRe(q) + ')', 'gi'),
+                '<mark>$1</mark>'
+            );
+
+            div.innerHTML =
+                '<span class="ls-uname">' + highlighted + '</span>' +
+                '<span class="ls-dname" title="' + esc(item.display_name) + '">' + esc(item.display_name) + '</span>' +
+                '<span class="ls-role" style="background:' + esc(item.role_color) + '">' + esc(item.role_label) + '</span>';
+
+            div.addEventListener('mousedown', function (e) {
+                e.preventDefault(); // prevent blur on input
+                selectItem(item);
+            });
+            dropdown.appendChild(div);
+        });
+        openDropdown();
+    }
+
+    function selectItem(item) {
+        inp.value = item.username;
+        // Move focus to password field for quick entry
+        var pwdField = document.getElementById('loginPassword');
+        if (pwdField) pwdField.focus();
+        closeDropdown();
+    }
+
+    function highlightItem() {
+        var items = dropdown.querySelectorAll('.ls-item');
+        items.forEach(function (el, i) {
+            el.classList.toggle('active', i === activeIdx);
+            if (i === activeIdx) el.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
+    function showSpinner() {
+        dropdown.innerHTML = '<div class="ls-spinner"><div class="spinner-border spinner-border-sm me-1" style="width:.75rem;height:.75rem;border-width:.15em"></div>Searching…</div>';
+        openDropdown();
+    }
+
+    function openDropdown()  { dropdown.classList.add('open'); }
+    function closeDropdown() { dropdown.classList.remove('open'); dropdown.innerHTML = ''; activeIdx = -1; }
+
+    function esc(str) {
+        return String(str || '')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function escapeRe(str) { return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+})();
+
+// Show spinner on form submit
+document.getElementById('loginForm').addEventListener('submit', function(){
+    document.getElementById('loginSpinner').style.display = 'block';
+    this.querySelector('button[type="submit"]').disabled = true;
+});
+// Remember me — store username
+document.getElementById('loginForm').addEventListener('submit', function(){
+    if (document.getElementById('rememberMe').checked) {
+        localStorage.setItem('rememberedUsername', document.getElementById('loginEmail').value);
+    } else {
+        localStorage.removeItem('rememberedUsername');
+    }
+});
+(function(){
+    // Clear old email-style key if present from previous sessions
+    localStorage.removeItem('rememberedEmail');
+    var saved = localStorage.getItem('rememberedUsername');
+    if (saved) {
+        document.getElementById('loginEmail').value = saved;
+        document.getElementById('rememberMe').checked = true;
+    }
+})();
+
+// Remember me auto-fill
+</script>
+</body>
+</html>

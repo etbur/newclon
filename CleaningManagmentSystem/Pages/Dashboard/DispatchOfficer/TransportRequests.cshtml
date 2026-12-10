@@ -1,0 +1,1130 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.DispatchOfficer.TransportRequestsModel
+@{
+    Layout = "_DispatchLayout";
+    ViewData["Title"] = "Transport Requests";
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+}
+
+@section Styles {
+<style>
+/* ── base ── */
+.main-content { background:#f1f5f9; min-height:100vh; }
+
+/* ── top bar ── */
+.top-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    flex-wrap:wrap; gap:.75rem;
+    padding:1.1rem 1.5rem .9rem;
+    background:#fff; border-bottom:1px solid #e2e8f0;
+}
+.top-bar-title { font-size:1.05rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:.5rem; }
+.top-bar-title i { color:#6366f1; font-size:1.1rem; }
+
+/* ── stat pills ── */
+.stat-pills { display:flex; gap:.5rem; flex-wrap:wrap; }
+.pill {
+    display:flex; align-items:center; gap:.4rem;
+    padding:.32rem .8rem; border-radius:999px;
+    font-size:.78rem; font-weight:700; cursor:default;
+    border:1.5px solid transparent; transition:transform .15s;
+}
+.pill:hover { transform:translateY(-1px); }
+.pill-val { font-size:1rem; font-weight:800; line-height:1; }
+.pill-lbl { font-size:.68rem; font-weight:600; opacity:.75; }
+.pill-pending  { background:#fffbeb; border-color:#fde68a; color:#92400e; }
+.pill-assigned { background:#f5f3ff; border-color:#ddd6fe; color:#5b21b6; }
+.pill-active   { background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
+.pill-total    { background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
+
+/* ── toolbar (search + filter) ── */
+.toolbar {
+    display:flex; align-items:center; gap:.6rem; flex-wrap:wrap;
+    padding:.75rem 1.25rem;
+    background:#f8fafc; border-bottom:1px solid #e2e8f0;
+}
+.tb-search {
+    display:flex; align-items:center; gap:.45rem;
+    background:#fff; border:1.5px solid #e2e8f0; border-radius:8px;
+    padding:.35rem .75rem; flex:1; min-width:160px; max-width:320px;
+    transition:border-color .15s, box-shadow .15s;
+}
+.tb-search:focus-within { border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.12); }
+.tb-search i { color:#94a3b8; font-size:.85rem; flex-shrink:0; }
+.tb-search input { border:none; outline:none; background:transparent; font-size:.82rem; color:#0f172a; width:100%; }
+.tb-search input::placeholder { color:#cbd5e1; }
+.tb-filter {
+    display:flex; align-items:center; gap:.4rem;
+    background:#fff; border:1.5px solid #e2e8f0; border-radius:8px;
+    padding:.35rem .75rem; transition:border-color .15s;
+}
+.tb-filter:focus-within { border-color:#6366f1; }
+.tb-filter i { color:#94a3b8; font-size:.85rem; }
+.tb-filter select { border:none; outline:none; background:transparent; font-size:.82rem; color:#0f172a; font-weight:600; cursor:pointer; }
+.tb-right { margin-left:auto; display:flex; gap:.5rem; }
+.btn-refresh {
+    display:flex; align-items:center; gap:.35rem;
+    padding:.38rem .85rem; background:#6366f1; color:#fff;
+    border:none; border-radius:8px; font-size:.8rem; font-weight:600;
+    cursor:pointer; transition:background .15s, transform .15s;
+}
+.btn-refresh:hover { background:#4f46e5; transform:translateY(-1px); }
+
+/* ── table card ── */
+.tcard { background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+.tcard-wrap { overflow-x:auto; }
+.req-table { width:100%; border-collapse:collapse; }
+.req-table thead th {
+    background:#f8fafc; padding:.7rem 1rem;
+    font-size:.67rem; font-weight:700; color:#64748b;
+    text-transform:uppercase; letter-spacing:.6px;
+    border-bottom:1.5px solid #e2e8f0; white-space:nowrap;
+}
+.req-table tbody td { padding:.85rem 1rem; vertical-align:middle; border-bottom:1px solid #f1f5f9; }
+.req-table tbody tr:last-child td { border-bottom:none; }
+.req-table tbody tr.data-row:hover td { background:#f8fafc; }
+.req-table tbody tr.tracker-row td { padding:0; background:#f8fafc; }
+
+/* ── request # ── */
+.req-num { font-family:'Courier New',monospace; font-size:.8rem; font-weight:700; color:#6366f1; }
+.req-date { font-size:.7rem; color:#94a3b8; margin-top:.15rem; }
+
+/* ── requester ── */
+.req-name { font-size:.83rem; font-weight:700; color:#0f172a; }
+.req-org  { font-size:.72rem; color:#94a3b8; margin-top:.1rem; }
+
+/* ── route ── */
+.route-from { font-size:.78rem; color:#059669; font-weight:600; }
+.route-to   { font-size:.78rem; color:#dc2626; font-weight:600; margin-top:.2rem; }
+.route-from i, .route-to i { font-size:.7rem; margin-right:.25rem; }
+
+/* ── schedule ── */
+.sch-date { font-size:.8rem; font-weight:700; color:#0f172a; }
+.sch-time { font-size:.72rem; color:#64748b; margin-top:.1rem; }
+
+/* ── driver ── */
+.drv-wrap { display:flex; align-items:center; gap:.6rem; }
+.drv-avatar {
+    width:32px; height:32px; border-radius:50%; flex-shrink:0;
+    background:linear-gradient(135deg,#6366f1,#8b5cf6);
+    color:#fff; font-size:.75rem; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+}
+.drv-name   { font-size:.8rem; font-weight:700; color:#0f172a; }
+.drv-plate  { font-size:.7rem; color:#64748b; margin-top:.1rem; }
+.drv-none   { font-size:.78rem; color:#94a3b8; display:flex; align-items:center; gap:.3rem; }
+
+/* ── status badges ── */
+.sbadge {
+    display:inline-flex; align-items:center; gap:.3rem;
+    padding:.28rem .7rem; border-radius:999px;
+    font-size:.7rem; font-weight:700; white-space:nowrap;
+    border:1px solid transparent;
+}
+.sbadge i { font-size:.72rem; }
+.s-PendingDispatcher   { background:#fffbeb; border-color:#fde68a; color:#92400e; }
+.s-DriverAssigned      { background:#f5f3ff; border-color:#ddd6fe; color:#5b21b6; }
+.s-DriverAccepted      { background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
+.s-PickedUp            { background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
+.s-MahberatApprovedPickup { background:#eef2ff; border-color:#c7d2fe; color:#3730a3; }
+.s-ReceiptSubmitted    { background:#faf5ff; border-color:#e9d5ff; color:#6b21a8; }
+.s-MahberatVerified    { background:#ecfdf5; border-color:#6ee7b7; color:#064e3b; }
+.s-StaffApproved       { background:#f0fdfa; border-color:#99f6e4; color:#134e4a; }
+.s-Paid                { background:#10b981; border-color:#10b981; color:#fff; }
+.s-Rejected            { background:#fff1f2; border-color:#fecdd3; color:#9f1239; }
+.s-DriverRejected      { background:#fff7ed; border-color:#fed7aa; color:#c2410c; }
+
+/* ── action buttons ── */
+.acts { display:flex; align-items:center; gap:.35rem; justify-content:flex-end; }
+.act-btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:.3rem;
+    padding:.32rem .65rem; border-radius:7px; font-size:.75rem; font-weight:600;
+    border:1.5px solid transparent; cursor:pointer; transition:all .15s; white-space:nowrap;
+}
+.act-btn:hover { transform:translateY(-1px); box-shadow:0 3px 8px rgba(0,0,0,.12); }
+.act-view    { background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8; }
+.act-assign  { background:#ecfdf5; border-color:#86efac; color:#166534; }
+.act-reject  { background:#fff1f2; border-color:#fda4af; color:#9f1239; }
+.act-reassign{ background:#fffbeb; border-color:#fde68a; color:#92400e; }
+
+/* ── step tracker ── */
+.tracker-wrap { padding:.9rem 1rem .8rem; }
+.tracker-steps { display:flex; align-items:flex-start; overflow-x:auto; gap:0; }
+.tracker-steps::-webkit-scrollbar { height:3px; }
+.tracker-steps::-webkit-scrollbar-thumb { background:#c7d2fe; border-radius:4px; }
+.step {
+    display:flex; flex-direction:column; align-items:center;
+    flex:1; min-width:72px; position:relative;
+}
+.step:not(:last-child)::after {
+    content:''; position:absolute;
+    top:13px; left:calc(50% + 14px);
+    width:calc(100% - 28px); height:2px;
+    background:#e2e8f0; z-index:0;
+}
+.step.done:not(:last-child)::after { background:#10b981; }
+.step.active:not(:last-child)::after { background:linear-gradient(90deg,#6366f1 0%,#e2e8f0 100%); }
+.step-dot {
+    width:28px; height:28px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:.68rem; font-weight:700; z-index:1; position:relative;
+    border:2px solid #e2e8f0; background:#fff; color:#94a3b8;
+    transition:all .2s;
+}
+.step.done  .step-dot { background:#10b981; border-color:#10b981; color:#fff; box-shadow:0 0 0 3px rgba(16,185,129,.15); }
+.step.active .step-dot { background:#6366f1; border-color:#6366f1; color:#fff; box-shadow:0 0 0 4px rgba(99,102,241,.2); animation:stepPulse 2s ease-in-out infinite; }
+.step.rejected .step-dot { background:#ef4444; border-color:#ef4444; color:#fff; }
+@@keyframes stepPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+.step-lbl { font-size:.6rem; font-weight:600; margin-top:.35rem; text-align:center; color:#94a3b8; max-width:68px; line-height:1.2; }
+.step.done   .step-lbl { color:#059669; }
+.step.active .step-lbl { color:#6366f1; font-weight:700; }
+.step.rejected .step-lbl { color:#ef4444; }
+.step-actor { font-size:.56rem; color:#cbd5e1; text-transform:uppercase; letter-spacing:.2px; text-align:center; }
+.step.done   .step-actor { color:#a7f3d0; }
+.step.active .step-actor { color:#c7d2fe; }
+
+/* ── rejected banner ── */
+.rej-banner {
+    display:flex; align-items:center; gap:.85rem;
+    padding:.8rem 1.25rem;
+    background:#fff1f2; border-left:3px solid #f43f5e;
+}
+.rej-banner i { color:#f43f5e; font-size:1.3rem; flex-shrink:0; }
+.rej-banner strong { font-size:.82rem; color:#9f1239; }
+.rej-banner span { font-size:.75rem; color:#e11d48; display:block; margin-top:.1rem; }
+
+/* ── empty / loading ── */
+.state-box { text-align:center; padding:3rem 1rem; }
+.state-box i { font-size:2.8rem; color:#cbd5e1; display:block; margin-bottom:.75rem; }
+.state-box h6 { color:#64748b; font-weight:700; margin-bottom:.25rem; }
+.state-box p { color:#94a3b8; font-size:.82rem; margin:0; }
+.spin { width:2.5rem; height:2.5rem; border:3px solid rgba(99,102,241,.15); border-top-color:#6366f1; border-radius:50%; animation:spin360 .8s linear infinite; margin:0 auto 1rem; }
+@@keyframes spin360 { to{transform:rotate(360deg)} }
+
+/* ── modals ── */
+.modal-content { border:none; border-radius:16px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.18); }
+.mh-assign { background:linear-gradient(135deg,#6366f1,#8b5cf6); }
+.mh-reassign { background:linear-gradient(135deg,#f59e0b,#ef4444); }
+.mh-reject { background:linear-gradient(135deg,#ef4444,#dc2626); }
+.mh-detail { background:linear-gradient(135deg,#1e293b,#0f172a); }
+.modal-header { padding:1.25rem 1.5rem; border-bottom:none; }
+.modal-title { font-weight:700; font-size:.95rem; color:#fff; display:flex; align-items:center; gap:.6rem; }
+.modal-body { padding:1.5rem; }
+.modal-footer { padding:1rem 1.5rem; background:#f8fafc; border-top:1px solid #e2e8f0; }
+.form-label { font-size:.75rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:.4px; margin-bottom:.5rem; }
+.form-control, .form-select { border-radius:9px; border:1.5px solid #e2e8f0; padding:.65rem 1rem; font-size:.88rem; transition:border-color .15s, box-shadow .15s; }
+.form-control:focus, .form-select:focus { border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.12); }
+
+/* ── detail panel ── */
+.det-row { display:flex; gap:.5rem; padding:.6rem 0; border-bottom:1px solid #f1f5f9; font-size:.83rem; }
+.det-row:last-child { border-bottom:none; }
+.det-key { width:36%; color:#64748b; font-weight:600; font-size:.75rem; text-transform:uppercase; letter-spacing:.3px; flex-shrink:0; padding-top:.1rem; }
+.det-val { color:#0f172a; font-weight:500; }
+
+/* ── timeline ── */
+.tl { position:relative; padding-left:1.5rem; }
+.tl::before { content:''; position:absolute; left:6px; top:0; bottom:0; width:2px; background:linear-gradient(180deg,#6366f1,#8b5cf6); border-radius:2px; }
+.tl-item { position:relative; margin-bottom:1.25rem; }
+.tl-item::before { content:''; position:absolute; left:-1.5rem; top:.3rem; width:12px; height:12px; border-radius:50%; background:linear-gradient(135deg,#6366f1,#8b5cf6); border:2px solid #fff; box-shadow:0 0 0 3px rgba(99,102,241,.15); transform:translateX(1px); }
+.tl-date { font-size:.7rem; color:#94a3b8; margin-bottom:.2rem; }
+.tl-actor { font-size:.82rem; font-weight:700; color:#0f172a; }
+.tl-trans { display:flex; align-items:center; gap:.4rem; margin:.4rem 0; }
+.tl-trans .badge { font-size:.67rem; padding:.25rem .55rem; border-radius:6px; }
+.tl-note { background:#f8fafc; border-left:2px solid #6366f1; padding:.5rem .75rem; border-radius:0 6px 6px 0; font-size:.78rem; color:#475569; font-style:italic; margin-top:.4rem; }
+
+/* ── responsive ── */
+@@media(max-width:768px){
+    .top-bar { padding:.85rem 1rem; }
+    .stat-pills { gap:.35rem; }
+    .pill { padding:.28rem .65rem; }
+    .pill-val { font-size:.88rem; }
+    .req-table thead th:nth-child(3),
+    .req-table tbody td:nth-child(3),
+    .req-table thead th:nth-child(4),
+    .req-table tbody td:nth-child(4) { display:none; }
+    .step { min-width:58px; }
+    .step-dot { width:24px; height:24px; font-size:.62rem; }
+    .step:not(:last-child)::after { top:11px; }
+    .step-actor { display:none; }
+}
+@@media(max-width:480px){
+    .stat-pills .pill-lbl { display:none; }
+    .req-table thead th:nth-child(2),
+    .req-table tbody td:nth-child(2),
+    .req-table thead th:nth-child(5),
+    .req-table tbody td:nth-child(5) { display:none; }
+}
+</style>
+}
+
+<main class="col-md-9 ms-sm-auto col-lg-10 main-content">
+
+    <!-- ── TOP BAR: Title + Stats ── -->
+    <div class="top-bar">
+        <div class="top-bar-title">
+            <i class="bi bi-truck"></i> Transport Requests
+            @if (Model.IsScoped)
+            {
+                <span class="badge bg-info text-dark ms-2" style="font-size:.72rem">
+                    🏙 @Model.SubCityName
+                </span>
+            }
+        </div>
+        <div class="stat-pills">
+            <div class="pill pill-pending">
+                <i class="bi bi-hourglass-split"></i>
+                <span class="pill-val" id="statPending">—</span>
+                <span class="pill-lbl">Pending</span>
+            </div>
+            <div class="pill pill-assigned">
+                <i class="bi bi-person-check"></i>
+                <span class="pill-val" id="statAssigned">—</span>
+                <span class="pill-lbl">Assigned</span>
+            </div>
+            <div class="pill pill-active">
+                <i class="bi bi-truck-front"></i>
+                <span class="pill-val" id="statActive">—</span>
+                <span class="pill-lbl">Active</span>
+            </div>
+            <div class="pill pill-total">
+                <i class="bi bi-collection"></i>
+                <span class="pill-val" id="statTotal">—</span>
+                <span class="pill-lbl">Total</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MAIN CARD ── -->
+    <div style="padding:1.25rem">
+        <div class="tcard">
+
+            <!-- toolbar: search + filter + refresh -->
+            <div class="toolbar">
+                <div class="tb-search">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="searchInput" placeholder="Search request #, name, route…" />
+                </div>
+                <div class="tb-filter">
+                    <i class="bi bi-funnel"></i>
+                    <select id="statusFilter" onchange="filterRequests()">
+                        <option value="">All Status</option>
+                        <option value="PendingDispatcher">⏳ Pending</option>
+                        <option value="DriverAssigned">🔵 Assigned</option>
+                        <option value="DriverAccepted">✅ Accepted</option>
+                        <option value="PickedUp">📦 Picked Up</option>
+                        <option value="MahberatApprovedPickup">🔍 Pickup OK</option>
+                        <option value="ReceiptSubmitted">🧾 Receipt</option>
+                        <option value="MahberatVerified">✔ Verified</option>
+                        <option value="StaffApproved">🏅 Approved</option>
+                        <option value="Paid">💰 Paid</option>
+                        <option value="DriverRejected">⚠️ Driver Rejected (Reassign)</option>
+                        <option value="DispatcherRejected">❌ Rejected</option>
+                    </select>
+                </div>
+                <div class="tb-right">
+                    <button class="btn-refresh" onclick="loadRequests()">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- table -->
+            <div class="tcard-wrap">
+                <table class="req-table" id="requestsTable">
+                    <thead>
+                        <tr>
+                            <th style="padding-left:1.25rem">Request #</th>
+                            <th>Requester</th>
+                            <th>Route</th>
+                            <th>Schedule</th>
+                            <th>Driver</th>
+                            <th>Status</th>
+                            <th style="text-align:right;padding-right:1.25rem">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="requestsBody">
+                        <tr><td colspan="7">
+                            <div class="state-box">
+                                <div class="spin"></div>
+                                <h6>Loading requests…</h6>
+                                <p>Fetching live transport data</p>
+                            </div>
+                        </td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+<!-- ════════════════════════════════
+     MODAL — Assign / Re-assign Driver
+     ════════════════════════════════ -->
+<div class="modal fade" id="approveModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header mh-assign" id="approveModalHeader">
+                <h5 class="modal-title">
+                    <i class="bi bi-person-check-fill"></i>
+                    <span id="approveModalTitle">Assign Driver</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="approveRequestId" />
+
+                <!-- ── Rejection context alert if driver previously rejected ── -->
+                <div id="approveModalRejectionAlert" class="alert alert-warning d-none mb-3 py-2 px-3" style="border-radius:10px;border-left:4px solid #ea580c">
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                        <strong class="text-dark">Driver Rejected Previous Assignment</strong>
+                    </div>
+                    <div class="small text-muted" id="rejectionAlertDriver"></div>
+                    <div class="small fw-bold text-danger mt-1" id="rejectionAlertReason"></div>
+                </div>
+
+                <!-- ── Category selector ── -->
+                <div class="mb-3">
+                    <label class="form-label">Driver Category <span class="text-danger">*</span></label>
+                    <div class="d-flex gap-2" id="categoryBtns">
+                        <button type="button" class="btn btn-sm fw-semibold flex-fill cat-btn"
+                            data-cat="Government"
+                            onclick="selectCategory('Government')"
+                            style="border-radius:9px;border:2px solid #e2e8f0;background:#f8fafc;color:#64748b">
+                            <i class="bi bi-shield-check me-1"></i>Government
+                        </button>
+                        <button type="button" class="btn btn-sm fw-semibold flex-fill cat-btn"
+                            data-cat="Outsource"
+                            onclick="selectCategory('Outsource')"
+                            style="border-radius:9px;border:2px solid #e2e8f0;background:#f8fafc;color:#64748b">
+                            <i class="bi bi-building me-1"></i>Outsource
+                        </button>
+                        <button type="button" class="btn btn-sm fw-semibold flex-fill cat-btn cat-active"
+                            data-cat="Other"
+                            onclick="selectCategory('Other')"
+                            style="border-radius:9px;border:2px solid #6366f1;background:#eef2ff;color:#4338ca">
+                            <i class="bi bi-people-fill me-1"></i>Other
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label">Driver <span class="text-danger">*</span></label>
+                    <select class="form-select" id="driverSelect">
+                        <option value="">Select a category first…</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label">Vehicle (auto-matched)</label>
+                    <div class="input-group">
+                        <span class="input-group-text" style="background:#f8fafc;border-color:#e2e8f0">
+                            <i class="bi bi-truck-front text-primary"></i>
+                        </span>
+                        <input type="text" class="form-control" id="vehicleDisplay" readonly placeholder="Select a driver first…" />
+                    </div>
+                    <input type="hidden" id="vehicleIdHidden" />
+                    <!-- Category badge — shown when a Private or Outsource vehicle is selected -->
+                    <div id="vehicleCategoryBadge" style="display:none;margin-top:8px"></div>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label">Notes (optional)</label>
+                    <textarea class="form-control" id="approveNotes" rows="2" placeholder="Special instructions…"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light btn-sm fw-semibold px-3" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-primary btn-sm fw-semibold px-4" onclick="submitApprove()" id="approveSubmitBtn">
+                    <i class="bi bi-check2-circle me-1"></i>Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════════════════════════════════
+     MODAL — Reject Request
+     ════════════════════════════════ -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header mh-reject">
+                <h5 class="modal-title">
+                    <i class="bi bi-x-octagon-fill"></i> Reject Request
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rejectRequestId" />
+                <div class="alert alert-danger alert-sm d-flex align-items-center gap-2 py-2 mb-3" style="border-radius:9px;font-size:.82rem">
+                    <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                    This action is <strong>permanent</strong> and cannot be undone.
+                </div>
+                <div>
+                    <label class="form-label">Reason <span class="text-danger">*</span></label>
+                    <textarea class="form-control border-danger" id="rejectNotes" rows="3" placeholder="Explain why this request is being rejected…"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light btn-sm fw-semibold px-3" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-danger btn-sm fw-semibold px-4" onclick="submitReject()">
+                    <i class="bi bi-x-circle me-1"></i>Reject
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════════════════════════════════
+     MODAL — Request Detail
+     ════════════════════════════════ -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header mh-detail">
+                <h5 class="modal-title">
+                    <i class="bi bi-journal-text"></i> Request Details &amp; Activity Log
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detailBody" style="background:#f8fafc">
+                <div class="state-box">
+                    <div class="spin"></div>
+                    <h6>Loading…</h6>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const API      = '/api/transport';
+const userId   = @(HttpContext.Session.GetInt32("UserId") ?? 0);
+const userName = '@(HttpContext.Session.GetString("UserName") ?? "")';
+const scopedSubCityId = @Model.SubCityId;   // 0 = city-wide, >0 = scoped
+let allRequests = [];
+let drivers     = [];
+let searchQuery = '';
+
+/* ── status config ── */
+const STATUS_CFG = {
+    PendingDispatcher:      { icon:'hourglass-split',  label:'Pending',    cls:'s-PendingDispatcher'   },
+    DriverAssigned:         { icon:'person-check',     label:'Assigned',   cls:'s-DriverAssigned'      },
+    DriverAccepted:         { icon:'hand-thumbs-up',   label:'Accepted',   cls:'s-DriverAccepted'      },
+    PickedUp:               { icon:'box-seam',         label:'Picked Up',  cls:'s-PickedUp'            },
+    MahberatApprovedPickup: { icon:'patch-check',      label:'Pickup OK',  cls:'s-MahberatApprovedPickup' },
+    ReceiptSubmitted:       { icon:'receipt',          label:'Receipt',    cls:'s-ReceiptSubmitted'    },
+    MahberatVerified:       { icon:'check-circle',     label:'Verified',   cls:'s-MahberatVerified'    },
+    ReceiptVerified:        { icon:'check-circle',     label:'Verified',   cls:'s-MahberatVerified'    },
+    StaffApproved:          { icon:'award',            label:'Approved',   cls:'s-StaffApproved'       },
+    Paid:                   { icon:'cash-coin',        label:'Paid ✓',     cls:'s-Paid'                },
+    DispatcherRejected:     { icon:'x-circle',         label:'Rejected',   cls:'s-Rejected'            },
+    DriverRejected:         { icon:'exclamation-triangle-fill', label:'Driver Rejected (Reassign)', cls:'s-DriverRejected' },
+    StaffRejected:          { icon:'x-circle',         label:'Rejected',   cls:'s-Rejected'            },
+};
+
+/* ── step tracker config ── */
+const STEPS = [
+    { key:'PendingDispatcher',      label:'Request',  actor:'Mahberat' },
+    { key:'DriverAssigned',         label:'Assigned', actor:'Dispatch' },
+    { key:'DriverAccepted',         label:'Accepted', actor:'Driver'   },
+    { key:'PickedUp',               label:'Pickup',   actor:'Driver'   },
+    { key:'MahberatApprovedPickup', label:'Pickup OK',actor:'Mahberat' },
+    { key:'ReceiptSubmitted',       label:'Receipt',  actor:'Driver'   },
+    { key:'MahberatVerified',       label:'Verified', actor:'Mahberat' },
+    { key:'StaffApproved',          label:'Approved', actor:'Staff'    },
+    { key:'Paid',                   label:'Paid',     actor:'Finance'  },
+];
+const REJECTED_SET = new Set(['DispatcherRejected','StaffRejected']);
+
+/* ────────────────────────────────
+   STATS
+─────────────────────────────── */
+async function loadStats() {
+    try {
+        const sc  = scopedSubCityId > 0 ? `?subCityId=${scopedSubCityId}` : '';
+        const res = await fetch(`${API}/stats${sc}`);
+        const s   = await res.json();
+        setVal('statPending',  s.pending  ?? 0);
+        setVal('statAssigned', s.assigned ?? 0);
+        setVal('statActive',   (s.accepted ?? 0) + (s.pickedUp ?? 0));
+        setVal('statTotal',    s.total    ?? 0);
+    } catch(e) { console.error('stats:', e); }
+}
+function setVal(id, n) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    let cur = 0; const inc = n / 20;
+    const t = setInterval(() => {
+        cur = Math.min(cur + inc, n);
+        el.textContent = Math.round(cur);
+        if (cur >= n) clearInterval(t);
+    }, 25);
+}
+
+/* ────────────────────────────────
+   LOAD & FILTER
+─────────────────────────────── */
+async function loadRequests() {
+    showLoading();
+    try {
+        const status = document.getElementById('statusFilter').value;
+        const params = new URLSearchParams();
+        if (status)              params.set('status',    status);
+        if (scopedSubCityId > 0) params.set('subCityId', scopedSubCityId);
+        const qs  = params.toString() ? `?${params.toString()}` : '';
+        const url = `${API}/requests${qs}`;
+        const res = await fetch(url);
+        allRequests  = await res.json();
+        filterAndRender();
+    } catch(e) {
+        console.error('requests:', e);
+        showError('Failed to load. Check your connection and refresh.');
+    }
+}
+
+document.getElementById('searchInput').addEventListener('input', e => {
+    searchQuery = e.target.value.toLowerCase().trim();
+    filterAndRender();
+});
+function filterRequests() { loadRequests(); }
+
+function filterAndRender() {
+    const q = searchQuery;
+    const filtered = q
+        ? allRequests.filter(r =>
+            (r.request_number   || '').toLowerCase().includes(q) ||
+            (r.mahberat_user_name || '').toLowerCase().includes(q) ||
+            (r.driver_name      || '').toLowerCase().includes(q) ||
+            (r.pickup_location  || '').toLowerCase().includes(q) ||
+            (r.destination      || '').toLowerCase().includes(q))
+        : allRequests;
+    renderTable(filtered);
+}
+
+/* ────────────────────────────────
+   RENDER TABLE
+─────────────────────────────── */
+function renderTable(data) {
+    const tbody = document.getElementById('requestsBody');
+    if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="7">
+            <div class="state-box">
+                <i class="bi bi-inbox"></i>
+                <h6>No requests found</h6>
+                <p>Try changing your filter or search term.</p>
+            </div></td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = data.map(r => {
+        const norm   = r.status === 'ReceiptVerified' ? 'MahberatVerified' : r.status;
+        const cfg    = STATUS_CFG[norm] || { icon:'circle', label: norm, cls:'' };
+        const date   = r.requested_date ? new Date(r.requested_date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+        const isRej  = REJECTED_SET.has(norm);
+
+        const actions = `
+            <div class="acts">
+                <button class="act-btn act-view" onclick="showDetail(${r.id})" title="View details">
+                    <i class="bi bi-eye"></i> View
+                </button>
+                ${r.status === 'PendingDispatcher' ? `
+                    <button class="act-btn act-assign"  onclick="openApprove(${r.id})" title="Assign driver">
+                        <i class="bi bi-person-plus"></i> Assign
+                    </button>
+                    <button class="act-btn act-reject"  onclick="openReject(${r.id})"  title="Reject request">
+                        <i class="bi bi-x-lg"></i>
+                    </button>` : ''}
+                ${(r.status === 'DriverAssigned' || r.status === 'DriverRejected') ? `
+                    <button class="act-btn act-reassign" style="${r.status === 'DriverRejected' ? 'background:#fff7ed;border-color:#ea580c;color:#c2410c;font-weight:700;' : ''}" onclick="openReassign(${r.id})" title="Re-assign driver">
+                        <i class="bi bi-arrow-repeat"></i> Re-assign
+                    </button>` : ''}
+            </div>`;
+
+        return `
+        <tr class="data-row">
+            <td style="padding-left:1.25rem">
+                <div class="req-num">${r.request_number}</div>
+                <div class="req-date">${new Date(r.created_at||Date.now()).toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}</div>
+            </td>
+            <td>
+                <div class="req-name">${esc(r.mahberat_user_name ?? 'Unknown')}</div>
+                <div class="req-org">${esc(r.mahberat_name || '')}</div>
+            </td>
+            <td>
+                <div class="route-from"><i class="bi bi-geo-alt-fill"></i>${esc(r.pickup_location ?? '—')}</div>
+                <div class="route-to"><i class="bi bi-flag-fill"></i>${esc(r.destination ?? '—')}</div>
+            </td>
+            <td>
+                <div class="sch-date">${date}</div>
+                <div class="sch-time"><i class="bi bi-clock me-1"></i>${r.requested_time ?? '—'}</div>
+            </td>
+            <td>
+                ${r.status === 'DriverRejected'
+                    ? `<div class="drv-wrap" style="background:#fff7ed;padding:4px 8px;border-radius:8px;border:1px solid #fed7aa">
+                           <div class="drv-avatar" style="background:#ea580c;color:white"><i class="bi bi-exclamation"></i></div>
+                           <div>
+                               <div class="drv-name" style="color:#9a3412"><i class="bi bi-person-x-fill text-danger me-1"></i>Rejected: ${esc(r.driver_name || 'Driver')}</div>
+                               <div class="small" style="color:#c2410c;font-weight:600;font-size:.72rem">Reason: "${esc(r.driver_notes || 'No reason specified')}"</div>
+                           </div>
+                       </div>`
+                    : (r.driver_name
+                        ? `<div class="drv-wrap">
+                               <div class="drv-avatar">${initials(r.driver_name)}</div>
+                               <div>
+                                   <div class="drv-name">${esc(r.driver_name)}</div>
+                                   <div class="drv-plate">${r.vehicle_plate ? '<i class="bi bi-truck"></i> '+esc(r.vehicle_plate) : ''}</div>
+                               </div>
+                           </div>`
+                        : `<span class="drv-none"><i class="bi bi-person-x"></i> Unassigned</span>`)}
+            </td>
+            <td>
+                <span class="sbadge ${cfg.cls}">
+                    <i class="bi bi-${cfg.icon}"></i>${cfg.label}
+                </span>
+            </td>
+            <td style="text-align:right;padding-right:1.25rem">${actions}</td>
+        </tr>
+        <tr class="tracker-row">
+            <td colspan="7">${buildTracker(norm, r.driver_notes)}</td>
+        </tr>`;
+    }).join('');
+}
+
+/* ────────────────────────────────
+   STEP TRACKER
+─────────────────────────────── */
+function buildTracker(status, notes) {
+    if (status === 'DriverRejected') {
+        return `<div class="rej-banner" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">
+            <i class="bi bi-exclamation-triangle-fill" style="color:#ea580c"></i>
+            <div><strong>Driver Rejected Trip — Reassign Required</strong>
+            <span>${notes ? 'Reason: "' + esc(notes) + '" — ' : ''}Waiting for Dispatcher to reassign another driver.</span></div>
+        </div>`;
+    }
+    if (REJECTED_SET.has(status)) {
+        const who = status.replace('Rejected','').replace(/([A-Z])/g,' $1').trim();
+        return `<div class="rej-banner">
+            <i class="bi bi-slash-circle-fill"></i>
+            <div><strong>Rejected by ${who}</strong>
+            <span>This request is permanently closed.</span></div>
+        </div>`;
+    }
+
+    const idx = STEPS.findIndex(s => s.key === status);
+    const steps = STEPS.map((s, i) => {
+        const cls   = i < idx ? 'done' : i === idx ? 'active' : '';
+        const inner = i < idx ? '<i class="bi bi-check-lg"></i>' : (i + 1);
+        return `<div class="step ${cls}">
+            <div class="step-dot">${inner}</div>
+            <div class="step-lbl">${s.label}</div>
+            <div class="step-actor">${s.actor}</div>
+        </div>`;
+    }).join('');
+
+    return `<div class="tracker-wrap"><div class="tracker-steps">${steps}</div></div>`;
+}
+
+/* ────────────────────────────────
+   LOAD DRIVERS
+─────────────────────────────── */
+let _currentRequestId = null;
+let _currentCategory  = 'Government';
+
+function selectCategory(cat) {
+    _currentCategory = cat;
+    // Clear previously selected driver & vehicle
+    const sel = document.getElementById('driverSelect');
+    if (sel) sel.value = '';
+    const vDisp = document.getElementById('vehicleDisplay');
+    if (vDisp) vDisp.value = '';
+    const vHid = document.getElementById('vehicleIdHidden');
+    if (vHid) vHid.value = '';
+
+    // Update button styles
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        const colors = {
+            Government: { bg:'#f3e8ff', border:'#7c3aed', color:'#6d28d9' },
+            Outsource:  { bg:'#fce7f3', border:'#db2777', color:'#9d174d' },
+            Other:      { bg:'#eef2ff', border:'#6366f1', color:'#4338ca' },
+            Mahberat:   { bg:'#eef2ff', border:'#6366f1', color:'#4338ca' },
+            Private:    { bg:'#ecfdf5', border:'#059669', color:'#065f46' },
+        };
+        const s = colors[btn.dataset.cat] || colors.Other;
+        btn.style.background = active ? s.bg    : '#f8fafc';
+        btn.style.borderColor= active ? s.border: '#e2e8f0';
+        btn.style.color      = active ? s.color : '#64748b';
+    });
+    _updateCategoryBadge(cat);
+    loadDrivers(_currentRequestId, cat);
+}
+
+async function loadDrivers(requestId, category) {
+    _currentRequestId = requestId ?? _currentRequestId;
+    _currentCategory  = category  ?? _currentCategory ?? 'Government';
+    const sel = document.getElementById('driverSelect');
+    sel.innerHTML = '<option value="">Loading drivers…</option>';
+    try {
+        const cat = category ?? _currentCategory ?? 'Government';
+        const url = _currentRequestId
+            ? `${API}/drivers/for-request/${_currentRequestId}?dispatcherCategory=${encodeURIComponent(cat)}`
+            : `${API}/drivers/available`;
+        const res  = await fetch(url);
+        const data = await res.json();
+
+        // data may be { category, requestId, drivers } or a plain array
+        const list = Array.isArray(data) ? data : (data.drivers ?? []);
+        const respCategory = Array.isArray(data) ? cat : (data.category ?? cat);
+        drivers = list;
+
+        if (!list.length) {
+            sel.innerHTML = `<option value="">No ${respCategory || 'eligible'} drivers found</option>`;
+            const badge = document.getElementById('vehicleCategoryBadge');
+            if (badge) {
+                badge.style.display = 'block';
+                badge.innerHTML = `<div style="padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:.78rem;color:#92400e">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    No <strong>${respCategory}</strong> drivers found in this category.
+                </div>`;
+            }
+            return;
+        }
+
+        // Group drivers by driver_category and company_name for clarity
+        const groups = {};
+        list.forEach(d => {
+            const dCat = d.driver_category || respCategory || 'Driver';
+            const grp = d.company_name ? `${dCat} — ${d.company_name}` : dCat;
+            if (!groups[grp]) groups[grp] = [];
+            groups[grp].push(d);
+        });
+
+        const placeholder = respCategory === 'Other' 
+            ? '— Select Driver (Mahberat / Private) —' 
+            : `— Select ${respCategory} Driver —`;
+
+        let html = `<option value="">${placeholder}</option>`;
+        Object.entries(groups).forEach(([grpName, grpDrivers]) => {
+            html += `<optgroup label="${esc(grpName)}">`;
+            grpDrivers.forEach(d => {
+                const plate = d.vehiclePlate || d.vehicleplate || '';
+                const dCat = d.driver_category || d.vehicleCategory || respCategory;
+                html += `<option value="${d.id}"
+                    data-vid="${d.vehicleId ?? d.vehicleid ?? ''}"
+                    data-vplate="${esc(plate)}"
+                    data-vcat="${esc(d.vehicleCategory ?? d.vehiclecategory ?? dCat)}"
+                    data-dcat="${esc(dCat)}">
+                    ${esc(d.name)}${plate ? '  ['+esc(plate)+']' : '  (no vehicle)'}
+                </option>`;
+            });
+            html += `</optgroup>`;
+        });
+        sel.innerHTML = html;
+
+        sel.onchange = () => {
+            const o   = sel.options[sel.selectedIndex];
+            if (!o || !o.value) {
+                document.getElementById('vehicleDisplay').value  = '';
+                document.getElementById('vehicleIdHidden').value = '';
+                _updateCategoryBadge(cat);
+                return;
+            }
+            const vcat = o.dataset.vcat || o.dataset.dcat || respCategory || cat;
+            document.getElementById('vehicleDisplay').value  = o.dataset.vplate || 'No vehicle assigned';
+            document.getElementById('vehicleIdHidden').value = o.dataset.vid    || '';
+            _updateCategoryBadge(vcat);
+        };
+
+        // Auto-show category badge
+        _updateCategoryBadge(respCategory || cat);
+
+    } catch(e) { 
+        console.error('drivers:', e); 
+        sel.innerHTML = '<option value="">Error loading drivers</option>'; 
+    }
+}
+
+/* Show a coloured category badge and a workflow note */
+function _updateCategoryBadge(cat) {
+    const el = document.getElementById('vehicleCategoryBadge');
+    if (!el) return;
+    if (!cat) { el.style.display = 'none'; el.innerHTML = ''; return; }
+
+    const styles = {
+        'Government':     { bg:'#f3e8ff', color:'#6d28d9', border:'#ddd6fe', icon:'bi-shield-check'     },
+        'Outsource':      { bg:'#fce7f3', color:'#9d174d', border:'#fbcfe8', icon:'bi-building'         },
+        'Other':          { bg:'#eef2ff', color:'#4338ca', border:'#c7d2fe', icon:'bi-people-fill'      },
+        'Mahberat':       { bg:'#e0f2fe', color:'#0369a1', border:'#bae6fd', icon:'bi-people-fill'      },
+        'Mahberate':      { bg:'#e0f2fe', color:'#0369a1', border:'#bae6fd', icon:'bi-people-fill'      },
+        'Woreda Mahaber': { bg:'#e0f2fe', color:'#0369a1', border:'#bae6fd', icon:'bi-people-fill'      },
+        'Private':        { bg:'#ecfdf5', color:'#065f46', border:'#a7f3d0', icon:'bi-person-lock'      },
+    };
+    const s = styles[cat] || { bg:'#f1f5f9', color:'#475569', border:'#cbd5e1', icon:'bi-tag' };
+    const skipNote = (cat === 'Private' || cat === 'Outsource')
+        ? `<div style="margin-top:5px;font-size:.75rem;color:#d97706;display:flex;align-items:center;gap:4px">
+               <i class="bi bi-lightning-charge-fill"></i>
+               <span><strong>Mahberat approval steps will be skipped</strong> — receipt goes directly to Staff.</span>
+           </div>`
+        : (cat === 'Government')
+        ? `<div style="margin-top:5px;font-size:.75rem;color:#6d28d9;display:flex;align-items:center;gap:4px">
+               <i class="bi bi-shield-check"></i>
+               <span><strong>Government fleet</strong> — official municipal dispatch.</span>
+           </div>`
+        : (cat === 'Other')
+        ? `<div style="margin-top:5px;font-size:.75rem;color:#4338ca;display:flex;align-items:center;gap:4px">
+               <i class="bi bi-info-circle"></i>
+               <span>Lists <strong>Mahberat</strong> and <strong>Private</strong> drivers.</span>
+           </div>`
+        : '';
+
+    el.style.display = 'block';
+    el.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:5px;background:${s.bg};color:${s.color};
+                     border:1px solid ${s.border};border-radius:20px;padding:3px 10px;
+                     font-size:.72rem;font-weight:700">
+            <i class="bi ${s.icon}"></i>${cat}
+        </span>
+        ${skipNote}`;
+}
+
+/* ────────────────────────────────
+   ASSIGN MODAL
+─────────────────────────────── */
+function openApprove(id) {
+    _resetApproveForm(id, 'Assign Driver', 'mh-assign');
+    new bootstrap.Modal(document.getElementById('approveModal')).show();
+}
+function openReassign(id) {
+    _resetApproveForm(id, 'Re-assign Driver', 'mh-reassign');
+    new bootstrap.Modal(document.getElementById('approveModal')).show();
+}
+function _resetApproveForm(id, title, headerCls) {
+    document.getElementById('approveRequestId').value   = id;
+    document.getElementById('approveNotes').value       = '';
+    document.getElementById('vehicleDisplay').value     = '';
+    document.getElementById('vehicleIdHidden').value    = '';
+    _updateCategoryBadge('');
+    document.getElementById('approveModalTitle').textContent = title;
+    document.getElementById('approveModalHeader').className  = `modal-header ${headerCls}`;
+    _currentRequestId = id;
+
+    // Show rejection context if previously rejected by driver
+    const rejAlert = document.getElementById('approveModalRejectionAlert');
+    if (rejAlert) {
+        let reqObj = null;
+        if (typeof allRequests !== 'undefined' && Array.isArray(allRequests)) {
+            reqObj = allRequests.find(r => r.id === id);
+        }
+        if (reqObj && reqObj.status === 'DriverRejected') {
+            rejAlert.classList.remove('d-none');
+            document.getElementById('rejectionAlertDriver').textContent = `Rejected by: ${reqObj.driver_name || 'Previous driver'}`;
+            document.getElementById('rejectionAlertReason').textContent = `Reason: "${reqObj.driver_notes || 'No reason provided'}"`;
+        } else {
+            rejAlert.classList.add('d-none');
+        }
+    }
+
+    // Detect initial category from request if available, otherwise default to Government
+    let initCat = 'Government';
+    if (typeof allRequests !== 'undefined' && Array.isArray(allRequests)) {
+        const reqObj = allRequests.find(r => r.id === id);
+        if (reqObj) {
+            const rc = (reqObj.request_category || reqObj.vehicle_category || '').toLowerCase();
+            if (rc.includes('gov') || rc.includes('agency')) initCat = 'Government';
+            else if (rc.includes('outsource')) initCat = 'Outsource';
+            else initCat = 'Other';
+        }
+    }
+
+    _currentCategory  = initCat;
+    selectCategory(initCat);
+}
+
+async function submitApprove() {
+    const id       = document.getElementById('approveRequestId').value;
+    const driverId = document.getElementById('driverSelect').value;
+    if (!driverId) { alert('Please select a driver.'); return; }
+
+    const vehicleId = document.getElementById('vehicleIdHidden').value || null;
+    const notes     = document.getElementById('approveNotes').value;
+    const btn       = document.getElementById('approveSubmitBtn');
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+    btn.disabled  = true;
+
+    try {
+        const res  = await fetch(`${API}/requests/${id}/dispatcher-action`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({
+                dispatcherId: userId, dispatcherName: userName,
+                action:'Approve', driverId: parseInt(driverId),
+                vehicleId: vehicleId ? parseInt(vehicleId) : null, notes
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('approveModal')).hide();
+            loadRequests(); loadStats();
+        } else { alert(data.message || 'Error assigning driver.'); }
+    } catch(e) { alert('Network error.'); console.error(e); }
+    finally {
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Confirm';
+        btn.disabled  = false;
+    }
+}
+
+/* ────────────────────────────────
+   REJECT MODAL
+─────────────────────────────── */
+function openReject(id) {
+    document.getElementById('rejectRequestId').value = id;
+    document.getElementById('rejectNotes').value     = '';
+    new bootstrap.Modal(document.getElementById('rejectModal')).show();
+}
+
+async function submitReject() {
+    const id    = document.getElementById('rejectRequestId').value;
+    const notes = document.getElementById('rejectNotes').value.trim();
+    if (!notes) { alert('A rejection reason is required.'); return; }
+
+    try {
+        const res  = await fetch(`${API}/requests/${id}/dispatcher-action`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ dispatcherId: userId, dispatcherName: userName, action:'Reject', notes })
+        });
+        const data = await res.json();
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('rejectModal')).hide();
+            loadRequests(); loadStats();
+        } else { alert(data.message || 'Error rejecting request.'); }
+    } catch(e) { alert('Network error.'); console.error(e); }
+}
+
+/* ────────────────────────────────
+   DETAIL MODAL
+─────────────────────────────── */
+async function showDetail(id) {
+    const body = document.getElementById('detailBody');
+    body.innerHTML = `<div class="state-box"><div class="spin"></div><h6>Loading…</h6></div>`;
+    new bootstrap.Modal(document.getElementById('detailModal')).show();
+
+    try {
+        const res  = await fetch(`${API}/requests/${id}`);
+        const data = await res.json();
+        const req  = data.request;
+        const logs = data.logs ?? [];
+
+        const norm = req.status === 'ReceiptVerified' ? 'MahberatVerified' : req.status;
+        const cfg  = STATUS_CFG[norm] || { icon:'circle', label: norm, cls:'' };
+
+        body.innerHTML = `
+        <div class="row g-3">
+            <!-- left: trip info -->
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm h-100" style="border-radius:12px">
+                    <div class="card-header bg-white border-bottom py-2 px-3">
+                        <span class="fw-700 text-dark" style="font-size:.85rem">
+                            <i class="bi bi-card-list text-primary me-1"></i>Trip Info
+                        </span>
+                    </div>
+                    <div class="card-body px-3 py-2">
+                        ${detRow('Request #',`<span style="font-family:monospace;font-weight:700;color:#6366f1">${esc(req.request_number)}</span>`)}
+                        ${detRow('Requester', `<strong>${esc(req.mahberat_user_name??'—')}</strong><br><small class="text-muted">${esc(req.mahberat_name??'')}</small>`)}
+                        ${detRow('From', `<span style="color:#059669;font-weight:600">${esc(req.pickup_location??'—')}</span>`)}
+                        ${detRow('To',   `<span style="color:#dc2626;font-weight:600">${esc(req.destination??'—')}</span>`)}
+                        ${detRow('Date / Time', `${req.requested_date ? new Date(req.requested_date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—'} &nbsp;${req.requested_time??''}`)}
+                        ${detRow('Driver', req.driver_name
+                            ? `<strong>${esc(req.driver_name)}</strong>${req.vehicle_plate?` &nbsp;<span class="text-muted">· ${esc(req.vehicle_plate)}</span>`:''}`
+                            : `<span class="text-muted">Unassigned</span>`)}
+                        ${req.driver_notes ? detRow('Driver Reason', `<span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i>${esc(req.driver_notes)}</span>`) : ''}
+                        ${detRow('Cargo',  esc(req.passenger_item_details||'—'))}
+                        ${detRow('Notes',  esc(req.special_instructions||'—'))}
+                        ${detRow('Cost',   req.transport_cost ? `<strong>ETB ${Number(req.transport_cost).toLocaleString()}</strong>` : '<span class="text-muted">Not set</span>')}
+                        ${detRow('Status', `<span class="sbadge ${cfg.cls}"><i class="bi bi-${cfg.icon}"></i>${cfg.label}</span>`)}
+                    </div>
+                    ${req.status === 'DriverRejected' ? `
+                    <div class="card-footer bg-light border-top p-3 text-center">
+                        <button class="btn btn-warning fw-bold w-100" onclick="bootstrap.Modal.getInstance(document.getElementById('detailModal')).hide(); openReassign(${req.id})">
+                            <i class="bi bi-arrow-repeat me-1"></i> Re-assign Driver Now
+                        </button>
+                    </div>` : ''}
+                </div>
+            </div>
+            <!-- right: step tracker + log -->
+            <div class="col-lg-6 d-flex flex-column gap-3">
+                <!-- mini tracker -->
+                <div class="card border-0 shadow-sm" style="border-radius:12px">
+                    <div class="card-header bg-white border-bottom py-2 px-3">
+                        <span class="fw-700 text-dark" style="font-size:.85rem">
+                            <i class="bi bi-signpost-split text-indigo me-1" style="color:#6366f1"></i>Workflow Progress
+                        </span>
+                    </div>
+                    <div class="card-body p-0">${buildTracker(norm, req.driver_notes)}</div>
+                </div>
+                <!-- activity log -->
+                <div class="card border-0 shadow-sm flex-grow-1" style="border-radius:12px;overflow:hidden">
+                    <div class="card-header bg-white border-bottom py-2 px-3">
+                        <span class="fw-700 text-dark" style="font-size:.85rem">
+                            <i class="bi bi-clock-history text-info me-1"></i>Activity Log
+                            <span class="badge bg-light text-secondary border ms-1" style="font-size:.65rem">${logs.length}</span>
+                        </span>
+                    </div>
+                    <div class="card-body p-3" style="max-height:320px;overflow-y:auto">
+                        ${logs.length ? `<div class="tl">${logs.map(l=>`
+                            <div class="tl-item">
+                                <div class="tl-date"><i class="bi bi-calendar2 me-1"></i>${new Date(l.created_at).toLocaleString()}</div>
+                                <div class="tl-actor">${esc(l.actor_name??'—')}
+                                    <span class="badge bg-light text-secondary border ms-1" style="font-size:.65rem">${esc(l.actor_role??'')}</span>
+                                </div>
+                                <div class="tl-trans">
+                                    <span class="badge bg-light text-dark border">${esc(l.from_status||'Start')}</span>
+                                    <i class="bi bi-arrow-right text-muted" style="font-size:.7rem"></i>
+                                    <span class="badge bg-primary" style="font-size:.65rem">${esc(l.to_status)}</span>
+                                </div>
+                                ${l.notes?`<div class="tl-note">"${esc(l.notes)}"</div>`:''}
+                            </div>`).join('')}</div>`
+                        : `<p class="text-muted text-center py-3 mb-0" style="font-size:.82rem">No activity yet.</p>`}
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    } catch(e) {
+        document.getElementById('detailBody').innerHTML =
+            `<div class="alert alert-danger m-3">Failed to load details. Please try again.</div>`;
+        console.error(e);
+    }
+}
+
+/* ────────────────────────────────
+   HELPERS
+─────────────────────────────── */
+function initials(name) {
+    if (!name) return '?';
+    const p = name.trim().split(' ').filter(Boolean);
+    return p.length === 1 ? p[0][0].toUpperCase() : (p[0][0] + p[p.length-1][0]).toUpperCase();
+}
+function esc(s) {
+    if (s == null) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function detRow(k, v) {
+    return `<div class="det-row"><div class="det-key">${k}</div><div class="det-val">${v}</div></div>`;
+}
+function showLoading() {
+    document.getElementById('requestsBody').innerHTML = `<tr><td colspan="7">
+        <div class="state-box"><div class="spin"></div><h6>Refreshing…</h6></div></td></tr>`;
+}
+function showError(msg) {
+    document.getElementById('requestsBody').innerHTML = `<tr><td colspan="7">
+        <div class="state-box"><i class="bi bi-wifi-off"></i><h6>Error</h6><p>${msg}</p></div></td></tr>`;
+}
+
+/* ── init ── */
+loadStats();
+loadRequests();
+setInterval(() => { loadStats(); loadRequests(); }, 30000);
+</script>
+}

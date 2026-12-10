@@ -1,0 +1,284 @@
+﻿@page
+@model CleaningManagmentSystem.Pages.Dashboard.Agency.PendingPaymentsModel
+@{
+    Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
+    ViewData["Title"] = "Pending Final Payments";
+    var agUserId = HttpContext.Session.GetInt32("UserId") ?? 0;
+    var agName   = HttpContext.Session.GetString("UserName") ?? "Agency Officer";
+}
+
+@section Styles {
+<style>
+    .pending-row{background:#fffbeb;}
+    .pending-row:hover{background:#fef3c7;}
+    .pay-btn{background:linear-gradient(135deg,#16a34a,#15803d);border:none;color:#fff;
+             border-radius:8px;padding:5px 14px;font-size:.75rem;font-weight:600;}
+    .pay-btn:hover{opacity:.88;color:#fff;}
+    .reject-btn{background:transparent;border:1px solid #dc2626;color:#dc2626;
+                border-radius:8px;padding:5px 12px;font-size:.75rem;font-weight:600;}
+    .reject-btn:hover{background:#dc2626;color:#fff;}
+    .modal-pay-hdr{background:linear-gradient(90deg,#16a34a,#15803d);color:#fff;border-radius:14px 14px 0 0;}
+    .modal-reject-hdr{background:linear-gradient(90deg,#dc2626,#b91c1c);color:#fff;border-radius:14px 14px 0 0;}
+</style>
+}
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+<div class="d-flex align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-0">
+            <i class="bi bi-hourglass-split me-2" style="color:#b45309"></i>Pending Final Payments
+        </h1>
+        <small class="text-muted">
+            @Model.PendingItems.Count request(s) awaiting agency final payment ·
+            Total: <strong class="text-success">@Model.TotalPending.ToString("N2") ETB</strong>
+        </small>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="row g-2 mb-4">
+    <div class="col-12 col-md-3">
+        <select name="SubCityId" class="form-select form-select-sm rounded-3">
+            <option value="">— All Sub-Cities —</option>
+            @foreach (var sc in Model.SubCities)
+            {
+                @if (Model.SubCityId == (int)sc.id) {
+                    <option value="@sc.id" selected>@sc.name</option>
+                } else {
+                    <option value="@sc.id">@sc.name</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <input type="date" name="DateFrom" value="@Model.DateFrom"
+               class="form-control form-control-sm rounded-3"/>
+    </div>
+    <div class="col-6 col-md-2">
+        <input type="date" name="DateTo" value="@Model.DateTo"
+               class="form-control form-control-sm rounded-3"/>
+    </div>
+    <div class="col-6 col-md-1">
+        <button type="submit" class="btn btn-primary btn-sm rounded-3 w-100">
+            <i class="bi bi-search"></i>
+        </button>
+    </div>
+    <div class="col-6 col-md-1">
+        <a href="/Dashboard/Agency/PendingPayments" class="btn btn-outline-secondary btn-sm rounded-3 w-100">Clear</a>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body px-0 pb-0">
+        <div class="table-responsive">
+            <table class="table mb-0" style="font-size:.82rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Request #</th>
+                        <th>Sub-City</th>
+                        <th>Route</th>
+                        <th>Driver</th>
+                        <th class="text-center">KG</th>
+                        <th class="text-end">Cost (ETB)</th>
+                        <th>Sub-City Finance</th>
+                        <th>Finance Date</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.PendingItems.Any())
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-3 d-block mb-2 text-success"></i>
+                        All caught up — no pending final payments.
+                    </td></tr>
+                }
+                @foreach (var r in Model.PendingItems)
+                {
+                    decimal cost = (decimal)(r.transport_cost ?? 0m);
+                    <tr class="pending-row">
+                        <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">
+                            @r.request_number
+                        </td>
+                        <td>
+                            <span class="badge bg-primary" style="font-size:.6rem">@r.sub_city_code</span>
+                            <span class="ms-1 small">@r.sub_city_name</span>
+                        </td>
+                        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+                            title="@r.pickup_location → @r.destination">
+                            @r.pickup_location → @r.destination
+                        </td>
+                        <td class="small">@(string.IsNullOrEmpty((string?)r.driver_name)?"—":r.driver_name)</td>
+                        <td class="text-center">@(r.actual_kilogram!=null?((decimal)r.actual_kilogram).ToString("N1"):"—")</td>
+                        <td class="text-end fw-bold" style="color:#15803d">@cost.ToString("N2")</td>
+                        <td class="small text-muted">
+                            @(string.IsNullOrEmpty((string?)r.finance_staff_name)?"—":r.finance_staff_name)
+                        </td>
+                        <td class="small text-muted">
+                            @(r.paid_at!=null?((DateTime)r.paid_at).ToString("dd MMM yyyy"):"—")
+                        </td>
+                        <td class="text-end pe-3">
+                            <button class="pay-btn me-1"
+                                    onclick="openPayModal(@r.id,'@Html.Raw(((string?)r.request_number??"").Replace("'","\\'"  ))',@cost.ToString(System.Globalization.CultureInfo.InvariantCulture))">
+                                <i class="bi bi-cash-coin me-1"></i>Final Pay
+                            </button>
+                            <button class="reject-btn"
+                                    onclick="openRejectModal(@r.id,'@Html.Raw(((string?)r.request_number??"").Replace("'","\\'"))')">
+                                <i class="bi bi-arrow-return-left"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+                @if (Model.PendingItems.Any())
+                {
+                    <tr style="background:#f0fdf4;font-weight:700">
+                        <td colspan="5" class="text-end ps-4" style="color:#15803d">Grand Total</td>
+                        <td class="text-end" style="color:#15803d">@Model.TotalPending.ToString("N2") ETB</td>
+                        <td colspan="3"></td>
+                    </tr>
+                }
+            </table>
+        </div>
+    </div>
+</div>
+
+</div>
+</div>
+
+<!-- ══ Pay Modal ══ -->
+<div class="modal fade" id="payModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 modal-pay-hdr">
+                <h5 class="modal-title fw-bold"><i class="bi bi-cash-coin me-2"></i>Issue Agency Final Payment</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="mb-3 p-3 rounded-3" style="background:#f8fafc;border:1px solid #e2e8f0">
+                    <div class="small text-muted mb-1">Request</div>
+                    <div class="fw-bold" id="payReqNum" style="font-family:monospace;color:#6366f1"></div>
+                </div>
+                <input type="hidden" id="payId"/>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Amount (ETB)</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-currency-exchange"></i></span>
+                        <input type="number" id="payCost" class="form-control" min="0" step="0.01"/>
+                        <span class="input-group-text">ETB</span>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Agency Transaction Number</label>
+                    <input type="text" id="payTxn" class="form-control rounded-3" placeholder="e.g. AGN-20260904-001"/>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label fw-semibold small">Notes (optional)</label>
+                    <textarea id="payNotes" class="form-control rounded-3" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button id="payBtn" class="btn rounded-pill px-4 text-white fw-semibold"
+                        style="background:linear-gradient(135deg,#16a34a,#15803d)"
+                        onclick="submitFinalPay()">
+                    <i class="bi bi-cash-coin me-1"></i>Confirm Final Payment
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══ Reject Modal ══ -->
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 modal-reject-hdr">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-return-left me-2"></i>Return for Correction</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="mb-3 p-3 rounded-3" style="background:#fff5f5;border:1px solid #fecaca">
+                    <div class="small text-muted mb-1">Request</div>
+                    <div class="fw-bold" id="rejectReqNum" style="font-family:monospace;color:#dc2626"></div>
+                </div>
+                <input type="hidden" id="rejectId"/>
+                <div class="mb-1">
+                    <label class="form-label fw-semibold small">Reason for returning</label>
+                    <textarea id="rejectNotes" class="form-control rounded-3" rows="3"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button id="rejectBtn" class="btn btn-danger rounded-pill px-4" onclick="submitReject()">
+                    <i class="bi bi-arrow-return-left me-1"></i>Return to Sub-City Finance
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    var agencyUserId   = @agUserId;
+    var agencyUserName = '@Html.Raw(agName.Replace("'","\\'"))';
+
+    function openPayModal(id, reqNum, cost) {
+        document.getElementById('payId').value           = id;
+        document.getElementById('payReqNum').textContent = reqNum;
+        document.getElementById('payCost').value         = cost > 0 ? cost : '';
+        document.getElementById('payTxn').value          = '';
+        document.getElementById('payNotes').value        = '';
+        new bootstrap.Modal(document.getElementById('payModal')).show();
+    }
+    function openRejectModal(id, reqNum) {
+        document.getElementById('rejectId').value           = id;
+        document.getElementById('rejectReqNum').textContent = reqNum;
+        document.getElementById('rejectNotes').value        = '';
+        new bootstrap.Modal(document.getElementById('rejectModal')).show();
+    }
+    async function submitFinalPay() {
+        const id    = parseInt(document.getElementById('payId').value);
+        const txn   = document.getElementById('payTxn').value.trim();
+        const notes = document.getElementById('payNotes').value.trim();
+        const btn = document.getElementById('payBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Processing…';
+        try {
+            const res = await fetch(`/api/transport/requests/${id}/agency-final-payment`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action:'Pay', agencyUserId, agencyUserName,
+                                       transactionNumber: txn||null, notes })
+            });
+            const d = await res.json();
+            if (d.success) {
+                bootstrap.Modal.getInstance(document.getElementById('payModal')).hide();
+                location.reload();
+            } else { alert(d.message || 'Error.'); }
+        } catch(e) { alert('Network error: '+e.message); }
+        finally { btn.disabled=false; btn.innerHTML='<i class="bi bi-cash-coin me-1"></i>Confirm Final Payment'; }
+    }
+    async function submitReject() {
+        const id    = parseInt(document.getElementById('rejectId').value);
+        const notes = document.getElementById('rejectNotes').value.trim();
+        if (!notes) { alert('Please provide a reason.'); return; }
+        const btn = document.getElementById('rejectBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending…';
+        try {
+            const res = await fetch(`/api/transport/requests/${id}/agency-final-payment`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action:'Reject', agencyUserId, agencyUserName, notes })
+            });
+            const d = await res.json();
+            if (d.success) {
+                bootstrap.Modal.getInstance(document.getElementById('rejectModal')).hide();
+                location.reload();
+            } else { alert(d.message || 'Error.'); }
+        } catch(e) { alert('Network error: '+e.message); }
+        finally { btn.disabled=false; btn.innerHTML='<i class="bi bi-arrow-return-left me-1"></i>Return to Sub-City Finance'; }
+    }
+</script>
+}

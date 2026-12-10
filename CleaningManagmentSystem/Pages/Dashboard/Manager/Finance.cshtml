@@ -1,0 +1,1248 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.FinanceModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Finance & Billing";
+}
+
+@section Styles {
+<style>
+/* ── Page Header ─────────────────────────── */
+.page-header { margin-bottom: 20px; }
+.page-header h4 { font-weight: 800; margin: 0; color: #1e293b; }
+
+/* ── Financial KPI Cards ─────────────────── */
+.fin-kpi-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 18px 20px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.fin-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.06);
+}
+.fin-kpi-card .kpi-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+}
+.fin-kpi-card .kpi-val {
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+}
+.fin-kpi-card .kpi-lbl {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+}
+
+/* ── Category Breakdown Card ─────────────── */
+.breakdown-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+}
+.cat-progress-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    margin-bottom: 6px;
+}
+
+/* ── Filter Toolbar ──────────────────────── */
+.filter-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.type-tab-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+}
+.type-tab-btn:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+    border-color: #cbd5e1;
+}
+.type-tab-btn.active {
+    background: #1e293b;
+    color: #fff;
+    border-color: #1e293b;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+.type-tab-btn.active-income {
+    background: #15803d !important;
+    color: #fff !important;
+    border-color: #15803d !important;
+}
+.type-tab-btn.active-expense {
+    background: #b91c1c !important;
+    color: #fff !important;
+    border-color: #b91c1c !important;
+}
+
+/* ── Finance Table ───────────────────────── */
+.fin-tbl-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+.fin-tbl-card table th {
+    background: #f8fafc;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+    font-weight: 700;
+    padding: 12px 16px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+.fin-tbl-card table td {
+    font-size: 0.84rem;
+    padding: 12px 16px !important;
+    border-color: #f1f5f9 !important;
+    vertical-align: middle;
+}
+.fin-tbl-card table tr:hover td {
+    background-color: #f8fafc;
+}
+.fin-tbl-card table tr:last-child td {
+    border-bottom: none !important;
+}
+
+/* ── Badges ──────────────────────────────── */
+.badge-income  { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.badge-expense { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+
+.badge-status-approved   { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.badge-status-paid       { background: #e0e7ff; color: #4338ca; border: 1px solid #c7d2fe; }
+.badge-status-pending    { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.badge-status-reconciled { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+.method-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+
+/* ── Voucher Box for View Modal ──────────── */
+.voucher-paper {
+    background: #fff;
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 24px;
+}
+</style>
+}
+
+<!-- ════ ALERT NOTIFICATIONS ════════════════════════════════════════════════ -->
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 shadow-sm mb-3" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-check-circle-fill fs-5 text-success me-2"></i>
+            <div><strong>Success!</strong> @Model.SuccessMessage</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show border-0 rounded-4 shadow-sm mb-3" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill fs-5 text-danger me-2"></i>
+            <div><strong>Error!</strong> @Model.ErrorMessage</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ════ PAGE HEADER ════════════════════════════════════════════════════════ -->
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+        <h4 class="d-flex align-items-center gap-2">
+            <i class="bi bi-cash-stack text-success"></i>
+            Finance, Billing &amp; Budget Management
+        </h4>
+        <p class="text-muted mb-0 small">Sub-City municipal budget tracking, revenue collections, contractor billing, and expense reconciliation.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="exportFinanceToCSV()">
+            <i class="bi bi-download me-1"></i>Export CSV
+        </button>
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print Statement
+        </button>
+        <button class="btn btn-success btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#addFinanceModal">
+            <i class="bi bi-plus-lg me-1"></i>Add Transaction
+        </button>
+    </div>
+</div>
+
+<!-- ════ FINANCIAL KPI METRICS ══════════════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+    <!-- Total Income -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="fin-kpi-card" style="border-left: 4px solid #15803d !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-success">Total Revenue</span>
+                <div class="kpi-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-arrow-down-left-circle-fill"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-success">@Model.TotalIncome.ToString("N2") <span style="font-size:0.8rem;font-weight:600">ETB</span></div>
+            <div class="text-muted small mt-1" style="font-size:.73rem;">
+                <i class="bi bi-calendar-event me-1"></i>This Month: <strong>@Model.MonthIncome.ToString("N2") ETB</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Total Expenses -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="fin-kpi-card" style="border-left: 4px solid #b91c1c !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-danger">Total Expenses</span>
+                <div class="kpi-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-arrow-up-right-circle-fill"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-danger">@Model.TotalExpense.ToString("N2") <span style="font-size:0.8rem;font-weight:600">ETB</span></div>
+            <div class="text-muted small mt-1" style="font-size:.73rem;">
+                <i class="bi bi-calendar-event me-1"></i>This Month: <strong>@Model.MonthExpense.ToString("N2") ETB</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Net Balance -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="fin-kpi-card" style="border-left: 4px solid @(Model.NetBalance >= 0 ? "#0284c7" : "#e11d48") !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-primary">Net Treasury Balance</span>
+                <div class="kpi-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-wallet2"></i>
+                </div>
+            </div>
+            <div class="kpi-val @(Model.NetBalance >= 0 ? "text-primary" : "text-danger")">
+                @Model.NetBalance.ToString("N2") <span style="font-size:0.8rem;font-weight:600">ETB</span>
+            </div>
+            <div class="small mt-1" style="font-size:.73rem;">
+                @if (Model.NetBalance >= 0)
+                {
+                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2">● Surplus Position</span>
+                }
+                else
+                {
+                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2">● Budget Deficit</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending / Payable -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="fin-kpi-card" style="border-left: 4px solid #d97706 !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-warning">Pending Invoices</span>
+                <div class="kpi-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-warning">@Model.PendingTotal.ToString("N2") <span style="font-size:0.8rem;font-weight:600">ETB</span></div>
+            <div class="text-muted small mt-1" style="font-size:.73rem;">
+                <span class="badge bg-warning bg-opacity-10 text-dark rounded-pill px-2">@Model.PendingCount pending approvals</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════ EXPENSE BREAKDOWN BAR (Optional summary) ═══════════════════════════ -->
+@if (Model.ExpenseCategories.Any() && Model.TotalExpense > 0)
+{
+    <div class="breakdown-card">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="fw-bold text-muted small"><i class="bi bi-pie-chart-fill me-1 text-danger"></i>Major Expense Allocations</span>
+            <span class="text-muted small" style="font-size:.75rem">Top cost drivers</span>
+        </div>
+        <div class="progress rounded-pill mb-3" style="height: 10px;">
+            @{
+                string[] barClrs = new[] { "bg-danger", "bg-warning", "bg-primary", "bg-info", "bg-secondary", "bg-dark" };
+                int bIdx = 0;
+            }
+            @foreach (var cat in Model.ExpenseCategories)
+            {
+                var pct = (cat.Total / Model.TotalExpense) * 100;
+                var clr = barClrs[bIdx % barClrs.Length];
+                bIdx++;
+                <div class="progress-bar @clr" role="progressbar" style="width: @pct.ToString("F1")%" title="@cat.Category: @cat.Total.ToString("N2") ETB (@pct.ToString("F0")%)"></div>
+            }
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            @{ bIdx = 0; }
+            @foreach (var cat in Model.ExpenseCategories)
+            {
+                var pct = (cat.Total / Model.TotalExpense) * 100;
+                var dotClr = barClrs[bIdx % barClrs.Length].Replace("bg-", "text-");
+                bIdx++;
+                <span class="badge bg-light text-dark border rounded-pill py-1 px-2" style="font-size:.72rem">
+                    <i class="bi bi-circle-fill @dotClr me-1" style="font-size:.5rem"></i>
+                    @cat.Category: <strong>@cat.Total.ToString("N0") ETB</strong> (@pct.ToString("F0")%)
+                </span>
+            }
+        </div>
+    </div>
+}
+
+<!-- ════ FILTER TOOLBAR ════════════════════════════════════════════════════ -->
+<div class="filter-card">
+    <div class="row g-2 align-items-center justify-content-between">
+        <!-- Type Tabs -->
+        <div class="col-12 col-xl-auto">
+            <div class="d-flex align-items-center gap-1 flex-wrap" id="typeTabs">
+                <button type="button" class="type-tab-btn active" onclick="filterByType('All')">
+                    All Records <span class="badge bg-secondary ms-1">@Model.Entries.Count</span>
+                </button>
+                <button type="button" class="type-tab-btn" onclick="filterByType('income')">
+                    <i class="bi bi-arrow-down-left text-success"></i>
+                    Revenue / Income
+                </button>
+                <button type="button" class="type-tab-btn" onclick="filterByType('expense')">
+                    <i class="bi bi-arrow-up-right text-danger"></i>
+                    Expenses / Billing
+                </button>
+            </div>
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="col-12 col-xl-auto">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <!-- Search Input -->
+                <div class="input-group input-group-sm" style="width: 220px;">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="finSearchInput" class="form-control border-start-0" placeholder="Search ref, payee, notes..." oninput="applyFinFilters()" />
+                </div>
+
+                <!-- Status Filter -->
+                <select id="finStatusFilter" class="form-select form-select-sm" style="width: 125px;" onchange="applyFinFilters()">
+                    <option value="">All Statuses</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Reconciled">Reconciled</option>
+                </select>
+
+                <!-- Category Filter -->
+                <select id="finCatFilter" class="form-select form-select-sm" style="width: 140px;" onchange="applyFinFilters()">
+                    <option value="">All Categories</option>
+                    <option value="Salary">Payroll / Salaries</option>
+                    <option value="Fuel">Fuel &amp; Fleet</option>
+                    <option value="Equipment">PPE &amp; Equipment</option>
+                    <option value="Maintenance">Repairs &amp; Maintenance</option>
+                    <option value="Supplies">Cleaning Supplies</option>
+                    <option value="Service Fees">Service Fees / Tariffs</option>
+                    <option value="Government Allocation">Govt Allocation</option>
+                    <option value="Subcontractor">Subcontractor</option>
+                    <option value="Utilities">Utilities &amp; Office</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <!-- Reset Button -->
+                <button class="btn btn-outline-secondary btn-sm" onclick="resetFinFilters()" title="Reset Filters">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════ DATA TABLE ═════════════════════════════════════════════════════════ -->
+<div class="fin-tbl-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="financeTable">
+            <thead>
+                <tr>
+                    <th style="width: 40px;">#</th>
+                    <th>Voucher / Ref #</th>
+                    <th>Date</th>
+                    <th>Description &amp; Payee</th>
+                    <th>Category</th>
+                    <th>Type &amp; Status</th>
+                    <th>Payment Method</th>
+                    <th class="text-end">Amount (ETB)</th>
+                    <th class="text-end" style="width: 135px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="financeTableBody">
+                @if (!Model.Entries.Any())
+                {
+                    <tr id="finNoDataRow">
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-cash-stack fs-1 opacity-25 d-block mb-3"></i>
+                            <div class="fw-bold fs-6 mb-1">No finance entries recorded</div>
+                            <p class="small text-muted mb-3">Begin by logging your first budget disbursement or revenue receipt.</p>
+                            <button class="btn btn-success btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addFinanceModal">
+                                <i class="bi bi-plus-lg me-1"></i>Add Transaction
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @{ int idx = 0; }
+                @foreach (var e in Model.Entries)
+                {
+                    idx++;
+                    bool isIncome = e.EntryType.Equals("income", StringComparison.OrdinalIgnoreCase);
+                    string statusBadge = e.Status?.ToLower() switch
+                    {
+                        "paid"       => "badge-status-paid",
+                        "pending"    => "badge-status-pending",
+                        "reconciled" => "badge-status-reconciled",
+                        _            => "badge-status-approved"
+                    };
+
+                    string methodIcon = e.PaymentMethod?.ToLower() switch
+                    {
+                        var m when m.Contains("cash") => "bi-cash",
+                        var m when m.Contains("telebirr") || m.Contains("cbe") => "bi-phone",
+                        var m when m.Contains("cheque") || m.Contains("check") => "bi-card-heading",
+                        _ => "bi-bank"
+                    };
+
+                    <tr class="fin-row"
+                        data-id="@e.Id"
+                        data-ref="@e.Reference"
+                        data-type="@e.EntryType"
+                        data-category="@e.Category"
+                        data-amount="@e.Amount"
+                        data-date="@e.EntryDate.ToString("yyyy-MM-dd")"
+                        data-description="@e.Description"
+                        data-method="@e.PaymentMethod"
+                        data-payee="@e.PayeePayer"
+                        data-status="@e.Status"
+                        data-weredaid="@(e.WeredaId ?? 0)"
+                        data-weredaname="@e.WeredaName"
+                        data-notes="@e.Notes"
+                        data-createdby="@e.CreatedBy"
+                        data-createdat="@(e.CreatedAt?.ToString("MMM dd, yyyy HH:mm") ?? "")">
+                        <td class="text-muted small">@idx</td>
+                        <td>
+                            <span class="fw-bold font-monospace text-primary small">
+                                @(string.IsNullOrEmpty(e.Reference) ? $"REC-{e.Id:D5}" : e.Reference)
+                            </span>
+                        </td>
+                        <td>
+                            <div class="small fw-semibold">@e.EntryDate.ToString("MMM dd, yyyy")</div>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark">@e.Description</div>
+                            @if (!string.IsNullOrEmpty(e.PayeePayer))
+                            {
+                                <div class="text-muted small" style="font-size:.73rem;">
+                                    <i class="bi bi-person-fill text-muted me-1"></i>Payee/Source: <strong>@e.PayeePayer</strong>
+                                </div>
+                            }
+                            @if (!string.IsNullOrEmpty(e.WeredaName))
+                            {
+                                <span class="badge bg-light text-muted border" style="font-size:.68rem;">@e.WeredaName</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border rounded-pill" style="font-size:.72rem;">@e.Category</span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column gap-1">
+                                <span class="badge @(isIncome ? "badge-income" : "badge-expense") rounded-pill" style="font-size:.72rem; width:fit-content;">
+                                    @(isIncome ? "↑ Income" : "↓ Expense")
+                                </span>
+                                <div class="dropdown d-inline-block">
+                                    <button class="badge @statusBadge rounded-pill border-0 dropdown-toggle px-2 py-1" style="font-size:.7rem; cursor:pointer;" data-bs-toggle="dropdown">
+                                        @e.Status
+                                    </button>
+                                    <ul class="dropdown-menu shadow-sm border-0 rounded-3 py-1" style="font-size:.8rem;">
+                                        <li><h6 class="dropdown-header py-1" style="font-size:.7rem;">Update Status</h6></li>
+                                        <li>
+                                            <form method="post" asp-page-handler="QuickStatus">
+                                                <input type="hidden" name="id" value="@e.Id" />
+                                                <input type="hidden" name="newStatus" value="Approved" />
+                                                <button type="submit" class="dropdown-item py-1 @(e.Status == "Approved" ? "fw-bold" : "")">
+                                                    <i class="bi bi-check-circle text-success me-2"></i>Approved
+                                                </button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form method="post" asp-page-handler="QuickStatus">
+                                                <input type="hidden" name="id" value="@e.Id" />
+                                                <input type="hidden" name="newStatus" value="Paid" />
+                                                <button type="submit" class="dropdown-item py-1 @(e.Status == "Paid" ? "fw-bold" : "")">
+                                                    <i class="bi bi-cash-coin text-primary me-2"></i>Paid
+                                                </button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form method="post" asp-page-handler="QuickStatus">
+                                                <input type="hidden" name="id" value="@e.Id" />
+                                                <input type="hidden" name="newStatus" value="Pending" />
+                                                <button type="submit" class="dropdown-item py-1 @(e.Status == "Pending" ? "fw-bold" : "")">
+                                                    <i class="bi bi-hourglass-split text-warning me-2"></i>Pending
+                                                </button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form method="post" asp-page-handler="QuickStatus">
+                                                <input type="hidden" name="id" value="@e.Id" />
+                                                <input type="hidden" name="newStatus" value="Reconciled" />
+                                                <button type="submit" class="dropdown-item py-1 @(e.Status == "Reconciled" ? "fw-bold" : "")">
+                                                    <i class="bi bi-check2-all text-secondary me-2"></i>Reconciled
+                                                </button>
+                                            </form>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="method-tag">
+                                <i class="bi @methodIcon text-secondary"></i>
+                                <span>@e.PaymentMethod</span>
+                            </div>
+                        </td>
+                        <td class="text-end">
+                            <span class="fw-bold @(isIncome ? "text-success" : "text-danger") fs-6">
+                                @(isIncome ? "+" : "-")@e.Amount.ToString("N2")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-light border btn-sm text-info" title="View Voucher" onclick="openFinViewModal(this)">
+                                    <i class="bi bi-file-text"></i>
+                                </button>
+                                <button type="button" class="btn btn-light border btn-sm text-primary" title="Edit Entry" onclick="openFinEditModal(this)">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                <button type="button" class="btn btn-light border btn-sm text-danger" title="Delete Entry" onclick="openFinDeleteModal(this)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: ADD FINANCE ENTRY
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="addFinanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Add">
+                <div class="modal-header bg-success text-white border-0 py-3">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-plus-circle-fill me-2"></i>New Finance Transaction
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <!-- Type Switch -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Transaction Type <span class="text-danger">*</span></label>
+                            <select class="form-select rounded-3" id="addEntryType" name="EntryType" required onchange="onTypeChanged('add')">
+                                <option value="expense" selected>Expense / Disbursement (↓)</option>
+                                <option value="income">Revenue / Collection (↑)</option>
+                            </select>
+                        </div>
+
+                        <!-- Category (Dynamic) -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Category <span class="text-danger">*</span></label>
+                            <select class="form-select rounded-3" id="addCategory" name="Category" required>
+                                <option value="Salary">Payroll &amp; Staff Compensation</option>
+                                <option value="Fuel">Fuel, Fleet &amp; Oil</option>
+                                <option value="Maintenance">Vehicle Repairs &amp; Servicing</option>
+                                <option value="Supplies">Sanitation &amp; Cleaning Supplies</option>
+                                <option value="Equipment">PPE &amp; Field Equipment</option>
+                                <option value="Subcontractor">Private Contractor / Outsource</option>
+                                <option value="Utilities">Utilities &amp; Office Expenses</option>
+                                <option value="Other">Other Expenses</option>
+                            </select>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Transaction Description <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" name="Description" required placeholder="e.g. Monthly fuel replenishment for Zone 3 compactors" />
+                        </div>
+
+                        <!-- Amount -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Amount (ETB) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light fw-bold">ETB</span>
+                                <input type="number" class="form-control" name="Amount" min="0.01" step="0.01" required placeholder="0.00" />
+                            </div>
+                        </div>
+
+                        <!-- Date -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Transaction Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control rounded-3" name="EntryDate" required value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+
+                        <!-- Reference / Voucher -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Reference / Voucher #</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control font-monospace" id="addReference" name="Reference" placeholder="VCH-20260925-001" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="generateRefCode('addReference')">
+                                    <i class="bi bi-magic me-1"></i>Auto
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Payment Method -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Payment Method</label>
+                            <select class="form-select rounded-3" name="PaymentMethod">
+                                <option value="Bank Transfer" selected>Bank Transfer (CBE / Commercial)</option>
+                                <option value="Telebirr / CBE Birr">Telebirr / CBE Birr</option>
+                                <option value="Cash">Cash Voucher</option>
+                                <option value="Cheque">Cheque</option>
+                                <option value="Direct Deposit">Direct Treasury Deposit</option>
+                            </select>
+                        </div>
+
+                        <!-- Payee / Payer -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Payee / Beneficiary / Source</label>
+                            <input type="text" class="form-control rounded-3" name="PayeePayer" placeholder="e.g. NOC Fuel Station / Wereda 08 Mahberat" />
+                        </div>
+
+                        <!-- Wereda Linkage -->
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small text-muted">Related Wereda</label>
+                            <select class="form-select rounded-3" name="WeredaId">
+                                <option value="">-- Sub-City Wide --</option>
+                                @foreach (var w in Model.Weredas)
+                                {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small text-muted">Status</label>
+                            <select class="form-select rounded-3" name="Status">
+                                <option value="Approved" selected>Approved</option>
+                                <option value="Paid">Paid</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Reconciled">Reconciled</option>
+                            </select>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Internal Notes / Documentation</label>
+                            <textarea class="form-control rounded-3" name="Notes" rows="2" placeholder="Approval authority, invoice reference, budget code notes..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm">
+                        <i class="bi bi-check2-circle me-1"></i>Save Transaction
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: EDIT FINANCE ENTRY
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="editFinanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Edit">
+                <input type="hidden" name="Id" id="editFinId" />
+                <div class="modal-header bg-dark text-white border-0 py-3">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-pencil-square text-success me-2"></i>Edit Transaction <span id="editFinRefHeader" class="font-monospace text-success"></span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <!-- Type -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Transaction Type <span class="text-danger">*</span></label>
+                            <select class="form-select rounded-3" id="editFinEntryType" name="EntryType" required onchange="onTypeChanged('edit')">
+                                <option value="expense">Expense / Disbursement (↓)</option>
+                                <option value="income">Revenue / Collection (↑)</option>
+                            </select>
+                        </div>
+
+                        <!-- Category -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Category <span class="text-danger">*</span></label>
+                            <select class="form-select rounded-3" id="editFinCategory" name="Category" required>
+                                <option value="Salary">Payroll &amp; Staff Compensation</option>
+                                <option value="Fuel">Fuel, Fleet &amp; Oil</option>
+                                <option value="Maintenance">Vehicle Repairs &amp; Servicing</option>
+                                <option value="Supplies">Sanitation &amp; Cleaning Supplies</option>
+                                <option value="Equipment">PPE &amp; Field Equipment</option>
+                                <option value="Subcontractor">Private Contractor / Outsource</option>
+                                <option value="Utilities">Utilities &amp; Office Expenses</option>
+                                <option value="Service Fees">Service Fees / Tariffs</option>
+                                <option value="Government Allocation">Govt Allocation</option>
+                                <option value="Other">Other Expenses</option>
+                            </select>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Description <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" id="editFinDescription" name="Description" required />
+                        </div>
+
+                        <!-- Amount -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Amount (ETB) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light fw-bold">ETB</span>
+                                <input type="number" class="form-control" id="editFinAmount" name="Amount" min="0.01" step="0.01" required />
+                            </div>
+                        </div>
+
+                        <!-- Date -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Transaction Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control rounded-3" id="editFinDate" name="EntryDate" required />
+                        </div>
+
+                        <!-- Reference -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Reference / Voucher #</label>
+                            <input type="text" class="form-control font-monospace" id="editFinReference" name="Reference" />
+                        </div>
+
+                        <!-- Payment Method -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Payment Method</label>
+                            <select class="form-select rounded-3" id="editFinPaymentMethod" name="PaymentMethod">
+                                <option value="Bank Transfer">Bank Transfer (CBE / Commercial)</option>
+                                <option value="Telebirr / CBE Birr">Telebirr / CBE Birr</option>
+                                <option value="Cash">Cash Voucher</option>
+                                <option value="Cheque">Cheque</option>
+                                <option value="Direct Deposit">Direct Treasury Deposit</option>
+                            </select>
+                        </div>
+
+                        <!-- Payee -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Payee / Beneficiary / Source</label>
+                            <input type="text" class="form-control rounded-3" id="editFinPayee" name="PayeePayer" />
+                        </div>
+
+                        <!-- Wereda -->
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small text-muted">Related Wereda</label>
+                            <select class="form-select rounded-3" id="editFinWereda" name="WeredaId">
+                                <option value="">-- Sub-City Wide --</option>
+                                @foreach (var w in Model.Weredas)
+                                {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small text-muted">Status</label>
+                            <select class="form-select rounded-3" id="editFinStatus" name="Status">
+                                <option value="Approved">Approved</option>
+                                <option value="Paid">Paid</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Reconciled">Reconciled</option>
+                            </select>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Notes</label>
+                            <textarea class="form-control rounded-3" id="editFinNotes" name="Notes" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                        <i class="bi bi-save me-1"></i>Update Record
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: DELETE FINANCE ENTRY
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="deleteFinanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Delete">
+                <input type="hidden" name="id" id="deleteFinId" />
+                <div class="modal-body text-center p-4 pt-5">
+                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:70px;height:70px;">
+                        <i class="bi bi-trash3-fill fs-2"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">Delete Transaction Record</h5>
+                    <p class="text-muted small mb-3">
+                        Are you sure you want to permanently delete record <strong id="deleteFinRefText" class="text-danger font-monospace"></strong>?
+                    </p>
+                    <div class="bg-light rounded-3 p-3 text-start small mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Description:</span>
+                            <span id="deleteFinDescText" class="fw-semibold"></span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Amount:</span>
+                            <span id="deleteFinAmountText" class="fw-bold text-dark"></span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Date:</span>
+                            <span id="deleteFinDateText" class="fw-semibold"></span>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger rounded-pill px-4 shadow-sm">
+                            <i class="bi bi-trash me-1"></i>Delete Permanently
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: VIEW VOUCHER / RECEIPT
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="viewFinanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header bg-dark text-white border-0 py-3">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-receipt text-success me-2"></i>Financial Transaction Voucher
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="voucher-paper" id="voucherPrintArea">
+                    <!-- Header -->
+                    <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-1 text-dark">Sub-City Sanitation &amp; Cleaning Administration</h5>
+                            <div class="text-muted small">Financial Disbursement &amp; Revenue Voucher</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="badge bg-dark font-monospace fs-6 px-3 py-1" id="viewFinRef"></div>
+                            <div class="text-muted small mt-1" id="viewFinDate"></div>
+                        </div>
+                    </div>
+
+                    <!-- Voucher Body -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Transaction Type &amp; Status</span>
+                                <span id="viewFinTypeBadge" class="badge mt-1"></span>
+                                <span id="viewFinStatusBadge" class="badge mt-1 ms-1"></span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Amount</span>
+                                <span id="viewFinAmount" class="fw-bold fs-5"></span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Category</span>
+                                <span id="viewFinCategory" class="fw-semibold text-dark"></span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Payment Method</span>
+                                <span id="viewFinMethod" class="fw-semibold text-dark"></span>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Payee / Beneficiary / Source</span>
+                                <span id="viewFinPayee" class="fw-semibold text-dark"></span>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Description / Purpose</span>
+                                <div id="viewFinDescription" class="fw-semibold text-dark mt-1"></div>
+                            </div>
+                        </div>
+                        <div class="col-12" id="viewFinNotesContainer">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Internal Notes</span>
+                                <div id="viewFinNotes" class="text-muted small mt-1"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer Signatures -->
+                    <div class="row g-3 pt-3 border-top text-center" style="font-size:0.75rem;">
+                        <div class="col-4">
+                            <div class="text-muted mb-4">Prepared By</div>
+                            <strong id="viewFinCreatedBy" class="text-dark d-block"></strong>
+                            <div style="border-top:1px dashed #cbd5e1;margin-top:4px">Officer Signature</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="text-muted mb-4">Verified By</div>
+                            <strong class="text-dark d-block">Sub-City Finance Officer</strong>
+                            <div style="border-top:1px dashed #cbd5e1;margin-top:4px">Finance Stamp</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="text-muted mb-4">Approved By</div>
+                            <strong class="text-dark d-block">Operations Manager</strong>
+                            <div style="border-top:1px dashed #cbd5e1;margin-top:4px">Authorization</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-3">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4 shadow-sm" onclick="printVoucher()">
+                    <i class="bi bi-printer me-1"></i>Print Voucher
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+let currentTypeFilter = 'All';
+
+function generateRefCode(inputId) {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const rand = Math.floor(100 + Math.random() * 900);
+    const num = `VCH-${yyyy}${mm}${dd}-${rand}`;
+    document.getElementById(inputId).value = num;
+}
+
+function onTypeChanged(prefix) {
+    const typeSelect = document.getElementById(prefix === 'add' ? 'addEntryType' : 'editFinEntryType');
+    const catSelect  = document.getElementById(prefix === 'add' ? 'addCategory'  : 'editFinCategory');
+    if (!typeSelect || !catSelect) return;
+
+    const val = typeSelect.value;
+    catSelect.innerHTML = '';
+
+    if (val === 'income') {
+        const incomeCats = [
+            'Government Allocation',
+            'Service Fees',
+            'Waste Disposal Tariff',
+            'Fines & Penalties',
+            'Grants & Subsidies',
+            'Recycling Sales',
+            'Other Income'
+        ];
+        incomeCats.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            catSelect.appendChild(opt);
+        });
+    } else {
+        const expenseCats = [
+            'Salary',
+            'Fuel',
+            'Maintenance',
+            'Supplies',
+            'Equipment',
+            'Subcontractor',
+            'Utilities',
+            'Waste Transfer Fees',
+            'Other'
+        ];
+        expenseCats.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c === 'Salary' ? 'Payroll & Staff Compensation' :
+                              c === 'Fuel' ? 'Fuel, Fleet & Oil' :
+                              c === 'Maintenance' ? 'Vehicle Repairs & Servicing' :
+                              c === 'Supplies' ? 'Sanitation & Cleaning Supplies' :
+                              c === 'Equipment' ? 'PPE & Field Equipment' :
+                              c === 'Subcontractor' ? 'Private Contractor / Outsource' : c;
+            catSelect.appendChild(opt);
+        });
+    }
+}
+
+// ── Quick Filter Tabs ────────────────────────────────────────────────────────
+function filterByType(type) {
+    currentTypeFilter = type;
+    
+    document.querySelectorAll('#typeTabs .type-tab-btn').forEach(btn => {
+        btn.classList.remove('active', 'active-income', 'active-expense');
+    });
+
+    const activeBtn = event?.currentTarget || document.querySelector(`#typeTabs .type-tab-btn[onclick*="${type}"]`);
+    if (activeBtn) {
+        if (type === 'income') activeBtn.classList.add('active-income');
+        else if (type === 'expense') activeBtn.classList.add('active-expense');
+        else activeBtn.classList.add('active');
+    }
+
+    applyFinFilters();
+}
+
+function resetFinFilters() {
+    document.getElementById('finSearchInput').value = '';
+    document.getElementById('finStatusFilter').value = '';
+    document.getElementById('finCatFilter').value = '';
+    filterByType('All');
+}
+
+function applyFinFilters() {
+    const search = document.getElementById('finSearchInput').value.toLowerCase().trim();
+    const status = document.getElementById('finStatusFilter').value.toLowerCase();
+    const cat    = document.getElementById('finCatFilter').value.toLowerCase();
+    const rows   = document.querySelectorAll('.fin-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const ref   = (row.dataset.ref || '').toLowerCase();
+        const desc  = (row.dataset.description || '').toLowerCase();
+        const payee = (row.dataset.payee || '').toLowerCase();
+        const rowCat = (row.dataset.category || '').toLowerCase();
+        const rowStatus = (row.dataset.status || '').toLowerCase();
+        const rowType = (row.dataset.type || '').toLowerCase();
+
+        const matchSearch = !search || ref.includes(search) || desc.includes(search) || payee.includes(search);
+        const matchType   = currentTypeFilter === 'All' || rowType === currentTypeFilter.toLowerCase();
+        const matchStatus = !status || rowStatus === status;
+        const matchCat    = !cat || rowCat.includes(cat);
+
+        if (matchSearch && matchType && matchStatus && matchCat) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    const noDataRow = document.getElementById('finNoDataRow');
+    if (noDataRow) {
+        noDataRow.style.display = visibleCount === 0 ? '' : 'none';
+    }
+}
+
+// ── Populate Edit Modal ──────────────────────────────────────────────────────
+function openFinEditModal(btn) {
+    const row = btn.closest('.fin-row');
+    if (!row) return;
+
+    document.getElementById('editFinId').value = row.dataset.id || '';
+    document.getElementById('editFinRefHeader').textContent = row.dataset.ref || '';
+    document.getElementById('editFinReference').value = row.dataset.ref || '';
+    
+    const type = row.dataset.type || 'expense';
+    document.getElementById('editFinEntryType').value = type;
+    onTypeChanged('edit');
+
+    document.getElementById('editFinCategory').value = row.dataset.category || 'Other';
+    document.getElementById('editFinDescription').value = row.dataset.description || '';
+    document.getElementById('editFinAmount').value = row.dataset.amount || '';
+    document.getElementById('editFinDate').value = row.dataset.date || '';
+    document.getElementById('editFinPaymentMethod').value = row.dataset.method || 'Bank Transfer';
+    document.getElementById('editFinPayee').value = row.dataset.payee || '';
+    document.getElementById('editFinWereda').value = row.dataset.weredaid !== '0' ? row.dataset.weredaid : '';
+    document.getElementById('editFinStatus').value = row.dataset.status || 'Approved';
+    document.getElementById('editFinNotes').value = row.dataset.notes || '';
+
+    const modal = new bootstrap.Modal(document.getElementById('editFinanceModal'));
+    modal.show();
+}
+
+// ── Populate Delete Modal ────────────────────────────────────────────────────
+function openFinDeleteModal(btn) {
+    const row = btn.closest('.fin-row');
+    if (!row) return;
+
+    document.getElementById('deleteFinId').value = row.dataset.id || '';
+    document.getElementById('deleteFinRefText').textContent = row.dataset.ref || `#${row.dataset.id}`;
+    document.getElementById('deleteFinDescText').textContent = row.dataset.description || '—';
+    document.getElementById('deleteFinAmountText').textContent = Number(row.dataset.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+    document.getElementById('deleteFinDateText').textContent = row.dataset.date || '—';
+
+    const modal = new bootstrap.Modal(document.getElementById('deleteFinanceModal'));
+    modal.show();
+}
+
+// ── Populate View Voucher Modal ──────────────────────────────────────────────
+function openFinViewModal(btn) {
+    const row = btn.closest('.fin-row');
+    if (!row) return;
+
+    const isInc = (row.dataset.type || '').toLowerCase() === 'income';
+
+    document.getElementById('viewFinRef').textContent = row.dataset.ref || `#REC-${row.dataset.id}`;
+    document.getElementById('viewFinDate').textContent = row.dataset.date || '—';
+    
+    const typeBadge = document.getElementById('viewFinTypeBadge');
+    typeBadge.className = isInc ? 'badge bg-success' : 'badge bg-danger';
+    typeBadge.textContent = isInc ? 'Revenue / Income' : 'Expense / Disbursement';
+
+    const statusBadge = document.getElementById('viewFinStatusBadge');
+    statusBadge.className = 'badge bg-secondary';
+    statusBadge.textContent = row.dataset.status || 'Approved';
+
+    const amtEl = document.getElementById('viewFinAmount');
+    amtEl.className = isInc ? 'fw-bold fs-5 text-success' : 'fw-bold fs-5 text-danger';
+    amtEl.textContent = (isInc ? '+' : '-') + Number(row.dataset.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+
+    document.getElementById('viewFinCategory').textContent = row.dataset.category || 'Other';
+    document.getElementById('viewFinMethod').textContent = row.dataset.method || 'Bank Transfer';
+    document.getElementById('viewFinPayee').textContent = row.dataset.payee || 'N/A';
+    document.getElementById('viewFinDescription').textContent = row.dataset.description || '—';
+    
+    const notes = row.dataset.notes || '';
+    const notesContainer = document.getElementById('viewFinNotesContainer');
+    if (notes.trim()) {
+        notesContainer.style.display = '';
+        document.getElementById('viewFinNotes').textContent = notes;
+    } else {
+        notesContainer.style.display = 'none';
+    }
+
+    document.getElementById('viewFinCreatedBy').textContent = row.dataset.createdby || 'Operations Manager';
+
+    const modal = new bootstrap.Modal(document.getElementById('viewFinanceModal'));
+    modal.show();
+}
+
+function printVoucher() {
+    const content = document.getElementById('voucherPrintArea').innerHTML;
+    const printWindow = window.open('', '_blank', 'width=800,height=700');
+    printWindow.document.write(`
+        <html>
+            <head>
+                <title>Financial Voucher</title>
+                <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
+                <style>
+                    body { padding: 40px; font-family: 'Segoe UI', Tahoma, sans-serif; }
+                    .voucher-paper { border: 2px solid #334155; padding: 25px; border-radius: 8px; }
+                </style>
+            </head>
+            <body onload="window.print(); window.close();">
+                ${content}
+            </body>
+        </html>
+    `);
+    printWindow.document.close();
+}
+
+// ── Export CSV ───────────────────────────────────────────────────────────────
+function exportFinanceToCSV() {
+    const rows = document.querySelectorAll('.fin-row');
+    if (!rows.length) {
+        alert('No finance records to export.');
+        return;
+    }
+
+    let csvContent = 'data:text/csv;charset=utf-8,';
+    csvContent += 'Reference,Date,Type,Category,Description,Payee,Payment Method,Amount (ETB),Status,Notes\r\n';
+
+    rows.forEach(r => {
+        if (r.style.display !== 'none') {
+            const rowData = [
+                `"${r.dataset.ref || ''}"`,
+                `"${r.dataset.date || ''}"`,
+                `"${r.dataset.type || ''}"`,
+                `"${r.dataset.category || ''}"`,
+                `"${(r.dataset.description || '').replace(/"/g, '""')}"`,
+                `"${(r.dataset.payee || '').replace(/"/g, '""')}"`,
+                `"${r.dataset.method || ''}"`,
+                `"${r.dataset.amount || '0'}"`,
+                `"${r.dataset.status || ''}"`,
+                `"${(r.dataset.notes || '').replace(/"/g, '""')}"`
+            ];
+            csvContent += rowData.join(',') + '\r\n';
+        }
+    });
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `finance_statement_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Auto-fill reference on modal show if empty
+document.getElementById('addFinanceModal')?.addEventListener('show.bs.modal', function () {
+    const refInput = document.getElementById('addReference');
+    if (refInput && !refInput.value.trim()) {
+        generateRefCode('addReference');
+    }
+});
+</script>
+}

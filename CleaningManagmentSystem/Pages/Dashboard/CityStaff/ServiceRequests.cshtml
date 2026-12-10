@@ -1,0 +1,162 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityStaff.ServiceRequestsModel
+@{
+    ViewData["Title"] = "Service Requests – City Staff";
+    Layout = "_CityStaffLayout";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 text-muted small">
+                <li class="breadcrumb-item"><a href="/Dashboard/CityStaff/Index" class="text-decoration-none">City Staff</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Service Requests</li>
+            </ol>
+        </nav>
+        <h3 class="fw-bold mb-0 text-dark" style="letter-spacing:-0.02em">
+            📝 Municipal Service Requests
+        </h3>
+        <p class="text-muted small mb-0">Review, assign, and resolve incoming sanitation and waste management tickets</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show shadow-sm" role="alert" style="border-radius:12px">
+        <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill text-success" : "bi-exclamation-triangle-fill text-danger") me-2"></i>
+        @Model.Message
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Tabs for New, Assigned, In Progress, Completed -->
+<div class="card border-0 shadow-sm mb-4" style="border-radius:14px;background:#fff">
+    <div class="card-body p-2">
+        <ul class="nav nav-pills nav-fill flex-column flex-sm-row gap-1">
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("All", StringComparison.OrdinalIgnoreCase) ? "active fw-bold" : "text-muted")" href="/Dashboard/CityStaff/ServiceRequests?status=All">
+                    All Requests
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("New", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-danger" : "text-muted")" href="/Dashboard/CityStaff/ServiceRequests?status=New">
+                    <i class="bi bi-bell-fill me-1"></i> New Requests <span class="badge bg-danger bg-opacity-25 text-white ms-1">@Model.CountNew</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("Assigned", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-primary" : "text-muted")" href="/Dashboard/CityStaff/ServiceRequests?status=Assigned">
+                    <i class="bi bi-person-check me-1"></i> Assigned Requests <span class="badge bg-primary bg-opacity-25 text-white ms-1">@Model.CountAssigned</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("InProgress", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-info text-dark" : "text-muted")" href="/Dashboard/CityStaff/ServiceRequests?status=InProgress">
+                    <i class="bi bi-arrow-repeat me-1"></i> In Progress <span class="badge bg-info bg-opacity-25 text-dark ms-1">@Model.CountInProgress</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-success" : "text-muted")" href="/Dashboard/CityStaff/ServiceRequests?status=Completed">
+                    <i class="bi bi-check2-all me-1"></i> Completed <span class="badge bg-success bg-opacity-25 text-white ms-1">@Model.CountCompleted</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm" style="border-radius:16px;background:#fff">
+    <div class="card-body p-4">
+        <div class="table-responsive">
+            <table class="table align-middle table-hover mb-0">
+                <thead class="text-muted small" style="background:#f8fafc">
+                    <tr>
+                        <th class="border-0 py-3">ID</th>
+                        <th class="border-0 py-3">Citizen / Entity</th>
+                        <th class="border-0 py-3">Location</th>
+                        <th class="border-0 py-3">Request Type</th>
+                        <th class="border-0 py-3">Urgency</th>
+                        <th class="border-0 py-3">Status</th>
+                        <th class="border-0 py-3 text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.RequestList.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-1 d-block mb-2 text-muted"></i>
+                                No service requests in this category.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var r in Model.RequestList)
+                    {
+                        <tr>
+                            <td class="fw-bold text-muted">#@r.id</td>
+                            <td>
+                                <div class="fw-bold text-dark">@r.citizen_name</div>
+                                <div class="text-muted small"><i class="bi bi-telephone me-1"></i>@r.phone</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-geo-alt me-1 text-danger"></i>@r.wereda_name</span>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">@r.request_type</div>
+                                <div class="text-muted small" style="max-width:280px">@r.description</div>
+                            </td>
+                            <td>
+                                @if (r.urgency == "High")
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">High</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2 py-1">@r.urgency</span>
+                                }
+                            </td>
+                            <td>
+                                @if (r.status == "New" || r.status == "Pending")
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">New</span>
+                                }
+                                else if (r.status == "Assigned")
+                                {
+                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">Assigned</span>
+                                }
+                                else if (r.status == "In Progress")
+                                {
+                                    <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1">In Progress</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"><i class="bi bi-check-circle me-1"></i>Resolved</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <form method="post" asp-page-handler="UpdateStatus" class="d-inline-flex gap-1">
+                                    <input type="hidden" name="reqId" value="@r.id" />
+                                    @if (r.status == "New" || r.status == "Pending")
+                                    {
+                                        <button type="submit" name="newStatus" value="Assigned" class="btn btn-sm btn-primary" title="Assign to team">
+                                            Assign
+                                        </button>
+                                    }
+                                    @if (r.status == "Assigned")
+                                    {
+                                        <button type="submit" name="newStatus" value="In Progress" class="btn btn-sm btn-info text-dark" title="Start Dispatch">
+                                            In Progress
+                                        </button>
+                                    }
+                                    @if (r.status != "Completed" && r.status != "Resolved")
+                                    {
+                                        <button type="submit" name="newStatus" value="Completed" class="btn btn-sm btn-success" title="Mark Resolved">
+                                            <i class="bi bi-check-lg"></i>
+                                        </button>
+                                    }
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

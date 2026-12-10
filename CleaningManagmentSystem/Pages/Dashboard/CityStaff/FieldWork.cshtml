@@ -1,0 +1,255 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityStaff.FieldWorkModel
+@{
+    ViewData["Title"] = "Field Work – City Staff";
+    Layout = "_CityStaffLayout";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 text-muted small">
+                <li class="breadcrumb-item"><a href="/Dashboard/CityStaff/Index" class="text-decoration-none">City Staff</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Field Work</li>
+            </ol>
+        </nav>
+        <h3 class="fw-bold mb-0 text-dark" style="letter-spacing:-0.02em">
+            📍 Field Work & Corridor Operations
+        </h3>
+        <p class="text-muted small mb-0">Monitor field patrols, municipal locations, inspection audits, and GPS check-ins</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show shadow-sm" role="alert" style="border-radius:12px">
+        <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill text-success" : "bi-exclamation-triangle-fill text-danger") me-2"></i>
+        @Model.Message
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Navigation Tabs for Today, Visits, Locations, GPS Check-in -->
+<div class="card border-0 shadow-sm mb-4" style="border-radius:14px;background:#fff">
+    <div class="card-body p-2">
+        <ul class="nav nav-pills nav-fill flex-column flex-sm-row gap-1">
+            <li class="nav-item">
+                <a class="nav-link @(Model.Tab.Equals("Today", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-primary" : "text-muted")" href="/Dashboard/CityStaff/FieldWork?tab=Today">
+                    <i class="bi bi-calendar-check me-1"></i> Today's Work
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Tab.Equals("Visits", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-primary" : "text-muted")" href="/Dashboard/CityStaff/FieldWork?tab=Visits">
+                    <i class="bi bi-journal-text me-1"></i> Field Visits
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Tab.Equals("Locations", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-primary" : "text-muted")" href="/Dashboard/CityStaff/FieldWork?tab=Locations">
+                    <i class="bi bi-geo-alt me-1"></i> Locations
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(Model.Tab.Equals("GpsCheckin", StringComparison.OrdinalIgnoreCase) ? "active fw-bold bg-success" : "text-muted")" href="/Dashboard/CityStaff/FieldWork?tab=GpsCheckin">
+                    <i class="bi bi-pin-map-fill me-1"></i> GPS / Check-in
+                </a>
+            </li>
+        </ul>
+    </div>
+</div>
+
+@if (Model.Tab.Equals("Today", StringComparison.OrdinalIgnoreCase))
+{
+    <!-- Today's Work Section -->
+    <div class="card border-0 shadow-sm" style="border-radius:16px;background:#fff">
+        <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+            <h5 class="fw-bold mb-1 text-dark">Today's Scheduled Field Work</h5>
+            <div class="text-muted small">Sanitation inspections and corridor check schedules for today</div>
+        </div>
+        <div class="card-body p-4">
+            <div class="table-responsive">
+                <table class="table align-middle table-hover mb-0">
+                    <thead class="text-muted small" style="background:#f8fafc">
+                        <tr>
+                            <th class="border-0 py-3">Time</th>
+                            <th class="border-0 py-3">Corridor / Zone</th>
+                            <th class="border-0 py-3">Assignment Details</th>
+                            <th class="border-0 py-3">Team Assigned</th>
+                            <th class="border-0 py-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var w in Model.TodayWorks)
+                        {
+                            <tr>
+                                <td class="fw-bold text-dark"><i class="bi bi-clock me-1 text-muted"></i>@w.time</td>
+                                <td class="fw-semibold text-primary">@w.corridor</td>
+                                <td>@w.task</td>
+                                <td class="text-muted small">@w.officer</td>
+                                <td>
+                                    @if (w.status == "Completed")
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"><i class="bi bi-check me-1"></i>Completed</span>
+                                    }
+                                    else if (w.status == "In Progress")
+                                    {
+                                        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1"><i class="bi bi-arrow-repeat me-1"></i>In Progress</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2 py-1">Scheduled</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else if (Model.Tab.Equals("Visits", StringComparison.OrdinalIgnoreCase))
+{
+    <!-- Field Visits Log -->
+    <div class="card border-0 shadow-sm" style="border-radius:16px;background:#fff">
+        <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+            <h5 class="fw-bold mb-1 text-dark">Recent Field Visits & Audit Records</h5>
+            <div class="text-muted small">Detailed audit logs and on-site outcomes</div>
+        </div>
+        <div class="card-body p-4">
+            <div class="table-responsive">
+                <table class="table align-middle table-hover mb-0">
+                    <thead class="text-muted small" style="background:#f8fafc">
+                        <tr>
+                            <th class="border-0 py-3">Date</th>
+                            <th class="border-0 py-3">Location / Facility</th>
+                            <th class="border-0 py-3">Visit Purpose</th>
+                            <th class="border-0 py-3">Outcome & Findings</th>
+                            <th class="border-0 py-3">Auditing Inspector</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in Model.FieldVisits)
+                        {
+                            <tr>
+                                <td class="text-muted small">@(((DateTime)v.date).ToString("MMM dd, yyyy"))</td>
+                                <td class="fw-bold text-dark">@v.location</td>
+                                <td>@v.purpose</td>
+                                <td><span class="badge bg-light text-dark border px-2 py-1">@v.outcome</span></td>
+                                <td class="text-muted small">@v.inspector</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else if (Model.Tab.Equals("Locations", StringComparison.OrdinalIgnoreCase))
+{
+    <!-- Municipal Locations Directory -->
+    <div class="card border-0 shadow-sm" style="border-radius:16px;background:#fff">
+        <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+            <h5 class="fw-bold mb-1 text-dark">Designated Municipal Corridors & Hubs</h5>
+            <div class="text-muted small">Registered cleaning zones, waste container hubs, and patrol checkpoints</div>
+        </div>
+        <div class="card-body p-4">
+            <div class="table-responsive">
+                <table class="table align-middle table-hover mb-0">
+                    <thead class="text-muted small" style="background:#f8fafc">
+                        <tr>
+                            <th class="border-0 py-3">Code</th>
+                            <th class="border-0 py-3">Corridor Name</th>
+                            <th class="border-0 py-3">Sub-City</th>
+                            <th class="border-0 py-3">Waste Bins</th>
+                            <th class="border-0 py-3">Last Inspected</th>
+                            <th class="border-0 py-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var loc in Model.Locations)
+                        {
+                            <tr>
+                                <td class="fw-bold text-muted">@loc.code</td>
+                                <td class="fw-bold text-dark">@loc.name</td>
+                                <td><span class="badge bg-primary bg-opacity-10 text-primary">@loc.subcity</span></td>
+                                <td>@loc.bins units</td>
+                                <td class="text-muted small">@loc.last_inspected</td>
+                                <td><span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">@loc.status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- GPS Check-In Simulator / Logger -->
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff">
+                <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+                    <h5 class="fw-bold mb-1 text-dark"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Live GPS Field Check-In</h5>
+                    <div class="text-muted small">Confirm and log your physical arrival at field patrol checkpoints</div>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-page-handler="GpsCheckin">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-muted">Select Zone / Municipal Checkpoint</label>
+                            <select name="zoneName" class="form-select" required style="border-radius:10px">
+                                <option value="Bole Airport Commercial Corridor">Bole Airport Commercial Corridor (Zone A)</option>
+                                <option value="Meskel Square & Stadium Hub">Meskel Square & Stadium Hub (Zone B)</option>
+                                <option value="Kazanchis Financial District Corridor">Kazanchis Financial District Corridor (Zone C)</option>
+                                <option value="Megenagna Commercial Square">Megenagna Commercial Square (Zone D)</option>
+                                <option value="Piazza Heritage & Market Strip">Piazza Heritage & Market Strip (Zone E)</option>
+                            </select>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small text-muted">GPS Latitude</label>
+                                <input type="text" name="latitude" id="latInput" class="form-control bg-light" value="9.0108° N" readonly style="border-radius:10px" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small text-muted">GPS Longitude</label>
+                                <input type="text" name="longitude" id="lngInput" class="form-control bg-light" value="38.7618° E" readonly style="border-radius:10px" />
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-muted">Field Observation Notes</label>
+                            <textarea name="notes" class="form-control" rows="3" placeholder="Note container capacity, road status, or contractor performance…" style="border-radius:10px"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm" style="border-radius:10px">
+                            <i class="bi bi-pin-map-fill"></i> Submit GPS Check-In
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff">
+                <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+                    <h5 class="fw-bold mb-1 text-dark">Recent Check-In History</h5>
+                    <div class="text-muted small">Validated geo-location timestamps for your shift</div>
+                </div>
+                <div class="card-body p-4">
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var chk in Model.CheckInHistory)
+                        {
+                            <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-bold text-dark mb-1">@chk.zone</div>
+                                    <div class="text-muted small"><i class="bi bi-crosshair me-1"></i>@chk.coords</div>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 mb-1">@chk.status</span>
+                                    <div class="text-muted small" style="font-size:.75rem">@chk.time</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}

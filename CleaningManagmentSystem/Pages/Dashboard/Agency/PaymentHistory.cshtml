@@ -1,0 +1,122 @@
+﻿@page
+@model CleaningManagmentSystem.Pages.Dashboard.Agency.PaymentHistoryModel
+@{
+    Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
+    ViewData["Title"] = "Payment History";
+}
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+<div class="d-flex align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-0">
+            <i class="bi bi-clock-history me-2 text-secondary"></i>Payment History
+        </h1>
+        <small class="text-muted">
+            @Model.TotalCount closed request(s) · Total:
+            <strong class="text-success">@Model.TotalAmount.ToString("N2") ETB</strong>
+        </small>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="row g-2 mb-4">
+    <div class="col-12 col-md-3">
+        <select name="SubCityId" class="form-select form-select-sm rounded-3">
+            <option value="">— All Sub-Cities —</option>
+            @foreach (var sc in Model.SubCities)
+            {
+                @if (Model.SubCityId == (int)sc.id) {
+                    <option value="@sc.id" selected>@sc.name</option>
+                } else {
+                    <option value="@sc.id">@sc.name</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <input type="date" name="DateFrom" value="@Model.DateFrom" class="form-control form-control-sm rounded-3"/>
+    </div>
+    <div class="col-6 col-md-2">
+        <input type="date" name="DateTo" value="@Model.DateTo" class="form-control form-control-sm rounded-3"/>
+    </div>
+    <div class="col-6 col-md-1">
+        <button type="submit" class="btn btn-primary btn-sm rounded-3 w-100"><i class="bi bi-search"></i></button>
+    </div>
+    <div class="col-6 col-md-1">
+        <a href="/Dashboard/Agency/PaymentHistory" class="btn btn-outline-secondary btn-sm rounded-3 w-100">Clear</a>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body px-0 pb-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.81rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Request #</th>
+                        <th>Sub-City</th>
+                        <th>Route</th>
+                        <th>Driver</th>
+                        <th class="text-center">KG</th>
+                        <th class="text-end">Cost (ETB)</th>
+                        <th>Sub-City TXN</th>
+                        <th>Agency TXN</th>
+                        <th>Agency Officer</th>
+                        <th class="text-end pe-4">Closed At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.ClosedItems.Any())
+                {
+                    <tr><td colspan="10" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>No payment history yet.
+                    </td></tr>
+                }
+                @foreach (var r in Model.ClosedItems)
+                {
+                    <tr>
+                        <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">@r.request_number</td>
+                        <td>
+                            <span class="badge bg-dark" style="font-size:.6rem">@r.sub_city_code</span>
+                            <span class="ms-1 small">@r.sub_city_name</span>
+                        </td>
+                        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                            @r.pickup_location → @r.destination
+                        </td>
+                        <td class="small">@(string.IsNullOrEmpty((string?)r.driver_name)?"—":r.driver_name)</td>
+                        <td class="text-center">@(r.actual_kilogram!=null?((decimal)r.actual_kilogram).ToString("N1"):"—")</td>
+                        <td class="text-end fw-bold text-success">
+                            @(r.transport_cost!=null?((decimal)r.transport_cost).ToString("N2"):"—")
+                        </td>
+                        <td style="font-family:monospace;font-size:.7rem">
+                            @(string.IsNullOrEmpty((string?)r.transaction_number)?"—":r.transaction_number)
+                        </td>
+                        <td style="font-family:monospace;font-size:.7rem;color:#15803d;font-weight:600">
+                            @(string.IsNullOrEmpty((string?)r.agency_transaction_number)?"—":r.agency_transaction_number)
+                        </td>
+                        <td class="small text-muted">
+                            @(string.IsNullOrEmpty((string?)r.agency_staff_name)?"—":r.agency_staff_name)
+                        </td>
+                        <td class="text-end pe-4 text-muted" style="font-size:.75rem">
+                            @(r.closed_at!=null?((DateTime)r.closed_at).ToString("dd MMM yyyy HH:mm"):"—")
+                        </td>
+                    </tr>
+                }
+                </tbody>
+                @if (Model.ClosedItems.Any())
+                {
+                    <tr style="background:#f0fdf4;font-weight:700">
+                        <td colspan="5" class="text-end ps-4" style="color:#15803d">Grand Total</td>
+                        <td class="text-end" style="color:#15803d">@Model.TotalAmount.ToString("N2") ETB</td>
+                        <td colspan="4"></td>
+                    </tr>
+                }
+            </table>
+        </div>
+    </div>
+</div>
+
+</div>
+</div>

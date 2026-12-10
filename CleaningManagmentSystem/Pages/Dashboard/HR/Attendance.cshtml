@@ -1,0 +1,299 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.HR.AttendanceModel
+@{
+    Layout = "_HRLayout";
+    ViewData["Title"] = "Attendance";
+    var today = DateTime.Today.ToString("yyyy-MM-dd");
+    var filterDate = Model.DateFilter ?? today;
+}
+@section Styles {
+<style>
+.stat-card{border-radius:14px;border:none;transition:transform .15s,box-shadow .15s}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.09)!important}
+.tbl-sm td,.tbl-sm th{font-size:.82rem;padding:8px 12px!important;vertical-align:middle}
+.status-dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+</style>}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h4 class="fw-bold mb-0"><i class="bi bi-clock-history text-success me-2"></i>Attendance Management</h4>
+            @if (Model.IsCityWide)
+            {
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill" style="font-size:.75rem">
+                    <i class="bi bi-buildings-fill me-1"></i>City-Wide Scope
+                </span>
+            }
+            else
+            {
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill fw-bold" style="font-size:.75rem">
+                    <i class="bi bi-geo-alt-fill text-warning me-1"></i>@Model.SessionSubCityName Sub-City
+                </span>
+            }
+        </div>
+        <p class="text-muted small mb-0">Record and review employee attendance — pulled from employee roster</p>
+    </div>
+    <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#modalAdd">
+        <i class="bi bi-plus-lg me-1"></i>Record Attendance
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{<div class="alert alert-success alert-dismissible fade show py-2"><i class="bi bi-check-circle-fill me-1"></i>@Model.SuccessMessage<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{<div class="alert alert-danger alert-dismissible fade show py-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>@Model.ErrorMessage<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>}
+
+<!-- Stats -->
+<div class="row g-3 mb-3">
+@{
+    int present=Model.Records.Count(r=>r.AttendanceStatus=="Present");
+    int absent=Model.Records.Count(r=>r.AttendanceStatus=="Absent");
+    int late=Model.Records.Count(r=>r.AttendanceStatus=="Late");
+    int leave=Model.Records.Count(r=>r.AttendanceStatus=="On Leave");
+    decimal avgHrs=Model.Records.Any()?Model.Records.Average(r=>(decimal)r.WorkingHours):0;
+}
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm text-center py-3 px-2">
+        <div class="fs-2 fw-bold text-success">@present</div><div class="small text-muted fw-semibold">Present</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm text-center py-3 px-2">
+        <div class="fs-2 fw-bold text-danger">@absent</div><div class="small text-muted fw-semibold">Absent</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm text-center py-3 px-2">
+        <div class="fs-2 fw-bold text-warning">@late</div><div class="small text-muted fw-semibold">Late</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm text-center py-3 px-2">
+        <div class="fs-4 fw-bold text-primary">@avgHrs.ToString("N1")h</div><div class="small text-muted fw-semibold">Avg Working Hrs</div></div></div>
+</div>
+
+<!-- Filter -->
+<div class="card border-0 shadow-sm rounded-4 mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Date</label>
+                <input type="date" name="date" class="form-control form-control-sm" value="@filterDate"/>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Employee</label>
+                <select name="empId" class="form-select form-select-sm">
+                    <option value="">All Employees</option>
+                    @foreach(var e in Model.AllEmployees)
+                    {<option value="@e.Id" selected="@(Model.EmpFilter==e.Id)">@e.first_name @e.last_name (@e.department)</option>}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    @foreach(var s in new[]{"Present","Absent","Late","On Leave","Half Day"})
+                    {<option value="@s" selected="@(Model.StatusFilter==s)">@s</option>}
+                </select>
+            </div>
+            @if (Model.IsCityWide)
+            {
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Sub-City</label>
+                    <select name="subcity" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Sub-Cities</option>
+                        @foreach (var sc in Model.SubCities)
+                        {
+                            <option value="@sc.name" selected="@(Model.SubCityFilter == (string)sc.name)">@sc.name</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="col-6 col-md-2 d-flex gap-1 align-items-end">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-funnel"></i> Filter</button>
+                <a href="/Dashboard/HR/Attendance" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Quick mark all present for today -->
+<div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+    <span class="text-muted small">
+        <i class="bi bi-people-fill text-primary me-1"></i>
+        <strong>@Model.AllEmployees.Count</strong> active employees in @(Model.IsCityWide ? "current filter" : $"{Model.SessionSubCityName} Sub-City").
+        Quick mark for <strong>@DateTime.Today.ToString("yyyy-MM-dd")</strong>:
+    </span>
+    <form method="post" asp-page-handler="BulkMark" class="m-0">
+        <input type="hidden" name="date" value="@filterDate"/>
+        <input type="hidden" name="status" value="Present"/>
+        <button type="submit" class="btn btn-outline-success btn-sm" onclick="return confirm('Mark ALL active employees as Present for @filterDate?')">
+            <i class="bi bi-check2-all me-1"></i>Mark All Present
+        </button>
+    </form>
+    <form method="post" asp-page-handler="BulkMark" class="m-0">
+        <input type="hidden" name="date" value="@filterDate"/>
+        <input type="hidden" name="status" value="Absent"/>
+        <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Mark ALL as Absent for @filterDate?')">
+            <i class="bi bi-x-circle me-1"></i>Mark All Absent
+        </button>
+    </form>
+</div>
+
+<!-- Table -->
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="card-header bg-white border-0 d-flex justify-content-between pt-3 pb-0">
+        <span class="fw-semibold small"><i class="bi bi-table me-1"></i>Records <span class="badge bg-secondary ms-1">@Model.Records.Count</span></span>
+        <small class="text-muted">@filterDate</small>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 tbl-sm">
+            <thead class="table-dark">
+                <tr><th>#</th><th>Employee</th><th>Dept</th><th>Sub-City</th><th>Date</th><th>Check In</th><th>Check Out</th><th class="text-center">Hours</th><th class="text-center">OT</th><th>Status</th><th>Notes</th><th class="no-print">Actions</th></tr>
+            </thead>
+            <tbody>
+            @if(!Model.Records.Any()){
+                <tr><td colspan="12" class="text-center py-5 text-muted">
+                    <i class="bi bi-calendar-x display-5 d-block mb-2 opacity-25"></i>
+                    <strong>No attendance records found.</strong><br/>
+                    <span class="small">@Model.AllEmployees.Count active employee(s) in system.<br/>
+                    Use <strong>Mark All Present</strong> to record today's attendance, or <strong>Record Attendance</strong> for individual entries.</span>
+                </td></tr>
+            }
+            @{int rn=0;}
+            @foreach(var r in Model.Records){rn++;
+                string sc=r.AttendanceStatus switch{"Present"=>"bg-success","Absent"=>"bg-danger","Late"=>"bg-warning text-dark","On Leave"=>"bg-info text-dark",_=>"bg-secondary"};
+                <tr>
+                    <td class="text-muted">@rn</td>
+                    <td class="fw-semibold">@r.EmployeeName</td>
+                    <td class="small text-muted">@r.Department</td>
+                    <td><span class="badge bg-light text-dark border" style="font-size:.72rem">@(string.IsNullOrEmpty(r.Subcity)?"City-Wide":r.Subcity)</span></td>
+                    <td class="small">@r.Date.ToString("yyyy-MM-dd")</td>
+                    <td class="small">@(r.CheckInTime==TimeSpan.Zero?"—":r.CheckInTime.ToString(@"hh\:mm"))</td>
+                    <td class="small">@(r.CheckOutTime==TimeSpan.Zero?"—":r.CheckOutTime.ToString(@"hh\:mm"))</td>
+                    <td class="text-center fw-semibold">@r.WorkingHours.ToString("N1")</td>
+                    <td class="text-center @(r.OvertimeHours>0?"text-warning fw-bold":"text-muted")">@(r.OvertimeHours>0?r.OvertimeHours.ToString("N1"):"—")</td>
+                    <td><span class="badge @sc">@r.AttendanceStatus</span></td>
+                    <td class="small text-muted" style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@(string.IsNullOrEmpty(r.Notes)?"—":r.Notes)</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-warning" title="Edit"
+                                data-bs-toggle="modal" data-bs-target="#modalEdit"
+                                data-id="@r.Id" data-empid="@r.EmployeeId"
+                                data-date="@r.Date.ToString("yyyy-MM-dd")"
+                                data-ci="@r.CheckInTime.ToString(@"hh\:mm")"
+                                data-co="@r.CheckOutTime.ToString(@"hh\:mm")"
+                                data-st="@r.AttendanceStatus"
+                                data-notes="@r.Notes">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal fade" id="modalAdd" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="Add">
+                @Html.AntiForgeryToken()
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title"><i class="bi bi-clock-history me-1"></i>Record Attendance</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Employee *</label>
+                        <select class="form-select" name="EmployeeId" required>
+                            <option value="">— Select Employee —</option>
+                            @foreach(var e in Model.AllEmployees)
+                            {<option value="@e.Id">@e.first_name @e.last_name (@e.department)</option>}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Date *</label>
+                        <input type="date" class="form-control" name="Date" value="@today" required/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Check In</label>
+                        <input type="time" class="form-control" name="CheckInTime" value="08:00"/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Check Out</label>
+                        <input type="time" class="form-control" name="CheckOutTime" value="17:00"/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Status *</label>
+                        <select class="form-select" name="AttendanceStatus" required>
+                            @foreach(var s in new[]{"Present","Absent","Late","On Leave","Half Day","Work From Home"})
+                            {<option value="@s">@s</option>}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Notes</label>
+                        <input class="form-control" name="Notes" placeholder="Optional"/>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success"><i class="bi bi-save me-1"></i>Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal fade" id="modalEdit" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="Update">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="eId"/>
+                <input type="hidden" name="EmployeeId" id="eEmpId"/>
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title"><i class="bi bi-pencil me-1"></i>Edit Record</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Date</label>
+                        <input type="date" class="form-control" name="Date" id="eDate"/>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Status</label>
+                        <select class="form-select" name="AttendanceStatus" id="eSt">
+                            @foreach(var s in new[]{"Present","Absent","Late","On Leave","Half Day","Work From Home"})
+                            {<option value="@s">@s</option>}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Check In</label>
+                        <input type="time" class="form-control" name="CheckInTime" id="eCi"/>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Check Out</label>
+                        <input type="time" class="form-control" name="CheckOutTime" id="eCo"/>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Notes</label>
+                        <input class="form-control" name="Notes" id="eNotes"/>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning"><i class="bi bi-save me-1"></i>Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.getElementById('modalEdit').addEventListener('show.bs.modal', function(e) {
+    var b = e.relatedTarget;
+    document.getElementById('eId').value    = b.getAttribute('data-id');
+    document.getElementById('eEmpId').value = b.getAttribute('data-empid');
+    document.getElementById('eDate').value  = b.getAttribute('data-date');
+    document.getElementById('eCi').value    = b.getAttribute('data-ci');
+    document.getElementById('eCo').value    = b.getAttribute('data-co');
+    document.getElementById('eNotes').value = b.getAttribute('data-notes');
+    var sel = document.getElementById('eSt');
+    var st  = b.getAttribute('data-st');
+    for(var i=0;i<sel.options.length;i++) sel.options[i].selected = sel.options[i].value===st;
+});
+</script>}

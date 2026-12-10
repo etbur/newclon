@@ -1,0 +1,631 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.OutsourceCompanyModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Outsource Companies";
+}
+@section Styles {
+<style>
+.tbl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; margin-bottom:24px; }
+.tbl-card table th { background:#f8fafc; font-size:.7rem; text-transform:uppercase; letter-spacing:.4px; color:#64748b; font-weight:700; padding:10px 14px !important; }
+.tbl-card table td { font-size:.83rem; padding:10px 14px !important; border-color:#f1f5f9 !important; vertical-align:middle; }
+.tbl-card table tr:last-child td { border-bottom:none !important; }
+.sbadge { display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.7rem;font-weight:700; }
+.sbadge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;}
+.s-active   { background:#d1fae5;color:#065f46; }
+.s-inactive { background:#f1f5f9;color:#64748b; }
+</style>
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-building text-primary me-2"></i>Outsource Companies</h4>
+        <p class="text-muted small mb-0">@Model.Companies.Count company records</p>
+    </div>
+    <button class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="bi bi-plus-lg me-1"></i>Add Company
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
+    <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-3">
+        <i class="bi bi-check-circle me-2"></i>@Model.SuccessMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage)) {
+    <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-3">
+        <i class="bi bi-exclamation-triangle me-2"></i>@Model.ErrorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Search -->
+<div class="d-flex gap-2 mb-3">
+    <form method="get" class="d-flex flex-grow-1" style="max-width:400px">
+        <div class="input-group">
+            <input type="text" class="form-control rounded-start-3" name="searchQuery"
+                   placeholder="Search companies…" value="@Model.SearchQuery" />
+            <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
+            @if (!string.IsNullOrEmpty(Model.SearchQuery)) {
+                <a href="/Dashboard/Manager/OutsourceCompany" class="btn btn-outline-secondary rounded-end-3">
+                    <i class="bi bi-x"></i>
+                </a>
+            }
+        </div>
+    </form>
+</div>
+
+        <!-- Add Company Modal -->
+        <div class="modal fade" id="addModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <form method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="action" value="create" />
+                        <div class="modal-header">
+                            <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Add New Outsource Company</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Company Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" name="CompanyName" required placeholder="Enter company name" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Contact Person <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" name="ContactPerson" required placeholder="Enter contact person" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Phone <span class="text-danger">*</span></label>
+                                    <input type="tel" class="form-control" name="Phone" required placeholder="+251911234567" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Email (Company App Login)</label>
+                                    <input type="email" class="form-control" name="Email" placeholder="company@email.et (creates outsource login)" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Portal Password</label>
+                                    <input type="text" class="form-control" name="PortalPassword" value="123456" placeholder="Default: 123456" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">License Number</label>
+                                    <input type="text" class="form-control" name="LicenseNumber" placeholder="Business license number" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Contract Start Date <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" name="ContractStartDate" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Contract End Date</label>
+                                    <input type="date" class="form-control" name="ContractEndDate" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Status</label>
+                                    <select class="form-select" name="Status">
+                                        <option value="Active" selected>Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-bold">Services Provided</label>
+                                    <textarea class="form-control" name="ServicesProvided" rows="2" placeholder="Describe services provided..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle me-2"></i>Save Company</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- Companies Table -->
+        <div class="tbl-card">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Company Name</th>
+                            <th>Contact</th>
+                            <th>Phone</th>
+                            <th>Drivers</th>
+                            <th>Contract Start</th>
+                            <th>Contract End</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Companies.Any())
+                        {
+                            int n = 0;
+                            foreach (var company in Model.Companies)
+                            { n++;
+                                <tr>
+                                    <td class="text-muted">@n</td>
+                                    <td>
+                                        <strong>@company.CompanyName</strong>
+                                        @if (!string.IsNullOrEmpty(company.PortalEmail)) {
+                                            <div class="text-muted" style="font-size:.72rem"><i class="bi bi-phone me-1 text-success"></i>@company.PortalEmail</div>
+                                        } else if (!string.IsNullOrEmpty(company.Email)) {
+                                            <div class="text-muted" style="font-size:.72rem"><i class="bi bi-envelope me-1"></i>@company.Email</div>
+                                        }
+                                    </td>
+                                    <td class="text-muted">@(string.IsNullOrEmpty(company.ContactPerson)?"—":company.ContactPerson)</td>
+                                    <td class="text-muted">@(string.IsNullOrEmpty(company.Phone)?"—":company.Phone)</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-0 fs-8" onclick="openDriverModal(@company.Id, '@company.CompanyName.Replace("'", "\\'")')" title="Manage Drivers">
+                                            <i class="bi bi-people-fill me-1"></i><strong>@company.DriverCount</strong> @(company.DriverCount == 1 ? "Driver" : "Drivers")
+                                        </button>
+                                    </td>
+                                    <td class="text-muted">@(company.ContractStartDate?.ToString("MMM dd, yyyy") ?? "—")</td>
+                                    <td class="text-muted">@(company.ContractEndDate?.ToString("MMM dd, yyyy") ?? "—")</td>
+                                    <td>
+                                        <span class="sbadge @(company.Status=="Active"?"s-active":"s-inactive")">@company.Status</span>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary rounded-pill me-1" data-bs-toggle="modal" data-bs-target="#viewModal-@company.Id" title="View"><i class="bi bi-eye"></i></button>
+                                        <button class="btn btn-sm btn-outline-warning rounded-pill me-1" data-bs-toggle="modal" data-bs-target="#editModal-@company.Id" title="Edit"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger rounded-pill" data-bs-toggle="modal" data-bs-target="#deleteModal-@company.Id" title="Delete"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="9" class="text-center py-5 text-muted">
+                                <i class="bi bi-building fs-2 opacity-25 d-block mb-2"></i>No companies found
+                            </td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    <!-- View, Edit, Delete Modals for each company -->
+    @foreach (var company in Model.Companies)
+    {
+        <!-- View Modal -->
+        <div class="modal fade" id="viewModal-@company.Id" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-building me-2"></i>Company Details</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <table class="table table-borderless">
+                            <tr><th width="40%">Company Name:</th><td><strong>@company.CompanyName</strong></td></tr>
+                            <tr><th>Contact Person:</th><td>@company.ContactPerson</td></tr>
+                            <tr><th>Phone:</th><td>@company.Phone</td></tr>
+                            <tr><th>Email:</th><td>@company.Email</td></tr>
+                            <tr><th>Active Drivers:</th><td><span class="badge bg-primary rounded-pill">@company.DriverCount</span></td></tr>
+                            <tr><th>License Number:</th><td>@company.LicenseNumber</td></tr>
+                            <tr><th>Contract Start:</th><td>@(company.ContractStartDate?.ToString("yyyy-MM-dd") ?? "-")</td></tr>
+                            <tr><th>Contract End:</th><td>@(company.ContractEndDate?.ToString("yyyy-MM-dd") ?? "-")</td></tr>
+                            <tr><th>Status:</th>
+                                <td>
+                                    @if (company.Status == "Active")
+                                    { <span class="badge bg-success">Active</span> }
+                                    else
+                                    { <span class="badge bg-secondary">Inactive</span> }
+                                </td>
+                            </tr>
+                            <tr><th>Services:</th><td>@(string.IsNullOrEmpty(company.ServicesProvided) ? "-" : company.ServicesProvided)</td></tr>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="editModal-@company.Id" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <form method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="modal-header">
+                            <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>Edit Company</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" name="action" value="update" />
+                            <input type="hidden" name="Id" value="@company.Id" />
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Company Name *</label>
+                                    <input type="text" class="form-control" name="CompanyName" value="@company.CompanyName" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Contact Person *</label>
+                                    <input type="text" class="form-control" name="ContactPerson" value="@company.ContactPerson" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Phone *</label>
+                                    <input type="tel" class="form-control" name="Phone" value="@company.Phone" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Email</label>
+                                    <input type="email" class="form-control" name="Email" value="@company.Email" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">License Number</label>
+                                    <input type="text" class="form-control" name="LicenseNumber" value="@company.LicenseNumber" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Contract Start Date *</label>
+                                    <input type="date" class="form-control" name="ContractStartDate" value="@(company.ContractStartDate?.ToString("yyyy-MM-dd"))" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Contract End Date</label>
+                                    <input type="date" class="form-control" name="ContractEndDate" value="@(company.ContractEndDate?.ToString("yyyy-MM-dd"))" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Status</label>
+                                    <select class="form-select" name="Status">
+                                        <option value="Active" selected="@(company.Status == "Active" ? "selected" : null)">Active</option>
+                                        <option value="Inactive" selected="@(company.Status == "Inactive" ? "selected" : null)">Inactive</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-bold">Services Provided</label>
+                                    <textarea class="form-control" name="ServicesProvided" rows="3">@company.ServicesProvided</textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Update Company</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="deleteModal-@company.Id" tabindex="-1">
+            <div class="modal-dialog modal-sm">
+                <div class="modal-content">
+                    <form method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title"><i class="bi bi-trash me-2"></i>Delete Company</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body text-center">
+                            <i class="bi bi-exclamation-triangle display-1 text-danger"></i>
+                            <p class="mt-3">Are you sure you want to delete <strong>@company.CompanyName</strong>?</p>
+                            <p class="text-muted small">This action cannot be undone.</p>
+                            <input type="hidden" name="action" value="delete" />
+                            <input type="hidden" name="Id" value="@company.Id" />
+                        </div>
+                        <div class="modal-footer justify-content-center">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-danger">Delete</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Manage Drivers Modal (Dynamic) -->
+    <div class="modal fade" id="manageDriversModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content rounded-4 shadow">
+                <div class="modal-header bg-light border-0 pb-0">
+                    <div>
+                        <h5 class="modal-title fw-bold" id="driverModalTitle"><i class="bi bi-people-fill text-primary me-2"></i>Company Drivers</h5>
+                        <p class="text-muted small mb-0" id="driverModalSubtitle">Manage linked drivers and assign new drivers to this outsource company</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body pt-3">
+                    <div id="driverModalAlert" class="alert d-none py-2 px-3 small rounded-3"></div>
+
+                    <!-- Tabs: Link Existing Drivers (Multi) vs Register New Driver -->
+                    <ul class="nav nav-pills nav-fill gap-2 mb-3 bg-light p-1 rounded-3" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-1 small fw-semibold" id="tabLinkPool" data-bs-toggle="pill" data-bs-target="#paneLinkPool" type="button" role="tab">
+                                <i class="bi bi-link-45deg me-1"></i>Link Existing Drivers (1 or More)
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 small fw-semibold" id="tabNewDriver" data-bs-toggle="pill" data-bs-target="#paneNewDriver" type="button" role="tab">
+                                <i class="bi bi-person-plus-fill me-1"></i>Register &amp; Link New Driver
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content mb-4">
+                        <div class="tab-pane fade show active" id="paneLinkPool" role="tabpanel">
+                            <div class="card border border-primary bg-primary bg-opacity-10 rounded-3">
+                                <div class="card-body p-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="fw-bold text-primary mb-0"><i class="bi bi-people me-1"></i>Select Unassigned Drivers to Link</h6>
+                                        <span class="badge bg-primary rounded-pill" id="selectedPoolCount">0 selected</span>
+                                    </div>
+                                    <form id="linkDriverForm" onsubmit="submitLinkDriver(event)">
+                                        <input type="hidden" id="linkCompanyId" name="companyId" />
+                                        <div id="availableDriverChecklist" class="bg-white border rounded-3 p-2 mb-2" style="max-height:160px;overflow-y:auto;">
+                                            <div class="text-muted small py-2 text-center">Loading unassigned drivers...</div>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3" id="linkDriverBtn">
+                                            <i class="bi bi-plus-circle me-1"></i>Link Selected Driver(s)
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="paneNewDriver" role="tabpanel">
+                            <div class="card border border-success bg-success bg-opacity-10 rounded-3">
+                                <div class="card-body p-3">
+                                    <h6 class="fw-bold text-success mb-2"><i class="bi bi-person-plus me-1"></i>Create New Outsource Driver &amp; Link Immediately</h6>
+                                    <form id="createDriverForm" onsubmit="submitCreateAndLinkDriver(event)" class="row g-2">
+                                        <div class="col-md-6">
+                                            <input type="text" class="form-control form-control-sm" id="newDrvName" placeholder="Full Name *" required />
+                                        </div>
+                                        <div class="col-md-6">
+                                            <input type="email" class="form-control form-control-sm" id="newDrvEmail" placeholder="Driver Email *" required />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input type="text" class="form-control form-control-sm" id="newDrvPhone" placeholder="Phone (+251...)" />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input type="text" class="form-control form-control-sm" id="newDrvPassword" value="123456" placeholder="Password" />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <select class="form-select form-select-sm" id="newDrvSubCity">
+                                                <option value="">Sub-City (Optional)</option>
+                                                @foreach (var sc in Model.SubCities)
+                                                {
+                                                    <option value="@sc.id">@sc.name</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <select class="form-select form-select-sm" id="newDrvVehicle">
+                                                <option value="">Assign Vehicle (Optional)</option>
+                                                @foreach (var v in Model.Vehicles)
+                                                {
+                                                    <option value="@v.id">@v.plate — @v.vehicleType [@v.vehicleCategory]</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <button type="submit" class="btn btn-success btn-sm w-100 rounded-pill" id="createDriverBtn">
+                                                <i class="bi bi-check2-circle me-1"></i>Create &amp; Link
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Linked Drivers Table -->
+                    <h6 class="fw-bold mb-2"><i class="bi bi-card-checklist me-2 text-secondary"></i>Currently Linked Outsource Drivers</h6>
+                    <div class="table-responsive border rounded-3">
+                        <table class="table table-hover align-middle mb-0" id="linkedDriversTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Driver Name</th>
+                                    <th>Phone</th>
+                                    <th>Email</th>
+                                    <th>Assigned Vehicle</th>
+                                    <th>Status</th>
+                                    <th class="text-end pe-3">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="linkedDriversBody">
+                                <tr><td colspan="6" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading drivers...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+@section Scripts {
+<script>
+    let currentModalCompanyId = 0;
+
+    function openDriverModal(companyId, companyName) {
+        currentModalCompanyId = companyId;
+        document.getElementById('linkCompanyId').value = companyId;
+        document.getElementById('driverModalTitle').innerHTML = `<i class="bi bi-people-fill text-primary me-2"></i>${companyName} Drivers`;
+        
+        const alertEl = document.getElementById('driverModalAlert');
+        alertEl.classList.add('d-none');
+        
+        loadCompanyDrivers(companyId);
+        
+        const modal = new bootstrap.Modal(document.getElementById('manageDriversModal'));
+        modal.show();
+    }
+
+    async function loadCompanyDrivers(companyId) {
+        const tbody = document.getElementById('linkedDriversBody');
+        const checklist = document.getElementById('availableDriverChecklist');
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading drivers...</td></tr>';
+        checklist.innerHTML = '<div class="text-muted small py-2 text-center">Loading unassigned drivers...</div>';
+        updateSelectedCount();
+
+        try {
+            const res = await fetch(`?handler=Drivers&companyId=${companyId}`);
+            const data = await res.json();
+            
+            if (data.success) {
+                if (data.availableDrivers && data.availableDrivers.length > 0) {
+                    checklist.innerHTML = data.availableDrivers.map(d => `
+                        <label class="d-flex align-items-center gap-2 px-2 py-1 rounded hover-bg-light border-bottom small" style="cursor:pointer;">
+                            <input type="checkbox" class="form-check-input mt-0 pool-driver-cb" value="${d.id}" onchange="updateSelectedCount()" />
+                            <span class="fw-semibold">${d.name}</span>
+                            <span class="text-muted">${d.phone || d.email || ''}</span>
+                            <span class="badge bg-light text-secondary border ms-auto">${d.role}</span>
+                        </label>
+                    `).join('');
+                } else {
+                    checklist.innerHTML = '<div class="text-muted small py-2 text-center">No unassigned drivers in pool — use "Register &amp; Link New Driver" tab to add one.</div>';
+                }
+
+                // Populate Linked Drivers Table
+                if (data.drivers && data.drivers.length > 0) {
+                    tbody.innerHTML = data.drivers.map(d => `
+                        <tr>
+                            <td class="ps-3 fw-bold">${d.name}</td>
+                            <td>${d.phone || '—'}</td>
+                            <td class="text-muted small">${d.email || '—'}</td>
+                            <td>
+                                ${d.plate_number ? `<span class="badge bg-light text-dark border"><i class="bi bi-truck me-1"></i>${d.plate_number} (${d.vehicle_type || 'Vehicle'})</span>` : '<span class="text-muted small">No vehicle</span>'}
+                            </td>
+                            <td>
+                                <span class="badge ${d.is_active ? 'bg-success' : 'bg-secondary'}">${d.is_active ? 'Active' : 'Inactive'}</span>
+                            </td>
+                            <td class="text-end pe-3">
+                                <button class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0" onclick="unlinkDriver(${companyId}, ${d.id}, '${(d.name || '').replace(/'/g, "\\'")}')" title="Unlink Driver">
+                                    <i class="bi bi-x-circle me-1"></i>Unlink
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted"><i class="bi bi-people fs-4 d-block mb-1 opacity-50"></i>No drivers currently linked to this company.</td></tr>';
+                }
+            } else {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">${data.message || 'Failed to load drivers'}</td></tr>`;
+            }
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">Error: ${err.message}</td></tr>`;
+        }
+    }
+
+    function updateSelectedCount() {
+        const cnt = document.querySelectorAll('.pool-driver-cb:checked').length;
+        const badge = document.getElementById('selectedPoolCount');
+        if (badge) badge.textContent = `${cnt} selected`;
+    }
+
+    async function submitLinkDriver(e) {
+        e.preventDefault();
+        const checked = Array.from(document.querySelectorAll('.pool-driver-cb:checked')).map(cb => cb.value);
+        if (checked.length === 0 || !currentModalCompanyId) {
+            showModalAlert('Please select at least one driver to link.', 'warning');
+            return;
+        }
+
+        const btn = document.getElementById('linkDriverBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Linking...';
+
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const formData = new FormData();
+        formData.append('companyId', currentModalCompanyId);
+        checked.forEach(id => formData.append('driverUserIds', id));
+
+        try {
+            const res = await fetch('?handler=LinkDriver', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: formData
+            });
+            const data = await res.json();
+            
+            showModalAlert(data.message, data.success ? 'success' : 'danger');
+            if (data.success) {
+                loadCompanyDrivers(currentModalCompanyId);
+            }
+        } catch (err) {
+            showModalAlert('Error: ' + err.message, 'danger');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-plus-circle me-1"></i>Link Selected Driver(s)';
+        }
+    }
+
+    async function submitCreateAndLinkDriver(e) {
+        e.preventDefault();
+        if (!currentModalCompanyId) return;
+
+        const btn = document.getElementById('createDriverBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const formData = new FormData();
+        formData.append('companyId', currentModalCompanyId);
+        formData.append('name', document.getElementById('newDrvName').value);
+        formData.append('email', document.getElementById('newDrvEmail').value);
+        formData.append('phone', document.getElementById('newDrvPhone').value);
+        formData.append('password', document.getElementById('newDrvPassword').value);
+        formData.append('subCityId', document.getElementById('newDrvSubCity').value);
+        formData.append('vehicleId', document.getElementById('newDrvVehicle').value);
+
+        try {
+            const res = await fetch('?handler=CreateAndLinkDriver', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: formData
+            });
+            const data = await res.json();
+            showModalAlert(data.message, data.success ? 'success' : 'danger');
+            if (data.success) {
+                document.getElementById('createDriverForm').reset();
+                document.getElementById('newDrvPassword').value = '123456';
+                loadCompanyDrivers(currentModalCompanyId);
+            }
+        } catch (err) {
+            showModalAlert('Error: ' + err.message, 'danger');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Create &amp; Link';
+        }
+    }
+
+    async function unlinkDriver(companyId, driverId, driverName) {
+        if (!confirm(`Are you sure you want to unlink ${driverName} from this company?`)) return;
+
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const formData = new FormData();
+        formData.append('companyId', companyId);
+        formData.append('driverUserId', driverId);
+
+        try {
+            const res = await fetch('?handler=UnlinkDriver', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: formData
+            });
+            const data = await res.json();
+            showModalAlert(data.message, data.success ? 'success' : 'danger');
+            if (data.success) {
+                loadCompanyDrivers(companyId);
+            }
+        } catch (err) {
+            showModalAlert('Error: ' + err.message, 'danger');
+        }
+    }
+
+    function showModalAlert(msg, type) {
+        const alertEl = document.getElementById('driverModalAlert');
+        alertEl.className = `alert alert-${type} py-2 px-3 small rounded-3`;
+        alertEl.textContent = msg;
+        alertEl.classList.remove('d-none');
+        setTimeout(() => alertEl.classList.add('d-none'), 4000);
+    }
+</script>
+}
+

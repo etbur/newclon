@@ -1,0 +1,83 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@using Dapper
+@{
+    var currentPath = Context.Request.Path.Value ?? "";
+    bool IsActive(string path) => currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
+
+    int driversCount = 0;
+    try
+    {
+        var cs = Configuration.GetConnectionString("DefaultConnection");
+        if (!string.IsNullOrEmpty(cs))
+        {
+            using var db = new MySqlConnector.MySqlConnection(cs);
+            var userId = Context.Session.GetInt32("UserId") ?? 0;
+            var userName = Context.Session.GetString("UserName") ?? "";
+            var userEmail = Context.Session.GetString("UserEmail") ?? "";
+
+            var coId = db.ExecuteScalar<int?>(@"
+                SELECT id FROM outsource_companies 
+                WHERE (user_id = @Uid AND user_id > 0)
+                   OR (email = @Email AND email != '')
+                   OR (company_name LIKE @N)
+                ORDER BY (user_id = @Uid) DESC, id ASC LIMIT 1",
+                new { Uid = userId, Email = userEmail, N = $"%{userName}%" });
+
+            if (coId.HasValue && coId.Value > 0)
+            {
+                driversCount = db.ExecuteScalar<int>(
+                    "SELECT COUNT(*) FROM users WHERE outsource_company_id = @Cid AND is_active = 1",
+                    new { Cid = coId.Value });
+            }
+        }
+    }
+    catch { }
+}
+<div class="sidebar-scroll pt-3">
+    <div class="sidebar-logo-area pb-3 mb-2 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:54px">
+        <img src="/images/logo.png" alt="Logo" class="flex-shrink-0"
+             style="width:28px;height:28px;border-radius:50%;background:#fff;padding:2px;object-fit:contain" />
+        <div class="sidebar-brand-text">
+            <div class="text-white fw-bold" style="font-size:.95rem;line-height:1.2">Yeka Cleaning</div>
+            <div class="text-white-50" style="font-size:.68rem">Outsource Company</div>
+        </div>
+    </div>
+    <ul class="nav flex-column pb-4">
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/OutsourceCompany/Index")?"active":"")" href="/Dashboard/OutsourceCompany/Index">
+                <i class="bi bi-speedometer2 flex-shrink-0"></i><span class="nav-label ms-2">Dashboard</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link d-flex align-items-center justify-content-between @(IsActive("/Dashboard/OutsourceCompany/Drivers")?"active":"")" href="/Dashboard/OutsourceCompany/Drivers">
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-person-badge flex-shrink-0"></i><span class="nav-label ms-2">Drivers</span>
+                </div>
+                @if (driversCount > 0)
+                {
+                    <span class="badge rounded-pill bg-info ms-auto text-white" style="font-size:.72rem;padding:.25em .6em">@driversCount</span>
+                }
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/OutsourceCompany/Receipts")?"active":"")" href="/Dashboard/OutsourceCompany/Receipts">
+                <i class="bi bi-receipt flex-shrink-0"></i><span class="nav-label ms-2">Receipts</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/OutsourceCompany/Profile")?"active":"")" href="/Dashboard/OutsourceCompany/Profile">
+                <i class="bi bi-building-gear flex-shrink-0"></i><span class="nav-label ms-2">Company Profile</span>
+            </a>
+        </li>
+        <li class="nav-item border-top mt-2 pt-2">
+            <a class="nav-link @(IsActive("/Dashboard/Profile")?"active":"")" href="/Dashboard/Profile">
+                <i class="bi bi-person-circle flex-shrink-0"></i><span class="nav-label ms-2">My Profile</span>
+            </a>
+        </li>
+        <li class="nav-item mt-1">
+            <a class="nav-link text-warning fw-semibold" href="/Login?logout=1">
+                <i class="bi bi-box-arrow-left flex-shrink-0"></i><span class="nav-label ms-2">Logout</span>
+            </a>
+        </li>
+    </ul>
+</div>

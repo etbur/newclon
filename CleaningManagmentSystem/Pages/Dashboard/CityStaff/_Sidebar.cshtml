@@ -1,0 +1,408 @@
+@{
+    var currentPath = Context.Request.Path.Value ?? "";
+    var currentQuery = Context.Request.QueryString.Value ?? "";
+    
+    bool IsActive(string path, bool exact = false)
+    {
+        if (exact) return currentPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+        return currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    bool IsSubActive(string path, string paramName, string paramValue)
+    {
+        if (!currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase)) return false;
+        var queryVal = Context.Request.Query[paramName].ToString();
+        return queryVal.Equals(paramValue, StringComparison.OrdinalIgnoreCase);
+    }
+
+    var navUser = Context.Session.GetString("UserName") ?? "City Staff";
+    var navRole = Context.Session.GetString("UserRole") ?? "citystaff";
+    bool isDev  = navRole.Equals("devadmin", StringComparison.OrdinalIgnoreCase);
+    bool isSuper= navRole.Equals("superadmin", StringComparison.OrdinalIgnoreCase) || navRole.Equals("cityadmin", StringComparison.OrdinalIgnoreCase);
+    bool isCityMgr = navRole.Equals("citymanager", StringComparison.OrdinalIgnoreCase);
+
+    bool isTasksActive = IsActive("/Dashboard/CityStaff/Tasks");
+    bool isRequestsActive = IsActive("/Dashboard/CityStaff/ServiceRequests");
+    bool isFieldActive = IsActive("/Dashboard/CityStaff/FieldWork");
+    bool isDispatchActive = IsActive("/Dashboard/CityStaff/Dispatch");
+    bool isCitizensActive = IsActive("/Dashboard/CityStaff/Citizens");
+    bool isReportsActive = IsActive("/Dashboard/CityStaff/Reports");
+    bool isCommActive = IsActive("/Dashboard/CityStaff/Communication");
+    bool isProfileActive = IsActive("/Dashboard/CityStaff/Profile") || IsActive("/Dashboard/Profile") || IsActive("/ChangePassword");
+}
+
+<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Expand / Collapse">
+    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+</button>
+
+<div style="height:100%;overflow-y:auto;overflow-x:hidden;padding-top:.5rem" class="sidebar-scroll">
+
+    <!-- Brand Header -->
+    <div class="sidebar-logo-area pb-2 mb-1 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:52px">
+        <div class="d-flex align-items-center justify-content-center rounded-3 bg-primary bg-opacity-25 text-info flex-shrink-0" style="width:36px;height:36px">
+            <i class="bi bi-person-badge-fill" style="font-size:1.2rem;color:#38bdf8"></i>
+        </div>
+        <div class="sidebar-brand-text">
+            <div class="text-white fw-bold" style="font-size:.88rem;line-height:1.2">Addis Ababa City</div>
+            <div style="font-size:.62rem;color:#38bdf8;letter-spacing:.08em;font-weight:700;text-transform:uppercase">
+                CITY STAFF
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav flex-column px-2 pb-4" style="margin-top:.35rem">
+
+        @if (isDev)
+        {
+            <li class="nav-item mb-2">
+                <a class="nav-link" href="/Dashboard/DevAdmin/Index" style="background:rgba(167,139,250,0.18);color:#c4b5fd;border:1px solid rgba(167,139,250,0.35);border-radius:8px">
+                    <i class="bi bi-arrow-left-circle flex-shrink-0"></i>
+                    <span class="nav-label ms-2 fw-semibold">← Dev Dashboard</span>
+                </a>
+            </li>
+        }
+        else if (isSuper)
+        {
+            <li class="nav-item mb-2">
+                <a class="nav-link" href="/Dashboard/SuperAdmin" style="background:rgba(56,189,248,0.18);color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);border-radius:8px">
+                    <i class="bi bi-arrow-left-circle flex-shrink-0"></i>
+                    <span class="nav-label ms-2 fw-semibold">← Admin Console</span>
+                </a>
+            </li>
+        }
+        else if (isCityMgr)
+        {
+            <li class="nav-item mb-2">
+                <a class="nav-link" href="/Dashboard/CityManager/Index" style="background:rgba(59,130,246,0.18);color:#93c5fd;border:1px solid rgba(59,130,246,0.35);border-radius:8px">
+                    <i class="bi bi-arrow-left-circle flex-shrink-0"></i>
+                    <span class="nav-label ms-2 fw-semibold">← City Manager</span>
+                </a>
+            </li>
+        }
+
+        <!-- 1. 🏠 DASHBOARD -->
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/CityStaff/Index", true) || IsActive("/Dashboard/CityStaff/", true) ? "active" : "")"
+               href="/Dashboard/CityStaff/Index" title="Dashboard">
+                <i class="bi bi-speedometer2 flex-shrink-0" style="color:#38bdf8"></i>
+                <span class="nav-label ms-2">Dashboard</span>
+            </a>
+        </li>
+
+        <!-- 2. 📋 MY TASKS (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isTasksActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#tasksCollapse"
+                    aria-expanded="@(isTasksActive ? "true" : "false")"
+                    aria-controls="tasksCollapse"
+                    title="My Tasks">
+                <i class="bi bi-clipboard-check flex-shrink-0" style="color:#a78bfa"></i>
+                <span class="nav-label ms-2 flex-fill">My Tasks</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isTasksActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isTasksActive ? "show" : "")" id="tasksCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Tasks?status=Assigned" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Tasks", "status", "Assigned") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Assigned Tasks
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Tasks?status=InProgress" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Tasks", "status", "InProgress") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> In Progress
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Tasks?status=Completed" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Tasks", "status", "Completed") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Completed
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Tasks?status=Pending" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Tasks", "status", "Pending") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Pending
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+        <!-- 3. 📝 SERVICE REQUESTS (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isRequestsActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#requestsCollapse"
+                    aria-expanded="@(isRequestsActive ? "true" : "false")"
+                    aria-controls="requestsCollapse"
+                    title="Service Requests">
+                <i class="bi bi-card-checklist flex-shrink-0" style="color:#34d399"></i>
+                <span class="nav-label ms-2 flex-fill">Service Requests</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isRequestsActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isRequestsActive ? "show" : "")" id="requestsCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/ServiceRequests?status=New" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/ServiceRequests", "status", "New") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> New Requests
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/ServiceRequests?status=Assigned" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/ServiceRequests", "status", "Assigned") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Assigned Requests
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/ServiceRequests?status=InProgress" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/ServiceRequests", "status", "InProgress") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> In Progress
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/ServiceRequests?status=Completed" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/ServiceRequests", "status", "Completed") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Completed
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+        <!-- 4. 📍 FIELD WORK (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isFieldActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#fieldWorkCollapse"
+                    aria-expanded="@(isFieldActive ? "true" : "false")"
+                    aria-controls="fieldWorkCollapse"
+                    title="Field Work">
+                <i class="bi bi-geo-alt-fill flex-shrink-0" style="color:#f87171"></i>
+                <span class="nav-label ms-2 flex-fill">Field Work</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isFieldActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isFieldActive ? "show" : "")" id="fieldWorkCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/FieldWork?tab=Today" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/FieldWork", "tab", "Today") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Today's Work
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/FieldWork?tab=Visits" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/FieldWork", "tab", "Visits") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Field Visits
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/FieldWork?tab=Locations" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/FieldWork", "tab", "Locations") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Locations
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/FieldWork?tab=GpsCheckin" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/FieldWork", "tab", "GpsCheckin") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> GPS / Check-in
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+        <!-- 5. 🚚 DISPATCH (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isDispatchActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#dispatchCollapse"
+                    aria-expanded="@(isDispatchActive ? "true" : "false")"
+                    aria-controls="dispatchCollapse"
+                    title="Dispatch">
+                <i class="bi bi-truck flex-shrink-0" style="color:#fbbf24"></i>
+                <span class="nav-label ms-2 flex-fill">Dispatch</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isDispatchActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isDispatchActive ? "show" : "")" id="dispatchCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Dispatch?tab=Assignments" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Dispatch", "tab", "Assignments") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> My Assignments
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Dispatch?tab=PickupDelivery" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Dispatch", "tab", "PickupDelivery") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Pickup / Delivery
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Dispatch?tab=Status" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Dispatch", "tab", "Status") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Dispatch Status
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+        <!-- 6. 👥 CUSTOMERS / CITIZENS (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isCitizensActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#citizensCollapse"
+                    aria-expanded="@(isCitizensActive ? "true" : "false")"
+                    aria-controls="citizensCollapse"
+                    title="Customers / Citizens">
+                <i class="bi bi-people-fill flex-shrink-0" style="color:#60a5fa"></i>
+                <span class="nav-label ms-2 flex-fill">Customers / Citizens</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isCitizensActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isCitizensActive ? "show" : "")" id="citizensCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Citizens?tab=List" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Citizens", "tab", "List") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Customer List
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Citizens?tab=Complaints" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Citizens", "tab", "Complaints") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Complaints
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Citizens?tab=Feedback" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Citizens", "tab", "Feedback") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Feedback
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+        <!-- 7. 📊 REPORTS (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isReportsActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#reportsCollapse"
+                    aria-expanded="@(isReportsActive ? "true" : "false")"
+                    aria-controls="reportsCollapse"
+                    title="Reports">
+                <i class="bi bi-bar-chart-line-fill flex-shrink-0" style="color:#f472b6"></i>
+                <span class="nav-label ms-2 flex-fill">Reports</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isReportsActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isReportsActive ? "show" : "")" id="reportsCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Reports?period=Daily" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Reports", "period", "Daily") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Daily Report
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Reports?period=Weekly" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Reports", "period", "Weekly") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Weekly Report
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Reports?period=Monthly" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Reports", "period", "Monthly") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Monthly Report
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Reports?period=Performance" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Reports", "period", "Performance") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Performance
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+        <!-- 8. 💬 COMMUNICATION (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isCommActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#commCollapse"
+                    aria-expanded="@(isCommActive ? "true" : "false")"
+                    aria-controls="commCollapse"
+                    title="Communication">
+                <i class="bi bi-chat-dots-fill flex-shrink-0" style="color:#38bdf8"></i>
+                <span class="nav-label ms-2 flex-fill">Communication</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isCommActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isCommActive ? "show" : "")" id="commCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Communication?tab=Messages" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Communication", "tab", "Messages") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Messages
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Communication?tab=Announcements" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Communication", "tab", "Announcements") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Announcements
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Communication?tab=Notifications" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Communication", "tab", "Notifications") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Notifications
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+        <!-- 9. 📅 SCHEDULE -->
+        <li class="nav-item mt-1">
+            <a class="nav-link @(IsActive("/Dashboard/CityStaff/Schedule") ? "active" : "")"
+               href="/Dashboard/CityStaff/Schedule" title="Schedule">
+                <i class="bi bi-calendar-event flex-shrink-0" style="color:#c084fc"></i>
+                <span class="nav-label ms-2">Schedule</span>
+            </a>
+        </li>
+
+        <!-- 10. 🔔 NOTIFICATIONS -->
+        <li class="nav-item mt-1">
+            <a class="nav-link @(IsActive("/Dashboard/CityStaff/Notifications") ? "active" : "")"
+               href="/Dashboard/CityStaff/Notifications" title="Notifications">
+                <i class="bi bi-bell-fill flex-shrink-0" style="color:#fb923c"></i>
+                <span class="nav-label ms-2">Notifications</span>
+            </a>
+        </li>
+
+        <!-- 11. 👤 MY PROFILE (COLLAPSIBLE) -->
+        <li class="nav-item mt-1">
+            <button type="button"
+                    class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isProfileActive ? "active" : "")"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#profileCollapse"
+                    aria-expanded="@(isProfileActive ? "true" : "false")"
+                    aria-controls="profileCollapse"
+                    title="My Profile">
+                <i class="bi bi-person-circle flex-shrink-0" style="color:#2dd4bf"></i>
+                <span class="nav-label ms-2 flex-fill">My Profile</span>
+                <i class="bi bi-chevron-down flex-shrink-0 submenu-arrow" style="font-size:.68rem;transition:transform .25s;@(isProfileActive ? "transform:rotate(-180deg);" : "")"></i>
+            </button>
+            <div class="collapse @(isProfileActive ? "show" : "")" id="profileCollapse">
+                <ul class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-25 mt-1">
+                    <li class="nav-item">
+                        <a href="/Dashboard/Profile" class="nav-link py-1 @(IsActive("/Dashboard/Profile") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Personal Information
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Profile?tab=Attendance" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Profile", "tab", "Attendance") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Attendance
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/Dashboard/CityStaff/Profile?tab=Documents" class="nav-link py-1 @(IsSubActive("/Dashboard/CityStaff/Profile", "tab", "Documents") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Documents
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="/ChangePassword" class="nav-link py-1 @(IsActive("/ChangePassword") ? "active text-info" : "")" style="font-size:.82rem">
+                            <i class="bi bi-dot me-1"></i> Change Password
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </li>
+
+    </ul>
+</div>

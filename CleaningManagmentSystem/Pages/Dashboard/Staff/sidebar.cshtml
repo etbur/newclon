@@ -1,0 +1,327 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@using Dapper
+@{
+    var currentPath = Context.Request.Path.Value ?? "";
+    
+    bool IsActive(string path, bool exact = false)
+    {
+        if (exact)
+        {
+            return currentPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+        }
+        return currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    int pendingApprovalsCount = 0;
+    try
+    {
+        var cs = Configuration.GetConnectionString("DefaultConnection");
+        if (!string.IsNullOrEmpty(cs))
+        {
+            using var db = new MySqlConnector.MySqlConnection(cs);
+            var sql = @"
+                SELECT 
+                    (SELECT COUNT(*) FROM staff_receipts WHERE status = 'Pending' AND mahberat_approved = 1) +
+                    (SELECT COUNT(*) FROM outsource_receipts WHERE status IN ('Pending', 'Registered')) +
+                    (SELECT COUNT(*) FROM transport_requests WHERE status IN ('MahberatVerified', 'ReceiptSubmitted', 'ReceiptVerified')) +
+                    (SELECT COUNT(*) FROM private_company_receipts WHERE status IN ('Pending', 'Registered'))";
+            pendingApprovalsCount = db.ExecuteScalar<int>(sql);
+        }
+    }
+    catch { }
+}
+<!-- Staff Dashboard Sidebar Content -->
+<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Expand / Collapse">
+    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+</button>
+<div class="sidebar-scroll pt-3" style="height: 100%;">
+    <div class="sidebar-logo-area pb-3 mb-3 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:54px">
+        <img src="/images/logo.png" alt="Logo" class="flex-shrink-0"
+             style="width:28px;height:28px;border-radius:50%;background:#fff;padding:2px;object-fit:contain" />
+        <div class="sidebar-brand-text">
+            <div class="text-white fw-bold" style="font-size:.95rem;line-height:1.2">Yeka Cleaning</div>
+            <div class="text-white-50" style="font-size:.68rem">Staff Dashboard</div>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav mt-3">
+        <ul class="nav flex-column">
+            <!-- Main Navigation -->
+            <li class="nav-item px-3 py-2 mt-2">
+                <small class="text-uppercase text-muted fw-bold">Navigation</small>
+            </li>
+
+            <li class="nav-item">
+                <a href="/Dashboard/Staff/Index" class="nav-link @(IsActive("/Dashboard/Staff/Index", true) || IsActive("/Dashboard/Staff/", true) ? "active" : "")">
+                    <i class="bi bi-grid me-2"></i> Dashboard
+                </a>
+            </li>
+
+            <!-- Receipts Section -->
+            @{
+                bool isReceiptsActive = IsActive("/Dashboard/Staff/RegisterReceipt")
+                                     || IsActive("/Dashboard/Staff/OutsourceReceipt")
+                                     || IsActive("/Dashboard/Staff/PrivateCompanyReceipt");
+            }
+            <li class="nav-item">
+                <button type="button"
+                        class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isReceiptsActive ? "active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#receiptsCollapse"
+                        aria-expanded="@(isReceiptsActive ? "true" : "false")"
+                        aria-controls="receiptsCollapse">
+                    <i class="bi bi-journal-plus me-2 flex-shrink-0"></i>
+                    <span class="nav-label flex-fill">Register Receipt</span>
+                    <i class="bi bi-chevron-down flex-shrink-0" style="font-size:.7rem;transition:transform .25s;@(isReceiptsActive ? "transform:rotate(-180deg);" : "")"></i>
+                </button>
+                <div class="collapse @(isReceiptsActive ? "show" : "")" id="receiptsCollapse">
+                    <ul class="nav flex-column ms-3">
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/RegisterReceipt" class="nav-link @(IsActive("/Dashboard/Staff/RegisterReceipt") ? "active" : "")">
+                                <i class="bi bi-circle me-2" style="font-size: 0.5rem;"></i> Mahberat Receipt
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/OutsourceReceipt" class="nav-link @(IsActive("/Dashboard/Staff/OutsourceReceipt") ? "active" : "")">
+                                <i class="bi bi-circle me-2" style="font-size: 0.5rem;"></i> Outsource Receipt
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/PrivateCompanyReceipt" class="nav-link @(IsActive("/Dashboard/Staff/PrivateCompanyReceipt") ? "active" : "")">
+                                <i class="bi bi-circle me-2" style="font-size: 0.5rem;"></i> Private Company Receipt
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </li>
+
+            <li class="nav-item">
+                <a href="/Dashboard/Staff/Approvals" class="nav-link d-flex align-items-center justify-content-between @(IsActive("/Dashboard/Staff/Approvals") ? "active" : "")">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-check2-square me-2"></i> <span class="nav-label">Approvals</span>
+                    </div>
+                    <span id="staffNavApprovalsBadge" class="badge rounded-pill bg-danger ms-auto" style="font-size:.72rem;padding:.25em .6em;@(pendingApprovalsCount > 0 ? "" : "display:none;")">
+                        @pendingApprovalsCount
+                    </span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="/Dashboard/Staff/MonthlyClosing" class="nav-link @(IsActive("/Dashboard/Staff/MonthlyClosing") ? "active" : "")">
+                    <i class="bi bi-calendar-check me-2"></i> Monthly Closing
+                </a>
+            </li>
+
+            <!-- Reports Section -->
+            @{
+                bool isReportsActive = IsActive("/Dashboard/Staff/Reports") ||
+                                     IsActive("/Dashboard/Staff/AgencyReport") || 
+                                     IsActive("/Dashboard/Staff/StaffReport") || 
+                                     IsActive("/Dashboard/Staff/YakaReport") ||
+                                     IsActive("/Dashboard/Staff/PrivateReceiptReport");
+            }
+            <li class="nav-item">
+                <button type="button"
+                        class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isReportsActive ? "active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#reportsCollapse"
+                        aria-expanded="@(isReportsActive ? "true" : "false")"
+                        aria-controls="reportsCollapse">
+                    <i class="bi bi-file-earmark-text me-2 flex-shrink-0"></i>
+                    <span class="nav-label flex-fill">Reports</span>
+                    <i class="bi bi-chevron-down flex-shrink-0" style="font-size:.7rem;transition:transform .25s;@(isReportsActive ? "transform:rotate(-180deg);" : "")"></i>
+                </button>
+                <div class="collapse @(isReportsActive ? "show" : "")" id="reportsCollapse">
+                    <ul class="nav flex-column ms-3">
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/Reports" class="nav-link @(IsActive("/Dashboard/Staff/Reports") ? "active" : "")">
+                                <i class="bi bi-bar-chart-line me-2"></i> All Reports (13 Tabs)
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/AgencyReport" class="nav-link @(IsActive("/Dashboard/Staff/AgencyReport") ? "active" : "")">
+                                <i class="bi bi-file-earmark-text me-2"></i> Agency Report
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/StaffReport" class="nav-link @(IsActive("/Dashboard/Staff/StaffReport") ? "active" : "")">
+                                <i class="bi bi-file-earmark-bar-graph me-2"></i> Staff Report
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/PrivateReceiptReport" class="nav-link @(IsActive("/Dashboard/Staff/PrivateReceiptReport") ? "active" : "")">
+                                <i class="bi bi-building me-2"></i> Private Receipt Report
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/YakaReport" class="nav-link @(IsActive("/Dashboard/Staff/YakaReport") ? "active" : "")">
+                                <i class="bi bi-file-earmark me-2"></i> Yaka Report
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Resources Section -->
+            @{
+                bool isResourcesActive = IsActive("/Dashboard/Staff/Service") || 
+                                        IsActive("/Dashboard/Staff/Training") || 
+                                        IsActive("/Dashboard/Staff/Post") || 
+                                        IsActive("/Dashboard/Staff/Library") || 
+                                        IsActive("/Dashboard/Staff/OfficePlan") || 
+                                        IsActive("/Dashboard/Staff/OfficeRecognition");
+            }
+            <li class="nav-item">
+                <button type="button"
+                        class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isResourcesActive ? "active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#resourcesCollapse"
+                        aria-expanded="@(isResourcesActive ? "true" : "false")"
+                        aria-controls="resourcesCollapse"
+                        id="resourcesToggleBtn">
+                    <i class="bi bi-box me-2 flex-shrink-0"></i>
+                    <span class="nav-label flex-fill">Resources</span>
+                    <i class="bi bi-chevron-down flex-shrink-0 resources-arrow" style="font-size:.7rem;transition:transform .25s;@(isResourcesActive ? "transform:rotate(-180deg);" : "")"></i>
+                </button>
+                <div class="collapse @(isResourcesActive ? "show" : "")" id="resourcesCollapse">
+                    <ul class="nav flex-column ms-3">
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/Service" class="nav-link @(IsActive("/Dashboard/Staff/Service") ? "active" : "")">
+                                <i class="bi bi-briefcase me-2"></i> Services
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/Training" class="nav-link @(IsActive("/Dashboard/Staff/Training") ? "active" : "")">
+                                <i class="bi bi-mortarboard me-2"></i> Training
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/Post" class="nav-link @(IsActive("/Dashboard/Staff/Post") ? "active" : "")">
+                                <i class="bi bi-postcard me-2"></i> Posts
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/Library" class="nav-link @(IsActive("/Dashboard/Staff/Library") ? "active" : "")">
+                                <i class="bi bi-book me-2"></i> Library
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/OfficePlan" class="nav-link @(IsActive("/Dashboard/Staff/OfficePlan") ? "active" : "")">
+                                <i class="bi bi-building me-2"></i> Office Plan
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/OfficeRecognition" class="nav-link @(IsActive("/Dashboard/Staff/OfficeRecognition") ? "active" : "")">
+                                <i class="bi bi-award me-2"></i> Office Recognition
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </li>
+
+
+
+            <li class="nav-item">
+                <a href="/Dashboard/Staff/Gallery" class="nav-link @(IsActive("/Dashboard/Staff/Gallery") ? "active" : "")">
+                    <i class="bi bi-images me-2"></i> Gallery
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="/Dashboard/Staff/Contact" class="nav-link @(IsActive("/Dashboard/Staff/Contact") ? "active" : "")">
+                    <i class="bi bi-envelope me-2"></i> Contact
+                </a>
+            </li>
+
+            <!-- Profile & Settings -->
+            <li class="nav-item px-3 py-2 mt-3">
+                <small class="text-uppercase text-muted fw-bold">Account</small>
+            </li>
+
+            <li class="nav-item">
+                <a href="/Dashboard/Staff/Setting" class="nav-link @(IsActive("/Dashboard/Staff/Setting") || IsActive("/Dashboard/Profile") ? "active" : "")">
+                    <i class="bi bi-person-gear me-2"></i> My Profile
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="/ChangePassword" class="nav-link">
+                    <i class="bi bi-key me-2"></i> Change Password
+                </a>
+            </li>
+
+            <li class="nav-item mt-4">
+                <a href="/Login?logout=1" class="nav-link text-warning fw-semibold">
+                    <i class="bi bi-box-arrow-left me-2"></i> Logout
+                </a>
+            </li>
+        </ul>
+    </nav>
+</div>
+
+<!-- Auto-close sidebar dropdowns when clicking other links -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // ── Rotate chevron arrows on collapse open/close ─────────────────────
+        document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(function(btn) {
+            var targetId = btn.getAttribute('data-bs-target');
+            var collapseEl = document.querySelector(targetId);
+            if (!collapseEl) return;
+            var arrow = btn.querySelector('.bi-chevron-down');
+
+            collapseEl.addEventListener('show.bs.collapse', function() {
+                if (arrow) arrow.style.transform = 'rotate(-180deg)';
+            });
+            collapseEl.addEventListener('hide.bs.collapse', function() {
+                if (arrow) arrow.style.transform = 'rotate(0deg)';
+            });
+        });
+
+        // ── Auto-close other dropdowns when opening one ───────────────────────
+        const navLinks = document.querySelectorAll('.sidebar .nav-link:not([data-bs-toggle="collapse"])');
+        navLinks.forEach(link => {
+            link.addEventListener('click', function() {
+                const collapses = document.querySelectorAll('.sidebar .collapse.show');
+                collapses.forEach(c => {
+                    if (!c.contains(link)) {
+                        var bsCollapse = bootstrap.Collapse.getInstance(c);
+                        if (bsCollapse) bsCollapse.hide();
+                    }
+                });
+            });
+        });
+    });
+
+    // Sidebar collapse/expand
+    (function(){
+        var collapsed = localStorage.getItem('sidebarCollapsed')==='1';
+        if(collapsed) _applyCollapse(true);
+        function _applyCollapse(c){
+            var b=document.body, ic=document.getElementById('sidebarToggleIcon');
+            c ? b.classList.add('sidebar-collapsed') : b.classList.remove('sidebar-collapsed');
+            if(ic){ ic.className = c ? 'bi bi-chevron-right' : 'bi bi-chevron-left'; }
+        }
+        window.toggleSidebarCollapse=function(){
+            var c=!document.body.classList.contains('sidebar-collapsed');
+            _applyCollapse(c); localStorage.setItem('sidebarCollapsed',c?'1':'0');
+        };
+
+        function refreshStaffApprovalsBadge() {
+            fetch('/api/transport/counts/summary')
+                .then(function(r){ return r.json(); })
+                .then(function(data){
+                    var badge = document.getElementById('staffNavApprovalsBadge');
+                    if (!badge || !data) return;
+                    var count = data.pendingApprovals || 0;
+                    if (count > 0) {
+                        badge.textContent = count;
+                        badge.style.display = 'inline-block';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                })
+                .catch(function(){});
+        }
+        setInterval(refreshStaffApprovalsBadge, 10000);
+    })();
+</script>

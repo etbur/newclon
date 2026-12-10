@@ -1,0 +1,1123 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.TasksModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Task Management";
+}
+
+@section Styles {
+<style>
+/* ── Page Header ─────────────────────────── */
+.page-header { margin-bottom: 20px; }
+.page-header h4 { font-weight: 800; margin: 0; color: #1e293b; }
+
+/* ── Stat Cards ──────────────────────────── */
+.task-stat-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px 18px;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+}
+.task-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+    border-color: #cbd5e1;
+}
+.task-stat-card.active {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37,99,235,0.2);
+}
+.task-stat-card .stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+}
+.task-stat-card .stat-val {
+    font-size: 1.6rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #0f172a;
+}
+.task-stat-card .stat-lbl {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* ── Filter Toolbar ──────────────────────── */
+.filter-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.filter-tab-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+}
+.filter-tab-btn:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+    border-color: #cbd5e1;
+}
+.filter-tab-btn.active {
+    background: #1e293b;
+    color: #fff;
+    border-color: #1e293b;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+.filter-tab-btn .badge-count {
+    font-size: 0.7rem;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.08);
+}
+.filter-tab-btn.active .badge-count {
+    background: rgba(255,255,255,0.25);
+    color: #fff;
+}
+
+/* ── Tasks Table ─────────────────────────── */
+.task-tbl-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+.task-tbl-card table th {
+    background: #f8fafc;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+    font-weight: 700;
+    padding: 12px 16px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+.task-tbl-card table td {
+    font-size: 0.84rem;
+    padding: 12px 16px !important;
+    border-color: #f1f5f9 !important;
+    vertical-align: middle;
+}
+.task-tbl-card table tr:hover td {
+    background-color: #f8fafc;
+}
+.task-tbl-card table tr:last-child td {
+    border-bottom: none !important;
+}
+
+/* ── Badges & Chips ──────────────────────── */
+.badge-priority-urgent { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+.badge-priority-high   { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+.badge-priority-normal { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+.badge-priority-low    { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+.badge-status-pending    { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.badge-status-progress   { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+.badge-status-completed  { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.badge-status-cancelled  { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+
+.driver-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.driver-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: 700;
+    font-size: 0.72rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.route-box {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.78rem;
+}
+.route-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.action-btn-group .btn {
+    padding: 4px 8px;
+    font-size: 0.78rem;
+    border-radius: 8px;
+}
+</style>
+}
+
+<!-- ════ ALERT NOTIFICATIONS ════════════════════════════════════════════════ -->
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 shadow-sm mb-3" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-check-circle-fill fs-5 text-success me-2"></i>
+            <div><strong>Success!</strong> @Model.SuccessMessage</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show border-0 rounded-4 shadow-sm mb-3" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill fs-5 text-danger me-2"></i>
+            <div><strong>Error!</strong> @Model.ErrorMessage</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ════ PAGE HEADER ════════════════════════════════════════════════════════ -->
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+        <h4 class="d-flex align-items-center gap-2">
+            <i class="bi bi-clipboard-check text-primary"></i>
+            Task Management
+        </h4>
+        <p class="text-muted mb-0 small">Create, assign, edit, and track delivery & collection tasks.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="exportTasksToCSV()">
+            <i class="bi bi-download me-1"></i>Export CSV
+        </button>
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print
+        </button>
+        <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+            <i class="bi bi-plus-lg me-1"></i>Create Task
+        </button>
+    </div>
+</div>
+
+<!-- ════ STATS ROW ══════════════════════════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3 col-xl">
+        <div class="task-stat-card active" onclick="filterByStatus('All')" id="stat-all">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-lbl">Total Tasks</span>
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-list-task"></i>
+                </div>
+            </div>
+            <div class="stat-val">@Model.TotalTasks</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">All recorded tasks</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="task-stat-card" onclick="filterByStatus('Pending')" id="stat-pending">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-lbl text-warning">Pending</span>
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+            </div>
+            <div class="stat-val text-warning">@Model.PendingTasks</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">Awaiting start</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="task-stat-card" onclick="filterByStatus('In Progress')" id="stat-inprogress">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-lbl text-info">In Progress</span>
+                <div class="stat-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-arrow-repeat"></i>
+                </div>
+            </div>
+            <div class="stat-val text-info">@Model.InProgressTasks</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">Active on route</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="task-stat-card" onclick="filterByStatus('Completed')" id="stat-completed">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-lbl text-success">Completed</span>
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-check-circle"></i>
+                </div>
+            </div>
+            <div class="stat-val text-success">@Model.CompletedTasks</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">Finished tasks</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-3 col-xl">
+        <div class="task-stat-card" onclick="filterByPriority('High')" id="stat-high">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-lbl text-danger">High / Urgent</span>
+                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-fire"></i>
+                </div>
+            </div>
+            <div class="stat-val text-danger">@Model.HighPriorityTasks</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">Priority handling</div>
+        </div>
+    </div>
+</div>
+
+<!-- ════ FILTER TOOLBAR ════════════════════════════════════════════════════ -->
+<div class="filter-card">
+    <div class="row g-2 align-items-center justify-content-between">
+        <!-- Status Tabs -->
+        <div class="col-12 col-lg-auto">
+            <div class="d-flex align-items-center gap-1 flex-wrap" id="statusTabs">
+                <button type="button" class="filter-tab-btn active" onclick="filterByStatus('All')">
+                    All <span class="badge-count">@Model.TotalTasks</span>
+                </button>
+                <button type="button" class="filter-tab-btn" onclick="filterByStatus('Pending')">
+                    <i class="bi bi-circle-fill text-warning" style="font-size:.45rem"></i>
+                    Pending <span class="badge-count">@Model.PendingTasks</span>
+                </button>
+                <button type="button" class="filter-tab-btn" onclick="filterByStatus('In Progress')">
+                    <i class="bi bi-circle-fill text-primary" style="font-size:.45rem"></i>
+                    In Progress <span class="badge-count">@Model.InProgressTasks</span>
+                </button>
+                <button type="button" class="filter-tab-btn" onclick="filterByStatus('Completed')">
+                    <i class="bi bi-circle-fill text-success" style="font-size:.45rem"></i>
+                    Completed <span class="badge-count">@Model.CompletedTasks</span>
+                </button>
+                <button type="button" class="filter-tab-btn" onclick="filterByStatus('Cancelled')">
+                    <i class="bi bi-circle-fill text-secondary" style="font-size:.45rem"></i>
+                    Cancelled <span class="badge-count">@Model.CancelledTasks</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Controls (Search + Priority Filter + Reset) -->
+        <div class="col-12 col-lg-auto">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="input-group input-group-sm" style="width:230px;">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="taskSearchInput" class="form-control border-start-0" placeholder="Search task #, driver..." oninput="applyFilters()" />
+                </div>
+
+                <select id="priorityFilterSelect" class="form-select form-select-sm" style="width:130px;" onchange="applyFilters()">
+                    <option value="">All Priorities</option>
+                    <option value="Urgent">Urgent</option>
+                    <option value="High">High</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Low">Low</option>
+                </select>
+
+                <button class="btn btn-outline-secondary btn-sm" onclick="resetFilters()" title="Reset Filters">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════ DATA TABLE ═════════════════════════════════════════════════════════ -->
+<div class="task-tbl-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="tasksTable">
+            <thead>
+                <tr>
+                    <th style="width:40px;">#</th>
+                    <th>Task #</th>
+                    <th>Date & Time</th>
+                    <th>Assigned Driver</th>
+                    <th>Route / Locations</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Description</th>
+                    <th class="text-end" style="width:140px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="tasksTableBody">
+                @if (!Model.TasksList.Any())
+                {
+                    <tr id="noDataRow">
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-clipboard-x fs-1 opacity-25 d-block mb-3"></i>
+                            <div class="fw-bold fs-6 mb-1">No tasks found</div>
+                            <p class="small text-muted mb-3">Get started by creating a new delivery or collection task.</p>
+                            <button class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+                                <i class="bi bi-plus-lg me-1"></i>Create First Task
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @{ int idx = 0; }
+                @foreach (var t in Model.TasksList)
+                {
+                    idx++;
+                    string prioBadge = t.Priority?.ToLower() switch
+                    {
+                        "urgent" => "badge-priority-urgent",
+                        "high"   => "badge-priority-high",
+                        "low"    => "badge-priority-low",
+                        _        => "badge-priority-normal"
+                    };
+
+                    string statusBadge = t.Status?.ToLower() switch
+                    {
+                        "completed"   => "badge-status-completed",
+                        "in progress" => "badge-status-progress",
+                        "cancelled"   => "badge-status-cancelled",
+                        _             => "badge-status-pending"
+                    };
+
+                    string driverInitial = !string.IsNullOrEmpty(t.DriverName) 
+                        ? t.DriverName.Substring(0, 1).ToUpper() 
+                        : "?";
+
+                    <tr class="task-row"
+                        data-id="@t.Id"
+                        data-tasknum="@t.TaskNumber"
+                        data-driverid="@(t.DriverId ?? 0)"
+                        data-drivername="@t.DriverName"
+                        data-driverphone="@t.DriverPhone"
+                        data-pickuploc="@t.PickupLocation"
+                        data-dropoffloc="@t.DropoffLocation"
+                        data-taskdate="@(t.TaskDate?.ToString("yyyy-MM-dd") ?? "")"
+                        data-pickuptime="@t.TimeInputValue"
+                        data-status="@t.Status"
+                        data-priority="@t.Priority"
+                        data-description="@t.Description"
+                        data-notes="@t.Notes"
+                        data-assignedby="@t.AssignedByName"
+                        data-createdat="@(t.CreatedAt?.ToString("MMM dd, yyyy HH:mm") ?? "")">
+                        <td class="text-muted small">@idx</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-bold font-monospace text-primary">@t.TaskNumber</span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold small">@(t.TaskDate?.ToString("MMM dd, yyyy") ?? "—")</div>
+                            @if (!string.IsNullOrEmpty(t.FormattedTime))
+                            {
+                                <div class="text-muted" style="font-size:.72rem;"><i class="bi bi-clock me-1"></i>@t.FormattedTime</div>
+                            }
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(t.DriverName))
+                            {
+                                <div class="driver-chip">
+                                    <div class="driver-avatar">@driverInitial</div>
+                                    <div>
+                                        <div class="fw-semibold small">@t.DriverName</div>
+                                        @if (!string.IsNullOrEmpty(t.DriverPhone))
+                                        {
+                                            <div class="text-muted" style="font-size:.7rem;"><i class="bi bi-telephone me-1"></i>@t.DriverPhone</div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="badge bg-light text-muted border rounded-pill" style="font-size:.72rem;">
+                                    <i class="bi bi-person-x me-1"></i>Unassigned
+                                </span>
+                            }
+                        </td>
+                        <td>
+                            <div class="route-box">
+                                @if (!string.IsNullOrEmpty(t.PickupLocation))
+                                {
+                                    <div class="route-step text-dark">
+                                        <i class="bi bi-geo-alt-fill text-success" style="font-size:.75rem"></i>
+                                        <span title="@t.PickupLocation">@t.PickupLocation</span>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrEmpty(t.DropoffLocation))
+                                {
+                                    <div class="route-step text-muted">
+                                        <i class="bi bi-geo-alt text-danger" style="font-size:.75rem"></i>
+                                        <span title="@t.DropoffLocation">@t.DropoffLocation</span>
+                                    </div>
+                                }
+                                @if (string.IsNullOrEmpty(t.PickupLocation) && string.IsNullOrEmpty(t.DropoffLocation))
+                                {
+                                    <span class="text-muted small">—</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge @prioBadge rounded-pill" style="font-size:.72rem;">
+                                @t.Priority
+                            </span>
+                        </td>
+                        <td>
+                            <div class="dropdown d-inline-block">
+                                <button class="badge @statusBadge rounded-pill border-0 dropdown-toggle px-2 py-1" style="font-size:.72rem; cursor:pointer;" data-bs-toggle="dropdown" aria-expanded="false">
+                                    @t.Status
+                                </button>
+                                <ul class="dropdown-menu shadow-sm border-0 rounded-3 py-1" style="font-size:.8rem;">
+                                    <li><h6 class="dropdown-header py-1" style="font-size:.7rem;">Quick Status</h6></li>
+                                    <li>
+                                        <form method="post" asp-page-handler="QuickStatus">
+                                            <input type="hidden" name="id" value="@t.Id" />
+                                            <input type="hidden" name="newStatus" value="Pending" />
+                                            <button type="submit" class="dropdown-item py-1 @(t.Status == "Pending" ? "fw-bold" : "")">
+                                                <i class="bi bi-hourglass-split text-warning me-2"></i>Pending
+                                            </button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <form method="post" asp-page-handler="QuickStatus">
+                                            <input type="hidden" name="id" value="@t.Id" />
+                                            <input type="hidden" name="newStatus" value="In Progress" />
+                                            <button type="submit" class="dropdown-item py-1 @(t.Status == "In Progress" ? "fw-bold" : "")">
+                                                <i class="bi bi-arrow-repeat text-primary me-2"></i>In Progress
+                                            </button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <form method="post" asp-page-handler="QuickStatus">
+                                            <input type="hidden" name="id" value="@t.Id" />
+                                            <input type="hidden" name="newStatus" value="Completed" />
+                                            <button type="submit" class="dropdown-item py-1 @(t.Status == "Completed" ? "fw-bold" : "")">
+                                                <i class="bi bi-check-circle text-success me-2"></i>Completed
+                                            </button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <form method="post" asp-page-handler="QuickStatus">
+                                            <input type="hidden" name="id" value="@t.Id" />
+                                            <input type="hidden" name="newStatus" value="Cancelled" />
+                                            <button type="submit" class="dropdown-item py-1 text-danger @(t.Status == "Cancelled" ? "fw-bold" : "")">
+                                                <i class="bi bi-x-circle text-danger me-2"></i>Cancelled
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="text-truncate" style="max-width:200px;" title="@t.Description">
+                                @(string.IsNullOrWhiteSpace(t.Description) ? "—" : t.Description)
+                            </div>
+                        </td>
+                        <td class="text-end">
+                            <div class="action-btn-group d-inline-flex gap-1">
+                                <button type="button" class="btn btn-light border btn-sm text-info" title="View Details" onclick="openViewModal(this)">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <button type="button" class="btn btn-light border btn-sm text-primary" title="Edit Task" onclick="openEditModal(this)">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                <button type="button" class="btn btn-light border btn-sm text-danger" title="Delete Task" onclick="openDeleteModal(this)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: ADD TASK
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="addTaskModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Create">
+                <div class="modal-header bg-primary text-white border-0 py-3">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-plus-circle-fill me-2"></i>Create New Task
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <!-- Task Number with Auto-generate -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Task Number <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="text" class="form-control rounded-start-3" id="addTaskNumber" name="TaskNumber" required placeholder="TSK-20260925-001" />
+                                <button class="btn btn-outline-secondary" type="button" onclick="generateTaskNumber('addTaskNumber')" title="Auto Generate">
+                                    <i class="bi bi-magic me-1"></i>Auto
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Driver Assignment -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Assign Driver / Staff</label>
+                            <select class="form-select rounded-3" name="DriverId">
+                                <option value="">-- Unassigned --</option>
+                                @foreach (var d in Model.DriversList)
+                                {
+                                    <option value="@d.Id">@d.Name (@(string.IsNullOrEmpty(d.Role) ? "Driver" : d.Role)) @(string.IsNullOrEmpty(d.Phone) ? "" : $"· {d.Phone}")</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Date -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Task Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control rounded-3" name="TaskDate" required value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+
+                        <!-- Time -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Pickup / Scheduled Time</label>
+                            <input type="time" class="form-control rounded-3" name="PickupTime" />
+                        </div>
+
+                        <!-- Priority -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Priority</label>
+                            <select class="form-select rounded-3" name="Priority">
+                                <option value="Low">Low</option>
+                                <option value="Normal" selected>Normal</option>
+                                <option value="High">High</option>
+                                <option value="Urgent">Urgent</option>
+                            </select>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Initial Status</label>
+                            <select class="form-select rounded-3" name="Status">
+                                <option value="Pending" selected>Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                        </div>
+
+                        <!-- Fallback Driver Name (optional) -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Custom Driver Name (Optional)</label>
+                            <input type="text" class="form-control rounded-3" name="DriverName" placeholder="Leave empty to use selection above" />
+                        </div>
+
+                        <!-- Pickup Location -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Pickup Location</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-success"><i class="bi bi-geo-alt-fill"></i></span>
+                                <input type="text" class="form-control" name="PickupLocation" placeholder="e.g. Yeka Subcity Warehouse, Wereda 04" />
+                            </div>
+                        </div>
+
+                        <!-- Dropoff Location -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Dropoff Location</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-danger"><i class="bi bi-geo-alt"></i></span>
+                                <input type="text" class="form-control" name="DropoffLocation" placeholder="e.g. Koshe Waste Processing Station" />
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Task Description & Requirements <span class="text-danger">*</span></label>
+                            <textarea class="form-control rounded-3" name="Description" rows="3" required placeholder="Describe what needs to be collected, delivered, or inspected..."></textarea>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Special Notes / Instructions</label>
+                            <textarea class="form-control rounded-3" name="Notes" rows="2" placeholder="Contact person at site, gate clearance instructions, etc..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                        <i class="bi bi-check2-circle me-1"></i>Create Task
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: EDIT TASK
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="editTaskModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Edit">
+                <input type="hidden" name="Id" id="editTaskId" />
+                <div class="modal-header bg-dark text-white border-0 py-3">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-pencil-square text-primary me-2"></i>Edit Task <span id="editTaskNumHeader" class="font-monospace text-info"></span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <!-- Task Number -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Task Number <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3 font-monospace" id="editTaskNumber" name="TaskNumber" required />
+                        </div>
+
+                        <!-- Driver Assignment -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Assign Driver / Staff</label>
+                            <select class="form-select rounded-3" id="editDriverId" name="DriverId">
+                                <option value="">-- Unassigned --</option>
+                                @foreach (var d in Model.DriversList)
+                                {
+                                    <option value="@d.Id">@d.Name (@(string.IsNullOrEmpty(d.Role) ? "Driver" : d.Role)) @(string.IsNullOrEmpty(d.Phone) ? "" : $"· {d.Phone}")</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Date -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Task Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control rounded-3" id="editTaskDate" name="TaskDate" required />
+                        </div>
+
+                        <!-- Time -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Pickup / Scheduled Time</label>
+                            <input type="time" class="form-control rounded-3" id="editPickupTime" name="PickupTime" />
+                        </div>
+
+                        <!-- Priority -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Priority</label>
+                            <select class="form-select rounded-3" id="editPriority" name="Priority">
+                                <option value="Low">Low</option>
+                                <option value="Normal">Normal</option>
+                                <option value="High">High</option>
+                                <option value="Urgent">Urgent</option>
+                            </select>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Status</label>
+                            <select class="form-select rounded-3" id="editStatus" name="Status">
+                                <option value="Pending">Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                        </div>
+
+                        <!-- Custom Driver Name -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Custom Driver Name</label>
+                            <input type="text" class="form-control rounded-3" id="editDriverName" name="DriverName" />
+                        </div>
+
+                        <!-- Pickup Location -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Pickup Location</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-success"><i class="bi bi-geo-alt-fill"></i></span>
+                                <input type="text" class="form-control" id="editPickupLocation" name="PickupLocation" />
+                            </div>
+                        </div>
+
+                        <!-- Dropoff Location -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Dropoff Location</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-danger"><i class="bi bi-geo-alt"></i></span>
+                                <input type="text" class="form-control" id="editDropoffLocation" name="DropoffLocation" />
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Task Description & Requirements <span class="text-danger">*</span></label>
+                            <textarea class="form-control rounded-3" id="editDescription" name="Description" rows="3" required></textarea>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Special Notes / Instructions</label>
+                            <textarea class="form-control rounded-3" id="editNotes" name="Notes" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                        <i class="bi bi-save me-1"></i>Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: DELETE TASK
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="deleteTaskModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Delete">
+                <input type="hidden" name="id" id="deleteTaskId" />
+                <div class="modal-body text-center p-4 pt-5">
+                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:70px;height:70px;">
+                        <i class="bi bi-trash3-fill fs-2"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">Delete Task Confirmation</h5>
+                    <p class="text-muted small mb-3">
+                        Are you sure you want to permanently delete task <strong id="deleteTaskNumText" class="text-danger font-monospace"></strong>?
+                        This action cannot be undone.
+                    </p>
+                    <div class="bg-light rounded-3 p-3 text-start small mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Driver:</span>
+                            <span id="deleteDriverText" class="fw-semibold"></span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Date:</span>
+                            <span id="deleteDateText" class="fw-semibold"></span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Status:</span>
+                            <span id="deleteStatusText" class="fw-semibold"></span>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger rounded-pill px-4 shadow-sm">
+                            <i class="bi bi-trash me-1"></i>Delete Permanently
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: VIEW TASK DETAILS
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="viewTaskModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header bg-dark text-white border-0 py-3">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-clipboard-data text-info me-2"></i>Task Details: <span id="viewTaskNumHeader" class="font-monospace text-info"></span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3 col-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted small">Status</div>
+                            <div id="viewStatus" class="fw-bold mt-1"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted small">Priority</div>
+                            <div id="viewPriority" class="fw-bold mt-1"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted small">Task Date</div>
+                            <div id="viewDate" class="fw-bold mt-1 text-dark"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted small">Time</div>
+                            <div id="viewTime" class="fw-bold mt-1 text-dark"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Driver Info Card -->
+                <div class="card border rounded-3 mb-3 p-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;font-size:1.3rem;">
+                            <i class="bi bi-person-badge"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small">Assigned Driver / Staff</div>
+                            <div class="fw-bold text-dark fs-6" id="viewDriverName"></div>
+                            <div class="text-muted small" id="viewDriverPhone"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Route Card -->
+                <div class="card border rounded-3 mb-3 p-3">
+                    <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-signpost-2 me-1"></i>Route Locations</h6>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-light">
+                                <div class="text-success small fw-bold"><i class="bi bi-geo-alt-fill me-1"></i>Pickup Point:</div>
+                                <div id="viewPickup" class="fw-semibold text-dark small mt-1"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-light">
+                                <div class="text-danger small fw-bold"><i class="bi bi-geo-alt me-1"></i>Dropoff Destination:</div>
+                                <div id="viewDropoff" class="fw-semibold text-dark small mt-1"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Description & Notes -->
+                <div class="mb-3">
+                    <h6 class="fw-bold text-muted small mb-1">Description</h6>
+                    <div id="viewDescription" class="p-3 bg-light rounded-3 text-dark small" style="white-space:pre-wrap;"></div>
+                </div>
+                <div class="mb-3" id="viewNotesContainer">
+                    <h6 class="fw-bold text-muted small mb-1">Special Notes</h6>
+                    <div id="viewNotes" class="p-3 bg-light rounded-3 text-dark small" style="white-space:pre-wrap;"></div>
+                </div>
+
+                <!-- Meta Footer -->
+                <div class="d-flex justify-content-between text-muted small pt-2 border-top" style="font-size:.74rem;">
+                    <span>Assigned By: <strong id="viewAssignedBy"></strong></span>
+                    <span>Created: <strong id="viewCreatedAt"></strong></span>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-3">
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+let currentStatusFilter = 'All';
+
+function generateTaskNumber(inputId) {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const rand = Math.floor(100 + Math.random() * 900);
+    const num = `TSK-${yyyy}${mm}${dd}-${rand}`;
+    document.getElementById(inputId).value = num;
+}
+
+// ── Quick Filter Tabs ────────────────────────────────────────────────────────
+function filterByStatus(status) {
+    currentStatusFilter = status;
+    
+    // Update tab styles
+    document.querySelectorAll('#statusTabs .filter-tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.textContent.includes(status) || (status === 'All' && btn.textContent.includes('All'))) {
+            btn.classList.add('active');
+        }
+    });
+
+    // Update stat card highlight
+    document.querySelectorAll('.task-stat-card').forEach(c => c.classList.remove('active'));
+    if (status === 'All') document.getElementById('stat-all')?.classList.add('active');
+    if (status === 'Pending') document.getElementById('stat-pending')?.classList.add('active');
+    if (status === 'In Progress') document.getElementById('stat-inprogress')?.classList.add('active');
+    if (status === 'Completed') document.getElementById('stat-completed')?.classList.add('active');
+
+    applyFilters();
+}
+
+function filterByPriority(priority) {
+    document.getElementById('priorityFilterSelect').value = priority;
+    applyFilters();
+}
+
+function resetFilters() {
+    document.getElementById('taskSearchInput').value = '';
+    document.getElementById('priorityFilterSelect').value = '';
+    filterByStatus('All');
+}
+
+function applyFilters() {
+    const search = document.getElementById('taskSearchInput').value.toLowerCase().trim();
+    const prio = document.getElementById('priorityFilterSelect').value.toLowerCase();
+    const rows = document.querySelectorAll('.task-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const tasknum = (row.dataset.tasknum || '').toLowerCase();
+        const driver = (row.dataset.drivername || '').toLowerCase();
+        const pickup = (row.dataset.pickuploc || '').toLowerCase();
+        const dropoff = (row.dataset.dropoffloc || '').toLowerCase();
+        const desc = (row.dataset.description || '').toLowerCase();
+        const status = (row.dataset.status || '').toLowerCase();
+        const priority = (row.dataset.priority || '').toLowerCase();
+
+        const matchSearch = !search || tasknum.includes(search) || driver.includes(search) || 
+                            pickup.includes(search) || dropoff.includes(search) || desc.includes(search);
+        
+        const matchStatus = currentStatusFilter === 'All' || status === currentStatusFilter.toLowerCase();
+        const matchPrio   = !prio || priority === prio;
+
+        if (matchSearch && matchStatus && matchPrio) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    const noDataRow = document.getElementById('noDataRow');
+    if (noDataRow) {
+        noDataRow.style.display = visibleCount === 0 ? '' : 'none';
+    }
+}
+
+// ── Populate Edit Modal ──────────────────────────────────────────────────────
+function openEditModal(btn) {
+    const row = btn.closest('.task-row');
+    if (!row) return;
+
+    document.getElementById('editTaskId').value = row.dataset.id || '';
+    document.getElementById('editTaskNumHeader').textContent = row.dataset.tasknum || '';
+    document.getElementById('editTaskNumber').value = row.dataset.tasknum || '';
+    document.getElementById('editDriverId').value = row.dataset.driverid !== '0' ? row.dataset.driverid : '';
+    document.getElementById('editDriverName').value = row.dataset.drivername || '';
+    document.getElementById('editTaskDate').value = row.dataset.taskdate || '';
+    document.getElementById('editPickupTime').value = row.dataset.pickuptime || '';
+    document.getElementById('editPriority').value = row.dataset.priority || 'Normal';
+    document.getElementById('editStatus').value = row.dataset.status || 'Pending';
+    document.getElementById('editPickupLocation').value = row.dataset.pickuploc || '';
+    document.getElementById('editDropoffLocation').value = row.dataset.dropoffloc || '';
+    document.getElementById('editDescription').value = row.dataset.description || '';
+    document.getElementById('editNotes').value = row.dataset.notes || '';
+
+    const modal = new bootstrap.Modal(document.getElementById('editTaskModal'));
+    modal.show();
+}
+
+// ── Populate Delete Modal ────────────────────────────────────────────────────
+function openDeleteModal(btn) {
+    const row = btn.closest('.task-row');
+    if (!row) return;
+
+    document.getElementById('deleteTaskId').value = row.dataset.id || '';
+    document.getElementById('deleteTaskNumText').textContent = row.dataset.tasknum || `#${row.dataset.id}`;
+    document.getElementById('deleteDriverText').textContent = row.dataset.drivername || 'Unassigned';
+    document.getElementById('deleteDateText').textContent = row.dataset.taskdate || '—';
+    document.getElementById('deleteStatusText').textContent = row.dataset.status || 'Pending';
+
+    const modal = new bootstrap.Modal(document.getElementById('deleteTaskModal'));
+    modal.show();
+}
+
+// ── Populate View Modal ──────────────────────────────────────────────────────
+function openViewModal(btn) {
+    const row = btn.closest('.task-row');
+    if (!row) return;
+
+    document.getElementById('viewTaskNumHeader').textContent = row.dataset.tasknum || '';
+    document.getElementById('viewStatus').textContent = row.dataset.status || 'Pending';
+    document.getElementById('viewPriority').textContent = row.dataset.priority || 'Normal';
+    document.getElementById('viewDate').textContent = row.dataset.taskdate || '—';
+    document.getElementById('viewTime').textContent = row.dataset.pickuptime || '—';
+    document.getElementById('viewDriverName').textContent = row.dataset.drivername || 'Unassigned';
+    document.getElementById('viewDriverPhone').textContent = row.dataset.driverphone ? 'Phone: ' + row.dataset.driverphone : 'No phone specified';
+    document.getElementById('viewPickup').textContent = row.dataset.pickuploc || 'Not specified';
+    document.getElementById('viewDropoff').textContent = row.dataset.dropoffloc || 'Not specified';
+    document.getElementById('viewDescription').textContent = row.dataset.description || 'No description provided.';
+    
+    const notes = row.dataset.notes || '';
+    const notesContainer = document.getElementById('viewNotesContainer');
+    if (notes.trim()) {
+        notesContainer.style.display = '';
+        document.getElementById('viewNotes').textContent = notes;
+    } else {
+        notesContainer.style.display = 'none';
+    }
+
+    document.getElementById('viewAssignedBy').textContent = row.dataset.assignedby || 'Manager';
+    document.getElementById('viewCreatedAt').textContent = row.dataset.createdat || '—';
+
+    const modal = new bootstrap.Modal(document.getElementById('viewTaskModal'));
+    modal.show();
+}
+
+// ── Export CSV ───────────────────────────────────────────────────────────────
+function exportTasksToCSV() {
+    const rows = document.querySelectorAll('.task-row');
+    if (!rows.length) {
+        alert('No tasks to export.');
+        return;
+    }
+
+    let csvContent = 'data:text/csv;charset=utf-8,';
+    csvContent += 'Task Number,Date,Time,Driver,Pickup Location,Dropoff Location,Priority,Status,Description,Notes\r\n';
+
+    rows.forEach(r => {
+        if (r.style.display !== 'none') {
+            const rowData = [
+                `"${r.dataset.tasknum || ''}"`,
+                `"${r.dataset.taskdate || ''}"`,
+                `"${r.dataset.pickuptime || ''}"`,
+                `"${r.dataset.drivername || ''}"`,
+                `"${(r.dataset.pickuploc || '').replace(/"/g, '""')}"`,
+                `"${(r.dataset.dropoffloc || '').replace(/"/g, '""')}"`,
+                `"${r.dataset.priority || ''}"`,
+                `"${r.dataset.status || ''}"`,
+                `"${(r.dataset.description || '').replace(/"/g, '""')}"`,
+                `"${(r.dataset.notes || '').replace(/"/g, '""')}"`
+            ];
+            csvContent += rowData.join(',') + '\r\n';
+        }
+    });
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `tasks_export_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Auto-fill task number on modal show if empty
+document.getElementById('addTaskModal')?.addEventListener('show.bs.modal', function () {
+    const numInput = document.getElementById('addTaskNumber');
+    if (numInput && !numInput.value.trim()) {
+        generateTaskNumber('addTaskNumber');
+    }
+});
+</script>
+}

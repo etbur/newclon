@@ -1,0 +1,439 @@
+﻿@page
+@{
+    Layout = null;
+    ViewData["Title"] = "Contact Us";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n-title="contact_page_title">@ViewData["Title"] - Yeka Cleaning Services</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root { --blue: #2E86AB; --blue2: #A23B72; --dark: #0d1117; --r: 14px; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f8fafc;
+               color: #1a1a2e; padding-top: 60px; }
+
+        /* ── Navbar ─────────────────────────────────────────────────────── */
+        .site-nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1050;
+            background: linear-gradient(135deg, #2E86AB, #A23B72);
+            box-shadow: 0 2px 24px rgba(39,42,245,.35); padding: 0;
+        }
+        .site-nav .inner {
+            max-width: 1200px; margin: 0 auto;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 24px; height: 60px;
+        }
+        .nav-brand {
+            color: #fff; font-weight: 800; font-size: 1.1rem;
+            text-decoration: none; display: flex; align-items: center; gap: 8px;
+        }
+        .nav-links { display: flex; align-items: center; gap: 4px; }
+        .nav-links a {
+            color: rgba(255,255,255,.82); text-decoration: none;
+            padding: 6px 13px; border-radius: 8px;
+            font-size: .875rem; font-weight: 500; transition: all .18s;
+        }
+        .nav-links a:hover, .nav-links a.active { color: #fff; background: rgba(255,255,255,.18); }
+        .nav-login {
+            background: rgba(255,255,255,.18) !important;
+            border: 1.5px solid rgba(255,255,255,.35) !important;
+            color: #fff !important; font-weight: 600 !important;
+        }
+        .nav-login:hover { background: rgba(255,255,255,.28) !important; }
+        .nav-toggle {
+            display: none; background: none;
+            border: 1.5px solid rgba(255,255,255,.4); color: #fff;
+            border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 1.1rem;
+        }
+        @@media (max-width: 768px) {
+            .nav-toggle { display: block; }
+            .nav-links {
+                display: none; flex-direction: column;
+                position: absolute; top: 60px; left: 0; right: 0;
+                background: linear-gradient(135deg,#2E86AB,#A23B72);
+                padding: 12px 16px; gap: 4px;
+            }
+            .nav-links.open { display: flex; }
+        }
+
+        /* ── Hero band ──────────────────────────────────────────────────── */
+        .contact-hero {
+            background: linear-gradient(135deg, #2E86AB 0%, #A23B72 100%);
+            padding: 56px 24px 48px; text-align: center;
+        }
+        .contact-hero h1 {
+            color: #fff; font-weight: 800;
+            font-size: clamp(1.8rem, 4vw, 2.6rem); margin-bottom: 10px;
+        }
+        .contact-hero p { color: rgba(255,255,255,.75); font-size: 1rem; max-width: 500px; margin: 0 auto; }
+
+        /* ── Bookmark tab bar ───────────────────────────────────────────── */
+        .bookmark-bar {
+            background: #fff; border-bottom: 1px solid #e8ecf0;
+            padding: 16px 0; position: sticky; top: 60px; z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,.04);
+        }
+        .bookmark-inner {
+            max-width: 1200px; margin: 0 auto; padding: 0 24px;
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+        }
+        .bookmark-btn {
+            border: 1.5px solid #e8ecf0; background: #fff; color: #64748b;
+            border-radius: 20px; padding: 6px 18px; font-size: .82rem;
+            font-weight: 500; cursor: pointer; text-decoration: none;
+            transition: all .18s; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .bookmark-btn:hover { border-color: var(--blue); color: var(--blue); }
+        .bookmark-btn.active {
+            background: linear-gradient(135deg,#2E86AB,#A23B72);
+            border-color: transparent; color: #fff; font-weight: 600;
+        }
+
+        /* ── Sections ───────────────────────────────────────────────────── */
+        .contact-wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px 64px; }
+        .contact-section {
+            padding: 56px 0 20px;
+            border-bottom: 1px solid #f0f4f8;
+        }
+        .contact-section:last-child { border-bottom: none; }
+        .section-heading {
+            font-size: 1.5rem; font-weight: 800; color: #1a1a2e;
+            margin-bottom: 28px; display: flex; align-items: center; gap: 10px;
+        }
+        .section-heading i {
+            width: 42px; height: 42px; border-radius: 10px;
+            background: linear-gradient(135deg,#2E86AB,#A23B72);
+            display: inline-flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 1.1rem; flex-shrink: 0;
+        }
+
+        /* ── Contact form card ──────────────────────────────────────────── */
+        .form-card {
+            background: #fff; border-radius: var(--r);
+            box-shadow: 0 4px 24px rgba(0,0,0,.06);
+            padding: 36px 40px;
+        }
+        @@media (max-width: 600px) { .form-card { padding: 24px 20px; } }
+        .form-card .form-label { font-weight: 600; font-size: .875rem; color: #374151; }
+        .form-card .form-control,
+        .form-card .form-select {
+            border-radius: 10px; border: 1.5px solid #e8ecf0;
+            padding: 10px 14px; font-size: .9rem; transition: border-color .2s;
+        }
+        .form-card .form-control:focus,
+        .form-card .form-select:focus {
+            border-color: var(--blue); box-shadow: 0 0 0 3px rgba(46,134,171,.12);
+        }
+        .btn-send {
+            background: linear-gradient(135deg,#2E86AB,#A23B72);
+            border: none; color: #fff; font-weight: 700;
+            padding: 12px 32px; border-radius: 10px; font-size: .95rem;
+            width: 100%; transition: opacity .2s;
+        }
+        .btn-send:hover { opacity: .88; }
+
+        /* ── Info cards ─────────────────────────────────────────────────── */
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+        }
+        .info-card {
+            background: #fff; border-radius: var(--r);
+            box-shadow: 0 4px 16px rgba(0,0,0,.05);
+            padding: 28px 24px; text-align: center; transition: transform .2s;
+        }
+        .info-card:hover { transform: translateY(-4px); }
+        .info-icon {
+            width: 52px; height: 52px; border-radius: 14px;
+            background: linear-gradient(135deg,#2E86AB20,#A23B7220);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.4rem; color: var(--blue); margin: 0 auto 14px;
+        }
+        .info-card h6 { font-weight: 700; font-size: .95rem; color: #1a1a2e; margin-bottom: 6px; }
+        .info-card p  { font-size: .85rem; color: #64748b; margin: 0; line-height: 1.6; }
+
+        /* ── Hours table ────────────────────────────────────────────────── */
+        .hours-card {
+            background: #fff; border-radius: var(--r);
+            box-shadow: 0 4px 16px rgba(0,0,0,.05);
+            overflow: hidden;
+        }
+        .hours-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 24px; border-bottom: 1px solid #f0f4f8; font-size: .9rem;
+        }
+        .hours-row:last-child { border-bottom: none; }
+        .hours-row .day { font-weight: 600; color: #374151; }
+        .hours-row .time { color: #64748b; }
+        .hours-row.closed .time { color: #ef4444; font-weight: 600; }
+        .hours-row.today { background: linear-gradient(90deg,#2E86AB08,#A23B7208); }
+        .hours-row.today .day { color: var(--blue); }
+
+        /* ── Map placeholder ────────────────────────────────────────────── */
+        .map-placeholder {
+            width: 100%; height: 320px; border-radius: var(--r);
+            background: linear-gradient(135deg,#e8f4fd,#f5e6f0);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #94a3b8; border: 2px dashed #d1d5db; margin-top: 20px;
+        }
+        .map-placeholder i { font-size: 3rem; margin-bottom: 10px; opacity: .4; }
+        .map-placeholder p { font-size: .88rem; }
+
+        /* ── Footer ─────────────────────────────────────────────────────── */
+        .footer { background: var(--dark); color: rgba(255,255,255,.6); padding: 48px 0 24px; }
+        .footer-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+        .footer h6 { color: #fff; font-weight: 700; margin-bottom: 12px; font-size: .9rem; }
+        .footer a  { color: rgba(255,255,255,.5); text-decoration: none; font-size: .85rem; }
+        .footer a:hover { color: #fff; }
+        .footer-hr { border-color: rgba(255,255,255,.1) !important; }
+
+        /* ── Google Translate ───────────────────────────────────────────── */
+        .goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame{display:none!important;visibility:hidden!important;height:0!important;}
+        body>.skiptranslate{display:none!important;}
+        body{top:0!important;}
+        .translate-wrap{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:3px 8px;}
+        .translate-wrap .goog-te-combo{background:transparent;border:none;color:#fff;font-size:.82rem;font-weight:600;cursor:pointer;outline:none;padding:2px 4px;min-width:80px;color-scheme:dark;-webkit-appearance:auto;appearance:auto;}
+        .translate-wrap .goog-te-combo option{color:#1a1a2e;background:#fff;}
+    </style>
+</head>
+<body>
+
+<!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
+<nav class="site-nav">
+    <div class="inner">
+        <a class="nav-brand" asp-page="/Index">
+            <img src="/images/logo.svg" alt="Logo" style="width:32px;height:32px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex-shrink:0"> Yeka Cleaning
+        </a>
+        <button class="nav-toggle" onclick="document.getElementById('navLinks').classList.toggle('open')">
+            <i class="bi bi-list"></i>
+        </button>
+        <div class="nav-links" id="navLinks">
+            <a asp-page="/Index">Home</a>
+            <a asp-page="/Gallery">Gallery</a>
+            <a asp-page="/Services">Services</a>
+            <a asp-page="/About">About</a>
+            <a asp-page="/Blog">News</a>
+            <a asp-page="/Contact" class="active">Contact</a>
+            <a asp-page="/Login" class="nav-login ms-2">
+                <i class="bi bi-person-fill me-1"></i>Login
+            </a>
+            <div class="translate-wrap ms-2"><div id="google_translate_element"></div></div>
+        </div>
+    </div>
+</nav>
+
+<!-- ── HERO ───────────────────────────────────────────────────────────── -->
+<div class="contact-hero">
+    <h1><i class="bi bi-envelope me-2" style="opacity:.85"></i>Contact Us</h1>
+    <p data-i18n="contact_subtitle">Reach out — we're here to help.</p>
+</div>
+
+<!-- ── BOOKMARK TAB BAR ───────────────────────────────────────────────── -->
+<div class="bookmark-bar" id="bookmarkBar">
+    <div class="bookmark-inner">
+        <a href="#get-in-touch" class="bookmark-btn active" data-section="get-in-touch">
+            <i class="bi bi-chat-dots"></i> Get in Touch
+        </a>
+        <a href="#contact-info" class="bookmark-btn" data-section="contact-info">
+            <i class="bi bi-geo-alt"></i> Location &amp; Info
+        </a>
+        <a href="#business-hours" class="bookmark-btn" data-section="business-hours">
+            <i class="bi bi-clock"></i> Business Hours
+        </a>
+    </div>
+</div>
+
+<!-- ── CONTENT ────────────────────────────────────────────────────────── -->
+<div class="contact-wrap">
+
+    <!-- ── Section 1: Get in Touch ─────────────────────────────────────── -->
+    <section class="contact-section" id="get-in-touch">
+        <div class="section-heading">
+            <i class="bi bi-chat-dots"></i>
+            <span data-i18n="contact_get_in_touch">Get in Touch</span>
+        </div>
+        <div class="form-card">
+            <form>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" data-i18n="contact_name_label">Your Name</label>
+                        <input type="text" class="form-control" placeholder="Enter your name" data-i18n-placeholder="contact_name_label" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" data-i18n="contact_email_label">Email Address</label>
+                        <input type="email" class="form-control" placeholder="Enter your email" data-i18n-placeholder="contact_email_label" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" data-i18n="contact_service_label">Service Needed</label>
+                        <select class="form-select">
+                            <option data-i18n="service_residential">Residential Cleaning</option>
+                            <option data-i18n="service_commercial">Commercial Cleaning</option>
+                            <option data-i18n="service_deep">Deep Cleaning</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" data-i18n="contact_message_label">Message</label>
+                        <textarea class="form-control" rows="5" placeholder="Tell us about your needs" data-i18n-placeholder="contact_message_label"></textarea>
+                    </div>
+                    <div class="col-12 mt-1">
+                        <button type="submit" class="btn-send" data-i18n="contact_send_message">
+                            <i class="bi bi-send me-2"></i>Send Message
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- ── Section 2: Location & Info ─────────────────────────────────── -->
+    <section class="contact-section" id="contact-info">
+        <div class="section-heading">
+            <i class="bi bi-geo-alt"></i>
+            <span data-i18n="contact_information_title">Location &amp; Contact Info</span>
+        </div>
+        <div class="info-grid">
+            <div class="info-card">
+                <div class="info-icon"><i class="bi bi-geo-alt-fill"></i></div>
+                <h6 data-i18n="contact_location_title">Location</h6>
+                <p data-i18n="contact_location_text">Yeka Sub-City, Addis Ababa, Ethiopia</p>
+            </div>
+            <div class="info-card">
+                <div class="info-icon"><i class="bi bi-telephone-fill"></i></div>
+                <h6 data-i18n="contact_phone_title">Phone</h6>
+                <p data-i18n="contact_phone_text">+251 (0) 11 234 5678</p>
+            </div>
+            <div class="info-card">
+                <div class="info-icon"><i class="bi bi-envelope-fill"></i></div>
+                <h6 data-i18n="contact_email_title">Email</h6>
+                <p data-i18n="contact_email_text">info@yekacleansing.gov.et</p>
+            </div>
+            <div class="info-card">
+                <div class="info-icon"><i class="bi bi-globe2"></i></div>
+                <h6>Website</h6>
+                <p>yekacleansing.gov.et</p>
+            </div>
+        </div>
+        <div class="map-placeholder">
+            <i class="bi bi-map"></i>
+            <p>Yeka Sub-City, Addis Ababa — map coming soon</p>
+        </div>
+    </section>
+
+    <!-- ── Section 3: Business Hours ───────────────────────────────────── -->
+    <section class="contact-section" id="business-hours">
+        <div class="section-heading">
+            <i class="bi bi-clock"></i>
+            <span data-i18n="contact_hours_title">Business Hours</span>
+        </div>
+        <div class="hours-card" style="max-width:560px">
+            <div class="hours-row" id="row-mon">
+                <span class="day">Monday</span><span class="time">8:00 AM – 6:00 PM</span>
+            </div>
+            <div class="hours-row" id="row-tue">
+                <span class="day">Tuesday</span><span class="time">8:00 AM – 6:00 PM</span>
+            </div>
+            <div class="hours-row" id="row-wed">
+                <span class="day">Wednesday</span><span class="time">8:00 AM – 6:00 PM</span>
+            </div>
+            <div class="hours-row" id="row-thu">
+                <span class="day">Thursday</span><span class="time">8:00 AM – 6:00 PM</span>
+            </div>
+            <div class="hours-row" id="row-fri">
+                <span class="day">Friday</span><span class="time">8:00 AM – 5:00 PM</span>
+            </div>
+            <div class="hours-row closed" id="row-sat">
+                <span class="day">Saturday</span><span class="time">Closed</span>
+            </div>
+            <div class="hours-row closed" id="row-sun">
+                <span class="day">Sunday</span><span class="time">Closed</span>
+            </div>
+        </div>
+    </section>
+
+</div><!-- /contact-wrap -->
+
+<!-- ── FOOTER ─────────────────────────────────────────────────────────── -->
+<footer class="footer">
+    <div class="footer-inner">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:32px">
+            <div>
+                <h6><img src="/images/logo.svg" alt="Logo" style="width:32px;height:32px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex-shrink:0"> Yeka Cleaning</h6>
+                <p style="font-size:.85rem;line-height:1.6">Professional cleaning management for Yeka sub-city, Addis Ababa.</p>
+            </div>
+            <div>
+                <h6>Navigation</h6>
+                <ul style="list-style:none;line-height:2.1">
+                    <li><a asp-page="/Index">Home</a></li>
+                    <li><a asp-page="/Services">Services</a></li>
+                    <li><a asp-page="/About">About Us</a></li>
+                    <li><a asp-page="/Contact">Contact</a></li>
+                </ul>
+            </div>
+            <div>
+                <h6>Contact</h6>
+                <p style="font-size:.85rem;margin-bottom:6px"><i class="bi bi-telephone" style="color:#93c5fd;margin-right:8px"></i>+251 (0) 11 234 5678</p>
+                <p style="font-size:.85rem;margin-bottom:6px"><i class="bi bi-envelope" style="color:#93c5fd;margin-right:8px"></i>info@yekacleansing.gov.et</p>
+                <p style="font-size:.85rem"><i class="bi bi-geo-alt" style="color:#93c5fd;margin-right:8px"></i>Yeka Sub-city, Addis Ababa</p>
+            </div>
+        </div>
+        <hr class="footer-hr mt-4 mb-3" />
+        <p style="text-align:center;font-size:.82rem">&copy; @DateTime.Now.Year Yeka Cleaning Management System. All rights reserved.</p>
+    </div>
+</footer>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+// ── Highlight today's hours row ───────────────────────────────────────────
+(function () {
+    var days = ['sun','mon','tue','wed','thu','fri','sat'];
+    var today = days[new Date().getDay()];
+    var row = document.getElementById('row-' + today);
+    if (row) row.classList.add('today');
+})();
+
+// ── Active bookmark on scroll ─────────────────────────────────────────────
+var sections  = ['get-in-touch','contact-info','business-hours'];
+var btns      = document.querySelectorAll('.bookmark-btn');
+var navH      = 60 + 56; // fixed nav + sticky bookmark bar height
+
+function setActive(id) {
+    btns.forEach(function(b) {
+        b.classList.toggle('active', b.dataset.section === id);
+    });
+}
+
+window.addEventListener('scroll', function () {
+    var scrollY = window.scrollY + navH + 20;
+    var current = sections[0];
+    sections.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el && el.offsetTop <= scrollY) current = id;
+    });
+    setActive(current);
+});
+
+// ── Smooth scroll with offset ─────────────────────────────────────────────
+document.querySelectorAll('.bookmark-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        var id  = this.dataset.section;
+        var el  = document.getElementById(id);
+        if (!el) return;
+        var top = el.getBoundingClientRect().top + window.scrollY - navH - 8;
+        window.scrollTo({ top: top, behavior: 'smooth' });
+        setActive(id);
+    });
+});
+</script>
+</body>
+</html>
+

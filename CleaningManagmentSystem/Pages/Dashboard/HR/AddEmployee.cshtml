@@ -1,0 +1,1197 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.HR.AddEmployeeModel
+@{
+    Layout = "_HRLayout";
+    ViewData["Title"] = Model.FormTitle;
+}
+@section Styles {
+<style>
+.field-label{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#6c757d;margin-bottom:.3rem}
+.input-modern{border-radius:.6rem;border:1.5px solid #e9ecef;padding:.65rem .9rem;font-size:.9rem;transition:all .2s;background:#f8f9fa;width:100%}
+.input-modern:focus{border-color:#86b7fe;background:#fff;box-shadow:0 0 0 4px rgba(13,110,253,.1);outline:none}
+.input-modern.is-invalid{border-color:#dc3545!important;background:#fff8f8}
+.input-modern.is-valid{border-color:#198754!important;background:#f6fff9}
+.field-hint{font-size:.73rem;margin-top:.2rem;display:none}
+.field-hint.show{display:block}
+.field-hint.err{color:#dc3545}
+.field-hint.ok{color:#198754}
+.section-divider{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#adb5bd;border-bottom:2px dashed #f0f0f0;padding-bottom:.4rem;margin:1.4rem 0 .9rem}
+.section-divider.first{margin-top:0}
+/* stepper */
+.stepper{display:flex;justify-content:space-between;position:relative;padding:0 6%;margin-bottom:2.5rem}
+.stepper::before{content:'';position:absolute;top:22px;left:6%;right:6%;height:3px;background:#e9ecef;z-index:0;border-radius:3px}
+.step-bar{position:absolute;top:22px;left:6%;height:3px;background:#0d6efd;z-index:1;border-radius:3px;transition:width .4s ease;width:0%}
+.step-item{position:relative;z-index:2;text-align:center;flex:1;display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none}
+.step-circle{width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid #e9ecef;display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:#adb5bd;margin-bottom:.4rem;transition:all .35s cubic-bezier(.4,0,.2,1)}
+.step-item.active .step-circle{border-color:#0d6efd;background:#0d6efd;color:#fff;box-shadow:0 6px 18px rgba(13,110,253,.3);transform:scale(1.1)}
+.step-item.done   .step-circle{border-color:#198754;background:#198754;color:#fff}
+.step-item.has-err .step-circle{border-color:#dc3545;background:#dc3545;color:#fff}
+.step-label{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#adb5bd;transition:color .3s}
+.step-item.active  .step-label{color:#0d6efd}
+.step-item.done    .step-label{color:#198754}
+.step-item.has-err .step-label{color:#dc3545}
+/* tab panes */
+.tab-pane-step{display:none}
+.tab-pane-step.show{display:block;animation:fadeUp .22s ease}
+@@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* photo */
+.photo-wrap{width:100px;height:100px;border-radius:50%;border:3px dashed #cdd5e0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f0f4ff;cursor:pointer;flex-shrink:0;transition:border-color .2s}
+.photo-wrap:hover{border-color:#0d6efd}
+.photo-wrap img{width:100%;height:100%;object-fit:cover;display:none}
+/* card */
+.form-card{border-radius:1.2rem;border:none;box-shadow:0 4px 24px rgba(0,0,0,.07);background:#fff;padding:2rem 2.5rem}
+@@media(max-width:576px){.form-card{padding:1.2rem 1rem}}
+
+/* document upload styles */
+.doc-dropzone {
+    border: 2px dashed #cbd5e1;
+    border-radius: 1rem;
+    padding: 1.8rem 1.2rem;
+    text-align: center;
+    background: #f8fafc;
+    transition: all .25s ease;
+    cursor: pointer;
+}
+.doc-dropzone:hover, .doc-dropzone.dragover {
+    border-color: #3b82f6;
+    background: #eff6ff;
+    transform: translateY(-2px);
+}
+.doc-dropzone-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #e0e7ff;
+    color: #4f46e5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    margin-bottom: .6rem;
+}
+.doc-upload-item {
+    border: 1.5px solid #e2e8f0;
+    border-radius: .8rem;
+    padding: .75rem 1rem;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-wrap: wrap;
+    transition: all .2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,.03);
+}
+.doc-upload-item:hover {
+    border-color: #93c5fd;
+    box-shadow: 0 4px 12px rgba(59,130,246,.08);
+}
+.doc-size-badge {
+    font-size: .72rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: #f1f5f9;
+    color: #475569;
+}
+.doc-size-badge.err {
+    background: #fee2e2;
+    color: #dc2626;
+}
+.doc-stat-pill {
+    font-size: .78rem;
+    font-weight: 700;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: .35rem .85rem;
+    border-radius: 20px;
+}
+.existing-doc-card {
+    border: 1.5px solid #e2e8f0;
+    border-radius: .8rem;
+    padding: .75rem 1rem;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+    transition: all .2s;
+}
+.existing-doc-card:hover {
+    border-color: #cbd5e1;
+    background: #fff;
+}
+</style>
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <a href="/Dashboard/HR/Employees" class="text-decoration-none text-muted small"><i class="bi bi-arrow-left me-1"></i>Back to Employees</a>
+        <h4 class="fw-bold mb-0 mt-1">
+            <i class="bi bi-person-plus-fill text-primary me-2"></i>@Model.FormTitle
+            @if (Model.IsEditMode)
+            {
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fs-6 fw-normal">
+                    <i class="bi bi-pencil-fill me-1"></i>ID: @Model.Employee.Id (@Model.Employee.EmployeeCode)
+                </span>
+            }
+        </h4>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/Dashboard/HR/Employees" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
+        <button type="button" id="btnPrev" class="btn btn-outline-primary rounded-pill px-4 d-none" onclick="changeStep(-1)"><i class="bi bi-arrow-left me-1"></i>Prev</button>
+        <button type="button" id="btnNext" class="btn btn-primary rounded-pill px-4" onclick="changeStep(1)">Next <i class="bi bi-arrow-right ms-1"></i></button>
+        <button type="button" id="btnSubmit" class="btn btn-success rounded-pill px-4 d-none" onclick="submitForm()">
+            <i class="bi bi-check2-circle me-1"></i>@Model.SubmitButtonText
+        </button>
+    </div>
+</div>
+
+<div id="globalAlert" class="alert alert-danger d-flex gap-2 rounded-3 mb-3" style="display:none!important">
+    <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i><span id="globalMsg"></span>
+</div>
+
+@* Server-side validation errors *@
+@if (Model.ValidationErrors.Any())
+{
+    <div class="alert alert-danger rounded-3 mb-3">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <strong>Please fix the following errors:</strong>
+        <ul class="mb-0 mt-2">
+            @foreach (var error in Model.ValidationErrors)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(TempData["Error"]?.ToString()))
+{
+    <div class="alert alert-danger rounded-3 mb-3"><i class="bi bi-exclamation-circle-fill me-2"></i>@TempData["Error"]</div>
+}
+@if (!string.IsNullOrEmpty(TempData["Success"]?.ToString()))
+{
+    <div class="alert alert-success rounded-3 mb-3"><i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]</div>
+}
+
+<form method="post" enctype="multipart/form-data" id="formAddEmp" novalidate>
+@Html.AntiForgeryToken()
+<input asp-for="IsEditMode" type="hidden" />
+<input asp-for="Employee.Id" type="hidden" />
+<input asp-for="Employee.EmployeeCode" type="hidden" />
+<input asp-for="Employee.PhotoUrl" type="hidden" />
+<input asp-for="Employee.CreatedAt" type="hidden" />
+<input asp-for="Employee.CreatedBy" type="hidden" />
+
+<div class="form-card mb-5">
+
+    <!-- STEPPER -->
+    <div class="stepper">
+        <div class="step-bar" id="stepBar"></div>
+        <div class="step-item active" data-step="0" onclick="goStep(0)"><div class="step-circle"><i class="bi bi-person"></i></div><span class="step-label">Personal</span></div>
+        <div class="step-item" data-step="1" onclick="goStep(1)"><div class="step-circle"><i class="bi bi-briefcase"></i></div><span class="step-label">Employment</span></div>
+        <div class="step-item" data-step="2" onclick="goStep(2)"><div class="step-circle"><i class="bi bi-mortarboard"></i></div><span class="step-label">Education &amp; Docs</span></div>
+        <div class="step-item" data-step="3" onclick="goStep(3)"><div class="step-circle"><i class="bi bi-cash-coin"></i></div><span class="step-label">Financial</span></div>
+    </div>
+
+    <!-- ═══ STEP 0 — PERSONAL ═══ -->
+    <div class="tab-pane-step show" id="step-0">
+
+        <div class="section-divider first">Profile Photo</div>
+        <div class="d-flex align-items-center gap-3 mb-4">
+            <div class="photo-wrap" id="photoWrap" onclick="document.getElementById('aPhotoFile').click()" title="Click to upload">
+                @if (!string.IsNullOrEmpty(Model.Employee.PhotoUrl))
+                {
+                    <img id="aPhotoImg" src="@Model.Employee.PhotoUrl" alt="Employee photo" style="display: block;">
+                }
+                else
+                {
+                    <img id="aPhotoImg" src="" alt="preview">
+                }
+                <i class="bi bi-person-circle fs-1 text-secondary" id="photoIcon" style="@(!string.IsNullOrEmpty(Model.Employee.PhotoUrl) ? "display: none;" : "")"></i>
+            </div>
+            <div>
+                <input asp-for="PhotoFile" type="file" id="aPhotoFile" accept="image/*" class="d-none">
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="document.getElementById('aPhotoFile').click()"><i class="bi bi-upload me-1"></i>Upload Photo</button>
+                <div class="text-muted mt-1" style="font-size:.74rem">JPG / PNG / WebP — max 2 MB</div>
+                <div class="field-hint err" id="hPhoto"></div>
+                @if (Model.IsEditMode && !string.IsNullOrEmpty(Model.Employee.PhotoUrl))
+                {
+                    <div class="mt-1">
+                        <small class="text-muted">Current: @System.IO.Path.GetFileName(Model.Employee.PhotoUrl)</small>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="section-divider">Basic Information</div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="field-label">First Name <span class="text-danger">*</span></label>
+                <input asp-for="Employee.FirstName" type="text" id="fFirstName" class="input-modern" placeholder="First name" oninput="liveVal(this,'required|alpha|min2')">
+                <div class="field-hint err" id="hFirstName"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Last Name <span class="text-danger">*</span></label>
+                <input asp-for="Employee.LastName" type="text" id="fLastName" class="input-modern" placeholder="Last name" oninput="liveVal(this,'required|alpha|min2')">
+                <div class="field-hint err" id="hLastName"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Middle Name</label>
+                <input asp-for="Employee.MiddleName" type="text" class="input-modern" placeholder="Middle name (optional)">
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">Gender</label>
+                <select asp-for="Employee.Gender" class="input-modern">
+                    <option value="">—</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">Date of Birth</label>
+                <input asp-for="Employee.DateOfBirth" type="date" id="fDob" class="input-modern" max="@DateTime.Today.AddYears(-18).ToString("yyyy-MM-dd")" onchange="liveVal(this,'dob')">
+                <div class="field-hint err" id="hDob"></div>
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">Nationality</label>
+                <input asp-for="Employee.Nationality" type="text" class="input-modern" value="Ethiopian">
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">Marital Status</label>
+                <select asp-for="Employee.MaritalStatus" class="input-modern">
+                    <option value="">—</option>
+                    <option value="Single">Single</option>
+                    <option value="Married">Married</option>
+                    <option value="Divorced">Divorced</option>
+                    <option value="Widowed">Widowed</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">Religion</label>
+                <select asp-for="Employee.Religion" class="input-modern">
+                    <option value="">—</option>
+                    <option value="Orthodox">Orthodox</option>
+                    <option value="Muslim">Muslim</option>
+                    <option value="Protestant">Protestant</option>
+                    <option value="Catholic">Catholic</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">Blood Type</label>
+                <select asp-for="Employee.BloodType" class="input-modern">
+                    <option value="">—</option>
+                    <option value="A+">A+</option><option value="A-">A-</option>
+                    <option value="B+">B+</option><option value="B-">B-</option>
+                    <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                    <option value="O+">O+</option><option value="O-">O-</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">National ID</label>
+                <input asp-for="Employee.NationalId" type="text" class="input-modern" placeholder="Kebele / National ID">
+            </div>
+            <div class="col-md-3">
+                <label class="field-label">Disability Status</label>
+                <select asp-for="Employee.DisabilityStatus" class="input-modern">
+                    <option value="None">None</option>
+                    <option value="Visual">Visual</option>
+                    <option value="Hearing">Hearing</option>
+                    <option value="Physical">Physical</option>
+                    <option value="Cognitive">Cognitive</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="section-divider">Contact</div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="field-label">Phone Number</label>
+                <input asp-for="Employee.PhoneNumber" type="text" id="fPhone" class="input-modern" placeholder="e.g. 0911000000" oninput="liveVal(this,'phone'); checkFieldUniqueness(this, 'phonenumber')">
+                <div class="field-hint err" id="hPhone"></div>
+            </div>
+            <div class="col-md-6">
+                <label class="field-label">Email Address</label>
+                <input asp-for="Employee.EmailAddress" type="email" id="fEmail" class="input-modern" placeholder="employee@example.com" oninput="liveVal(this,'email'); checkFieldUniqueness(this, 'emailaddress')">
+                <div class="field-hint err" id="hEmail"></div>
+            </div>
+        </div>
+
+        <div class="section-divider">Address</div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="field-label">Region</label>
+                <select asp-for="Employee.Region" class="input-modern">
+                    <option value="">— Select Region —</option>
+                    <option value="Addis Ababa">Addis Ababa</option><option value="Afar">Afar</option><option value="Amhara">Amhara</option><option value="Benishangul-Gumuz">Benishangul-Gumuz</option>
+                    <option value="Dire Dawa">Dire Dawa</option><option value="Gambela">Gambela</option><option value="Harari">Harari</option><option value="Oromia">Oromia</option>
+                    <option value="Sidama">Sidama</option><option value="Somali">Somali</option><option value="South West Ethiopia">South West Ethiopia</option><option value="SNNPR">SNNPR</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">City</label>
+                <input asp-for="Employee.City" type="text" class="input-modern" placeholder="City">
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Subcity</label>
+                @if (!Model.IsCityWide)
+                {
+                    <div class="position-relative">
+                        <input type="text" class="input-modern bg-light fw-bold text-dark pe-5" value="@Model.SessionSubCityName" readonly />
+                        <input asp-for="Employee.Subcity" type="hidden" value="@Model.SessionSubCityName" />
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle position-absolute" style="top:50%;right:.6rem;transform:translateY(-50%);font-size:.65rem">
+                            <i class="bi bi-lock-fill me-1"></i>Locked
+                        </span>
+                    </div>
+                }
+                else
+                {
+                    <select asp-for="Employee.Subcity" class="input-modern">
+                        <option value="">— Select Sub-City —</option>
+                        @if (Model.SubCities.Any())
+                        {
+                            @foreach (var sc in Model.SubCities)
+                            {
+                                <option value="@sc.name">@sc.name</option>
+                            }
+                        }
+                        else
+                        {
+                            <option value="Addis Ketema">Addis Ketema</option><option value="Akaky Kaliti">Akaky Kaliti</option><option value="Arada">Arada</option>
+                            <option value="Bole">Bole</option><option value="Gullele">Gullele</option><option value="Kirkos">Kirkos</option>
+                            <option value="Kolfe Keranio">Kolfe Keranio</option><option value="Lideta">Lideta</option>
+                            <option value="Nifas Silk Lafto">Nifas Silk Lafto</option><option value="Yeka">Yeka</option>
+                        }
+                    </select>
+                }
+            </div>
+            <div class="col-12">
+                <label class="field-label">Woreda / Kebele / House No.</label>
+                <input asp-for="Employee.Address" type="text" class="input-modern" placeholder="e.g. Woreda 03, Kebele 05, H.No 123">
+            </div>
+        </div>
+
+        <div class="section-divider">Emergency Contact #1</div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="field-label">Name</label>
+                <input asp-for="Employee.EmergencyContact" type="text" class="input-modern" placeholder="Full name">
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Phone</label>
+                <input asp-for="Employee.EmergencyContactPhone" type="text" id="fEC1" class="input-modern" placeholder="Phone" oninput="liveVal(this,'phone')">
+                <div class="field-hint err" id="hEC1"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Relation</label>
+                <input asp-for="Employee.EmergencyContactRelation" type="text" class="input-modern" placeholder="e.g. Spouse">
+            </div>
+        </div>
+
+        <div class="section-divider">Emergency Contact #2 <small class="text-muted fw-normal" style="text-transform:none">(optional)</small></div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="field-label">Name</label>
+                <input asp-for="Employee.SecondEmergencyContact" type="text" class="input-modern" placeholder="Full name">
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Phone</label>
+                <input asp-for="Employee.SecondEmergencyPhone" type="text" id="fEC2" class="input-modern" placeholder="Phone" oninput="liveVal(this,'phone')">
+                <div class="field-hint err" id="hEC2"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Relation</label>
+                <input asp-for="Employee.SecondEmergencyRelation" type="text" class="input-modern" placeholder="e.g. Sibling">
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ STEP 1 — EMPLOYMENT ═══ -->
+    <div class="tab-pane-step" id="step-1">
+        <div class="section-divider first">Employee Code</div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="field-label">Employee Code</label>
+                @if (Model.IsEditMode)
+                {
+                    <div class="position-relative">
+                        <input asp-for="Employee.EmployeeCode" type="text" class="input-modern bg-light fw-bold text-primary pe-5" readonly />
+                        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle position-absolute" style="top:50%;right:.6rem;transform:translateY(-50%);font-size:.65rem">
+                            <i class="bi bi-lock-fill me-1"></i>Locked
+                        </span>
+                    </div>
+                }
+                else
+                {
+                    <div class="position-relative">
+                        <input type="text" class="input-modern bg-light text-muted pe-5" value="Auto-generated on save" readonly />
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle position-absolute" style="top:50%;right:.6rem;transform:translateY(-50%);font-size:.65rem">
+                            <i class="bi bi-magic me-1"></i>Auto
+                        </span>
+                    </div>
+                }
+                <div class="text-muted mt-1" style="font-size:.74rem">Automatically assigned upon registration</div>
+            </div>
+        </div>
+
+        <div class="section-divider">Job Details</div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="field-label">Department <span class="text-danger">*</span></label>
+                <input asp-for="Employee.Department" type="text" id="fDept" class="input-modern" placeholder="e.g. Operations, Finance, IT" list="deptSuggestions" oninput="liveVal(this,'required|min2')">
+                <datalist id="deptSuggestions">
+                    <option value="Operations"></option>
+                    <option value="Finance"></option>
+                    <option value="HR"></option>
+                    <option value="Logistics"></option>
+                    <option value="IT"></option>
+                    <option value="Administration"></option>
+                    <option value="Cleaning"></option>
+                    <option value="Maintenance"></option>
+                    <option value="Transport"></option>
+                </datalist>
+                <div class="field-hint err" id="hDept"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Position / Title <span class="text-danger">*</span></label>
+                <input asp-for="Employee.Position" type="text" id="fPosition" class="input-modern" placeholder="e.g. Cleaning Supervisor" oninput="liveVal(this,'required|min2')">
+                <div class="field-hint err" id="hPosition"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">System Role</label>
+                <select asp-for="Employee.Role" class="input-modern">
+                    <option value="">— None —</option>
+                    <option value="hr">HR</option>
+                    <option value="manager">Manager</option>
+                    <option value="staff">Staff</option>
+                    <option value="driver">Driver</option>
+                    <option value="dispatchofficer">Dispatch Officer</option>
+                    <option value="wereda_mahberat">Wereda Mahberat</option>
+                    <option value="outsource">Outsource</option>
+                    <option value="PrivateCompanyRep">Private Company Rep</option>
+                    <option value="superadmin">Super Admin</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Job Grade</label>
+                <input asp-for="Employee.JobGrade" type="text" class="input-modern" placeholder="e.g. G5, Senior">
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Employment Type</label>
+                <select asp-for="Employee.EmploymentType" class="input-modern">
+                    <option value="Full-Time">Full-Time</option>
+                    <option value="Part-Time">Part-Time</option>
+                    <option value="Contract">Contract</option>
+                    <option value="Intern">Intern</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Hire Date <span class="text-danger">*</span></label>
+                <input asp-for="Employee.HireDate" type="date" id="fHireDate" class="input-modern"
+                       value="@(Model.Employee.HireDate?.ToString("yyyy-MM-dd") ?? DateTime.Today.ToString("yyyy-MM-dd"))"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                       onchange="liveVal(this,'required')">
+                <div class="field-hint err" id="hHireDate"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Contract End Date</label>
+                <input asp-for="Employee.ContractEndDate" type="date" id="fContractEnd" class="input-modern" onchange="checkContractEnd()">
+                <div class="field-hint err" id="hContractEnd"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Employment Status</label>
+                <select asp-for="Employee.EmploymentStatus" class="input-modern">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                    <option value="On Leave">On Leave</option>
+                    <option value="Suspended">Suspended</option>
+                    <option value="Terminated">Terminated</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Work Location / Branch</label>
+                <input asp-for="Employee.WorkLocation" type="text" class="input-modern" placeholder="e.g. Head Office, Bole Branch">
+            </div>
+            <div class="col-12">
+                <label class="field-label">Notes / Remarks</label>
+                <textarea asp-for="Employee.Notes" class="input-modern" rows="2" placeholder="Any additional notes..."></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ STEP 2 — EDUCATION & DOCUMENTS ═══ -->
+    <div class="tab-pane-step" id="step-2">
+        <div class="section-divider first">Academic Background</div>
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <label class="field-label">Highest Education</label>
+                <select asp-for="Employee.HighestEducation" class="input-modern">
+                    <option value="">—</option>
+                    <option value="High School">High School</option>
+                    <option value="Diploma">Diploma</option>
+                    <option value="Bachelor's Degree">Bachelor's Degree</option>
+                    <option value="Master's Degree">Master's Degree</option>
+                    <option value="PhD">PhD</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="field-label">Field of Study</label>
+                <input asp-for="Employee.FieldOfStudy" type="text" class="input-modern" placeholder="e.g. Business Administration">
+            </div>
+            <div class="col-md-8">
+                <label class="field-label">Institution / University</label>
+                <input asp-for="Employee.Institution" type="text" class="input-modern" placeholder="e.g. Addis Ababa University">
+            </div>
+            <div class="col-md-4">
+                <label class="field-label">Graduation Year</label>
+                <input asp-for="Employee.GraduationYear" type="number" id="fGradYear" class="input-modern"
+                       min="1950" max="@DateTime.Now.Year" placeholder="e.g. 2018"
+                       oninput="liveVal(this,'gradyear')">
+                <div class="field-hint err" id="hGradYear"></div>
+            </div>
+            <div class="col-12">
+                <label class="field-label">Skills / Certifications</label>
+                <textarea asp-for="Employee.Skills" class="input-modern" rows="2" placeholder="List key skills, certificates, languages..."></textarea>
+            </div>
+        </div>
+
+        @if (Model.IsEditMode && Model.ExistingDocuments.Any())
+        {
+            <div class="section-divider">
+                <i class="bi bi-folder2-open text-primary me-1"></i> Existing Documents
+                <span class="badge bg-primary-subtle text-primary border rounded-pill ms-1">@Model.ExistingDocuments.Count</span>
+            </div>
+            <div class="d-flex flex-column gap-2 mb-4" id="existingDocsList">
+                @foreach (var doc in Model.ExistingDocuments)
+                {
+                    <div class="existing-doc-card" id="existDoc-@doc.Id">
+                        <div class="d-flex align-items-center gap-3" style="min-width:0">
+                            <i class="bi @doc.Icon fs-4 flex-shrink-0"></i>
+                            <div style="min-width:0">
+                                <div class="fw-bold text-truncate" title="@doc.DocLabel">@doc.DocLabel</div>
+                                <div class="text-muted" style="font-size:.75rem">
+                                    <span class="badge bg-secondary-subtle text-secondary me-1">@doc.DocType</span>
+                                    <span>@doc.FileName</span>
+                                    @if (doc.FileSizeKb > 0)
+                                    {
+                                        <span> · @(doc.FileSizeKb > 1024 ? (doc.FileSizeKb / 1024.0).ToString("0.0") + " MB" : doc.FileSizeKb + " KB")</span>
+                                    }
+                                    <span> · @doc.UploadedAt.ToString("MMM dd, yyyy")</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <a href="/Dashboard/HR/Documents/ViewFile?id=@doc.Id" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                                <i class="bi bi-eye me-1"></i>View
+                            </a>
+                            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2" onclick="deleteExistingDoc(@doc.Id, @doc.EmployeeId, this)" title="Delete document">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="section-divider">
+            <i class="bi bi-cloud-arrow-up text-primary me-1"></i>
+            @(Model.IsEditMode ? "Upload Additional Documents" : "Upload Documents")
+            <small class="text-muted fw-normal" style="text-transform:none">(PDF, Word, JPG, PNG — max 5 MB each, up to 50 MB total)</small>
+        </div>
+
+        <!-- Modern Multi-File Dropzone -->
+        <div class="doc-dropzone mb-3" id="docDropzone" onclick="document.getElementById('batchDocInput').click()">
+            <input type="file" id="batchDocInput" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" class="d-none">
+            <div class="doc-dropzone-icon">
+                <i class="bi bi-cloud-arrow-up"></i>
+            </div>
+            <h6 class="fw-bold mb-1 text-dark">Click or Drag &amp; Drop Documents Here</h6>
+            <p class="text-muted mb-3" style="font-size:.82rem">
+                Select one or multiple files at once. Allowed: PDF, Word (DOC/DOCX), Images (JPG, PNG, WebP)
+            </p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" onclick="event.stopPropagation(); document.getElementById('batchDocInput').click()">
+                    <i class="bi bi-files me-1"></i>Select Multiple Files
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnAddSingleRow" onclick="event.stopPropagation(); addEmptyRow()">
+                    <i class="bi bi-plus-circle me-1"></i>Add Individual Row
+                </button>
+            </div>
+        </div>
+
+        <!-- Live Upload Stats Bar -->
+        <div id="docUploadStats" class="d-none align-items-center justify-content-between p-2 px-3 rounded-3 mb-3" style="background:#f1f5f9;border:1px solid #e2e8f0">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="doc-stat-pill"><i class="bi bi-files me-1 text-primary"></i><span id="statFileCount">0</span> files queued</span>
+                <span class="doc-stat-pill"><i class="bi bi-hdd me-1 text-info"></i><span id="statTotalSize">0 MB</span> / 50 MB total</span>
+                <span id="docSizeWarning" class="badge bg-danger rounded-pill d-none"><i class="bi bi-exclamation-triangle-fill me-1"></i>Limit exceeded</span>
+            </div>
+            <div>
+                <button type="button" class="btn btn-link text-danger text-decoration-none btn-sm fw-semibold p-0" onclick="clearAllFiles()">
+                    <i class="bi bi-trash3 me-1"></i>Clear all
+                </button>
+            </div>
+        </div>
+
+        <!-- Selected files container -->
+        <div id="aEduFilesContainer" class="d-flex flex-column gap-2 mb-2"></div>
+    </div>
+
+    <!-- ═══ STEP 3 — FINANCIAL ═══ -->
+    <div class="tab-pane-step" id="step-3">
+        <div class="section-divider first">Salary &amp; Banking</div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="field-label">Basic Salary (ETB)</label>
+                <input asp-for="Employee.Salary" type="number" id="fSalary" class="input-modern" step="0.01" min="0" value="@Model.Employee.Salary" oninput="liveVal(this,'salary')">
+                <div class="field-hint err" id="hSalary"></div>
+            </div>
+            <div class="col-md-6">
+                <label class="field-label">Bank Name</label>
+                <select asp-for="Employee.BankName" class="input-modern">
+                    <option value="">— Select Bank —</option>
+                    <option value="CBE">Commercial Bank of Ethiopia (CBE)</option>
+                    <option value="Awash">Awash Bank</option>
+                    <option value="Dashen">Dashen Bank</option>
+                    <option value="Abyssinia">Bank of Abyssinia</option>
+                    <option value="Oromia">Oromia Bank</option>
+                    <option value="Nib">Nib International Bank</option>
+                    <option value="United">United Bank</option>
+                    <option value="Cooperative">Cooperative Bank of Oromia</option>
+                    <option value="Berhan">Berhan Bank</option>
+                    <option value="Bunna">Bunna Bank</option>
+                    <option value="Addis">Addis International Bank</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="field-label">Bank Account Number</label>
+                <input asp-for="Employee.BankAccount" type="text" id="fBankAcc" class="input-modern" placeholder="Account number" oninput="liveVal(this,'bankacct')">
+                <div class="field-hint err" id="hBankAcc"></div>
+            </div>
+            <div class="col-md-6">
+                <label class="field-label">Tax ID (TIN)</label>
+                <input asp-for="Employee.TaxId" type="text" class="input-modern" placeholder="Tax Identification Number">
+            </div>
+            <div class="col-md-6">
+                <label class="field-label">Pension ID</label>
+                <input asp-for="Employee.PensionId" type="text" class="input-modern" placeholder="Pension account number">
+            </div>
+        </div>
+
+        <!-- Summary card before submit -->
+        <div class="card border-0 rounded-4 mt-4" style="background:linear-gradient(135deg,#f0f7ff,#e8f4ff)">
+            <div class="card-body p-4">
+                <h6 class="fw-bold mb-3"><i class="bi bi-clipboard-check me-2 text-primary"></i>
+                    @(Model.IsEditMode ? "Update Summary" : "Registration Summary")
+                </h6>
+                <div class="row g-2" style="font-size:.85rem">
+                    <div class="col-md-6"><span class="text-muted">Name:</span> <strong id="sumName">—</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Department:</span> <strong id="sumDept">—</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Position:</span> <strong id="sumPos">—</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Hire Date:</span> <strong id="sumHire">—</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Email:</span> <strong id="sumEmail">—</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Phone:</span> <strong id="sumPhone">—</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Salary (ETB):</span> <strong id="sumSalary">—</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Employment Type:</span> <strong id="sumEmpType">—</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /form-card -->
+
+</form>
+
+@section Scripts {
+<script>
+var currentStep = 0;
+var totalSteps  = 4;
+var isEditMode  = @(Model.IsEditMode ? "true" : "false");
+
+/* ─── step navigation ─────────────────────────────── */
+function updateStepper() {
+    var pct = currentStep === 0 ? 0 : (currentStep / (totalSteps - 1)) * 100;
+    document.getElementById('stepBar').style.width = pct + '%';
+    document.querySelectorAll('.step-item').forEach(function(el) {
+        var s = parseInt(el.dataset.step);
+        el.classList.remove('active','done');
+        if (s === currentStep) el.classList.add('active');
+        else if (s < currentStep) el.classList.add('done');
+    });
+    document.getElementById('btnPrev').classList.toggle('d-none', currentStep === 0);
+    document.getElementById('btnNext').classList.toggle('d-none', currentStep === totalSteps - 1);
+    document.getElementById('btnSubmit').classList.toggle('d-none', currentStep !== totalSteps - 1);
+    if (currentStep === totalSteps - 1) fillSummary();
+}
+
+function showStep(n) {
+    document.querySelectorAll('.tab-pane-step').forEach(function(el){ el.classList.remove('show'); });
+    document.getElementById('step-' + n).classList.add('show');
+    currentStep = n;
+    updateStepper();
+    window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function goStep(n) {
+    if (n > currentStep && !validateStep(currentStep)) return;
+    showStep(n);
+}
+
+function changeStep(dir) {
+    var next = currentStep + dir;
+    if (dir > 0 && !validateStep(currentStep)) return;
+    if (next >= 0 && next < totalSteps) showStep(next);
+}
+
+/* ─── field validation engine ─────────────────────── */
+function liveVal(el, rules) {
+    var v   = el.value.trim();
+    var id  = el.id;
+    var hint = document.getElementById('h' + id.substring(1));
+    var msg = '';
+
+    if (rules.includes('required') && v === '') msg = 'This field is required.';
+    else if (rules.includes('min2') && v.length > 0 && v.length < 2) msg = 'Minimum 2 characters.';
+    else if (rules.includes('alpha') && v.length > 0 && !/^[A-Za-z\u00C0-\u024F\s'\-]+$/.test(v)) msg = 'Letters only.';
+    else if (rules.includes('email') && v.length > 0 && !/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(v)) msg = 'Enter a valid email address.';
+    else if (rules.includes('phone') && v.length > 0 && !/^(\+?251|0)[79]\d{8}$/.test(v.replace(/\s/g,''))) msg = 'Enter a valid Ethiopian phone (e.g. 0911000000).';
+    else if (rules.includes('dob') && v) {
+        var age = (new Date() - new Date(v)) / (365.25 * 24 * 3600 * 1000);
+        if (age < 18) msg = 'Employee must be at least 18 years old.';
+    }
+    else if (rules.includes('gradyear') && v) {
+        var yr = parseInt(v);
+        if (yr < 1950 || yr > new Date().getFullYear()) msg = 'Enter a year between 1950 and ' + new Date().getFullYear() + '.';
+    }
+    else if (rules.includes('salary') && v !== '') {
+        if (parseFloat(v) < 0) msg = 'Salary cannot be negative.';
+    }
+    else if (rules.includes('bankacct') && v.length > 0 && !/^\d{8,20}$/.test(v)) msg = 'Enter a valid account number (8–20 digits).';
+
+    if (hint) {
+        hint.textContent = msg;
+        hint.className = 'field-hint err' + (msg ? ' show' : '');
+    }
+    el.classList.toggle('is-invalid', !!msg);
+    el.classList.toggle('is-valid',   !msg && v.length > 0);
+    return msg === '';
+}
+
+/* ─── real-time uniqueness check (AJAX) ──────────────── */
+var uniquenessTimers = {};
+function checkFieldUniqueness(el, fieldName) {
+    var v = el.value.trim();
+    var id  = el.id;
+    var hint = document.getElementById('h' + id.substring(1));
+    if (!v || el.classList.contains('is-invalid')) return;
+
+    clearTimeout(uniquenessTimers[fieldName]);
+    uniquenessTimers[fieldName] = setTimeout(function() {
+        fetch('?handler=ValidateField', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+            },
+            body: 'fieldName=' + encodeURIComponent(fieldName) + '&fieldValue=' + encodeURIComponent(v)
+        })
+        .then(function(r){ return r.json(); })
+        .then(function(data) {
+            if (!data.isValid) {
+                if (hint) { hint.textContent = data.message; hint.className = 'field-hint err show'; }
+                el.classList.add('is-invalid');
+                el.classList.remove('is-valid');
+            }
+        })
+        .catch(function(){});
+    }, 600);
+}
+
+function checkContractEnd() {
+    var hire = document.getElementById('fHireDate').value;
+    var end  = document.getElementById('fContractEnd').value;
+    var hint = document.getElementById('hContractEnd');
+    if (hire && end && end <= hire) {
+        hint.textContent = 'Contract end must be after hire date.';
+        hint.className = 'field-hint err show';
+        document.getElementById('fContractEnd').classList.add('is-invalid');
+        return false;
+    }
+    hint.className = 'field-hint err';
+    document.getElementById('fContractEnd').classList.remove('is-invalid');
+    return true;
+}
+
+/* ─── Multi-Document Upload Engine ────────────────────────── */
+var dropzone = document.getElementById('docDropzone');
+var batchInput = document.getElementById('batchDocInput');
+var container = document.getElementById('aEduFilesContainer');
+
+['dragenter', 'dragover'].forEach(eventName => {
+    dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add('dragover');
+    }, false);
+});
+
+['dragleave', 'drop'].forEach(eventName => {
+    dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove('dragover');
+    }, false);
+});
+
+dropzone.addEventListener('drop', (e) => {
+    var dt = e.dataTransfer;
+    var files = dt.files;
+    if (files && files.length > 0) {
+        handleFilesSelected(files);
+    }
+});
+
+batchInput.addEventListener('change', function() {
+    if (this.files && this.files.length > 0) {
+        handleFilesSelected(this.files);
+        this.value = ''; // reset so same files can be re-selected if removed
+    }
+});
+
+function getFileIconClass(fileName) {
+    var ext = fileName.split('.').pop().toLowerCase();
+    switch(ext) {
+        case 'pdf': return 'bi-file-earmark-pdf text-danger';
+        case 'doc':
+        case 'docx': return 'bi-file-earmark-word text-primary';
+        case 'xls':
+        case 'xlsx': return 'bi-file-earmark-excel text-success';
+        case 'jpg':
+        case 'jpeg':
+        case 'png':
+        case 'webp':
+        case 'gif': return 'bi-file-earmark-image text-info';
+        default: return 'bi-file-earmark text-secondary';
+    }
+}
+
+function detectDocType(fileName) {
+    var fn = fileName.toLowerCase();
+    if (fn.includes('id') || fn.includes('kebele') || fn.includes('passport')) return 'ID';
+    if (fn.includes('contract') || fn.includes('agreement')) return 'Contract';
+    if (fn.includes('cert') || fn.includes('award')) return 'Certificate';
+    if (fn.includes('cv') || fn.includes('resume')) return 'Other';
+    if (fn.includes('med') || fn.includes('health')) return 'Other';
+    return 'Education';
+}
+
+function formatBytes(bytes) {
+    if (bytes === 0) return '0 B';
+    var k = 1024;
+    var sizes = ['B', 'KB', 'MB', 'GB'];
+    var i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function handleFilesSelected(fileList) {
+    for (var i = 0; i < fileList.length; i++) {
+        var file = fileList[i];
+        createDocumentRow(file);
+    }
+    updateUploadStats();
+}
+
+function createDocumentRow(file) {
+    var row = document.createElement('div');
+    row.className = 'doc-upload-item';
+
+    var rawName = file ? file.name : '';
+    var cleanLabel = file ? rawName.substring(0, rawName.lastIndexOf('.')) || rawName : '';
+    var detectedType = file ? detectDocType(rawName) : 'Education';
+    var iconClass = file ? getFileIconClass(rawName) : 'bi-file-earmark text-secondary';
+    var sizeText = file ? formatBytes(file.size) : '';
+    var isOverSize = file && file.size > 5 * 1024 * 1024;
+
+    var typeOptions = [
+        { val: 'Education', text: '🎓 Education' },
+        { val: 'ID', text: '🪪 ID / Kebele' },
+        { val: 'Contract', text: '📄 Contract' },
+        { val: 'Certificate', text: '🏅 Certificate' },
+        { val: 'Other', text: '📎 Other' }
+    ];
+
+    var optionsHtml = typeOptions.map(opt => 
+        '<option value="' + opt.val + '"' + (opt.val === detectedType ? ' selected' : '') + '>' + opt.text + '</option>'
+    ).join('');
+
+    row.innerHTML = 
+        '<div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width:220px">' +
+            '<i class="bi ' + iconClass + ' fs-4 flex-shrink-0"></i>' +
+            '<div class="overflow-hidden" style="flex:1">' +
+                '<div class="fw-bold text-truncate text-dark" style="font-size:.85rem" title="' + rawName + '">' + (rawName || 'New Document') + '</div>' +
+                (file ? '<span class="doc-size-badge' + (isOverSize ? ' err' : '') + '">' + sizeText + (isOverSize ? ' - Exceeds 5MB limit!' : '') + '</span>' : '') +
+            '</div>' +
+        '</div>' +
+        '<select name="DocumentTypes" class="input-modern" style="max-width:150px;min-width:130px;padding:.5rem .7rem;font-size:.82rem">' +
+            optionsHtml +
+        '</select>' +
+        '<input type="text" name="DocumentLabels" class="input-modern" value="' + cleanLabel + '" placeholder="Document Label" style="max-width:180px;min-width:140px;padding:.5rem .7rem;font-size:.82rem">' +
+        '<div class="file-input-wrapper' + (file ? ' d-none' : '') + '">' +
+            '<input type="file" name="DocumentFiles" class="input-modern" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" style="max-width:240px;padding:.4rem .6rem;font-size:.8rem">' +
+        '</div>' +
+        '<button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2 doc-remove-btn" title="Remove">' +
+            '<i class="bi bi-x-lg"></i>' +
+        '</button>';
+
+    var fileInput = row.querySelector('input[type="file"]');
+    if (file) {
+        try {
+            var dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+        } catch (err) {
+            // fallback if DataTransfer not supported
+        }
+    } else {
+        fileInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                var f = this.files[0];
+                var rn = f.name;
+                var cl = rn.substring(0, rn.lastIndexOf('.')) || rn;
+                row.querySelector('.fw-bold').textContent = rn;
+                row.querySelector('input[name="DocumentLabels"]').value = cl;
+                row.querySelector('.bi').className = 'bi ' + getFileIconClass(rn) + ' fs-4 flex-shrink-0';
+                updateUploadStats();
+            }
+        });
+    }
+
+    row.querySelector('.doc-remove-btn').addEventListener('click', function() {
+        row.remove();
+        updateUploadStats();
+    });
+
+    container.appendChild(row);
+}
+
+function addEmptyRow() {
+    createDocumentRow(null);
+    updateUploadStats();
+}
+
+function clearAllFiles() {
+    container.innerHTML = '';
+    updateUploadStats();
+}
+
+function updateUploadStats() {
+    var fileInputs = container.querySelectorAll('input[type="file"]');
+    var statsBar = document.getElementById('docUploadStats');
+    var totalBytes = 0;
+    var validCount = 0;
+    var hasOverSize = false;
+
+    fileInputs.forEach(input => {
+        if (input.files && input.files[0]) {
+            var sz = input.files[0].size;
+            totalBytes += sz;
+            validCount++;
+            if (sz > 5 * 1024 * 1024) hasOverSize = true;
+        }
+    });
+
+    if (validCount > 0) {
+        statsBar.classList.remove('d-none');
+        statsBar.classList.add('d-flex');
+        document.getElementById('statFileCount').textContent = validCount;
+        document.getElementById('statTotalSize').textContent = (totalBytes / (1024 * 1024)).toFixed(2) + ' MB';
+        
+        var warningEl = document.getElementById('docSizeWarning');
+        if (hasOverSize || totalBytes > 50 * 1024 * 1024) {
+            warningEl.classList.remove('d-none');
+            warningEl.textContent = hasOverSize ? 'A file exceeds 5MB!' : 'Total exceeds 50MB!';
+        } else {
+            warningEl.classList.add('d-none');
+        }
+    } else {
+        statsBar.classList.add('d-none');
+        statsBar.classList.remove('d-flex');
+    }
+}
+
+function deleteExistingDoc(docId, empId, btn) {
+    if (!confirm('Are you sure you want to permanently delete this attached document?')) return;
+    
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+    fetch('?handler=DeleteDocument&docId=' + docId + '&empId=' + empId, {
+        method: 'POST',
+        headers: {
+            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            var card = document.getElementById('existDoc-' + docId);
+            if (card) {
+                card.style.transition = 'all .3s';
+                card.style.opacity = '0';
+                card.style.transform = 'scale(0.9)';
+                setTimeout(() => card.remove(), 300);
+            }
+        } else {
+            alert('Failed to delete: ' + (data.message || 'Unknown error'));
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-trash"></i>';
+        }
+    })
+    .catch(err => {
+        alert('Error connecting to server.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash"></i>';
+    });
+}
+
+/* ─── step-level validation ───────────────────────── */
+function validateStep(step) {
+    var ok = true;
+    if (step === 0) {
+        ok = liveVal(document.getElementById('fFirstName'), 'required|alpha|min2') && ok;
+        ok = liveVal(document.getElementById('fLastName'),  'required|alpha|min2') && ok;
+        var ph  = document.getElementById('fPhone');
+        var em  = document.getElementById('fEmail');
+        var ec1 = document.getElementById('fEC1');
+        var ec2 = document.getElementById('fEC2');
+        if (ph.value.trim())  ok = liveVal(ph,  'phone') && ok;
+        if (em.value.trim())  ok = liveVal(em,  'email') && ok;
+        if (ec1.value.trim()) ok = liveVal(ec1, 'phone') && ok;
+        if (ec2.value.trim()) ok = liveVal(ec2, 'phone') && ok;
+        var dob = document.getElementById('fDob');
+        if (dob.value) ok = liveVal(dob, 'dob') && ok;
+        if (document.getElementById('fEmail').classList.contains('is-invalid')) ok = false;
+        if (document.getElementById('fPhone').classList.contains('is-invalid')) ok = false;
+    }
+    if (step === 1) {
+        ok = liveVal(document.getElementById('fDept'),     'required|min2') && ok;
+        ok = liveVal(document.getElementById('fPosition'), 'required|min2') && ok;
+        ok = liveVal(document.getElementById('fHireDate'), 'required') && ok;
+        ok = checkContractEnd() && ok;
+    }
+    if (step === 2) {
+        var gy = document.getElementById('fGradYear');
+        if (gy.value) ok = liveVal(gy, 'gradyear') && ok;
+        
+        // Validate document files
+        var fileInputs = container.querySelectorAll('input[type="file"]');
+        var totalBytes = 0;
+        fileInputs.forEach(function(f) {
+            if (f.files && f.files[0]) {
+                var sz = f.files[0].size;
+                totalBytes += sz;
+                if (sz > 5 * 1024 * 1024) {
+                    showGlobal('Document "' + f.files[0].name + '" exceeds the 5 MB limit. Please remove or replace it.');
+                    ok = false;
+                }
+            }
+        });
+        if (totalBytes > 50 * 1024 * 1024) {
+            showGlobal('Total document upload size exceeds 50 MB (' + (totalBytes / (1024 * 1024)).toFixed(1) + ' MB). Please reduce file sizes.');
+            ok = false;
+        }
+    }
+    if (step === 3) {
+        var sal  = document.getElementById('fSalary');
+        var bacc = document.getElementById('fBankAcc');
+        if (sal.value  !== '') ok = liveVal(sal,  'salary')   && ok;
+        if (bacc.value !== '') ok = liveVal(bacc, 'bankacct') && ok;
+    }
+
+    if (!ok) {
+        document.querySelector('[data-step="'+step+'"]').classList.add('has-err');
+    } else {
+        document.querySelector('[data-step="'+step+'"]').classList.remove('has-err');
+        hideGlobal();
+    }
+    return ok;
+}
+
+/* ─── summary card ─────────────────────────────────── */
+function fillSummary() {
+    var fn = (document.getElementById('fFirstName').value + ' ' + document.getElementById('fLastName').value).trim();
+    var sal = parseFloat(document.getElementById('fSalary').value);
+    var empTypeSel = document.querySelector('[name="Employee.EmploymentType"]');
+    document.getElementById('sumName').textContent    = fn  || '—';
+    document.getElementById('sumDept').textContent    = document.getElementById('fDept').value     || '—';
+    document.getElementById('sumPos').textContent     = document.getElementById('fPosition').value || '—';
+    document.getElementById('sumHire').textContent    = document.getElementById('fHireDate').value || '—';
+    document.getElementById('sumEmail').textContent   = document.getElementById('fEmail').value    || '—';
+    document.getElementById('sumPhone').textContent   = document.getElementById('fPhone').value    || '—';
+    document.getElementById('sumSalary').textContent  = sal > 0 ? sal.toLocaleString('en-ET', {minimumFractionDigits:2}) + ' ETB' : '—';
+    document.getElementById('sumEmpType').textContent = empTypeSel ? empTypeSel.value : '—';
+}
+
+/* ─── global alert ─────────────────────────────────── */
+function showGlobal(msg) {
+    var el = document.getElementById('globalAlert');
+    document.getElementById('globalMsg').textContent = msg;
+    el.style.removeProperty('display');
+    el.classList.remove('d-none');
+    window.scrollTo({top:0, behavior:'smooth'});
+}
+function hideGlobal() {
+    document.getElementById('globalAlert').classList.add('d-none');
+}
+
+/* ─── final submit ─────────────────────────────────── */
+function submitForm() {
+    for (var i = 0; i < totalSteps; i++) {
+        if (!validateStep(i)) { showStep(i); return; }
+    }
+    var btn = document.getElementById('btnSubmit');
+    btn.disabled = true;
+    btn.innerHTML = isEditMode
+        ? '<span class="spinner-border spinner-border-sm me-2"></span>Updating...'
+        : '<span class="spinner-border spinner-border-sm me-2"></span>Registering...';
+    document.getElementById('formAddEmp').submit();
+}
+
+/* ─── photo preview ─────────────────────────────────── */
+document.getElementById('aPhotoFile').addEventListener('change', function() {
+    var file = this.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+        document.getElementById('hPhoto').textContent = 'Photo exceeds 2 MB. Please choose a smaller image.';
+        document.getElementById('hPhoto').classList.add('show');
+        this.value = '';
+        return;
+    }
+    document.getElementById('hPhoto').classList.remove('show');
+    var reader = new FileReader();
+    reader.onload = function(e) {
+        var img  = document.getElementById('aPhotoImg');
+        var icon = document.getElementById('photoIcon');
+        img.src = e.target.result;
+        img.style.display  = 'block';
+        icon.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+});
+
+// init — if edit mode & there are server-side validation errors, go back to step 0
+@if (Model.ValidationErrors.Any())
+{
+    <text>showStep(0);</text>
+}
+else
+{
+    <text>updateStepper();</text>
+}
+</script>
+}

@@ -1,0 +1,2059 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Staff.RegisterReceiptModel
+@{
+    Layout = "/Pages/Dashboard/Staff/_StaffLayout.cshtml";
+    ViewData["Title"] = "Staff Dashboard - Receipt Registration";
+    var isEditMode = Model.EditMode == "true";
+}
+
+@section Styles {
+<style>
+/* ── Page shell ─────────────────────────────────────────── */
+.page-hero {
+    background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+    border-radius: 1rem;
+    padding: 1.6rem 2rem;
+    color: #fff;
+}
+.page-hero .hero-stat {
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    min-width: 120px;
+    text-align: center;
+    backdrop-filter: blur(6px);
+}
+.page-hero .hero-stat .val { font-size: 1.55rem; font-weight: 700; line-height:1; }
+.page-hero .hero-stat .lbl { font-size: .72rem; opacity:.75; margin-top:.2rem; }
+
+/* ── Cards ──────────────────────────────────────────────── */
+.glass-card {
+    background: #fff;
+    border: none;
+    border-radius: 1rem;
+    box-shadow: 0 2px 16px rgba(0,0,0,.07);
+}
+.section-header {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #64748b;
+    padding: .9rem 1.25rem .4rem;
+}
+
+/* ── Collapse toggle ────────────────────────────────────── */
+.collapse-toggle-btn {
+    background: none;border: none;padding:0;
+    font-size:.82rem;color:#6c757d;cursor:pointer;
+    display:flex;align-items:center;gap:.35rem;
+    transition: color .2s;
+}
+.collapse-toggle-btn:hover { color:#0d6efd; }
+.collapse-toggle-btn .ci {
+    transition: transform .25s ease;
+    display:inline-block;
+}
+.collapse-toggle-btn.collapsed .ci { transform: rotate(-90deg); }
+
+/* ── Filter pill inputs ─────────────────────────────────── */
+.filter-pill .form-select,
+.filter-pill .form-control {
+    border-radius: 2rem;
+    border: 1.5px solid #e2e8f0;
+    font-size: .85rem;
+    padding: .45rem 1rem;
+    transition: border-color .2s, box-shadow .2s;
+}
+.filter-pill .form-select:focus,
+.filter-pill .form-control:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13,110,253,.12);
+}
+
+/* ── Driver group table ─────────────────────────────────── */
+#driverGroupTable thead th {
+    background: #f1f5f9;
+    font-size: .78rem;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:#475569;
+    border-bottom: 2px solid #e2e8f0;
+    white-space:nowrap;
+}
+#driverGroupTable tbody tr {
+    transition: background .15s;
+}
+#driverGroupTable tbody tr:hover { background: #f8faff; }
+.driver-row td { vertical-align: middle; }
+
+/* ── Status badges ──────────────────────────────────────── */
+.badge-status {
+    font-size: .72rem;
+    padding: .3em .65em;
+    border-radius: 50px;
+    font-weight: 600;
+}
+
+/* ── Date-step modal ────────────────────────────────────── */
+#dateStepModal .modal-content {
+    border-radius: 1.25rem;
+    overflow: hidden;
+    border: none;
+    box-shadow: 0 20px 60px rgba(0,0,0,.18);
+}
+#dateStepModal .modal-header {
+    background: linear-gradient(135deg,#0d6efd,#0a58ca);
+    color:#fff;padding:1.2rem 1.5rem;
+}
+.date-quick-btn {
+    border: 1.5px solid #e2e8f0;
+    border-radius: .75rem;
+    padding: .65rem .9rem;
+    font-size: .83rem;
+    background: #f8faff;
+    cursor: pointer;
+    transition: all .18s;
+    text-align:center;
+}
+.date-quick-btn:hover, .date-quick-btn.selected {
+    background: #0d6efd;
+    color: #fff;
+    border-color: #0d6efd;
+    box-shadow: 0 4px 14px rgba(13,110,253,.25);
+}
+.seg-btn {
+    flex:1;padding:.55rem 0;font-size:.82rem;
+    border:1.5px solid #e2e8f0;background:#f8faff;cursor:pointer;
+    transition:all .18s;border-radius:0;
+}
+.seg-btn:first-child { border-radius:.6rem 0 0 .6rem; }
+.seg-btn:last-child  { border-radius:0 .6rem .6rem 0; }
+.seg-btn.active { background:#0d6efd;color:#fff;border-color:#0d6efd;z-index:1; }
+
+/* ── Main receipt modal ─────────────────────────────────── */
+#registerReceiptModal .modal-content {
+    border-radius: 1.25rem;
+    overflow: hidden;
+    border: none;
+    box-shadow: 0 20px 60px rgba(0,0,0,.18);
+}
+#registerReceiptModal .modal-header {
+    background: linear-gradient(135deg,#0d6efd,#0a58ca);
+    color: #fff;
+    padding: 1.2rem 1.5rem;
+}
+#registerReceiptModal .form-label { font-size:.82rem;font-weight:600;color:#374151;margin-bottom:.3rem; }
+#registerReceiptModal .form-control,
+#registerReceiptModal .form-select {
+    border-radius: .65rem;
+    border: 1.5px solid #e2e8f0;
+    font-size: .9rem;
+    padding: .55rem .9rem;
+    transition: border-color .2s, box-shadow .2s;
+}
+#registerReceiptModal .form-control:focus,
+#registerReceiptModal .form-select:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13,110,253,.12);
+}
+.total-banner {
+    background: linear-gradient(90deg,#f0fdf4,#dcfce7);
+    border: 1.5px solid #86efac;
+    border-radius: .75rem;
+    padding: .85rem 1.2rem;
+}
+
+/* ── Paid receipt report section ────────────────────────── */
+.report-section { }
+.report-card {
+    border-radius: .9rem;
+    border: none;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(0,0,0,.06);
+}
+.report-card .report-head {
+    background: linear-gradient(90deg,#064e3b,#065f46);
+    color:#fff;
+    padding: .9rem 1.25rem;
+    font-size:.82rem;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+}
+.report-table th {
+    font-size:.76rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    color:#6b7280;background:#f9fafb;border-bottom:2px solid #e5e7eb;
+}
+.report-table td { font-size:.85rem;vertical-align:middle; }
+
+/* ── Driver detail modal ────────────────────────────────── */
+#driverDetailModal .modal-content {
+    border-radius: 1.25rem;
+    overflow: hidden;
+    border: none;
+    box-shadow: 0 20px 60px rgba(0,0,0,.18);
+}
+#driverDetailModal .modal-header {
+    background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+    color:#fff;
+}
+#driverDetailModal .nav-tabs { border-bottom: 2px solid #e2e8f0; }
+#driverDetailModal .nav-tabs .nav-link {
+    border:none;border-radius:0;color:#64748b;
+    font-size:.82rem;font-weight:600;padding:.55rem 1.1rem;
+    border-bottom: 2px solid transparent;
+    margin-bottom:-2px;transition:all .15s;
+}
+#driverDetailModal .nav-tabs .nav-link.active {
+    color:#0d6efd;border-bottom-color:#0d6efd;
+}
+
+/* ── Responsive tweaks ──────────────────────────────────── */
+@@media (max-width:576px) {
+    .page-hero { padding: 1.1rem 1rem; }
+    .page-hero .hero-stat { min-width: 80px; padding:.55rem .75rem; }
+    .page-hero .hero-stat .val { font-size:1.15rem; }
+}
+</style>
+}
+
+<div class="main-content p-3 p-md-4">
+  <div class="container-fluid px-0">
+
+    <!-- ── Flash message ────────────────────────────────── -->
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show rounded-3 mb-3" role="alert">
+            <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2"></i>
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- ── Approval pre-fill banners ──────────────────── -->
+    @if (Model.FromApproval == "true" && Model.PrefilledReceipt != null)
+    {
+        dynamic pf = Model.PrefilledReceipt;
+        <div class="alert alert-info border-0 shadow-sm mb-3 d-flex align-items-start gap-3 rounded-3">
+            <i class="bi bi-info-circle-fill fs-5 text-info flex-shrink-0 mt-1"></i>
+            <div>
+                <strong>Pre-filled from Approved Receipt #@Model.ApprovedReceiptId</strong>
+                <div class="d-flex gap-3 mt-1 flex-wrap" style="font-size:.82rem">
+                    <span><i class="bi bi-building text-primary me-1"></i>@(pf.mahberat_name?.ToString() ?? "—")</span>
+                    <span><i class="bi bi-person text-secondary me-1"></i>@(pf.driver_name?.ToString() ?? "—")</span>
+                    <span><i class="bi bi-boxes text-info me-1"></i>@(pf.kilogram?.ToString() ?? "0") kg</span>
+                    <span><i class="bi bi-cash text-success me-1"></i>ETB @(pf.price?.ToString() ?? "0")/kg</span>
+                </div>
+            </div>
+        </div>
+    }
+    @if (Model.FromApproval == "true" && Model.PrefilledRequest != null)
+    {
+        var pr = Model.PrefilledRequest;
+        <div class="alert border-0 shadow-sm mb-3 d-flex align-items-start gap-3 rounded-3"
+             style="background:linear-gradient(135deg,#f0fdf4,#dcfce7)">
+            <i class="bi bi-check-circle-fill fs-5 flex-shrink-0 mt-1" style="color:#15803d"></i>
+            <div class="flex-grow-1">
+                <div class="fw-bold" style="color:#14532d">Transport Request Approved — Register Mahberat Receipt</div>
+                <div class="d-flex gap-3 mt-1 flex-wrap" style="font-size:.81rem;color:#166534">
+                    <span><i class="bi bi-hash me-1"></i><strong>@pr.request_number</strong></span>
+                    <span><i class="bi bi-person me-1"></i>@(pr.driver_name ?? "—")</span>
+                    @if (!string.IsNullOrEmpty((string?)pr.vehicle_plate)) {
+                        <span><i class="bi bi-truck me-1"></i>@pr.vehicle_plate</span>
+                    }
+                    <span><i class="bi bi-boxes me-1"></i>@((decimal)(pr.actual_kilogram??0m)) KG</span>
+                </div>
+                <div style="font-size:.78rem;color:#15803d;margin-top:.25rem">
+                    <i class="bi bi-geo-alt me-1"></i>@(pr.pickup_location ?? "—") → @(pr.destination ?? "—")
+                </div>
+            </div>
+            <a href="/Dashboard/Staff/Approvals?tab=transport" class="btn btn-sm btn-outline-success rounded-pill flex-shrink-0">
+                <i class="bi bi-arrow-left me-1"></i>Back
+            </a>
+        </div>
+    }
+
+    <!-- ══ Hero / KPI bar ═══════════════════════════════ -->
+    @{
+        var totalCount     = Model.RecentReceipts.Count;
+        var billedList     = Model.RecentReceipts.Where(r => new[]{"Billed","Paid","SubCityFinancePaid","Closed"}.Contains((string?)r.status ?? "")).ToList();
+        var unbilledList   = Model.RecentReceipts.Where(r => new[]{"Registered","Approved","Pending"}.Contains((string?)r.status ?? "")).ToList();
+        var totalKgAll     = Model.RecentReceipts.Sum(r => (decimal)(r.kilogram ?? 0m));
+        var unbilledAmt    = unbilledList.Sum(r => (decimal)(r.total_price ?? 0m));
+        var billedAmtAll   = billedList.Sum(r => (decimal)(r.total_price ?? 0m));
+    }
+    <div class="page-hero mb-4 d-flex flex-wrap gap-3 justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-0" style="letter-spacing:-.01em">
+                <i class="bi bi-receipt me-2 opacity-75"></i>Receipt Registration
+            </h4>
+            <div class="opacity-60" style="font-size:.82rem;margin-top:.2rem">Manage and track waste collection receipts</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <div class="hero-stat">
+                <div class="val">@totalCount</div>
+                <div class="lbl">Total</div>
+            </div>
+            <div class="hero-stat">
+                <div class="val text-warning">@unbilledList.Count</div>
+                <div class="lbl">Unbilled</div>
+            </div>
+            <div class="hero-stat">
+                <div class="val text-success-emphasis">@billedList.Count</div>
+                <div class="lbl">Billed</div>
+            </div>
+            <div class="hero-stat">
+                <div class="val">@totalKgAll.ToString("N0")</div>
+                <div class="lbl">Total KG</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ TOP FILTER BAR ══════════════════════════════════ -->
+    <div class="glass-card mb-4">
+        <div class="px-4 py-3 border-bottom d-flex align-items-center gap-2">
+            <i class="bi bi-funnel-fill text-primary"></i>
+            <span class="fw-bold" style="font-size:.95rem">Filter Receipts</span>
+            <span class="badge bg-primary rounded-pill ms-1" id="activeFilterBadge" style="display:none">Active</span>
+            <div class="ms-auto">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="clearLiveFilter()">
+                    <i class="bi bi-x-circle me-1"></i>Clear
+                </button>
+            </div>
+        </div>
+        <div class="px-4 pb-4 pt-3">
+            <div class="row g-3 filter-pill">
+                <div class="col-12 col-md-4">
+                    <label class="form-label mb-1" style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">
+                        <i class="bi bi-search me-1"></i>Search Driver / Receipt
+                    </label>
+                    <input type="text" class="form-control live-filter" id="lf-search"
+                           placeholder="Type driver name or receipt number…" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label mb-1" style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">Wereda</label>
+                    <select class="form-select live-filter" id="lf-wereda">
+                        <option value="">All Weredas</option>
+                        @foreach (var w in Model.Weredas)
+                        { <option value="@w.Name.ToLower()">@w.Name</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label mb-1" style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">Mahberat</label>
+                    <select class="form-select live-filter" id="lf-mahberat">
+                        <option value="">All</option>
+                        @foreach (var m in Model.Mahberats)
+                        { <option value="@m.Name.ToLower()">@m.Name</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label mb-1" style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">Status</label>
+                    <select class="form-select live-filter" id="lf-status">
+                        <option value="">All Status</option>
+                        <option value="unbilled">Unbilled</option>
+                        <option value="billed">Billed</option>
+                        <option value="paid">Paid</option>
+                        <option value="approved">Approved</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-1">
+                    <label class="form-label mb-1" style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">From</label>
+                    <input type="date" class="form-control live-filter" id="lf-start" />
+                </div>
+                <div class="col-6 col-md-1">
+                    <label class="form-label mb-1" style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">To</label>
+                    <input type="date" class="form-control live-filter" id="lf-end" />
+                </div>
+            </div>
+            <!-- Quick date shortcuts -->
+            <div class="d-flex gap-2 mt-3 flex-wrap">
+                <span style="font-size:.75rem;color:#94a3b8;align-self:center">Quick:</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="setQuickDate('today')" style="font-size:.78rem">Today</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="setQuickDate('week')" style="font-size:.78rem">This Week</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="setQuickDate('month')" style="font-size:.78rem">This Month</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="setQuickDate('last3')" style="font-size:.78rem">Last 3 Months</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ Toolbar ════════════════════════════════════════ -->
+    <div class="glass-card mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center px-4 py-3 gap-2">
+            <div>
+                <span class="fw-semibold" style="font-size:.95rem">
+                    <i class="bi bi-people-fill text-primary me-2"></i>Receipts by Driver
+                </span>
+                <span class="badge bg-light text-secondary border ms-2">@Model.GroupedByDriver.Count driver(s)</span>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-success rounded-pill px-3" onclick="exportMainDriverTableToExcel()" title="Export driver summary to Excel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Export Excel
+                </button>
+                <button type="button" class="btn btn-success rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#closeAllModal">
+                    <i class="bi bi-check2-all me-1"></i>Close / Bill
+                </button>
+                <button type="button" class="btn btn-primary rounded-pill px-4"
+                        onclick="openDateStep()" id="openModalBtn">
+                    <i class="bi bi-plus-circle me-1"></i>New Receipt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ Driver group table ══════════════════════════════ -->
+    <div class="glass-card mb-4">
+        <div class="p-0">
+            @if (!Model.GroupedByDriver.Any())
+            {
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-inbox display-5 d-block mb-2 opacity-40"></i>
+                    <div class="fw-semibold">No receipts found</div>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="driverGroupTable">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Driver</th>
+                                <th>Plate</th>
+                                <th class="text-center">Total</th>
+                                <th class="text-center">Unbilled</th>
+                                <th class="text-center">Billed</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Unbilled ETB</th>
+                                <th class="text-end">Billed ETB</th>
+                                <th class="text-center pe-4">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var grp in Model.GroupedByDriver)
+                            {
+                                var rcpJson = System.Text.Json.JsonSerializer.Serialize(
+                                    grp.Receipts.Select(r => new {
+                                        id             = (int)r.id,
+                                        receipt_number = (string?)r.receipt_number ?? "—",
+                                        date           = r.receipt_date != null ? ((DateTime)r.receipt_date).ToString("yyyy-MM-dd") : "—",
+                                        time           = r.receipt_time != null ? ((TimeSpan)r.receipt_time).ToString(@"hh\:mm") : "—",
+                                        wereda         = (string?)r.wereda_name  ?? "",
+                                        mahberat       = (string?)r.mahberat_name ?? "",
+                                        plate          = (string?)r.plate_number  ?? "",
+                                        driver         = (string?)r.driver_name   ?? "",
+                                        kg             = (decimal)r.kilogram,
+                                        price          = (decimal)(r.price        ?? 0m),
+                                        total          = (decimal)r.total_price,
+                                        status         = (string?)r.status ?? ""
+                                    })
+                                );
+                                var rowWeredas   = string.Join(",", grp.Receipts.Select(r => ((string?)r.wereda_name  ?? "").ToLower()).Distinct());
+                                var rowMahberats = string.Join(",", grp.Receipts.Select(r => ((string?)r.mahberat_name ?? "").ToLower()).Distinct());
+                                var rowPlates    = string.Join(",", grp.Receipts.Select(r => ((string?)r.plate_number  ?? "").ToLower()).Distinct());
+                                var rowDates     = string.Join(",", grp.Receipts.Select(r => r.receipt_date != null ? ((DateTime)r.receipt_date).ToString("yyyy-MM-dd") : "").Distinct());
+
+                                <tr class="driver-row"
+                                    data-driver="@grp.DriverName.ToLower()"
+                                    data-plate="@rowPlates"
+                                    data-weredas="@rowWeredas"
+                                    data-mahberats="@rowMahberats"
+                                    data-dates="@rowDates"
+                                    data-receipts="@Html.Raw(rcpJson.Replace("\"", "&quot;"))"
+                                    style="cursor:pointer">
+                                    <td class="ps-4">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center"
+                                                 style="width:34px;height:34px;flex-shrink:0">
+                                                <i class="bi bi-person-fill text-primary" style="font-size:.9rem"></i>
+                                            </div>
+                                            <span class="fw-semibold">@grp.DriverName</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(grp.PlateNumber))
+                                        { <span class="badge bg-dark rounded-pill px-2">@grp.PlateNumber</span> }
+                                        else
+                                        { <span class="text-muted small">—</span> }
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary rounded-pill">@grp.TotalCount</span>
+                                    </td>
+                                    <td class="text-center">
+                                        @if (grp.UnbilledCount > 0)
+                                        { <span class="badge bg-warning text-dark rounded-pill">@grp.UnbilledCount</span> }
+                                        else
+                                        { <span class="text-muted small">0</span> }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (grp.BilledCount > 0)
+                                        { <span class="badge bg-success rounded-pill">@grp.BilledCount</span> }
+                                        else
+                                        { <span class="text-muted small">0</span> }
+                                    </td>
+                                    <td class="text-end small">@grp.TotalKg.ToString("N2") kg</td>
+                                    <td class="text-end">
+                                        @if (grp.UnbilledAmount > 0)
+                                        { <span class="fw-semibold text-warning">@grp.UnbilledAmount.ToString("N2")</span> }
+                                        else { <span class="text-muted small">—</span> }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (grp.BilledAmount > 0)
+                                        { <span class="fw-semibold text-success">@grp.BilledAmount.ToString("N2")</span> }
+                                        else { <span class="text-muted small">—</span> }
+                                    </td>
+                                    <td class="text-center pe-4">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-details"
+                                                data-driver="@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(grp.DriverName))"
+                                                data-plate="@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(grp.PlateNumber))"
+                                                data-receipts="@Html.Raw(rcpJson.Replace("\"", "&quot;"))">
+                                            <i class="bi bi-eye me-1"></i>View
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                            <tr id="driverTableEmpty" style="display:none">
+                                <td colspan="9" class="text-center text-muted py-5">
+                                    <i class="bi bi-search me-2"></i>No drivers match the current filter
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tfoot class="table-light fw-bold" style="border-top:2px solid #cbd5e1">
+                            <tr>
+                                <td colspan="2" class="ps-4 text-end text-dark">TOTAL:</td>
+                                <td class="text-center"><span class="badge bg-secondary rounded-pill">@Model.GroupedByDriver.Sum(g => g.TotalCount)</span></td>
+                                <td class="text-center">
+                                    @{ var totUnbilled = Model.GroupedByDriver.Sum(g => g.UnbilledCount); }
+                                    @if (totUnbilled > 0) { <span class="badge bg-warning text-dark rounded-pill">@totUnbilled</span> } else { <span class="text-muted small">0</span> }
+                                </td>
+                                <td class="text-center">
+                                    @{ var totBilled = Model.GroupedByDriver.Sum(g => g.BilledCount); }
+                                    @if (totBilled > 0) { <span class="badge bg-success rounded-pill">@totBilled</span> } else { <span class="text-muted small">0</span> }
+                                </td>
+                                <td class="text-end small text-dark">@Model.GroupedByDriver.Sum(g => g.TotalKg).ToString("N2") kg</td>
+                                <td class="text-end fw-semibold text-warning">@Model.GroupedByDriver.Sum(g => g.UnbilledAmount).ToString("N2")</td>
+                                <td class="text-end fw-semibold text-success">@Model.GroupedByDriver.Sum(g => g.BilledAmount).ToString("N2")</td>
+                                <td class="pe-4"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- ══ Paid Receipt Report Section ════════════════════ -->
+    @if (billedList.Any())
+    {
+        <div class="report-section mb-4">
+            <div class="section-header">
+                <i class="bi bi-file-earmark-check me-1"></i>Paid / Billed Receipt Report
+            </div>
+            <div class="report-card glass-card">
+                <div class="report-head d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-check-circle me-2"></i>@billedList.Count Closed / Billed Receipt(s)</span>
+                    <span>Total: @(billedAmtAll.ToString("N2")) ETB</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table report-table mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">#</th>
+                                <th>Receipt No.</th>
+                                <th>Date</th>
+                                <th>Driver</th>
+                                <th>Plate</th>
+                                <th>Wereda</th>
+                                <th>Mahberat</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ int repIdx = 1; }
+                            @foreach (var r in billedList)
+                            {
+                                var st = (string?)r.status ?? "";
+                                var stBadge = st switch {
+                                    "Paid" or "SubCityFinancePaid" => "bg-success",
+                                    "Billed"  => "bg-primary",
+                                    "Closed"  => "bg-success",
+                                    _         => "bg-secondary"
+                                };
+                                <tr>
+                                    <td class="ps-3 text-muted small">@repIdx</td>
+                                    <td><span class="badge bg-light text-dark border" style="font-size:.75rem">@(r.receipt_number ?? "—")</span></td>
+                                    <td class="small">@(r.receipt_date != null ? ((DateTime)r.receipt_date).ToString("dd MMM yyyy") : "—")</td>
+                                    <td class="small fw-semibold">@(r.driver_name ?? "—")</td>
+                                    <td><span class="badge bg-dark rounded-pill">@(r.plate_number ?? "—")</span></td>
+                                    <td class="small">@(r.wereda_name ?? "—")</td>
+                                    <td class="small">@(r.mahberat_name ?? "—")</td>
+                                    <td class="text-end small">@(((decimal)(r.kilogram ?? 0m)).ToString("N2")) kg</td>
+                                    <td class="text-end fw-semibold text-success">@(((decimal)(r.total_price ?? 0m)).ToString("N2")) ETB</td>
+                                    <td class="text-center">
+                                        <span class="badge @stBadge rounded-pill" style="font-size:.72rem">@st</span>
+                                    </td>
+                                    <td class="text-center">
+                                        @if (st == "Billed")
+                                        {
+                                            <form method="post" asp-page-handler="MarkPaid" style="display:inline">
+                                                <input type="hidden" name="id" value="@r.id" />
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-success rounded-pill px-3"
+                                                        style="font-size:.72rem"
+                                                        onclick="return confirm('Mark this receipt as Paid/Closed?')">
+                                                    <i class="bi bi-cash-coin me-1"></i>Mark Paid
+                                                </button>
+                                            </form>
+                                        }
+                                        else if (st == "Paid" || st == "Closed" || st == "SubCityFinancePaid")
+                                        {
+                                            <span class="text-success small"><i class="bi bi-check-circle-fill me-1"></i>Done</span>
+                                        }
+                                    </td>
+                                </tr>
+                                repIdx++;
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <td colspan="7" class="ps-3 fw-bold text-end" style="font-size:.82rem">TOTAL</td>
+                                <td class="text-end fw-bold small">@(billedList.Sum(r => (decimal)(r.kilogram ?? 0m)).ToString("N2")) kg</td>
+                                <td class="text-end fw-bold text-success">@(billedAmtAll.ToString("N2")) ETB</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+  </div><!-- /container -->
+</div><!-- /main-content -->
+
+
+<!-- ═══════════════════════════════════════════════════════
+     STEP 1 — Date / Billing-type picker modal
+═══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="dateStepModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <div>
+                    <h5 class="modal-title mb-0 fw-bold">
+                        <i class="bi bi-calendar3 me-2"></i>Set Receipt Date
+                    </h5>
+                    <div class="opacity-75" style="font-size:.78rem;margin-top:.15rem">
+                        Choose the date for this receipt
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 pb-4 pt-2">
+                <!-- Quick date chips -->
+                <div class="mb-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span style="font-size:.75rem;font-weight:700;color:#64748b;letter-spacing:.06em;text-transform:uppercase">Quick Select</span>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="date-quick-btn" onclick="setQuickDate(0,'today')">
+                            <i class="bi bi-calendar-check d-block mb-1" style="font-size:1.1rem"></i>
+                            Today
+                        </button>
+                        <button type="button" class="date-quick-btn" onclick="setQuickDate(-1,'yesterday')">
+                            <i class="bi bi-calendar-minus d-block mb-1" style="font-size:1.1rem"></i>
+                            Yesterday
+                        </button>
+                        <button type="button" class="date-quick-btn" onclick="setQuickDate(-2,'2dago')">
+                            <i class="bi bi-calendar2 d-block mb-1" style="font-size:1.1rem"></i>
+                            2 days ago
+                        </button>
+                        <button type="button" class="date-quick-btn" onclick="setQuickDate(-7,'1wago')">
+                            <i class="bi bi-calendar-week d-block mb-1" style="font-size:1.1rem"></i>
+                            1 week ago
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Custom date -->
+                <div class="mb-3">
+                    <label class="form-label mb-1" style="font-size:.78rem;font-weight:700;color:#374151">
+                        Or pick a custom date
+                    </label>
+                    <input type="date" class="form-control" id="stepDate"
+                           style="border-radius:.65rem;border:1.5px solid #e2e8f0;font-size:.9rem" />
+                </div>
+
+                <!-- Billing type segmented control -->
+                <div class="mb-3">
+                    <label class="form-label mb-1" style="font-size:.78rem;font-weight:700;color:#374151">
+                        Receipt type to view
+                    </label>
+                    <div class="d-flex" id="billingSegment">
+                        <button type="button" class="seg-btn active" data-seg="all"     onclick="setSeg('all')">All</button>
+                        <button type="button" class="seg-btn"        data-seg="unbilled" onclick="setSeg('unbilled')">Unbilled</button>
+                        <button type="button" class="seg-btn"        data-seg="billed"   onclick="setSeg('billed')">Billed</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4 fw-semibold" onclick="proceedFromDateStep()">
+                    <i class="bi bi-arrow-right me-1"></i>Continue
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════
+     STEP 2 — Register / Edit Receipt modal
+═══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="registerReceiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <div>
+                    <h5 class="modal-title mb-0 fw-bold">
+                        <i class="bi bi-clipboard-plus me-2"></i>
+                        @(isEditMode ? "Edit Receipt" : "Register New Receipt")
+                    </h5>
+                    <div class="opacity-75 d-flex align-items-center gap-2 mt-1" style="font-size:.78rem" id="modalDateLabel">
+                        <i class="bi bi-calendar3 me-1"></i>
+                        <span id="selectedDateDisplay">—</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 pt-3 pb-2">
+                <form method="post" id="receiptForm" enctype="multipart/form-data">
+                    @if (isEditMode)
+                    {
+                        <input type="hidden" asp-for="EditId" />
+                        <input type="hidden" asp-for="EditMode" />
+                    }
+                    @if (Model.FromApproval == "true") {
+                        <input type="hidden" asp-for="FromApproval" />
+                        <input type="hidden" asp-for="ApprovedReceiptId" />
+                        <input type="hidden" asp-for="ApprovedType" />
+                        <input type="hidden" asp-for="ApprovedRequestId" />
+                        <input type="hidden" asp-for="ApprovedCost" />
+                    }
+
+                    @if (Model.FromApproval == "true" && Model.PrefilledRequest != null)
+                    {
+                        var pr2 = Model.PrefilledRequest;
+                        <div class="rounded-3 mb-3 px-3 py-2 d-flex flex-wrap gap-3 align-items-center"
+                             style="background:#f0fdf4;border:1.5px solid #86efac;font-size:.83rem;color:#166534">
+                            <span><i class="bi bi-hash me-1"></i><strong>@pr2.request_number</strong></span>
+                            <span><i class="bi bi-person me-1"></i>@(pr2.driver_name ?? "—")</span>
+                            @if (!string.IsNullOrEmpty((string?)pr2.vehicle_plate)) {
+                                <span><i class="bi bi-truck me-1"></i>@pr2.vehicle_plate</span>
+                            }
+                            <span><i class="bi bi-boxes me-1"></i><strong>@((decimal)(pr2.actual_kilogram??0m)) KG</strong></span>
+                            @if (!string.IsNullOrEmpty((string?)pr2.receipt_photo_url)) {
+                                <span><i class="bi bi-image me-1"></i>
+                                    <a href="@pr2.receipt_photo_url" target="_blank" class="text-success fw-semibold">View Receipt Image</a>
+                                </span>
+                            }
+                        </div>
+                    }
+
+                    <div class="row g-3">
+
+                        <!-- Receipt Number -->
+                        <div class="col-md-6">
+                            <label class="form-label">Receipt Number <span class="text-muted fw-normal">(optional)</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="border-radius:.65rem 0 0 .65rem;border:1.5px solid #e2e8f0;border-right:none">
+                                    <i class="bi bi-hash text-primary"></i>
+                                </span>
+                                <input type="text" class="form-control" asp-for="ReceiptNumber"
+                                       placeholder="Auto-generated if blank" maxlength="50"
+                                       style="border-radius:0 .65rem .65rem 0;border:1.5px solid #e2e8f0;border-left:none" />
+                            </div>
+                        </div>
+
+                        <!-- Wereda -->
+                        <div class="col-md-6">
+                            <label class="form-label">Wereda</label>
+                            <select class="form-select" asp-for="WeredaId" required>
+                                <option value="">— Select Wereda —</option>
+                                @foreach (var w in Model.Weredas)
+                                { <option value="@w.Id">@w.Name</option> }
+                            </select>
+                            <span asp-validation-for="WeredaId" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Mahberat -->
+                        <div class="col-md-6">
+                            <label class="form-label">Mahberat</label>
+                            <select class="form-select" asp-for="MahberatId" required>
+                                <option value="">— Select Mahberat —</option>
+                                @foreach (var m in Model.Mahberats)
+                                { <option value="@m.Id">@m.Name</option> }
+                            </select>
+                            <span asp-validation-for="MahberatId" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Vehicle / Plate -->
+                        <div class="col-md-6">
+                            <label class="form-label">Plate Number</label>
+                            <select class="form-select" asp-for="VehicleId" required>
+                                <option value="">— Select Plate —</option>
+                                @foreach (var v in Model.Vehicles)
+                                { <option value="@v.Id">@v.PlateNumber</option> }
+                            </select>
+                            <span asp-validation-for="VehicleId" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Driver -->
+                        <div class="col-md-6">
+                            <label class="form-label">Driver</label>
+                            <select class="form-select" asp-for="DriverId" required>
+                                <option value="">— Select Driver —</option>
+                                @foreach (var d in Model.Drivers)
+                                { <option value="@d.Id">@d.FullName</option> }
+                            </select>
+                            <span asp-validation-for="DriverId" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Time -->
+                        <div class="col-md-3 col-6">
+                            <label class="form-label">Time</label>
+                            <input type="time" class="form-control" asp-for="TimeString" required />
+                            <span asp-validation-for="TimeString" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Date (pre-filled from step 1) -->
+                        <div class="col-md-3 col-6">
+                            <label class="form-label">Date</label>
+                            <input type="date" class="form-control" asp-for="Date" id="modalDateInput" required />
+                            <span asp-validation-for="Date" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Kilogram -->
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                Kilogram
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" asp-for="Kilogram"
+                                       id="kgInput" placeholder="0.00" step="any" min="0.0001" required
+                                       value="@(Model.Kilogram > 0 ? Model.Kilogram.ToString() : (Model.DefaultKg > 0 ? Model.DefaultKg.ToString() : ""))"
+                                       style="border-radius:.65rem 0 0 .65rem;border:1.5px solid #e2e8f0;border-right:none" />
+                                <span class="input-group-text" style="border-radius:0 .65rem .65rem 0;border:1.5px solid #e2e8f0;border-left:none;font-size:.82rem;color:#6b7280">kg</span>
+                            </div>
+                            <span asp-validation-for="Kilogram" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Price per kg -->
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                Price per kg
+                                @if (Model.DefaultPricePerKg > 0)
+                                { <small class="text-muted fw-normal ms-1">(default: @Model.DefaultPricePerKg ETB)</small> }
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" asp-for="Price"
+                                       id="priceInput" placeholder="0.00" step="any" min="0.0001" required
+                                       value="@(Model.Price > 0 ? Model.Price.ToString() : (Model.DefaultPricePerKg > 0 ? Model.DefaultPricePerKg.ToString() : ""))"
+                                       style="border-radius:.65rem 0 0 .65rem;border:1.5px solid #e2e8f0;border-right:none" />
+                                <span class="input-group-text" style="border-radius:0 .65rem .65rem 0;border:1.5px solid #e2e8f0;border-left:none;font-size:.82rem;color:#6b7280">ETB/kg</span>
+                            </div>
+                            <span asp-validation-for="Price" class="text-danger" style="font-size:.78rem"></span>
+                        </div>
+
+                        <!-- Live total -->
+                        <div class="col-12">
+                            <div class="total-banner d-flex align-items-center justify-content-between">
+                                <span style="font-size:.82rem;font-weight:700;color:#15803d">
+                                    <i class="bi bi-calculator me-2"></i>Calculated Total
+                                </span>
+                                <span class="fw-bold" style="font-size:1.25rem;color:#15803d" id="totalDisplay">— ETB</span>
+                            </div>
+                        </div>
+
+                        <!-- Receipt Image / File -->
+                        <div class="col-12">
+                            <label class="form-label">Receipt Image / File <span class="text-muted fw-normal">(optional)</span></label>
+                            <input type="file" class="form-control" name="ImageFile" accept="image/*,.pdf" onchange="previewReceiptImg(this)" style="border-radius:.65rem;border:1.5px solid #e2e8f0" />
+                            <div id="receiptImgPreview" class="mt-2" style="display:none">
+                                <img id="receiptImgPreviewEl" src="" alt="preview"
+                                     style="max-height:120px;border-radius:8px;border:1px solid #dee2e6" />
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-top px-4 py-3 gap-2">
+                @if (isEditMode)
+                {
+                    <a href="/Dashboard/Staff/RegisterReceipt" class="btn btn-light rounded-pill px-4">
+                        <i class="bi bi-x-circle me-1"></i>Cancel
+                    </a>
+                    <button type="submit" form="receiptForm" asp-page-handler="Update" class="btn btn-warning rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-pencil-square me-1"></i>Update Receipt
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i>Cancel
+                    </button>
+                    <button type="submit" form="receiptForm" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-check-circle me-1"></i>Register Receipt
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════
+     Driver Detail Modal
+═══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="driverDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-0">
+                <div>
+                    <h5 class="modal-title mb-0 fw-bold" id="driverDetailTitle">
+                        <i class="bi bi-person-circle me-2"></i><span id="ddDriverName"></span>
+                    </h5>
+                    <small class="opacity-60 mt-1 d-block" id="ddPlate"></small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <!-- Summary strip -->
+            <div class="d-flex gap-3 flex-wrap px-4 py-3 border-bottom bg-light align-items-center" id="ddSummary" style="font-size:.83rem">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Date filter inside modal -->
+            <div class="d-flex align-items-center gap-2 px-4 py-2 border-bottom flex-wrap" style="background:#f8faff">
+                <i class="bi bi-calendar3 text-muted" style="font-size:.85rem"></i>
+                <input type="date" class="form-control form-control-sm" id="ddFilterStart" style="width:130px;border-radius:2rem;border:1.5px solid #e2e8f0">
+                <span class="text-muted small">to</span>
+                <input type="date" class="form-control form-control-sm" id="ddFilterEnd" style="width:130px;border-radius:2rem;border:1.5px solid #e2e8f0">
+                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="applyDdDateFilter()">Filter</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="clearDdFilter()">Clear</button>
+                <button type="button" class="btn btn-sm btn-success rounded-pill px-3 ms-auto" onclick="exportDDToExcel()" title="Export filtered records and summary to Excel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Export to Excel
+                </button>
+            </div>
+
+            <!-- Fees & Deductions rate controls -->
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-4 py-2 border-bottom" style="background:#f1f5f9;font-size:.82rem">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-receipt text-primary"></i>
+                    <strong class="text-dark">Fees &amp; Deductions:</strong>
+                </div>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <div class="d-flex align-items-center gap-1">
+                        <span class="text-muted small">Penalty Fee:</span>
+                        <div class="input-group input-group-sm" style="width:90px">
+                            <input type="number" step="0.5" min="0" max="100" id="ddTaxRateInput" class="form-control form-control-sm text-end" value="0" oninput="renderDDTable()" />
+                            <span class="input-group-text p-1">%</span>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-1">
+                        <span class="text-muted small">Service Fee:</span>
+                        <div class="input-group input-group-sm" style="width:90px">
+                            <input type="number" step="0.5" min="0" max="100" id="ddFeeRateInput" class="form-control form-control-sm text-end" value="2" oninput="renderDDTable()" />
+                            <span class="input-group-text p-1">%</span>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-1">
+                        <span class="text-muted small text-danger">Penalty:</span>
+                        <div class="input-group input-group-sm" style="width:115px">
+                            <input type="number" step="10" min="0" id="ddPenaltyInput" class="form-control form-control-sm text-end" value="0" oninput="renderDDTable()" />
+                            <span class="input-group-text p-1" style="font-size:.7rem">ETB</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-body p-0">
+                <!-- Tabs -->
+                <ul class="nav nav-tabs px-3 pt-2" id="ddTabs">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-dd-tab="all" onclick="ddSwitchTab('all')">
+                            All <span class="badge bg-secondary ms-1" id="ddCountAll"></span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-dd-tab="unbilled" onclick="ddSwitchTab('unbilled')">
+                            Unbilled <span class="badge bg-warning text-dark ms-1" id="ddCountUnbilled"></span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-dd-tab="billed" onclick="ddSwitchTab('billed')">
+                            Billed <span class="badge bg-success ms-1" id="ddCountBilled"></span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="table-responsive p-3">
+                    <form method="post" asp-page-handler="GenerateBill" id="ddBillForm">
+                        <table class="table table-hover align-middle mb-0" style="font-size:.85rem">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:36px"><input type="checkbox" class="form-check-input" id="ddSelectAll"></th>
+                                    <th>Receipt #</th>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th>Wereda</th>
+                                    <th>Mahberat</th>
+                                    <th>Plate</th>
+                                    <th class="text-end">KG</th>
+                                    <th class="text-end">Price/KG</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ddTableBody"></tbody>
+                            <tfoot id="ddTableFoot" class="table-light fw-bold" style="position:sticky;bottom:0;z-index:2;border-top:2px solid #cbd5e1;background:#f8fafc"></tfoot>
+                        </table>
+                    </form>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-light border-top justify-content-between px-4">
+                <div class="text-muted small" id="ddSelectionInfo">Select unbilled receipts to generate a bill.</div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-success rounded-pill px-3" onclick="exportDDToExcel()" title="Export to Excel">
+                        <i class="bi bi-file-earmark-excel me-1"></i>Export to Excel
+                    </button>
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+                    <button type="button" id="ddBillBtn"
+                            class="btn btn-dark rounded-pill px-4"
+                            onclick="doGenerateBill()"
+                            disabled>
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Generate Bill
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+<script>
+// ─────────────────────────────────────────────────────────
+// Filter collapse (kept for backward compat, no longer used)
+// ─────────────────────────────────────────────────────────
+function toggleFilter() { /* no-op — filter is now always visible */ }
+
+// ─────────────────────────────────────────────────────────
+// Live total calculation
+// ─────────────────────────────────────────────────────────
+function calcTotal() {
+    var kg    = parseFloat(document.getElementById('kgInput')?.value)    || 0;
+    var price = parseFloat(document.getElementById('priceInput')?.value) || 0;
+    var el    = document.getElementById('totalDisplay');
+    if (!el) return;
+    el.textContent = (kg > 0 && price > 0)
+        ? (kg * price).toLocaleString('en-ET',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ETB'
+        : '— ETB';
+}
+
+function previewReceiptImg(input) {
+    var container = document.getElementById('receiptImgPreview');
+    var el = document.getElementById('receiptImgPreviewEl');
+    if (input.files && input.files[0] && input.files[0].type.startsWith('image/')) {
+        var reader = new FileReader();
+        reader.onload = function(e) { el.src = e.target.result; container.style.display = ''; };
+        reader.readAsDataURL(input.files[0]);
+    } else { container.style.display = 'none'; }
+}
+
+// ─────────────────────────────────────────────────────────
+// Date Step Modal
+// ─────────────────────────────────────────────────────────
+var _selectedSeg = 'all';
+
+function openDateStep() {
+    // Default to today
+    var today = new Date().toISOString().split('T')[0];
+    document.getElementById('stepDate').value = today;
+    // Deselect all quick chips
+    document.querySelectorAll('.date-quick-btn').forEach(b => b.classList.remove('selected'));
+    // Highlight today chip
+    var todayBtn = document.querySelector('.date-quick-btn[onclick*="setQuickDate(0"]');
+    if (todayBtn) todayBtn.classList.add('selected');
+
+    new bootstrap.Modal(document.getElementById('dateStepModal')).show();
+}
+
+function setQuickDate(offsetDays, key) {
+    var d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    document.getElementById('stepDate').value = d.toISOString().split('T')[0];
+    document.querySelectorAll('.date-quick-btn').forEach(b => b.classList.remove('selected'));
+    var btn = document.querySelector('.date-quick-btn[onclick*="setQuickDate(' + offsetDays + '"]');
+    if (btn) btn.classList.add('selected');
+}
+
+function setSeg(val) {
+    _selectedSeg = val;
+    document.querySelectorAll('#billingSegment .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.seg === val);
+    });
+}
+
+function proceedFromDateStep() {
+    var date = document.getElementById('stepDate').value;
+    if (!date) { alert('Please select a date.'); return; }
+
+    // Hide step 1 modal
+    bootstrap.Modal.getInstance(document.getElementById('dateStepModal'))?.hide();
+
+    // Pre-fill date in the main form
+    setTimeout(function() {
+        var di = document.getElementById('modalDateInput');
+        if (di) di.value = date;
+
+        // Update label in modal header
+        var disp = document.getElementById('selectedDateDisplay');
+        if (disp) {
+            var d = new Date(date + 'T00:00:00');
+            disp.textContent = d.toLocaleDateString('en-ET',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+        }
+
+        // If a billing-type filter was chosen, apply it to the driver table
+        if (_selectedSeg !== 'all') {
+            applySegFilter(_selectedSeg);
+        }
+
+        var modal = new bootstrap.Modal(document.getElementById('registerReceiptModal'));
+        modal.show();
+        calcTotal();
+    }, 350);
+}
+
+function applySegFilter(seg) {
+    // Apply a quick filter to the driver table by switching the hidden lf controls
+    // (unbilled = show only rows with unbilledCount>0, billed = billedCount>0)
+    // We don't have per-row seg data so we just trigger a table re-render note
+    // This is a lightweight UX hint — no actual row hiding needed here since
+    // the driver detail modal itself has the tabs.
+}
+
+// ─────────────────────────────────────────────────────────
+// Live filter (driver group table)
+// ─────────────────────────────────────────────────────────
+function applyLiveFilter() {
+    var search   = (document.getElementById('lf-search')?.value   || '').toLowerCase().trim();
+    var wereda   = (document.getElementById('lf-wereda')?.value   || '').toLowerCase().trim();
+    var mahberat = (document.getElementById('lf-mahberat')?.value || '').toLowerCase().trim();
+    var status   = (document.getElementById('lf-status')?.value   || '').toLowerCase().trim();
+    var start    = document.getElementById('lf-start')?.value || '';
+    var end      = document.getElementById('lf-end')?.value   || '';
+
+    var rows    = document.querySelectorAll('#driverGroupTable .driver-row');
+    var visible = 0;
+
+    rows.forEach(function(row) {
+        var rDriver    = row.dataset.driver    || '';
+        var rPlates    = row.dataset.plate     || '';
+        var rWeredas   = row.dataset.weredas   || '';
+        var rMahberats = row.dataset.mahberats || '';
+        var rDates     = (row.dataset.dates || '').split(',');
+        var ok = true;
+
+        // General search: driver name or plate
+        if (search && !rDriver.includes(search) && !rPlates.includes(search)) ok = false;
+
+        if (wereda   && !rWeredas.includes(wereda))      ok = false;
+        if (mahberat && !rMahberats.includes(mahberat))  ok = false;
+
+        // Status filter: check receipt data embedded in row
+        if (ok && status) {
+            try {
+                var receipts = JSON.parse(row.dataset.receipts || '[]');
+                var statusMatch = receipts.some(function(r) {
+                    var s = (r.status || '').toLowerCase();
+                    if (status === 'unbilled') return ['registered','pending'].includes(s);
+                    if (status === 'billed')   return s === 'billed';
+                    if (status === 'paid')     return ['paid','subcityfinancepaid','closed'].includes(s);
+                    if (status === 'approved') return s === 'approved';
+                    return true;
+                });
+                if (!statusMatch) ok = false;
+            } catch(e) {}
+        }
+
+        if (ok && (start || end)) {
+            var dateOk = rDates.some(function(d) {
+                if (!d) return false;
+                if (start && d < start) return false;
+                if (end   && d > end)   return false;
+                return true;
+            });
+            if (!dateOk) ok = false;
+        }
+
+        row.style.display = ok ? '' : 'none';
+        if (ok) visible++;
+    });
+
+    var emptyEl = document.getElementById('driverTableEmpty');
+    if (emptyEl) emptyEl.style.display = visible === 0 ? '' : 'none';
+
+    // Show "Active" badge when any filter is set
+    var badge = document.getElementById('activeFilterBadge');
+    var anyActive = search || wereda || mahberat || status || start || end;
+    if (badge) badge.style.display = anyActive ? 'inline-flex' : 'none';
+}
+
+function clearLiveFilter() {
+    document.querySelectorAll('.live-filter').forEach(el => {
+        if (el.tagName === 'SELECT') el.selectedIndex = 0;
+        else el.value = '';
+    });
+    applyLiveFilter();
+}
+
+// Quick date shortcuts for top filter
+function setQuickDate(range) {
+    var today = new Date();
+    var fmt = function(d) { return d.toISOString().split('T')[0]; };
+    var start, end = fmt(today);
+
+    if (range === 'today') {
+        start = fmt(today);
+    } else if (range === 'week') {
+        var d = new Date(today); d.setDate(d.getDate() - 6);
+        start = fmt(d);
+    } else if (range === 'month') {
+        start = fmt(new Date(today.getFullYear(), today.getMonth(), 1));
+    } else if (range === 'last3') {
+        var d = new Date(today); d.setMonth(d.getMonth() - 3);
+        start = fmt(d);
+    }
+
+    document.getElementById('lf-start').value = start;
+    document.getElementById('lf-end').value   = end;
+    applyLiveFilter();
+}
+
+
+// ─────────────────────────────────────────────────────────
+// Driver Detail Modal
+// ─────────────────────────────────────────────────────────
+var _ddReceipts = [], _ddFiltered = [], _ddTab = 'all';
+var _ddDateStart = null, _ddDateEnd = null;
+
+const BILLED_STATUSES   = ['Billed','Paid','SubCityFinancePaid','Closed'];
+const UNBILLED_STATUSES = ['Registered','Approved','Pending'];
+
+function statusBadge(s) {
+    const map = {
+        'Approved'          : 'bg-success',
+        'Registered'        : 'bg-info text-dark',
+        'Pending'           : 'bg-warning text-dark',
+        'Billed'            : 'bg-primary',
+        'Paid'              : 'bg-success',
+        'SubCityFinancePaid': 'bg-success',
+        'Closed'            : 'bg-success'
+    };
+    return `<span class="badge rounded-pill ${map[s]||'bg-secondary'}" style="font-size:.72rem">${s}</span>`;
+}
+
+function openDriverDetail(driverName, plate, jsonStr) {
+    if (typeof jsonStr === 'string' && jsonStr.includes('&')) {
+        var txt = document.createElement('textarea');
+        txt.innerHTML = jsonStr;
+        jsonStr = txt.value;
+    }
+    _ddReceipts = JSON.parse(jsonStr);
+    _ddTab = 'all';
+    _ddDateStart = null; _ddDateEnd = null;
+    document.getElementById('ddFilterStart').value = '';
+    document.getElementById('ddFilterEnd').value = '';
+
+    document.getElementById('ddDriverName').textContent = driverName;
+    document.getElementById('ddPlate').textContent = plate ? '🚛 ' + plate : '';
+
+    var billed   = _ddReceipts.filter(r => BILLED_STATUSES.includes(r.status));
+    var unbilled = _ddReceipts.filter(r => UNBILLED_STATUSES.includes(r.status));
+    document.getElementById('ddCountAll').textContent      = _ddReceipts.length;
+    document.getElementById('ddCountBilled').textContent   = billed.length;
+    document.getElementById('ddCountUnbilled').textContent = unbilled.length;
+
+    var totalTrips  = _ddReceipts.length;
+    var totalKg     = _ddReceipts.reduce((s,r) => s + (r.kg || 0), 0);
+    var billedAmt   = billed.reduce((s,r) => s + (r.total || 0), 0);
+    var unbilledAmt = unbilled.reduce((s,r) => s + (r.total || 0), 0);
+    var totalAmt    = _ddReceipts.reduce((s,r) => s + (r.total || 0), 0);
+
+    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value || 0);
+    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value || 2);
+    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value || 0);
+
+    var feeAmt     = Math.round(totalAmt * (feeRate / 100) * 100) / 100;
+    var taxAmt     = Math.round(totalAmt * (taxRate / 100) * 100) / 100;
+    var grandTotal = Math.round((totalAmt - feeAmt - taxAmt - penalty) * 100) / 100;
+
+    document.getElementById('ddSummary').innerHTML =
+        `<span><i class="bi bi-truck me-1 text-primary"></i><strong>Total Trips:</strong> <span class="badge bg-primary rounded-pill px-2 py-1 ms-1">${totalTrips}</span></span>
+         <span class="vr"></span>
+         <span><i class="bi bi-boxes me-1 text-muted"></i><strong>Total KG:</strong> <strong>${fmtNum(totalKg)}</strong> kg</span>
+         <span class="vr"></span>
+         <span class="text-dark fw-bold"><i class="bi bi-calculator me-1 text-secondary"></i>Subtotal: ${fmtMoney(totalAmt)} ETB</span>
+         <span class="vr"></span>
+         <span class="badge bg-light text-danger border"><i class="bi bi-gear me-1 text-muted"></i>Fee (${feeRate}%): -${fmtMoney(feeAmt)}</span>
+         ${taxAmt > 0 ? `<span class="badge bg-light text-danger border"><i class="bi bi-receipt me-1 text-muted"></i>Penalty Fee (${taxRate}%): -${fmtMoney(taxAmt)}</span>` : ''}
+         ${penalty > 0 ? `<span class="badge bg-warning text-dark border"><i class="bi bi-exclamation-triangle me-1"></i>Penalty: -${fmtMoney(penalty)}</span>` : ''}
+         <span class="vr"></span>
+         <span class="text-success fw-bold"><i class="bi bi-cash-stack me-1"></i>Net Payable: ${fmtMoney(grandTotal)} ETB</span>
+         <span class="vr"></span>
+         <span class="text-warning fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>${unbilled.length} unbilled</span>
+         <span class="vr"></span>
+         <span class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>${billed.length} billed</span>`;
+
+    ddSwitchTab('all');
+    document.querySelectorAll('#ddTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.ddTab === 'all'));
+    new bootstrap.Modal(document.getElementById('driverDetailModal')).show();
+}
+
+function ddSwitchTab(tab) {
+    _ddTab = tab;
+    document.querySelectorAll('#ddTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.ddTab === tab));
+    if      (tab === 'billed')   _ddFiltered = _ddReceipts.filter(r => BILLED_STATUSES.includes(r.status));
+    else if (tab === 'unbilled') _ddFiltered = _ddReceipts.filter(r => UNBILLED_STATUSES.includes(r.status));
+    else                          _ddFiltered = _ddReceipts;
+    renderDDTable();
+}
+
+function applyDdDateFilter() {
+    _ddDateStart = document.getElementById('ddFilterStart')?.value || null;
+    _ddDateEnd   = document.getElementById('ddFilterEnd')?.value   || null;
+    renderDDTable();
+}
+function clearDdFilter() {
+    document.getElementById('ddFilterStart').value = '';
+    document.getElementById('ddFilterEnd').value   = '';
+    _ddDateStart = null; _ddDateEnd = null;
+    renderDDTable();
+}
+
+function getDDFeeParams() {
+    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value || 0);
+    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value || 2);
+    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value || 0);
+    return '&taxRate=' + encodeURIComponent(taxRate) + '&serviceFeeRate=' + encodeURIComponent(feeRate) + '&penaltyAmount=' + encodeURIComponent(penalty);
+}
+
+function exportDDToExcel() {
+    var data = _ddFiltered;
+    if (_ddDateStart || _ddDateEnd) {
+        data = _ddFiltered.filter(function(r) {
+            if (!r.date || r.date === '0001-01-01') return false;
+            if (_ddDateStart && r.date < _ddDateStart) return false;
+            if (_ddDateEnd   && r.date > _ddDateEnd)   return false;
+            return true;
+        });
+    }
+
+    if (!data || !data.length) {
+        alert('No receipts to export.');
+        return;
+    }
+
+    var driverName = document.getElementById('ddDriverName')?.textContent?.trim() || 'Driver';
+    var plate = document.getElementById('ddPlate')?.textContent?.replace('🚛', '')?.trim() || '';
+    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value) || 0;
+    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value) || 0;
+    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value) || 0;
+
+    var totKg = data.reduce((s, r) => s + (r.kg || 0), 0);
+    var totAmt = data.reduce((s, r) => s + (r.total || 0), 0);
+    var feeAmt     = Math.round(totAmt * (feeRate / 100) * 100) / 100;
+    var taxAmt     = Math.round(totAmt * (taxRate / 100) * 100) / 100;
+    var grandTotal = Math.round((totAmt - feeAmt - taxAmt - penalty) * 100) / 100;
+    var avgPrice   = totKg > 0 ? (totAmt / totKg) : 0;
+
+    var cleanDriver = driverName.replace(/[^a-zA-Z0-9_\-]/g, '_');
+    var dateStamp = new Date().toISOString().slice(0, 10);
+    var fileName = 'Receipts_' + cleanDriver + '_' + dateStamp + '.xlsx';
+
+    var sheetData = [
+        ['YEKA SUB-CITY SANITATION ADMINISTRATION - DRIVER RECEIPT STATEMENT'],
+        ['Driver:', driverName, 'Plate(s):', plate],
+        ['Export Date:', new Date().toLocaleString(), 'Total Trips:', data.length]
+    ];
+
+    if (_ddDateStart || _ddDateEnd) {
+        sheetData.push(['Date Filter:', (_ddDateStart || 'Start') + ' to ' + (_ddDateEnd || 'End')]);
+    }
+    sheetData.push([]); // blank separator
+
+    // Header row
+    sheetData.push([
+        'Receipt #',
+        'Date',
+        'Time',
+        'Wereda',
+        'Mahberat',
+        'Plate',
+        'Weight (kg)',
+        'Price/KG (ETB)',
+        'Amount (ETB)',
+        'Status'
+    ]);
+
+    // Data rows
+    data.forEach(function(r) {
+        sheetData.push([
+            String(r.receipt_number || ('#' + r.id)),
+            String(r.date || ''),
+            String(r.time || ''),
+            String(r.wereda || ''),
+            String(r.mahberat || ''),
+            String(r.plate || ''),
+            Number((r.kg || 0).toFixed(2)),
+            Number((r.price || 0).toFixed(4)),
+            Number((r.total || 0).toFixed(2)),
+            String(r.status || '')
+        ]);
+    });
+
+    sheetData.push([]); // blank separator
+    // Summary & Deductions rows
+    sheetData.push(['FINANCIAL SUMMARY & DEDUCTIONS', '', '', '', '', '', '', '', '', '']);
+    sheetData.push(['Total Trips:', data.length, '', '', '', '', '', '', '', '']);
+    sheetData.push(['Total Weight (kg):', Number(totKg.toFixed(2)), '', '', '', '', '', '', '', '']);
+    sheetData.push(['Average Price/KG (ETB):', Number(avgPrice.toFixed(4)), '', '', '', '', '', '', '', '']);
+    sheetData.push(['Gross Subtotal (ETB):', '', '', '', '', '', '', '', Number(totAmt.toFixed(2)), '']);
+    sheetData.push(['Service Fee (' + feeRate + '%):', '', '', '', '', '', '', '', -Number(feeAmt.toFixed(2)), 'Deduction (-)']);
+    sheetData.push(['Penalty Fee (' + taxRate + '%):', '', '', '', '', '', '', '', -Number(taxAmt.toFixed(2)), 'Deduction (-)']);
+    if (penalty > 0) {
+        sheetData.push(['Penalty (ETB):', '', '', '', '', '', '', '', -Number(penalty.toFixed(2)), 'Deduction (-)']);
+    }
+    sheetData.push(['Grand Total (Net Payable ETB):', '', '', '', '', '', '', '', Number(grandTotal.toFixed(2)), 'Net Payable']);
+
+    if (typeof XLSX !== 'undefined') {
+        var wb = XLSX.utils.book_new();
+        var ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+        ws['!cols'] = [
+            { wch: 18 }, // Receipt #
+            { wch: 14 }, // Date
+            { wch: 10 }, // Time
+            { wch: 18 }, // Wereda
+            { wch: 24 }, // Mahberat
+            { wch: 16 }, // Plate
+            { wch: 16 }, // Weight (kg)
+            { wch: 16 }, // Price/KG (ETB)
+            { wch: 18 }, // Amount (ETB)
+            { wch: 16 }  // Status
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, "Receipt Statement");
+        XLSX.writeFile(wb, fileName);
+    } else {
+        // Fallback to CSV if SheetJS isn't available
+        var csv = sheetData.map(function(row) {
+            return row.map(function(val) {
+                if (val === null || val === undefined) return '""';
+                var str = String(val).replace(/"/g, '""');
+                return '"' + str + '"';
+            }).join(',');
+        }).join('\r\n');
+        var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'Receipts_' + cleanDriver + '_' + dateStamp + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+}
+
+function exportMainDriverTableToExcel() {
+    var rows = Array.from(document.querySelectorAll('#driverGroupTable .driver-row'))
+                    .filter(function(r) { return r.style.display !== 'none'; });
+
+    if (!rows.length) {
+        alert('No driver records visible to export.');
+        return;
+    }
+
+    var dateStamp = new Date().toISOString().slice(0, 10);
+    var fileName = 'Driver_Receipts_Summary_' + dateStamp + '.xlsx';
+
+    var sheetData = [
+        ['YEKA SUB-CITY SANITATION ADMINISTRATION - DRIVER RECEIPTS SUMMARY'],
+        ['Export Date:', new Date().toLocaleString(), 'Total Drivers:', rows.length],
+        []
+    ];
+
+    sheetData.push([
+        'Driver Name',
+        'Plate Number',
+        'Total Trips',
+        'Unbilled Trips',
+        'Billed Trips',
+        'Total Weight (kg)',
+        'Unbilled Amount (ETB)',
+        'Billed Amount (ETB)',
+        'Total Gross Amount (ETB)'
+    ]);
+
+    var totTrips = 0, totUnbilled = 0, totBilled = 0, totKg = 0, totUnbilledAmt = 0, totBilledAmt = 0;
+
+    rows.forEach(function(row) {
+        var cells = row.querySelectorAll('td');
+        if (cells.length < 8) return;
+
+        var driverName = cells[0].querySelector('.fw-semibold')?.textContent?.trim() || cells[0].textContent.trim();
+        var plate = cells[1].textContent.trim().replace('—', '');
+        var totalTrips = parseInt(cells[2].textContent.trim()) || 0;
+        var unbilledTrips = parseInt(cells[3].textContent.trim()) || 0;
+        var billedTrips = parseInt(cells[4].textContent.trim()) || 0;
+        var kgStr = cells[5].textContent.replace(/kg/i, '').replace(/,/g, '').trim();
+        var kg = parseFloat(kgStr) || 0;
+        var unbilledAmtStr = cells[6].textContent.replace(/,/g, '').trim();
+        var unbilledAmt = parseFloat(unbilledAmtStr) || 0;
+        var billedAmtStr = cells[7].textContent.replace(/,/g, '').trim();
+        var billedAmt = parseFloat(billedAmtStr) || 0;
+        var totalAmt = unbilledAmt + billedAmt;
+
+        totTrips += totalTrips;
+        totUnbilled += unbilledTrips;
+        totBilled += billedTrips;
+        totKg += kg;
+        totUnbilledAmt += unbilledAmt;
+        totBilledAmt += billedAmt;
+
+        sheetData.push([
+            driverName,
+            plate,
+            totalTrips,
+            unbilledTrips,
+            billedTrips,
+            Number(kg.toFixed(2)),
+            Number(unbilledAmt.toFixed(2)),
+            Number(billedAmt.toFixed(2)),
+            Number(totalAmt.toFixed(2))
+        ]);
+    });
+
+    var grandTotalAmt = totUnbilledAmt + totBilledAmt;
+
+    sheetData.push([]);
+    sheetData.push([
+        'TOTALS',
+        '',
+        totTrips,
+        totUnbilled,
+        totBilled,
+        Number(totKg.toFixed(2)),
+        Number(totUnbilledAmt.toFixed(2)),
+        Number(totBilledAmt.toFixed(2)),
+        Number(grandTotalAmt.toFixed(2))
+    ]);
+
+    if (typeof XLSX !== 'undefined') {
+        var wb = XLSX.utils.book_new();
+        var ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+        ws['!cols'] = [
+            { wch: 26 }, // Driver Name
+            { wch: 16 }, // Plate Number
+            { wch: 14 }, // Total Trips
+            { wch: 16 }, // Unbilled Trips
+            { wch: 14 }, // Billed Trips
+            { wch: 18 }, // Total Weight (kg)
+            { wch: 22 }, // Unbilled Amount (ETB)
+            { wch: 20 }, // Billed Amount (ETB)
+            { wch: 24 }  // Total Gross Amount (ETB)
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, "Driver Summary");
+        XLSX.writeFile(wb, fileName);
+    } else {
+        var csv = sheetData.map(function(row) {
+            return row.map(function(val) {
+                if (val === null || val === undefined) return '""';
+                var str = String(val).replace(/"/g, '""');
+                return '"' + str + '"';
+            }).join(',');
+        }).join('\r\n');
+        var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'Driver_Receipts_Summary_' + dateStamp + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+}
+
+function renderDDTable() {
+    var data = _ddFiltered;
+    if (_ddDateStart || _ddDateEnd) {
+        data = _ddFiltered.filter(function(r) {
+            if (!r.date || r.date === '0001-01-01') return false;
+            if (_ddDateStart && r.date < _ddDateStart) return false;
+            if (_ddDateEnd   && r.date > _ddDateEnd)   return false;
+            return true;
+        });
+    }
+    var tbody = document.getElementById('ddTableBody');
+    var tfoot = document.getElementById('ddTableFoot');
+    if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="12" class="text-center text-muted py-4"><i class="bi bi-inbox me-2"></i>No receipts</td></tr>';
+        if (tfoot) tfoot.innerHTML = '';
+        updateDDBillBtn(); return;
+    }
+    tbody.innerHTML = data.map(function(r) {
+        var canBill  = UNBILLED_STATUSES.includes(r.status);
+        var checkbox = canBill ? `<input type="checkbox" class="form-check-input dd-cb" name="selectedReceipts" value="${r.id}" onchange="updateDDBillBtn()">` : '';
+        var editBtn  = (r.status === 'Registered' || r.status === 'Pending' || r.status === 'Approved')
+            ? `<a href="/Dashboard/Staff/RegisterReceipt?editId=${r.id}" class="btn btn-sm btn-warning rounded-pill me-1" title="Edit (incl. Price/KG)"><i class="bi bi-pencil"></i></a>` : '';
+        var billBtn  = canBill
+            ? `<button type="button" class="btn btn-sm btn-info text-white rounded-pill me-1" onclick="billSingle(${r.id})"><i class="bi bi-file-earmark-pdf"></i></button>` : '';
+        return `<tr class="${canBill?'':'table-light text-muted'}">
+            <td>${checkbox}</td>
+            <td><span class="badge bg-light text-dark border" style="font-size:.73rem">${r.receipt_number}</span></td>
+            <td>${r.date}</td><td>${r.time}</td>
+            <td>${r.wereda}</td><td>${r.mahberat}</td>
+            <td><strong>${r.plate||'—'}</strong></td>
+            <td class="text-end">${fmtNum(r.kg)} kg</td>
+            <td class="text-end">${fmtPrice(r.price)} ETB/kg</td>
+            <td class="text-end fw-semibold">${fmtMoney(r.total)} ETB</td>
+            <td class="text-center">${statusBadge(r.status)}</td>
+            <td class="text-center">${editBtn}${billBtn}</td>
+        </tr>`;
+    }).join('');
+
+    // Dynamic table footer with Subtotal, Deductions (Service Fee, Tax, Penalty), and Net Payable
+    var totKg = data.reduce((s, r) => s + (r.kg || 0), 0);
+    var totAmt = data.reduce((s, r) => s + (r.total || 0), 0);
+
+    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value) || 0;
+    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value) || 0;
+    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value) || 0;
+
+    var feeAmt     = Math.round(totAmt * (feeRate / 100) * 100) / 100;
+    var taxAmt     = Math.round(totAmt * (taxRate / 100) * 100) / 100;
+    var grandTotal = Math.round((totAmt - feeAmt - taxAmt - penalty) * 100) / 100;
+
+    if (tfoot) {
+        var penaltyRow = penalty > 0 ? `
+            <tr style="background:#fff7ed">
+                <td colspan="7" class="text-end py-1 text-danger fw-semibold" style="font-size:.82rem">Penalty (ETB):</td>
+                <td class="text-end py-1 text-muted">—</td>
+                <td class="text-end py-1 text-muted">—</td>
+                <td class="text-end py-1 fw-bold text-danger text-nowrap" style="font-size:.85rem">- ${fmtMoney(penalty)} ETB</td>
+                <td colspan="2"></td>
+            </tr>` : '';
+
+        tfoot.innerHTML = `
+            <tr class="table-light" style="border-top:2px solid #cbd5e1;background:#f8fafc">
+                <td colspan="7" class="text-end py-2 fw-bold text-dark">
+                    <i class="bi bi-truck me-1 text-primary"></i>Total Trips:
+                    <span class="badge bg-primary text-white rounded-pill px-2 py-1 ms-1">${data.length}</span>
+                </td>
+                <td class="text-end py-2 fw-bold text-dark text-nowrap">
+                    <i class="bi bi-boxes me-1 text-secondary"></i>${fmtNum(totKg)} kg
+                </td>
+                <td class="text-end py-2 text-muted">—</td>
+                <td class="text-end py-2 fw-bold text-dark text-nowrap" style="font-size:.88rem">
+                    Subtotal: ${fmtMoney(totAmt)} ETB
+                </td>
+                <td colspan="2"></td>
+            </tr>
+            <tr style="background:#f8fafc">
+                <td colspan="7" class="text-end py-1 text-muted" style="font-size:.82rem">Service Fee (${feeRate}%):</td>
+                <td class="text-end py-1 text-muted">—</td>
+                <td class="text-end py-1 text-muted">—</td>
+                <td class="text-end py-1 fw-semibold text-danger text-nowrap" style="font-size:.85rem">- ${fmtMoney(feeAmt)} ETB</td>
+                <td colspan="2"></td>
+            </tr>
+            <tr style="background:#f8fafc">
+                <td colspan="7" class="text-end py-1 text-muted" style="font-size:.82rem">Penalty Fee (${taxRate}%):</td>
+                <td class="text-end py-1 text-muted">—</td>
+                <td class="text-end py-1 text-muted">—</td>
+                <td class="text-end py-1 fw-semibold text-danger text-nowrap" style="font-size:.85rem">- ${fmtMoney(taxAmt)} ETB</td>
+                <td colspan="2"></td>
+            </tr>
+            ${penaltyRow}
+            <tr style="background:#e0f2fe;border-top:1.5px solid #0284c7">
+                <td colspan="7" class="text-end py-2 fw-bold text-primary" style="font-size:.9rem">
+                    <i class="bi bi-check2-circle me-1"></i>Grand Total (Net Payable):
+                </td>
+                <td class="text-end py-2 text-muted">—</td>
+                <td class="text-end py-2 text-muted">—</td>
+                <td class="text-end py-2 fw-bold text-success text-nowrap" style="font-size:1rem">
+                    ${fmtMoney(grandTotal)} ETB
+                </td>
+                <td colspan="2"></td>
+            </tr>`;
+    }
+
+    var sa = document.getElementById('ddSelectAll');
+    if (sa) { sa.checked = false; sa.onchange = function() { document.querySelectorAll('.dd-cb').forEach(cb => cb.checked = this.checked); updateDDBillBtn(); }; }
+    updateDDBillBtn();
+}
+
+function updateDDBillBtn() {
+    var checkedBoxes = document.querySelectorAll('.dd-cb:checked');
+    var checked = checkedBoxes.length;
+    var btn = document.getElementById('ddBillBtn');
+    if (btn) btn.disabled = checked === 0;
+    var info = document.getElementById('ddSelectionInfo');
+    if (info) {
+        if (checked > 0) {
+            var selIds = Array.from(checkedBoxes).map(cb => parseInt(cb.value));
+            var selReceipts = _ddReceipts.filter(r => selIds.includes(r.id));
+            var selKg = selReceipts.reduce((s, r) => s + (r.kg || 0), 0);
+            var selAmt = selReceipts.reduce((s, r) => s + (r.total || 0), 0);
+
+            var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value || 0);
+            var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value || 2);
+            var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value || 0);
+
+            var selFeeAmt = Math.round(selAmt * (feeRate / 100) * 100) / 100;
+            var selTaxAmt = Math.round(selAmt * (taxRate / 100) * 100) / 100;
+            var selGrand  = Math.round((selAmt - selFeeAmt - selTaxAmt - penalty) * 100) / 100;
+
+            info.innerHTML = `<span class="text-primary fw-semibold"><i class="bi bi-check2-square me-1"></i>${checked} receipt(s) selected</span> (${fmtNum(selKg)} kg — Subtotal: ${fmtMoney(selAmt)} ETB, <strong>Net Payable: ${fmtMoney(selGrand)} ETB</strong>)`;
+        } else {
+            info.textContent = 'Select unbilled receipts above to generate a bill.';
+        }
+    }
+}
+
+function billSingle(id) {
+    if (!confirm('Generate bill for this receipt?')) return;
+    window.open('/Dashboard/Staff/Invoice?ids=' + id + '&type=Mahberat' + getDDFeeParams(), '_blank');
+}
+
+function doGenerateBill() {
+    var checked = Array.from(document.querySelectorAll('.dd-cb:checked')).map(cb => cb.value);
+    if (checked.length === 0) { alert('Please select at least one receipt.'); return; }
+    if (!confirm('Generate bill for ' + checked.length + ' receipt(s)?')) return;
+    window.open('/Dashboard/Staff/Invoice?ids=' + checked.join(',') + '&type=Mahberat' + getDDFeeParams(), '_blank');
+}
+
+function fmtPrice(n) { return (n||0).toLocaleString('en-ET',{minimumFractionDigits:2,maximumFractionDigits:4}); }
+function fmtNum(n)   { return (n||0).toLocaleString('en-ET',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtMoney(n) { return fmtNum(n); }
+
+// ─────────────────────────────────────────────────────────
+// Boot
+// ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+    // Wire live-total inputs
+    var kgEl = document.getElementById('kgInput'), prEl = document.getElementById('priceInput');
+    if (kgEl) kgEl.addEventListener('input', calcTotal);
+    if (prEl) prEl.addEventListener('input', calcTotal);
+    calcTotal();
+
+    // Wire live filter inputs
+    document.querySelectorAll('.live-filter').forEach(el => {
+        el.addEventListener('change', applyLiveFilter);
+        el.addEventListener('input',  applyLiveFilter);
+    });
+
+    // Edit mode: auto-open main modal (skip date step)
+    @if (isEditMode)
+    {
+        <text>
+        new bootstrap.Modal(document.getElementById('registerReceiptModal')).show();
+        var di = document.getElementById('modalDateInput');
+        if (di && di.value) {
+            var d = new Date(di.value + 'T00:00:00');
+            var disp = document.getElementById('selectedDateDisplay');
+            if (disp) disp.textContent = d.toLocaleDateString('en-ET',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+        }
+        </text>
+    }
+
+    // Transport approval: auto-open main modal (skip date step, form pre-filled)
+    @if (Model.FromApproval == "true" && Model.PrefilledRequest != null)
+    {
+        <text>
+        new bootstrap.Modal(document.getElementById('registerReceiptModal')).show();
+        var di2 = document.getElementById('modalDateInput');
+        if (di2 && di2.value) {
+            var d2 = new Date(di2.value + 'T00:00:00');
+            var disp2 = document.getElementById('selectedDateDisplay');
+            if (disp2) disp2.textContent = d2.toLocaleDateString('en-ET',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+        }
+        </text>
+    }
+
+    // Driver row click
+    document.querySelectorAll('.driver-row').forEach(function(row) {
+        row.addEventListener('click', function(e) {
+            if (e.target.closest('.btn-details')) return;
+            var jsonStr = row.dataset.receipts;
+            if (jsonStr) openDriverDetail(row.dataset.driver, row.dataset.plate, jsonStr);
+        });
+    });
+
+    // Details button click
+    document.querySelectorAll('.btn-details').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            openDriverDetail(btn.dataset.driver, btn.dataset.plate, btn.dataset.receipts);
+        });
+    });
+});
+</script>
+}
+@(null)
+<!-- ═══════════════════════════════════════════════════════
+     CLOSE / BILL MODAL  — shows all unbilled receipts
+     ═══════════════════════════════════════════════════ -->
+<div class="modal fade" id="closeAllModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;max-height:90vh;display:flex;flex-direction:column">
+
+            <!-- Header -->
+            <div class="modal-header flex-shrink-0" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;border-radius:16px 16px 0 0">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0"><i class="bi bi-check2-all me-2"></i>Close &amp; Bill Receipts</h5>
+                    <small class="opacity-75" id="caBillSummary">Loading unbilled receipts…</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <!-- Filters bar -->
+            <div class="flex-shrink-0 p-3 border-bottom bg-light" id="caFilters">
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-4 col-md-3">
+                        <label class="form-label small fw-semibold mb-1">Type</label>
+                        <select id="caType" class="form-select form-select-sm" onchange="caLoad()">
+                            <option value="all">All Types</option>
+                            <option value="Mahberat">Mahberat</option>
+                            <option value="Outsource">Outsource</option>
+                            <option value="Private">Private Company</option>
+                            <option value="Transport">Transport</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-4 col-md-3">
+                        <label class="form-label small fw-semibold mb-1">From Date</label>
+                        <input type="date" id="caFrom" class="form-control form-control-sm" onchange="caLoad()">
+                    </div>
+                    <div class="col-sm-4 col-md-3">
+                        <label class="form-label small fw-semibold mb-1">To Date</label>
+                        <input type="date" id="caTo" class="form-control form-control-sm" onchange="caLoad()">
+                    </div>
+                    <div class="col-auto d-flex gap-2">
+                        <button class="btn btn-primary btn-sm rounded-pill px-3" onclick="caLoad()">
+                            <i class="bi bi-funnel me-1"></i>Filter
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm rounded-pill" onclick="caSelectAll(true)">
+                            <i class="bi bi-check-all me-1"></i>All
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm rounded-pill" onclick="caSelectAll(false)">
+                            None
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table body (scrollable) -->
+            <div class="flex-grow-1 overflow-auto p-0" id="caTableWrap" style="min-height:200px">
+                <div id="caLoading" class="text-center py-5 text-muted">
+                    <div class="spinner-border spinner-border-sm me-2"></div>Loading…
+                </div>
+                <table class="table table-hover align-middle mb-0 d-none" id="caTable" style="font-size:.83rem">
+                    <thead style="position:sticky;top:0;z-index:2;background:#1a1a2e;color:#fff">
+                        <tr>
+                            <th class="ps-3" style="width:36px">
+                                <input type="checkbox" id="caChkAll" class="form-check-input" onchange="caToggleAll(this)">
+                            </th>
+                            <th>Type</th>
+                            <th>Name / Company</th>
+                            <th>Wereda</th>
+                            <th>Driver / Plate</th>
+                            <th>Date</th>
+                            <th class="text-end">KG</th>
+                            <th class="text-end pe-3">Amount (ETB)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="caTbody"></tbody>
+                    <tfoot id="caTfoot" style="background:#f8f9fa;font-weight:700;position:sticky;bottom:0">
+                        <tr>
+                            <td colspan="6" class="ps-3 text-end">Selected Total</td>
+                            <td class="text-end" id="caTotKg">—</td>
+                            <td class="text-end pe-3" id="caTotAmt">—</td>
+                        </tr>
+                    </tfoot>
+                </table>
+                <div id="caEmpty" class="d-none text-center text-muted py-5">
+                    <i class="bi bi-inbox display-5 d-block mb-2 opacity-40"></i>
+                    <div>No unbilled receipts for this filter</div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="flex-shrink-0 p-3 border-top bg-white d-flex gap-2 justify-content-between align-items-center" style="border-radius:0 0 16px 16px">
+                <div class="small text-muted" id="caSelInfo">0 selected</div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success rounded-pill px-4 fw-bold" id="caBillBtn" disabled onclick="caSubmit()">
+                        <i class="bi bi-check2-all me-1"></i>Bill Selected
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- hidden form used to POST the selection -->
+<form method="post" asp-page-handler="CloseAll" id="caForm" class="d-none">
+    <input type="hidden" name="closeType"      id="caFormType">
+    <input type="hidden" name="closeStartDate" id="caFormStart">
+    <input type="hidden" name="closeEndDate"   id="caFormEnd">
+    <div id="caFormIds"></div>
+</form>
+
+<script>
+// ── Close/Bill modal AJAX logic ───────────────────────────────────────────
+(function () {
+    var _rows = [];   // all loaded rows
+
+    // Auto-load when modal opens
+    document.getElementById('closeAllModal').addEventListener('show.bs.modal', function () {
+        // Default dates: first of this month → today
+        var today = new Date();
+        var firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        document.getElementById('caFrom').value = firstOfMonth.toISOString().slice(0,10);
+        document.getElementById('caTo').value   = today.toISOString().slice(0,10);
+        caLoad();
+    });
+
+    window.caLoad = function () {
+        var type  = document.getElementById('caType').value;
+        var from  = document.getElementById('caFrom').value;
+        var to    = document.getElementById('caTo').value;
+
+        document.getElementById('caLoading').classList.remove('d-none');
+        document.getElementById('caTable').classList.add('d-none');
+        document.getElementById('caEmpty').classList.add('d-none');
+
+        var url = '?handler=UnbilledReceipts&closeType=' + encodeURIComponent(type)
+                + '&closeStartDate=' + encodeURIComponent(from)
+                + '&closeEndDate='   + encodeURIComponent(to);
+
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function(r){ return r.json(); })
+            .then(function(data){
+                _rows = data;
+                caRender();
+            })
+            .catch(function(e){
+                document.getElementById('caLoading').innerHTML =
+                    '<div class="text-danger p-3">Failed to load: ' + e + '</div>';
+            });
+    };
+
+    function caRender() {
+        document.getElementById('caLoading').classList.add('d-none');
+        var tbody = document.getElementById('caTbody');
+        tbody.innerHTML = '';
+
+        if (!_rows || _rows.length === 0) {
+            document.getElementById('caEmpty').classList.remove('d-none');
+            document.getElementById('caBillSummary').textContent = 'No unbilled receipts';
+            document.getElementById('caSelInfo').textContent = '0 selected';
+            document.getElementById('caBillBtn').disabled = true;
+            return;
+        }
+
+        document.getElementById('caTable').classList.remove('d-none');
+        document.getElementById('caBillSummary').textContent =
+            _rows.length + ' unbilled receipt(s) loaded';
+
+        _rows.forEach(function(r){
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td class="ps-3"><input type="checkbox" class="form-check-input ca-cb" ' +
+                    'data-id="' + r.id + '" data-type="' + escHtml(r.type) + '" ' +
+                    'data-kg="' + r.kg + '" data-amt="' + r.amount + '" checked></td>' +
+                '<td><span class="badge ' + typeBadge(r.type) + '">' + escHtml(r.type) + '</span></td>' +
+                '<td class="fw-semibold">' + escHtml(r.name) + '</td>' +
+                '<td class="text-muted">' + escHtml(r.wereda) + '</td>' +
+                '<td><div>' + escHtml(r.driver) + '</div>' +
+                    '<small class="text-muted">' + escHtml(r.plate) + '</small></td>' +
+                '<td class="text-muted">' + escHtml(r.date) + '</td>' +
+                '<td class="text-end">' + fmtN(r.kg) + '</td>' +
+                '<td class="text-end pe-3 fw-bold">' + fmtN(r.amount) + '</td>';
+            tbody.appendChild(tr);
+        });
+
+        // wire checkboxes
+        tbody.querySelectorAll('.ca-cb').forEach(function(cb){
+            cb.addEventListener('change', caUpdateSel);
+        });
+        caUpdateSel();
+    }
+
+    window.caSelectAll = function(v) {
+        document.querySelectorAll('.ca-cb').forEach(function(cb){ cb.checked = v; });
+        caUpdateSel();
+    };
+    window.caToggleAll = function(chk) { caSelectAll(chk.checked); };
+
+    function caUpdateSel() {
+        var cbs    = document.querySelectorAll('.ca-cb:checked');
+        var totKg  = 0, totAmt = 0;
+        cbs.forEach(function(cb){
+            totKg  += parseFloat(cb.dataset.kg  || 0);
+            totAmt += parseFloat(cb.dataset.amt || 0);
+        });
+        document.getElementById('caSelInfo').textContent =
+            cbs.length + ' receipt(s) selected — ' + fmtN(totAmt) + ' ETB';
+        document.getElementById('caTotKg').textContent  = fmtN(totKg) + ' kg';
+        document.getElementById('caTotAmt').textContent = fmtN(totAmt) + ' ETB';
+        document.getElementById('caBillBtn').disabled = cbs.length === 0;
+        document.getElementById('caChkAll').checked =
+            cbs.length === document.querySelectorAll('.ca-cb').length;
+    }
+
+    window.caSubmit = function () {
+        var cbs = document.querySelectorAll('.ca-cb:checked');
+        if (cbs.length === 0) return;
+
+        document.getElementById('caFormType').value  = document.getElementById('caType').value;
+        document.getElementById('caFormStart').value = document.getElementById('caFrom').value;
+        document.getElementById('caFormEnd').value   = document.getElementById('caTo').value;
+
+        var wrap = document.getElementById('caFormIds');
+        wrap.innerHTML = '';
+        cbs.forEach(function(cb){
+            var inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'selectedIds';
+            inp.value = cb.dataset.id + '|' + cb.dataset.type;
+            wrap.appendChild(inp);
+        });
+        document.getElementById('caForm').submit();
+    };
+
+    function typeBadge(t) {
+        var m = { Mahberat:'bg-primary', Outsource:'bg-purple', Private:'bg-info text-dark', Transport:'bg-warning text-dark' };
+        return m[t] || 'bg-secondary';
+    }
+    function escHtml(s){ return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function fmtN(n){ return (parseFloat(n)||0).toLocaleString('en-ET',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+})();
+</script>
+</section>>

@@ -1,0 +1,1029 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat.PayrollReportModel
+@{
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+    Layout = null;
+
+    var currentYear = DateTime.Now.Year;
+    var months = new[] { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+    var currentMonthName = DateTime.Now.ToString("MMMM");
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Payroll & Salary Report - Wereda Mahberat - Yeka Cleaning</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/dashboard.css" />
+    <style>
+        body { background: #f4f6fb !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+
+        /* -- Page Header -- */
+        .pg-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 0; border-bottom: 2px solid #e2e8f0; margin-bottom: 18px; }
+        .pg-top-left { display: flex; align-items: center; gap: 12px; }
+        .pg-top-icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #059669, #10b981); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.25rem; flex-shrink: 0; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25); }
+        .pg-top h1 { font-size: 1.2rem; font-weight: 800; color: #1e293b; margin: 0; }
+        .pg-top small { font-size: .75rem; color: #64748b; display: block; margin-top: 1px; }
+
+        /* -- Stat boxes -- */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+        @@media(max-width: 992px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+        @@media(max-width: 540px) { .stats-grid { grid-template-columns: 1fr; } }
+        
+        .stat-card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 16px 14px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.06);
+            border-top: 3px solid var(--card-color, #0284c7);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .stat-card .stat-info { z-index: 2; }
+        .stat-card .stat-val { font-size: 1.55rem; font-weight: 900; color: var(--card-color, #0284c7); line-height: 1.1; }
+        .stat-card .stat-lbl { font-size: .72rem; color: #64748b; margin-top: 3px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+        .stat-card .stat-icon-bg { font-size: 2.2rem; color: var(--card-color, #0284c7); opacity: 0.12; }
+
+        /* -- Filter Toolbar Card -- */
+        .toolbar-card {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .filter-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .filter-tab-btn {
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #64748b;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .filter-tab-btn:hover { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }
+        .filter-tab-btn.active {
+            background: #1e293b;
+            color: #fff;
+            border-color: #1e293b;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+        }
+        .filter-tab-btn.active .tab-badge { background: rgba(255,255,255,0.25); color: #fff; }
+
+        .tab-badge {
+            font-size: 0.7rem;
+            padding: 2px 7px;
+            border-radius: 12px;
+            background: #e2e8f0;
+            color: #475569;
+            font-weight: 700;
+            transition: all 0.15s ease;
+        }
+
+        /* -- Search Input -- */
+        .search-box-wrap {
+            position: relative;
+            min-width: 240px;
+            max-width: 320px;
+            flex: 1;
+        }
+        .search-box-wrap i.bi-search {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 0.85rem;
+        }
+        .search-input {
+            width: 100%;
+            padding: 7px 32px 7px 32px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.82rem;
+            outline: none;
+            transition: all 0.2s;
+            background: #f8fafc;
+        }
+        .search-input:focus {
+            border-color: #10b981;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
+        }
+        .search-clear-btn {
+            position: absolute;
+            right: 9px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            cursor: pointer;
+            padding: 0;
+            display: none;
+        }
+        .search-clear-btn:hover { color: #ef4444; }
+
+        /* -- Table Card -- */
+        .p-table-wrap {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.07), 0 4px 16px rgba(0,0,0,.04);
+            overflow: hidden;
+            margin-bottom: 24px;
+            border: 1px solid #e2e8f0;
+        }
+        .p-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+        .p-table thead th {
+            background: linear-gradient(135deg, #0f766e, #0d9488);
+            color: #fff;
+            font-weight: 700;
+            font-size: .74rem;
+            padding: 12px 14px;
+            white-space: nowrap;
+            letter-spacing: .3px;
+            border: none;
+        }
+        .p-table tbody tr { transition: background .12s; }
+        .p-table tbody tr:hover td { background: #f0fdf4 !important; }
+        .p-table td {
+            font-size: .82rem;
+            padding: 12px 14px;
+            vertical-align: middle;
+            border-top: 1px solid #f1f5f9;
+            color: #334155;
+        }
+        .p-table tbody tr:nth-child(even) td { background: #f8fafc; }
+
+        /* -- Avatars & Labels -- */
+        .emp-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0d9488, #14b8a6);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: 800;
+            font-size: .82rem;
+            text-transform: uppercase;
+            flex-shrink: 0;
+            box-shadow: 0 2px 5px rgba(13,148,136,0.2);
+        }
+        .emp-name { font-weight: 700; color: #1e293b; font-size: .85rem; }
+        .emp-code { font-family: monospace; font-size: .72rem; color: #0d9488; font-weight: 700; }
+        .emp-sub  { font-size: .7rem; color: #64748b; }
+
+        /* -- Status Pills -- */
+        .s-pill { display: inline-flex; align-items: center; gap: 5px; font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
+        .s-dot  { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .s-paid    { background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0; }
+        .s-pending { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+
+        .dept-pill {
+            display: inline-block;
+            font-size: .68rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+            white-space: nowrap;
+        }
+
+        .amt-net { font-size: .92rem; font-weight: 800; color: #059669; }
+        .amt-base { font-weight: 600; color: #334155; }
+        .amt-plus { color: #0284c7; font-size: .75rem; }
+        .amt-minus { color: #e11d48; font-size: .75rem; }
+
+        /* -- Action buttons -- */
+        .act-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            font-size: .74rem;
+            font-weight: 600;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all .15s;
+            white-space: nowrap;
+            background: #fff;
+            text-decoration: none;
+        }
+        .act-btn:hover { opacity: .85; transform: translateY(-1px); }
+        .ab-payslip { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .ab-status  { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+        .ab-delete  { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+
+        .empty-cell { text-align: center; padding: 48px 16px !important; color: #94a3b8; }
+
+        /* -- Modal styling -- */
+        .modal-content { border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15); }
+        .modal-header { border-bottom: 1px solid #e2e8f0; padding: 16px 20px; }
+        .modal-footer { border-top: 1px solid #e2e8f0; padding: 14px 20px; }
+
+        /* -- Payslip Paper Style (Printable) -- */
+        .payslip-paper {
+            background: #fff;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+            position: relative;
+        }
+        .payslip-header {
+            text-align: center;
+            border-bottom: 2px dashed #cbd5e1;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+        }
+        .payslip-header h4 { margin: 0; font-weight: 800; color: #0f766e; }
+        .payslip-header p  { margin: 2px 0 0; font-size: .8rem; color: #64748b; }
+        
+        .payslip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        .payslip-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
+        .payslip-box h6 { font-size: .75rem; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+        .payslip-box table { width: 100%; font-size: .8rem; }
+        .payslip-box table td { padding: 4px 0; }
+        .payslip-box table td:last-child { text-align: right; font-weight: 600; }
+
+        .payslip-total {
+            background: #f0fdf4;
+            border: 2px solid #86efac;
+            border-radius: 10px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 12px;
+        }
+        .payslip-stamp {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            font-size: 1.1rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 4px 14px;
+            border: 2px solid;
+            border-radius: 8px;
+            transform: rotate(-10deg);
+        }
+        .stamp-paid { color: #16a34a; border-color: #16a34a; background: rgba(220, 252, 231, 0.6); }
+        .stamp-pending { color: #d97706; border-color: #d97706; background: rgba(254, 243, 199, 0.6); }
+
+        @@media print {
+            body * { visibility: hidden; }
+            #payslipModal, #payslipModal * { visibility: visible; }
+            #payslipModal { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; }
+            .modal-footer, .btn-close { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+    <!-- Desktop Navbar -->
+    <nav class="navbar navbar-dark dashboard-navbar fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><i class="bi bi-droplet-fill"></i> Yeka Cleaning</a>
+            <div class="nav-user">
+                <!-- Google Translate -->
+                <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+                @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_NavProfileDropdown.cshtml")
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Navbar -->
+    <nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+        <div class="container-fluid">
+            <button class="navbar-toggler" type="button" onclick="toggleSidebar()">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><i class="bi bi-droplet-fill"></i> Yeka</a>
+            <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i></a>
+        </div>
+    </nav>
+
+    <!-- Mobile Sidebar -->
+    <nav id="sidebarMenu" class="sidebar d-lg-none">
+        @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+    </nav>
+
+    <!-- Desktop Sidebar -->
+    <nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+        @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+    </nav>
+
+    <!-- Main Content -->
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+
+        <!-- Page Header -->
+        <div class="pg-top">
+            <div class="pg-top-left">
+                <div class="pg-top-icon"><i class="bi bi-cash-coin"></i></div>
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <h1>Payroll & Compensation Report</h1>
+                        <span class="badge" style="background:#0f766e; color:#fff; font-size:.7rem;">@Model.MahberatName</span>
+                    </div>
+                    <small>Monthly payroll records, employee salary distributions, allowances, deductions and payout status</small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2" style="background:#0d9488; border-color:#0d9488; font-weight:700; border-radius:10px; padding:7px 14px;" data-bs-toggle="modal" data-bs-target="#modalAddPayroll">
+                    <i class="bi bi-plus-circle-fill"></i> Generate Payroll
+                </button>
+            </div>
+        </div>
+
+        <!-- Alerts -->
+        @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+        {
+            <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="alert" style="border-radius:12px; font-size:.85rem;">
+                <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                <div>@Model.SuccessMessage</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2" role="alert" style="border-radius:12px; font-size:.85rem;">
+                <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+                <div>@Model.ErrorMessage</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+
+        <!-- KPI Summary Cards -->
+        <div class="stats-grid">
+            <div class="stat-card" style="--card-color:#0284c7;">
+                <div class="stat-info">
+                    <div class="stat-val">@Model.TotalEmployees</div>
+                    <div class="stat-lbl">Active Staff on Payroll</div>
+                </div>
+                <i class="bi bi-people-fill stat-icon-bg"></i>
+            </div>
+
+            <div class="stat-card" style="--card-color:#10b981;">
+                <div class="stat-info">
+                    <div class="stat-val">@Model.TotalPayroll.ToString("N2") <span style="font-size:.85rem; font-weight:700;">ETB</span></div>
+                    <div class="stat-lbl">Total Net Payroll</div>
+                </div>
+                <i class="bi bi-cash-stack stat-icon-bg"></i>
+            </div>
+
+            <div class="stat-card" style="--card-color:#6366f1;">
+                <div class="stat-info">
+                    <div class="stat-val">@Model.TotalBasicSalary.ToString("N2") <span style="font-size:.85rem; font-weight:700;">ETB</span></div>
+                    <div class="stat-lbl">Total Basic Salaries</div>
+                </div>
+                <i class="bi bi-wallet2 stat-icon-bg"></i>
+            </div>
+
+            <div class="stat-card" style="--card-color:#f59e0b;">
+                <div class="stat-info">
+                    <div class="stat-val">
+                        <span class="text-success">@Model.PaidCount</span> <span style="font-size:1rem; color:#94a3b8;">/</span> <span class="text-warning">@Model.PendingCount</span>
+                    </div>
+                    <div class="stat-lbl">Paid / Pending Payouts</div>
+                </div>
+                <i class="bi bi-check2-circle stat-icon-bg"></i>
+            </div>
+        </div>
+
+        <!-- Filter Toolbar Card -->
+        <div class="toolbar-card">
+            <!-- Left: Status Tabs -->
+            <div class="filter-tabs">
+                <button type="button" class="filter-tab-btn active" data-status-filter="all" onclick="applyStatusFilter('all', this)">
+                    <i class="bi bi-grid"></i> All Payouts
+                    <span class="tab-badge" id="tabCountAll">@Model.PayrollRecords.Count</span>
+                </button>
+                <button type="button" class="filter-tab-btn" data-status-filter="paid" onclick="applyStatusFilter('paid', this)">
+                    <span class="s-dot" style="background:#16a34a; width:7px; height:7px;"></span> Paid
+                    <span class="tab-badge" id="tabCountPaid">@Model.PaidCount</span>
+                </button>
+                <button type="button" class="filter-tab-btn" data-status-filter="pending" onclick="applyStatusFilter('pending', this)">
+                    <span class="s-dot" style="background:#d97706; width:7px; height:7px;"></span> Pending
+                    <span class="tab-badge" id="tabCountPending">@Model.PendingCount</span>
+                </button>
+            </div>
+
+            <!-- Right: Month, Year and Live Search -->
+            <div class="d-flex align-items-center gap-2 flex-wrap" style="flex:1; justify-content:flex-end;">
+                <!-- Month Filter -->
+                <select id="selectMonth" class="form-select form-select-sm" style="width: auto; border-radius: 10px; font-weight: 600;" onchange="applyFilters()">
+                    <option value="">All Months</option>
+                    @foreach (var m in months)
+                    {
+                        <option value="@m">@m</option>
+                    }
+                </select>
+
+                <!-- Year Filter -->
+                <select id="selectYear" class="form-select form-select-sm" style="width: auto; border-radius: 10px; font-weight: 600;" onchange="applyFilters()">
+                    <option value="">All Years</option>
+                    @for (int y = currentYear; y >= currentYear - 3; y--)
+                    {
+                        <option value="@y">@y</option>
+                    }
+                </select>
+
+                <!-- Live Search Box -->
+                <div class="search-box-wrap">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="payrollSearchInput" class="search-input" placeholder="Search employee, ID, role..." autocomplete="off" oninput="onSearchInput()" />
+                    <button type="button" id="payrollSearchClear" class="search-clear-btn" onclick="clearSearch()" title="Clear search">
+                        <i class="bi bi-x-circle-fill"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payroll Records Table Card -->
+        <div class="p-table-wrap">
+            <div class="table-responsive">
+                <table class="p-table" id="payrollTable">
+                    <thead>
+                        <tr>
+                            <th>EMPLOYEE</th>
+                            <th>ROLE & DEPT</th>
+                            <th>PERIOD</th>
+                            <th class="text-end">BASIC SALARY</th>
+                            <th class="text-end">ALLOWANCES & BONUSES</th>
+                            <th class="text-end">DEDUCTIONS & TAX</th>
+                            <th class="text-end">NET SALARY</th>
+                            <th class="text-center">STATUS</th>
+                            <th class="text-center">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="payrollTableBody">
+                        @if (!Model.PayrollRecords.Any())
+                        {
+                            <tr id="noDataRow">
+                                <td colspan="9" class="empty-cell">
+                                    <i class="bi bi-inbox fs-2 d-block mb-2 text-muted"></i>
+                                    No payroll records found for this period. Click "Generate Payroll" to record a payout.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in Model.PayrollRecords)
+                            {
+                                string empName = (string)(r.employeeName ?? "Staff Member");
+                                string empCode = (string)(r.employeeCode ?? "");
+                                string dept    = (string)(r.department ?? "Operations");
+                                string pos     = (string)(r.position ?? "Staff");
+                                string month   = (string)(r.month ?? "");
+                                int year       = (int)r.year;
+                                decimal basic  = (decimal)r.basicSalary;
+                                decimal allow  = (decimal)r.allowances;
+                                decimal ot     = (decimal)r.overtimePay;
+                                decimal bonus  = (decimal)r.bonuses;
+                                decimal totalEarn = allow + ot + bonus;
+                                decimal ded    = (decimal)r.deductions;
+                                decimal tax    = (decimal)r.tax;
+                                decimal totalDed  = ded + tax;
+                                decimal net    = (decimal)r.netSalary;
+                                string st      = (string)(r.status ?? "Pending");
+                                bool isPaid    = string.Equals(st, "Paid", StringComparison.OrdinalIgnoreCase);
+                                int recId      = (int)r.id;
+                                string bankAcc = (string)(r.bankAccount ?? "-");
+                                string bankName= (string)(r.bankName ?? "CBE");
+                                string phone   = (string)(r.phone ?? "-");
+
+                                string initials = "";
+                                var parts = empName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                                if (parts.Length > 0) initials += parts[0][0];
+                                if (parts.Length > 1) initials += parts[1][0];
+                                if (string.IsNullOrEmpty(initials)) initials = "EM";
+
+                                <tr class="payroll-row"
+                                    data-id="@recId"
+                                    data-name="@empName.ToLower()"
+                                    data-code="@empCode.ToLower()"
+                                    data-dept="@dept.ToLower()"
+                                    data-pos="@pos.ToLower()"
+                                    data-month="@month"
+                                    data-year="@year"
+                                    data-status="@st.ToLower()">
+                                    
+                                    <!-- Employee Info -->
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="emp-avatar">@initials</div>
+                                            <div>
+                                                <div class="emp-name">@empName</div>
+                                                <div class="d-flex align-items-center gap-2 mt-1">
+                                                    <span class="emp-code">@empCode</span>
+                                                    @if (bankAcc != "-")
+                                                    {
+                                                        <span class="emp-sub"><i class="bi bi-bank me-1"></i>@bankName: @bankAcc</span>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <!-- Role & Dept -->
+                                    <td>
+                                        <span class="dept-pill mb-1">@dept</span>
+                                        <div style="font-size:.78rem; color:#475569; font-weight:600;">@pos</div>
+                                    </td>
+
+                                    <!-- Period -->
+                                    <td>
+                                        <div style="font-weight:700; color:#1e293b;">@month</div>
+                                        <div style="font-size:.72rem; color:#64748b;">@year</div>
+                                    </td>
+
+                                    <!-- Basic Salary -->
+                                    <td class="text-end">
+                                        <div class="amt-base">@basic.ToString("N2") <span style="font-size:.7rem; color:#94a3b8;">ETB</span></div>
+                                    </td>
+
+                                    <!-- Allowances & Bonuses -->
+                                    <td class="text-end">
+                                        <div class="amt-plus">+@totalEarn.ToString("N2") ETB</div>
+                                        @if (ot > 0 || bonus > 0)
+                                        {
+                                            <div style="font-size:.68rem; color:#64748b;">OT: @ot.ToString("N0") | Bonus: @bonus.ToString("N0")</div>
+                                        }
+                                    </td>
+
+                                    <!-- Deductions & Tax -->
+                                    <td class="text-end">
+                                        <div class="amt-minus">-@totalDed.ToString("N2") ETB</div>
+                                        <div style="font-size:.68rem; color:#64748b;">Tax: @tax.ToString("N0") | Ded: @ded.ToString("N0")</div>
+                                    </td>
+
+                                    <!-- Net Salary -->
+                                    <td class="text-end">
+                                        <div class="amt-net">@net.ToString("N2") <span style="font-size:.7rem;">ETB</span></div>
+                                    </td>
+
+                                    <!-- Status -->
+                                    <td class="text-center">
+                                        @if (isPaid)
+                                        {
+                                            <span class="s-pill s-paid"><span class="s-dot"></span> Paid</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="s-pill s-pending"><span class="s-dot"></span> Pending</span>
+                                        }
+                                    </td>
+
+                                    <!-- Actions -->
+                                    <td class="text-center">
+                                        <div class="d-inline-flex align-items-center gap-1">
+                                            <!-- View Payslip Modal trigger -->
+                                            <button type="button" class="act-btn ab-payslip" title="View Payslip"
+                                                    onclick="openPayslipModal({
+                                                        id: @recId,
+                                                        name: '@Html.Raw(empName)',
+                                                        code: '@empCode',
+                                                        dept: '@dept',
+                                                        pos: '@pos',
+                                                        month: '@month',
+                                                        year: @year,
+                                                        basic: @basic,
+                                                        allow: @allow,
+                                                        ot: @ot,
+                                                        bonus: @bonus,
+                                                        ded: @ded,
+                                                        tax: @tax,
+                                                        net: @net,
+                                                        status: '@st',
+                                                        bankAcc: '@bankAcc',
+                                                        bankName: '@bankName',
+                                                        phone: '@phone'
+                                                    })">
+                                                <i class="bi bi-file-earmark-text"></i> Slip
+                                            </button>
+
+                                            <!-- Toggle Status Form -->
+                                            <form method="post" asp-page-handler="UpdateStatus" style="display:inline;">
+                                                <input type="hidden" name="id" value="@recId" />
+                                                <input type="hidden" name="status" value="@(isPaid ? "Pending" : "Paid")" />
+                                                <button type="submit" class="act-btn ab-status" title="@(isPaid ? "Mark as Pending" : "Mark as Paid")">
+                                                    <i class="bi @(isPaid ? "bi-arrow-counterclockwise" : "bi-check2-circle")"></i> @(isPaid ? "Unpay" : "Pay")
+                                                </button>
+                                            </form>
+
+                                            <!-- Delete Form -->
+                                            <form method="post" asp-page-handler="DeleteRecord" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this payroll entry?');">
+                                                <input type="hidden" name="id" value="@recId" />
+                                                <button type="submit" class="act-btn ab-delete" title="Delete record">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- -- MODAL: GENERATE PAYROLL -- -->
+    <div class="modal fade" id="modalAddPayroll" tabindex="-1" aria-labelledby="modalAddPayrollLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" asp-page-handler="Add" id="formAddPayroll">
+                    <div class="modal-header" style="background:#0f766e; color:#fff; border-radius: 16px 16px 0 0;">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-cash-stack fs-5"></i>
+                            <h5 class="modal-title fs-6 fw-bold" id="modalAddPayrollLabel">Generate Employee Payroll</h5>
+                        </div>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+
+                    <div class="modal-body p-4">
+                        <!-- Employee Selector -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Select Active Employee <span class="text-danger">*</span></label>
+                                <select name="employeeId" id="modalEmpSelect" class="form-select" required onchange="onEmployeeSelected(this)">
+                                    <option value="">-- Choose Employee --</option>
+                                    @foreach (var emp in Model.EmployeesList)
+                                    {
+                                        string eName = (string)(emp.name ?? "Staff");
+                                        string eCode = (string)(emp.code ?? "");
+                                        string eDept = (string)(emp.department ?? "Operations");
+                                        string ePos  = (string)(emp.position ?? "Staff");
+                                        decimal eSal = (decimal)emp.salary;
+
+                                        <option value="@emp.id" data-salary="@eSal" data-dept="@eDept" data-pos="@ePos">
+                                            @eName (@eCode) - @eDept (@eSal.ToString("N0") ETB)
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold small text-secondary">Payroll Month <span class="text-danger">*</span></label>
+                                <select name="month" class="form-select" required>
+                                    @foreach (var m in months)
+                                    {
+                                        if (m == currentMonthName)
+                                        {
+                                            <option value="@m" selected="selected">@m</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@m">@m</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold small text-secondary">Year <span class="text-danger">*</span></label>
+                                <input type="number" name="year" class="form-control" value="@currentYear" min="2020" max="2030" required />
+                            </div>
+                        </div>
+
+                        <!-- Earnings Section -->
+                        <h6 class="fw-bold small text-primary mb-2 text-uppercase"><i class="bi bi-plus-circle me-1"></i> Earnings & Salary Breakdown (ETB)</h6>
+                        <div class="row g-3 mb-3 p-3" style="background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Basic Salary (ETB)</label>
+                                <input type="number" step="0.01" name="basicSalary" id="inBasicSalary" class="form-control" value="0.00" required oninput="calcNetSalary()" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Allowances (ETB)</label>
+                                <input type="number" step="0.01" name="allowances" id="inAllowances" class="form-control" value="0.00" oninput="calcNetSalary()" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Overtime Pay (ETB)</label>
+                                <input type="number" step="0.01" name="overtimePay" id="inOvertime" class="form-control" value="0.00" oninput="calcNetSalary()" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Bonuses (ETB)</label>
+                                <input type="number" step="0.01" name="bonuses" id="inBonuses" class="form-control" value="0.00" oninput="calcNetSalary()" />
+                            </div>
+                        </div>
+
+                        <!-- Deductions Section -->
+                        <h6 class="fw-bold small text-danger mb-2 text-uppercase"><i class="bi bi-dash-circle me-1"></i> Deductions & Tax (ETB)</h6>
+                        <div class="row g-3 mb-3 p-3" style="background:#fff1f2; border-radius:10px; border:1px solid #fecdd3;">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Income Tax (ETB)</label>
+                                <input type="number" step="0.01" name="tax" id="inTax" class="form-control" value="0.00" oninput="calcNetSalary()" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Other Deductions (ETB)</label>
+                                <input type="number" step="0.01" name="deductions" id="inDeductions" class="form-control" value="0.00" oninput="calcNetSalary()" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Initial Status</label>
+                                <select name="status" class="form-select">
+                                    <option value="Paid">Paid (Completed)</option>
+                                    <option value="Pending" selected>Pending (Draft)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Net Calculation Preview Card -->
+                        <div class="p-3" style="background: linear-gradient(135deg, #0f766e, #0d9488); border-radius:12px; color:#fff; display:flex; align-items:center; justify-content:space-between;">
+                            <div>
+                                <div style="font-size:.78rem; opacity:.85; text-transform:uppercase; font-weight:700;">Calculated Net Payable Amount</div>
+                                <div style="font-size:1.6rem; font-weight:900;" id="lblNetCalculated">0.00 ETB</div>
+                            </div>
+                            <div class="text-end" style="font-size:.75rem; opacity:.9;">
+                                <div>Gross Earnings: <span id="lblGrossCalc" class="fw-bold">0.00</span> ETB</div>
+                                <div>Total Deductions: <span id="lblDedCalc" class="fw-bold">0.00</span> ETB</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm px-4" style="background:#0d9488; border-color:#0d9488; font-weight:700;">
+                            <i class="bi bi-check2-circle"></i> Save & Generate
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- -- MODAL: VIEW / PRINT PAYSLIP -- -->
+    <div class="modal fade" id="payslipModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-bold text-dark"><i class="bi bi-file-earmark-medical me-2 text-success"></i>Employee Payslip Preview</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="payslip-paper" id="payslipPrintArea">
+                        <div id="slipStamp" class="payslip-stamp stamp-paid">PAID</div>
+                        
+                        <div class="payslip-header">
+                            <h4>YEKA SUBCITY SANITATION & CLEANING SERVICES</h4>
+                            <p><strong>Woreda Mahberat:</strong> @Model.MahberatName</p>
+                            <p style="font-size:.75rem; color:#64748b;">Official Employee Salary & Compensation Voucher</p>
+                        </div>
+
+                        <!-- Employee Meta Details -->
+                        <div class="row g-3 mb-3" style="font-size:.82rem;">
+                            <div class="col-6">
+                                <div><strong>Employee Name:</strong> <span id="slipEmpName">-</span></div>
+                                <div><strong>Employee Code:</strong> <span id="slipEmpCode" class="text-primary font-monospace">-</span></div>
+                                <div><strong>Department:</strong> <span id="slipDept">-</span></div>
+                                <div><strong>Position / Title:</strong> <span id="slipPos">-</span></div>
+                            </div>
+                            <div class="col-6 text-end">
+                                <div><strong>Pay Period:</strong> <span id="slipPeriod" class="badge bg-dark">-</span></div>
+                                <div><strong>Bank Details:</strong> <span id="slipBank">-</span></div>
+                                <div><strong>Phone Number:</strong> <span id="slipPhone">-</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Grid: Earnings vs Deductions -->
+                        <div class="payslip-grid">
+                            <div class="payslip-box">
+                                <h6 class="text-success"><i class="bi bi-plus-circle me-1"></i> Earnings</h6>
+                                <table>
+                                    <tr><td>Basic Salary:</td><td id="slipBasic">0.00 ETB</td></tr>
+                                    <tr><td>Allowances:</td><td id="slipAllow">0.00 ETB</td></tr>
+                                    <tr><td>Overtime Pay:</td><td id="slipOt">0.00 ETB</td></tr>
+                                    <tr><td>Bonuses:</td><td id="slipBonus">0.00 ETB</td></tr>
+                                    <tr style="border-top:1px dashed #cbd5e1; font-weight:700;"><td>Total Gross Earnings:</td><td id="slipGross" class="text-success">0.00 ETB</td></tr>
+                                </table>
+                            </div>
+
+                            <div class="payslip-box">
+                                <h6 class="text-danger"><i class="bi bi-dash-circle me-1"></i> Deductions</h6>
+                                <table>
+                                    <tr><td>Income Tax:</td><td id="slipTax">0.00 ETB</td></tr>
+                                    <tr><td>Other Deductions:</td><td id="slipDed">0.00 ETB</td></tr>
+                                    <tr><td>Pension / Other:</td><td>0.00 ETB</td></tr>
+                                    <tr style="border-top:1px dashed #cbd5e1; font-weight:700;"><td>Total Deductions:</td><td id="slipTotalDed" class="text-danger">0.00 ETB</td></tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Net Pay Banner -->
+                        <div class="payslip-total">
+                            <div>
+                                <span style="font-size:.78rem; text-transform:uppercase; color:#15803d; font-weight:700;">NET TAKE-HOME PAY</span>
+                                <div style="font-size:1.5rem; font-weight:900; color:#15803d;" id="slipNet">0.00 ETB</div>
+                            </div>
+                            <div style="font-size:.75rem; color:#64748b; text-align:right;">
+                                <div>Authorized by Woreda Mahberat Administration</div>
+                                <div>Verified Signature: _______________________</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-success btn-sm px-3" onclick="window.print()">
+                        <i class="bi bi-printer me-1"></i> Print Payslip
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/translation.js"></script>
+    <script>
+        function toggleSidebar() {
+            document.getElementById('sidebarMenu')?.classList.toggle('show');
+            document.getElementById('sidebarBackdrop')?.classList.toggle('show');
+        }
+
+        let currentStatusFilter = 'all';
+
+        function applyStatusFilter(status, btn) {
+            currentStatusFilter = status;
+            document.querySelectorAll('.filter-tab-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            applyFilters();
+        }
+
+        function onSearchInput() {
+            const val = document.getElementById('payrollSearchInput').value.trim();
+            document.getElementById('payrollSearchClear').style.display = val ? 'block' : 'none';
+            applyFilters();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('payrollSearchInput');
+            input.value = '';
+            document.getElementById('payrollSearchClear').style.display = 'none';
+            input.focus();
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const query = (document.getElementById('payrollSearchInput')?.value || '').toLowerCase().trim();
+            const monthVal = (document.getElementById('selectMonth')?.value || '').toLowerCase().trim();
+            const yearVal = (document.getElementById('selectYear')?.value || '').trim();
+
+            const rows = document.querySelectorAll('.payroll-row');
+            let visibleCount = 0;
+            let paidCount = 0;
+            let pendingCount = 0;
+
+            rows.forEach(row => {
+                const name   = row.getAttribute('data-name') || '';
+                const code   = row.getAttribute('data-code') || '';
+                const dept   = row.getAttribute('data-dept') || '';
+                const pos    = row.getAttribute('data-pos') || '';
+                const month  = (row.getAttribute('data-month') || '').toLowerCase();
+                const year   = row.getAttribute('data-year') || '';
+                const status = (row.getAttribute('data-status') || '').toLowerCase();
+
+                // Check text search match
+                const matchQuery = !query || name.includes(query) || code.includes(query) || dept.includes(query) || pos.includes(query);
+                
+                // Check month filter
+                const matchMonth = !monthVal || month === monthVal;
+
+                // Check year filter
+                const matchYear = !yearVal || year === yearVal;
+
+                // Check status filter tab
+                const matchStatus = currentStatusFilter === 'all' || status === currentStatusFilter;
+
+                if (matchQuery && matchMonth && matchYear && matchStatus) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+
+                if (matchQuery && matchMonth && matchYear) {
+                    if (status === 'paid') paidCount++;
+                    else pendingCount++;
+                }
+            });
+
+            // Update tab badge numbers
+            const tabAll = document.getElementById('tabCountAll');
+            const tabPaid = document.getElementById('tabCountPaid');
+            const tabPending = document.getElementById('tabCountPending');
+            if (tabAll) tabAll.textContent = paidCount + pendingCount;
+            if (tabPaid) tabPaid.textContent = paidCount;
+            if (tabPending) tabPending.textContent = pendingCount;
+
+            // Handle empty search feedback
+            let noRow = document.getElementById('noResultsRow');
+            if (visibleCount === 0 && rows.length > 0) {
+                if (!noRow) {
+                    noRow = document.createElement('tr');
+                    noRow.id = 'noResultsRow';
+                    noRow.innerHTML = '<td colspan="9" class="empty-cell"><i class="bi bi-search fs-3 text-muted d-block mb-1"></i>No matching payroll records found.</td>';
+                    document.getElementById('payrollTableBody')?.appendChild(noRow);
+                }
+                noRow.style.display = '';
+            } else if (noRow) {
+                noRow.style.display = 'none';
+            }
+        }
+
+        // -- Auto-populate Employee in Add Modal --
+        function onEmployeeSelected(select) {
+            const opt = select.options[select.selectedIndex];
+            if (opt && opt.value) {
+                const salary = parseFloat(opt.getAttribute('data-salary') || '0');
+                document.getElementById('inBasicSalary').value = salary.toFixed(2);
+                calcNetSalary();
+            }
+        }
+
+        function calcNetSalary() {
+            const basic = parseFloat(document.getElementById('inBasicSalary')?.value || '0') || 0;
+            const allow = parseFloat(document.getElementById('inAllowances')?.value || '0') || 0;
+            const ot    = parseFloat(document.getElementById('inOvertime')?.value || '0') || 0;
+            const bonus = parseFloat(document.getElementById('inBonuses')?.value || '0') || 0;
+            const tax   = parseFloat(document.getElementById('inTax')?.value || '0') || 0;
+            const ded   = parseFloat(document.getElementById('inDeductions')?.value || '0') || 0;
+
+            const gross = basic + allow + ot + bonus;
+            const totalDed = tax + ded;
+            const net = Math.max(0, gross - totalDed);
+
+            document.getElementById('lblGrossCalc').textContent = gross.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('lblDedCalc').textContent = totalDed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('lblNetCalculated').textContent = net.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ETB';
+        }
+
+        // -- Open Payslip Modal --
+        function openPayslipModal(data) {
+            document.getElementById('slipEmpName').textContent = data.name;
+            document.getElementById('slipEmpCode').textContent = data.code;
+            document.getElementById('slipDept').textContent = data.dept;
+            document.getElementById('slipPos').textContent = data.pos;
+            document.getElementById('slipPeriod').textContent = data.month + ' ' + data.year;
+            document.getElementById('slipBank').textContent = data.bankName + ': ' + data.bankAcc;
+            document.getElementById('slipPhone').textContent = data.phone;
+
+            document.getElementById('slipBasic').textContent = data.basic.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+            document.getElementById('slipAllow').textContent = data.allow.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+            document.getElementById('slipOt').textContent = data.ot.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+            document.getElementById('slipBonus').textContent = data.bonus.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+            
+            const gross = data.basic + data.allow + data.ot + data.bonus;
+            document.getElementById('slipGross').textContent = gross.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+
+            document.getElementById('slipTax').textContent = data.tax.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+            document.getElementById('slipDed').textContent = data.ded.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+            const totalDed = data.tax + data.ded;
+            document.getElementById('slipTotalDed').textContent = totalDed.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+
+            document.getElementById('slipNet').textContent = data.net.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ETB';
+
+            const stamp = document.getElementById('slipStamp');
+            if (data.status.toLowerCase() === 'paid') {
+                stamp.className = 'payslip-stamp stamp-paid';
+                stamp.textContent = 'PAID';
+            } else {
+                stamp.className = 'payslip-stamp stamp-pending';
+                stamp.textContent = 'PENDING';
+            }
+
+            const modal = new bootstrap.Modal(document.getElementById('payslipModal'));
+            modal.show();
+        }
+    </script>
+</body>
+</html>

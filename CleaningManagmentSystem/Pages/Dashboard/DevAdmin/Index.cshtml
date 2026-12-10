@@ -1,0 +1,502 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.DevAdmin.IndexModel
+@{
+    var sessionUser = !string.IsNullOrEmpty(Model.NavUser) ? Model.NavUser : (HttpContext.Session.GetString("UserName") ?? "Developer Admin");
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+    <title>Developer Admin – System Overview</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <link rel="stylesheet" href="~/css/dashboard.css"/>
+    <style>
+        :root { --dev-accent:#a78bfa; --dev-accent-dark:#7c3aed; }
+        .dev-badge {
+            background:linear-gradient(135deg,#7c3aed,#a78bfa);
+            color:#fff; font-size:.6rem; font-weight:700;
+            padding:2px 8px; border-radius:99px; letter-spacing:.06em;
+            text-transform:uppercase; vertical-align:middle;
+        }
+        .kpi-card {
+            border-radius:14px; border:0; box-shadow:0 2px 12px rgba(0,0,0,.07);
+            transition:transform .18s, box-shadow .18s;
+        }
+        .kpi-card:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,.10); }
+        .kpi-icon {
+            width:48px; height:48px; border-radius:12px;
+            display:flex; align-items:center; justify-content:center;
+            font-size:1.35rem; flex-shrink:0;
+        }
+        .kpi-val { font-size:1.9rem; font-weight:800; line-height:1; }
+        .kpi-lbl { font-size:.72rem; color:#64748b; font-weight:600; }
+        .sc-card {
+            border-radius:12px; border:1.5px solid #e2e8f0;
+            background:#fff; transition:border-color .15s, box-shadow .15s;
+        }
+        .sc-card:hover { border-color:#a78bfa; box-shadow:0 4px 16px rgba(124,58,237,.08); }
+        .sc-card.inactive { opacity:.55; }
+        .tier-badge-dev   { background:#ede9fe; color:#7c3aed; }
+        .tier-badge-global{ background:#dbeafe; color:#1d4ed8; }
+        .tier-badge-sub   { background:#d1fae5; color:#065f46; }
+        .role-row { display:flex; align-items:center; gap:.5rem; padding:.35rem .5rem;
+                    border-radius:8px; font-size:.8rem; }
+        .role-row:hover { background:#f8fafc; }
+        .role-bar { height:7px; border-radius:4px; background:#a78bfa; }
+    </style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Desktop navbar -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-lg-flex">
+    <div class="container-fluid">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="/Dashboard/DevAdmin/Index">
+            <i class="bi bi-terminal-fill text-primary"></i>
+            Yeka Cleaning
+            <span class="badge bg-primary ms-1">Dev Admin</span>
+        </a>
+        <div class="nav-user">
+            <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+            <span>@sessionUser</span>
+            <a class="btn-logout" href="/Login?logout=1">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </a>
+        </div>
+    </div>
+</nav>
+
+<!-- Mobile navbar -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+    <div class="container-fluid">
+        <button class="navbar-toggler" onclick="toggleSidebar()">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <a class="navbar-brand" href="/Dashboard/DevAdmin/Index">
+            <i class="bi bi-terminal-fill text-primary"></i> Dev
+        </a>
+        <a class="btn-logout" href="/Login?logout=1">
+            <i class="bi bi-box-arrow-left"></i>
+        </a>
+    </div>
+</nav>
+
+<!-- Sidebars — uses shared unified sidebar -->
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+
+    <!-- ── Page header ──────────────────────────────────────────────── -->
+    <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom flex-wrap gap-2">
+        <div>
+            <h1 class="h2 mb-0">
+                <i class="bi bi-cpu me-2" style="color:#a78bfa"></i>
+                System Overview
+                <span class="dev-badge ms-2">Developer Admin</span>
+            </h1>
+            <div class="text-muted small mt-1">Full system visibility &mdash; all sub-cities, all roles</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="/Dashboard/SuperAdmin/Users" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-people me-1"></i> Manage Users
+            </a>
+            <a href="/Dashboard/CityManager/Index" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-binoculars me-1"></i> City Report
+            </a>
+        </div>
+    </div>
+
+    <!-- ── Tier legend ────────────────────────────────────────────────── -->
+    <div class="alert py-2 mb-4" style="background:#ede9fe;border:1.5px solid #c4b5fd;border-radius:12px">
+        <div class="d-flex flex-wrap gap-3 align-items-center">
+            <strong style="color:#5b21b6;font-size:.82rem">
+                <i class="bi bi-layers me-1"></i> Admin Tiers:
+            </strong>
+            <span class="badge tier-badge-dev px-3 py-2">
+                ⚙ Dev Admin — full system access
+            </span>
+            <span class="badge tier-badge-global px-3 py-2">
+                🌐 Global Super Admin — city-wide, all sub-cities
+            </span>
+            <span class="badge tier-badge-sub px-3 py-2">
+                🏙 Sub-City Admin — one sub-city only
+            </span>
+        </div>
+    </div>
+
+    <!-- ── KPI row 1: Users ───────────────────────────────────────────── -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="card kpi-card h-100 p-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="kpi-icon" style="background:#ede9fe">
+                        <i class="bi bi-people-fill" style="color:#7c3aed"></i>
+                    </div>
+                    <div>
+                        <div class="kpi-val">@Model.TotalUsers</div>
+                        <div class="kpi-lbl">Total Users</div>
+                    </div>
+                </div>
+                <div class="mt-2 text-muted small">Active: <strong>@Model.ActiveUsers</strong></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="card kpi-card h-100 p-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="kpi-icon" style="background:#ede9fe">
+                        <i class="bi bi-terminal-fill" style="color:#7c3aed"></i>
+                    </div>
+                    <div>
+                        <div class="kpi-val">@Model.TotalDevAdmins</div>
+                        <div class="kpi-lbl">Dev Admins</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="card kpi-card h-100 p-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="kpi-icon" style="background:#dbeafe">
+                        <i class="bi bi-globe" style="color:#1d4ed8"></i>
+                    </div>
+                    <div>
+                        <div class="kpi-val">@Model.TotalSuperAdmins</div>
+                        <div class="kpi-lbl">Global Admins</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="card kpi-card h-100 p-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="kpi-icon" style="background:#d1fae5">
+                        <i class="bi bi-building" style="color:#065f46"></i>
+                    </div>
+                    <div>
+                        <div class="kpi-val">@Model.TotalSubAdmins</div>
+                        <div class="kpi-lbl">Sub-City Admins</div>
+                    </div>
+                </div>
+                <div class="mt-2 text-muted small">Across @Model.ActiveSubCities sub-cities</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="card kpi-card h-100 p-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="kpi-icon" style="background:#fef9c3">
+                        <i class="bi bi-person-check" style="color:#92400e"></i>
+                    </div>
+                    <div>
+                        <div class="kpi-val">@Model.TotalStaff</div>
+                        <div class="kpi-lbl">Staff</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="card kpi-card h-100 p-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="kpi-icon" style="background:#ecfdf5">
+                        <i class="bi bi-truck" style="color:#065f46"></i>
+                    </div>
+                    <div>
+                        <div class="kpi-val">@Model.TotalTransport</div>
+                        <div class="kpi-lbl">Transport Reqs</div>
+                    </div>
+                </div>
+                <div class="mt-2 text-muted small">
+                    Pending: <span class="text-warning fw-bold">@Model.PendingTransport</span>
+                    &nbsp; Closed: <span class="text-success fw-bold">@Model.ClosedTransport</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Two-column: Sub-city cards + Role chart ────────────────────── -->
+    <div class="row g-4 mb-4">
+
+        <!-- Sub-city grid -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3 px-4">
+                    <strong><i class="bi bi-diagram-3 me-2" style="color:#a78bfa"></i>Sub-Cities (@Model.TotalSubCities)</strong>
+                    <a href="/Dashboard/SuperAdmin/SubCities" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem">
+                        Manage
+                    </a>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-3">
+                        @foreach (var sc in Model.SubCities)
+                        {
+                            bool active = Convert.ToBoolean(sc.is_active);
+                            <div class="col-sm-6 col-xl-4">
+                                <div class="sc-card p-3 @(!active ? "inactive" : "")">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <div>
+                                            <div class="fw-bold" style="font-size:.88rem">@sc.name</div>
+                                            <code style="font-size:.7rem;color:#64748b">@sc.code</code>
+                                        </div>
+                                        @if (!active)
+                                        {
+                                            <span class="badge bg-secondary" style="font-size:.6rem">Inactive</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success" style="font-size:.6rem">Active</span>
+                                        }
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2" style="font-size:.72rem;color:#475569">
+                                        <span title="Total users">
+                                            <i class="bi bi-people"></i> @sc.total_users users
+                                        </span>
+                                        <span title="Admins">
+                                            <i class="bi bi-person-gear" style="color:#a78bfa"></i> @sc.admin_count
+                                        </span>
+                                        <span title="Staff">
+                                            <i class="bi bi-person-check" style="color:#059669"></i> @sc.staff_count
+                                        </span>
+                                        <span title="Transport">
+                                            <i class="bi bi-truck" style="color:#2563eb"></i> @sc.transport_total
+                                            @if ((int)(sc.transport_pending ?? 0) > 0)
+                                            {
+                                                <span class="badge bg-warning text-dark ms-1" style="font-size:.6rem">
+                                                    @sc.transport_pending pending
+                                                </span>
+                                            }
+                                        </span>
+                                        <span title="Receipts">
+                                            <i class="bi bi-receipt" style="color:#7c3aed"></i> @sc.receipt_total
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (!Model.SubCities.Any())
+                        {
+                            <div class="col-12 text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-3 d-block mb-2"></i>No sub-cities found.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Role distribution chart -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-transparent border-bottom py-3 px-4">
+                    <strong><i class="bi bi-bar-chart me-2" style="color:#a78bfa"></i>Role Distribution</strong>
+                </div>
+                <div class="card-body px-4 py-3">
+                    <canvas id="roleChart" height="220"></canvas>
+                    <hr class="my-3"/>
+                    <div id="roleLegend"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Sub-city admin accounts table ──────────────────────────────── -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3 px-4">
+            <strong>
+                <i class="bi bi-person-gear me-2" style="color:#a78bfa"></i>
+                Sub-City Admin Accounts (@Model.SubCityAdminSummary.Count)
+            </strong>
+            <a href="/Dashboard/SuperAdmin/Users?roleFilter=superadmin"
+               class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem">
+                View All
+            </a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">#</th>
+                        <th>Name</th>
+                        <th>Username</th>
+                        <th>Sub-City</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.SubCityAdminSummary.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                No sub-city admin accounts found.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var a in Model.SubCityAdminSummary)
+                    {
+                        bool isActive = Convert.ToBoolean(a.is_active);
+                        <tr>
+                            <td class="ps-4 text-muted">@a.id</td>
+                            <td class="fw-semibold">@a.user_name</td>
+                            <td><code class="small">@a.email</code></td>
+                            <td>
+                                <span class="badge tier-badge-sub">
+                                    &#x1F3D9; @a.sub_city_name (@a.code)
+                                </span>
+                            </td>
+                            <td>
+                                @if (isActive)
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Inactive</span>
+                                }
+                            </td>
+                            <td class="text-muted">@(((DateTime?)a.created_at)?.ToString("dd MMM yyyy") ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── Recent admin accounts ──────────────────────────────────────── -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-bottom py-3 px-4">
+            <strong><i class="bi bi-clock-history me-2" style="color:#a78bfa"></i>Recent Admin Accounts (last 10)</strong>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">#</th>
+                        <th>Name</th>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Sub-City</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.RecentAdmins)
+                    {
+                        bool isActive = Convert.ToBoolean(a.is_active);
+                        bool isDev    = ((string)(a.role ?? "")).Equals("devadmin", StringComparison.OrdinalIgnoreCase);
+                        bool isSub    = !isDev && !string.IsNullOrEmpty((string)(a.sub_city_code ?? ""));
+                        <tr>
+                            <td class="ps-4 text-muted">@a.id</td>
+                            <td class="fw-semibold">@a.name</td>
+                            <td><code class="small">@a.email</code></td>
+                            <td>
+                                @if (isDev)
+                                {
+                                    <span class="badge tier-badge-dev">&#x2699; Dev Admin</span>
+                                }
+                                else if (isSub)
+                                {
+                                    <span class="badge tier-badge-sub">Sub-City Admin</span>
+                                }
+                                else
+                                {
+                                    <span class="badge tier-badge-global">&#x1F310; Global Admin</span>
+                                }
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrEmpty((string)(a.sub_city_name ?? "")))
+                                {
+                                    <span>@a.sub_city_name</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">City-Wide</span>
+                                }
+                            </td>
+                            <td>
+                                @if (isActive)
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Inactive</span>
+                                }
+                            </td>
+                            <td class="text-muted">@(((DateTime?)a.created_at)?.ToString("dd MMM yyyy") ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+function toggleSidebar() {
+    document.getElementById('sidebarMenu').classList.toggle('show');
+    document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+
+// ── Role distribution doughnut chart ─────────────────────────────────────
+(function() {
+    const labels = @Html.Raw(Model.RoleLabelsJson);
+    const counts = @Html.Raw(Model.RoleCountsJson);
+    const palette = [
+        '#a78bfa','#7c3aed','#3b82f6','#10b981','#f59e0b',
+        '#ef4444','#06b6d4','#84cc16','#f97316','#64748b'
+    ];
+
+    const ctx = document.getElementById('roleChart');
+    if (!ctx) return;
+
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets: [{ data: counts, backgroundColor: palette, borderWidth: 2, borderColor:'#fff' }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: {
+                    label: ctx => ` ${ctx.label}: ${ctx.parsed}`
+                }}
+            },
+            cutout: '65%'
+        }
+    });
+
+    // custom legend
+    const legend = document.getElementById('roleLegend');
+    const total  = counts.reduce((a,b)=>a+b, 0);
+    labels.forEach((l, i) => {
+        const pct = total > 0 ? Math.round(counts[i]/total*100) : 0;
+        const row = document.createElement('div');
+        row.className = 'role-row';
+        row.innerHTML = `
+            <div style="width:10px;height:10px;border-radius:3px;background:${palette[i]};flex-shrink:0"></div>
+            <span style="flex:1;font-size:.75rem;color:#334155">${l}</span>
+            <span style="font-weight:700;font-size:.78rem;color:#0f172a">${counts[i]}</span>
+            <div style="width:60px">
+                <div class="role-bar" style="width:${pct}%;background:${palette[i]}"></div>
+            </div>
+            <span style="font-size:.68rem;color:#64748b;width:28px;text-align:right">${pct}%</span>`;
+        legend.appendChild(row);
+    });
+})();
+</script>
+</body>
+</html>

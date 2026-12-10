@@ -1,0 +1,109 @@
+@page
+@model CleaningManagmentSystem.Pages.VerifyOtpModel
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <title>Verify OTP —  Cleaning</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <style>
+        body{background:linear-gradient(135deg,#2E86AB22,#A23B7222);min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:'Segoe UI',sans-serif}
+        .card{max-width:420px;width:100%;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.12);border:none}
+        .card-header{background:linear-gradient(135deg,#2E86AB,#A23B72);border-radius:18px 18px 0 0!important;padding:28px 32px}
+        .btn-primary{background:linear-gradient(135deg,#2E86AB,#A23B72);border:none}
+        .btn-primary:hover{opacity:.9}
+        .otp-input{letter-spacing:10px;font-size:1.8rem;font-weight:700;text-align:center}
+        .countdown{font-size:.85rem;color:#64748b}
+        .countdown span{font-weight:700;color:#e11d48}
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="card-header text-white text-center">
+        <i class="bi bi-shield-lock-fill fs-2 mb-2 d-block"></i>
+        <h4 class="mb-1 fw-bold">Enter OTP</h4>
+        <p class="mb-0 opacity-75 small">
+            We sent a 6-digit code to <strong>@Model.MaskedEmail</strong>
+        </p>
+    </div>
+    <div class="card-body p-4">
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-triangle me-1"></i>@Model.ErrorMessage</div>
+        }
+
+        @if (!string.IsNullOrEmpty(Model.EmailError))
+        {
+            <div class="alert alert-warning py-2 small">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>@Model.EmailError
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(Model.DebugOtp))
+        {
+            <div class="alert alert-info text-center py-3">
+                <div class="small text-muted mb-1">Your OTP (email failed — use this):</div>
+                <div style="font-size:2rem;font-weight:900;letter-spacing:10px;color:#2E86AB">@Model.DebugOtp</div>
+            </div>
+        }
+
+        <form method="post" id="otpForm">
+            @Html.AntiForgeryToken()
+            <div class="mb-4">
+                <label class="form-label fw-semibold text-center d-block mb-3">6-Digit OTP Code</label>
+                <!-- Single input for OTP -->
+                <input type="text" name="Otp" id="otpField"
+                       class="form-control otp-input"
+                       maxlength="6" minlength="6"
+                       placeholder="· · · · · ·"
+                       inputmode="numeric" pattern="[0-9]{6}"
+                       autocomplete="one-time-code"
+                       required autofocus/>
+                <div class="text-center mt-2 countdown">
+                    OTP expires in <span id="timer">10:00</span>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 btn-lg fw-semibold">
+                <i class="bi bi-check2-circle me-1"></i>Verify OTP
+            </button>
+        </form>
+
+        <div class="d-flex justify-content-between mt-3">
+            <a href="/ForgotPassword" class="text-decoration-none text-muted small">
+                <i class="bi bi-arrow-left me-1"></i>Resend OTP
+            </a>
+            <a href="/Login" class="text-decoration-none text-muted small">
+                Back to Login <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Auto-format OTP input — digits only
+document.getElementById('otpField').addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g, '').slice(0, 6);
+});
+
+// Countdown 10 minutes
+var secs = 600;
+var t = document.getElementById('timer');
+var iv = setInterval(function() {
+    secs--;
+    if (secs <= 0) {
+        clearInterval(iv);
+        t.textContent = 'Expired';
+        t.style.color = '#ef4444';
+        document.querySelector('button[type=submit]').disabled = true;
+        return;
+    }
+    var m = Math.floor(secs / 60);
+    var s = secs % 60;
+    t.textContent = m + ':' + (s < 10 ? '0' : '') + s;
+}, 1000);
+</script>
+</body>
+</html>

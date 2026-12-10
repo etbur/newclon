@@ -1,0 +1,298 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.ZonesModel
+@{
+    Layout = "~/Pages/Dashboard/Manager/_ManagerLayout.cshtml";
+    ViewData["Title"] = "Zones & Map";
+}
+
+@section Styles {
+<style>
+.zone-card { border-left: 5px solid var(--zc, #2563eb); transition: box-shadow .2s; }
+.zone-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,.1); }
+.color-dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px #ccc; }
+.map-container { width: 100%; height: 480px; border-radius: .75rem; overflow: hidden; border: 1px solid #dee2e6; }
+</style>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="bi bi-map me-2 text-primary"></i>Zones &amp; Map</h4>
+        <small class="text-muted">Manage cleaning zones and view them on the map</small>
+    </div>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalAdd">
+        <i class="bi bi-plus-circle me-1"></i>Add Zone
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show py-2">
+        <i class="bi bi-check-circle-fill me-1"></i>@Model.SuccessMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show py-2">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>@Model.ErrorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Stats row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-3 text-center p-3">
+            <div class="fw-bold fs-3 text-primary">@Model.Zones.Count</div>
+            <div class="small text-muted">Total Zones</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-3 text-center p-3">
+            <div class="fw-bold fs-3 text-success">@Model.Zones.Count(z => z.IsActive)</div>
+            <div class="small text-muted">Active</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-3 text-center p-3">
+            <div class="fw-bold fs-3 text-danger">@Model.Zones.Count(z => !z.IsActive)</div>
+            <div class="small text-muted">Inactive</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm rounded-3 text-center p-3">
+            <div class="fw-bold fs-3 text-info">@Model.Zones.Select(z => z.WeredaId).Where(w => w != null).Distinct().Count()</div>
+            <div class="small text-muted">Weredas Covered</div>
+        </div>
+    </div>
+</div>
+
+<!-- Map -->
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-header bg-white border-bottom d-flex align-items-center gap-2">
+        <i class="bi bi-geo-alt-fill text-danger"></i>
+        <strong>Yeka Sub-City – Zone Map</strong>
+        <span class="badge bg-info text-dark ms-auto">Live View</span>
+    </div>
+    <div class="card-body p-2">
+        <div class="map-container" id="zoneMap"></div>
+    </div>
+</div>
+
+<!-- Zones list -->
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white border-bottom">
+        <strong><i class="bi bi-layers me-2"></i>Zone List</strong>
+        <span class="badge bg-primary ms-2">@Model.Zones.Count</span>
+    </div>
+    @if (!Model.Zones.Any())
+    {
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-map fs-1 d-block mb-2 opacity-25"></i>
+            No zones yet. Click <strong>Add Zone</strong> to create the first one.
+        </div>
+    }
+    else
+    {
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Zone</th>
+                            <th>Code</th>
+                            <th>Wereda</th>
+                            <th>Description</th>
+                            <th>Status</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var z in Model.Zones)
+                        {
+                            <tr>
+                                <td class="ps-3">
+                                    <span class="color-dot me-2" style="background:@z.Color"></span>
+                                    <strong>@z.Name</strong>
+                                </td>
+                                <td><code class="small">@(string.IsNullOrEmpty(z.Code) ? "—" : z.Code)</code></td>
+                                <td class="small">@z.WeredaName</td>
+                                <td class="small text-muted" style="max-width:200px">
+                                    @(string.IsNullOrEmpty(z.Description) ? "—" : (z.Description.Length > 60 ? z.Description[..60] + "…" : z.Description))
+                                </td>
+                                <td>
+                                    <span class="badge @(z.IsActive ? "bg-success" : "bg-secondary")">
+                                        @(z.IsActive ? "Active" : "Inactive")
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex gap-1 justify-content-center">
+                                        <button class="btn btn-sm btn-warning"
+                                                onclick='editZone(@z.Id, @Html.Raw(System.Text.Json.JsonSerializer.Serialize(z.Name)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(z.Code)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(z.Description)), @(z.WeredaId.HasValue ? z.WeredaId.Value.ToString() : "0"), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(z.Color)), @(z.IsActive ? "true" : "false"))'
+                                                data-bs-toggle="modal" data-bs-target="#modalEdit">
+                                            <i class="bi bi-pencil-fill"></i>
+                                        </button>
+                                        <form method="post" asp-page-handler="Delete" style="display:inline">
+                                            <input type="hidden" name="id" value="@z.Id"/>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                    onclick="return confirm('Delete zone @z.Name?')">
+                                                <i class="bi bi-trash3-fill"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal fade" id="modalAdd" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-page-handler="Create">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Add Zone</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Zone Name *</label>
+                    <input class="form-control" name="ZoneName" required placeholder="e.g. Zone A – Bole Road"/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Zone Code</label>
+                    <input class="form-control" name="ZoneCode" placeholder="e.g. ZA-01"/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Wereda</label>
+                    <select class="form-select" name="WeredaId">
+                        <option value="">— None —</option>
+                        @foreach (var w in Model.Weredas)
+                        {
+                            <option value="@w.id">@w.name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Description</label>
+                    <textarea class="form-control" name="Description" rows="2" placeholder="Brief description of this zone…"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Map Color</label>
+                    <input type="color" class="form-control form-control-color" name="Color" value="#2563eb"/>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary fw-semibold">Add Zone</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal fade" id="modalEdit" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-page-handler="Update">
+            <input type="hidden" name="EditId" id="eId"/>
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit Zone</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Zone Name *</label>
+                    <input class="form-control" name="EditZoneName" id="eName" required/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Zone Code</label>
+                    <input class="form-control" name="EditZoneCode" id="eCode"/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Wereda</label>
+                    <select class="form-select" name="EditWeredaId" id="eWereda">
+                        <option value="">— None —</option>
+                        @foreach (var w in Model.Weredas)
+                        {
+                            <option value="@w.id">@w.name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Description</label>
+                    <textarea class="form-control" name="EditDescription" id="eDesc" rows="2"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Map Color</label>
+                    <input type="color" class="form-control form-control-color" name="EditColor" id="eColor"/>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="EditIsActive" id="eActive" value="true" role="switch"/>
+                    <label class="form-check-label fw-semibold" for="eActive">Active</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-warning fw-semibold">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ── Leaflet map centred on Yeka Sub-City, Addis Ababa ──────────────────────
+var map = L.map('zoneMap').setView([9.0192, 38.8521], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 18
+}).addTo(map);
+
+// Plot each zone as a circle marker
+var zonesData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Zones.Select(z => new {
+    name = z.Name, code = z.Code, color = z.Color, active = z.IsActive, wereda = z.WeredaName
+})));
+
+// Distribute markers in a grid around Yeka centre (real coordinates would come from DB)
+var baseLat = 9.0192, baseLng = 38.8521;
+zonesData.forEach(function(z, i) {
+    var lat = baseLat + (Math.floor(i / 4) - 1) * 0.015;
+    var lng = baseLng + ((i % 4) - 1.5) * 0.018;
+    var circle = L.circle([lat, lng], {
+        color: z.color,
+        fillColor: z.color,
+        fillOpacity: z.active ? 0.35 : 0.1,
+        radius: 600,
+        weight: 2
+    }).addTo(map);
+    circle.bindPopup(
+        '<strong>' + z.name + '</strong>' +
+        (z.code ? ' <code>' + z.code + '</code>' : '') +
+        '<br><small class="text-muted">Wereda: ' + (z.wereda || '—') + '</small>' +
+        '<br><span class="badge ' + (z.active ? 'bg-success' : 'bg-secondary') + '">' + (z.active ? 'Active' : 'Inactive') + '</span>'
+    );
+    L.marker([lat, lng]).addTo(map)
+        .bindTooltip(z.name, { permanent: false, direction: 'top' });
+});
+
+// ── Edit modal fill ────────────────────────────────────────────────────────
+function editZone(id, name, code, desc, weredaId, color, active) {
+    document.getElementById('eId').value      = id;
+    document.getElementById('eName').value    = name;
+    document.getElementById('eCode').value    = code;
+    document.getElementById('eDesc').value    = desc;
+    document.getElementById('eColor').value   = color;
+    document.getElementById('eActive').checked = active;
+    var ws = document.getElementById('eWereda');
+    for (var i = 0; i < ws.options.length; i++) {
+        ws.options[i].selected = (parseInt(ws.options[i].value) === parseInt(weredaId));
+    }
+}
+</script>
+}

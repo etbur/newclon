@@ -1,0 +1,1593 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Staff.MonthlyClosingModel
+@{
+    Layout = "/Pages/Dashboard/Staff/_StaffLayout.cshtml";
+    ViewData["Title"] = "Monthly Receipt Closing";
+}
+
+@section Styles {
+<style>
+/* ── Page shell ─────────────────────────────────────────── */
+.page-hero {
+    background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+    border-radius: 1rem;
+    padding: 1.6rem 2rem;
+    color: #fff;
+}
+.page-hero .hero-stat {
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    min-width: 120px;
+    text-align: center;
+    backdrop-filter: blur(6px);
+}
+.page-hero .hero-stat .val { font-size: 1.55rem; font-weight: 700; line-height:1; }
+.page-hero .hero-stat .lbl { font-size: .72rem; opacity:.75; margin-top:.2rem; }
+
+/* ── Cards ──────────────────────────────────────────────── */
+.glass-card {
+    background: #fff;
+    border: none;
+    border-radius: 1rem;
+    box-shadow: 0 2px 16px rgba(0,0,0,.07);
+}
+.section-header {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #64748b;
+    padding: .9rem 1.25rem .4rem;
+}
+
+/* ── Receipt type tabs ──────────────────────────────────── */
+.receipt-type-tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+.receipt-type-tab {
+    padding: 0.6rem 1.2rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 2rem;
+    background: #f8faff;
+    cursor: pointer;
+    font-size: .85rem;
+    font-weight: 600;
+    color: #64748b;
+    transition: all .2s;
+}
+.receipt-type-tab:hover {
+    border-color: #0d6efd;
+    color: #0d6efd;
+}
+.receipt-type-tab.active {
+    background: #0d6efd;
+    color: #fff;
+    border-color: #0d6efd;
+}
+
+/* ── Date picker ────────────────────────────────────────── */
+.date-range-picker {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    background: #f8faff;
+    padding: 1rem;
+    border-radius: .75rem;
+    border: 1px solid #e2e8f0;
+}
+.date-range-picker input,
+.date-range-picker select {
+    border-radius: .5rem;
+    border: 1.5px solid #e2e8f0;
+    padding: .5rem .75rem;
+    font-size: .85rem;
+}
+.quick-month-btns {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.quick-month-btn {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 1.5rem;
+    background: #fff;
+    font-size: .75rem;
+    cursor: pointer;
+    transition: all .15s;
+}
+.quick-month-btn:hover,
+.quick-month-btn.selected {
+    background: #0d6efd;
+    color: #fff;
+    border-color: #0d6efd;
+}
+
+/* ── Table styles ───────────────────────────────────────── */
+.data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.data-table th {
+    background: #f1f5f9;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #475569;
+    padding: .75rem 1rem;
+    border-bottom: 2px solid #e2e8f0;
+    white-space: nowrap;
+}
+.data-table td {
+    padding: .75rem 1rem;
+    font-size: .85rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+.data-table tbody tr:hover {
+    background: #f8faff;
+}
+
+/* ── Status badges ──────────────────────────────────────── */
+.badge-status {
+    font-size: .72rem;
+    padding: .25em .65em;
+    border-radius: 50px;
+    font-weight: 600;
+}
+.badge-unbilled { background: #fef3c7; color: #92400e; }
+.badge-billed { background: #dbeafe; color: #1e40af; }
+.badge-pending-approval { background: #e0e7ff; color: #3730a3; }
+.badge-approved { background: #d1fae5; color: #065f46; }
+.badge-paid { background: #10b981; color: #fff; }
+
+/* ── Action buttons ─────────────────────────────────────── */
+.btn-action {
+    padding: .35rem .75rem;
+    border-radius: 1.5rem;
+    font-size: .78rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all .15s;
+}
+.btn-bill {
+    background: #0d6efd;
+    color: #fff;
+}
+.btn-bill:hover {
+    background: #0a58ca;
+}
+.btn-approve {
+    background: #059669;
+    color: #fff;
+}
+.btn-approve:hover {
+    background: #047857;
+}
+.btn-invoice {
+    background: #7c3aed;
+    color: #fff;
+}
+.btn-invoice:hover {
+    background: #6d28d9;
+}
+.btn-pay {
+    background: #0891b2;
+    color: #fff;
+}
+.btn-pay:hover {
+    background: #0e7490;
+}
+
+/* ── Summary boxes ──────────────────────────────────────── */
+.summary-box {
+    background: linear-gradient(135deg,#f8fafc,#f1f5f9);
+    border-radius: .75rem;
+    padding: 1rem;
+    text-align: center;
+    border: 1px solid #e2e8f0;
+}
+.summary-box .num {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+.summary-box .lbl {
+    font-size: .72rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+.summary-box.total { border-color: #0d6efd; }
+.summary-box.unbilled { border-color: #f59e0b; }
+.summary-box.billed { border-color: #10b981; }
+.summary-box.approved { border-color: #7c3aed; }
+
+/* ── Confirmation modal ─────────────────────────────────── */
+.confirm-modal .modal-content {
+    border-radius: 1rem;
+    border: none;
+}
+.confirm-modal .modal-header {
+    background: linear-gradient(135deg,#0d6efd,#0a58ca);
+    color: #fff;
+    border-radius: 0;
+}
+
+/* ── Responsive ─────────────────────────────────────────── */
+@@media (max-width: 768px) {
+    .date-range-picker { flex-direction: column; align-items: stretch; }
+    .quick-month-btns { justify-content: center; }
+    .receipt-type-tabs { justify-content: center; }
+    .page-hero { padding: 1rem; }
+    .page-hero .hero-stat { min-width: 80px; padding: .5rem; }
+}
+</style>
+}
+
+<div class="main-content p-3 p-md-4">
+    <div class="container-fluid px-0">
+
+        <!-- Flash Messages -->
+        @if (!string.IsNullOrEmpty(Model.Message))
+        {
+            <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show rounded-3 mb-3" role="alert">
+                <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2"></i>
+                @Model.Message
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+
+        <!-- ══ Hero / KPI bar ═══════════════════════════════ -->
+        <div class="page-hero mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h4 class="fw-bold mb-0" style="letter-spacing:-.01em">
+                        <i class="bi bi-calendar-check me-2 opacity-75"></i>Monthly Receipt Closing
+                    </h4>
+                    <div class="opacity-60" style="font-size:.82rem;margin-top:.2rem">
+                        Manage monthly billing, approval, and payment for all receipt types
+                    </div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <div class="hero-stat">
+                        <div class="val">@Model.TotalCount</div>
+                        <div class="lbl">Total</div>
+                    </div>
+                    <div class="hero-stat">
+                        <div class="val text-warning">@Model.UnbilledCount</div>
+                        <div class="lbl">Unbilled</div>
+                    </div>
+                    <div class="hero-stat">
+                        <div class="val text-primary">@Model.BilledCount</div>
+                        <div class="lbl">Billed</div>
+                    </div>
+                    <div class="hero-stat">
+                        <div class="val text-success">@Model.ApprovedCount</div>
+                        <div class="lbl">Approved</div>
+                    </div>
+                    <div class="hero-stat">
+                        <div class="val text-info">@Model.PaidCount</div>
+                        <div class="lbl">Paid</div>
+                    </div>
+                    <div class="hero-stat" style="background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.4)">
+                        <div class="val text-success">@Model.PricePerKg.ToString("N2")</div>
+                        <div class="lbl">ETB / KG</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ Receipt Type Tabs ═══════════════════════════ -->
+        <div class="glass-card mb-4">
+            <div class="p-3">
+                <div class="receipt-type-tabs">
+                    <button type="button" class="receipt-type-tab @(Model.SelectedReceiptType == "all" ? "active" : "")" 
+                            onclick="selectReceiptType('all')">
+                        <i class="bi bi-grid me-1"></i> All Types
+                    </button>
+                    <button type="button" class="receipt-type-tab @(Model.SelectedReceiptType == "mahberat" ? "active" : "")"
+                            onclick="selectReceiptType('mahberat')">
+                        <i class="bi bi-building me-1"></i> Mahberat
+                    </button>
+                    <button type="button" class="receipt-type-tab @(Model.SelectedReceiptType == "outsource" ? "active" : "")"
+                            onclick="selectReceiptType('outsource')">
+                        <i class="bi bi-truck me-1"></i> Outsource
+                    </button>
+                    <button type="button" class="receipt-type-tab @(Model.SelectedReceiptType == "private" ? "active" : "")"
+                            onclick="selectReceiptType('private')">
+                        <i class="bi bi-building-lock me-1"></i> Private Company
+                    </button>
+                    <button type="button" class="receipt-type-tab @(Model.SelectedReceiptType == "direct" ? "active" : "")"
+                            onclick="selectReceiptType('direct')">
+                        <i class="bi bi-receipt me-1"></i> Direct
+                    </button>
+                </div>
+
+                <!-- Date Range Picker -->
+                <div class="date-range-picker">
+                    <div>
+                        <label style="font-size:.75rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem">From Date</label>
+                        <input type="date" id="fromDate" value="@Model.FromDateObj.ToString("yyyy-MM-dd")" onchange="loadReceipts()">
+                    </div>
+                    <div>
+                        <label style="font-size:.75rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem">To Date</label>
+                        <input type="date" id="toDate" value="@Model.ToDateObj.ToString("yyyy-MM-dd")" onchange="loadReceipts()">
+                    </div>
+                    <div>
+                        <label style="font-size:.75rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem">Quick Select</label>
+                        <div class="quick-month-btns">
+                            <button type="button" class="quick-month-btn" onclick="setMonth(0)">This Month</button>
+                            <button type="button" class="quick-month-btn" onclick="setMonth(-1)">Last Month</button>
+                            <button type="button" class="quick-month-btn" onclick="setMonth(-2)">2 Months Ago</button>
+                            <button type="button" class="quick-month-btn" onclick="setMonth(-3)">3 Months Ago</button>
+                        </div>
+                    </div>
+                    <div class="ms-auto">
+                        <label style="font-size:.75rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem">&nbsp;</label>
+                        <button type="button" class="btn btn-primary rounded-pill px-4" onclick="loadReceipts()">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Load
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ Summary Boxes ═══════════════════════════════ -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-2">
+                <div class="summary-box total">
+                    <div class="num">@Model.TotalKg.ToString("N2") kg</div>
+                    <div class="lbl">Total KG</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="summary-box" style="border-color:#0d6efd">
+                    <div class="num" style="font-size:1.15rem">@Model.PricePerKg.ToString("N2") ETB</div>
+                    <div class="lbl">Price / KG</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="summary-box unbilled">
+                    <div class="num">@Model.UnbilledAmount.ToString("N0") ETB</div>
+                    <div class="lbl">Unbilled</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="summary-box billed">
+                    <div class="num">@Model.BilledAmount.ToString("N0") ETB</div>
+                    <div class="lbl">Billed</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="summary-box approved">
+                    <div class="num">@Model.PaidAmount.ToString("N0") ETB</div>
+                    <div class="lbl">Paid</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="summary-box" style="border-color:#10b981;background:linear-gradient(135deg,#f0fdf4,#dcfce7)">
+                    <div class="num text-success">@Model.TotalAmount.ToString("N0") ETB</div>
+                    <div class="lbl">Grand Total</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ Action Toolbar ═══════════════════════════════ -->
+        <div class="glass-card mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center px-4 py-3 gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="fw-semibold" style="font-size:.95rem">
+                        <i class="bi bi-list-ul text-primary me-2"></i>Receipts
+                    </span>
+                    <span class="badge bg-light text-secondary border ms-1">@Model.Receipts.Count record(s)</span>
+                    
+                    <!-- Selection-specific action buttons -->
+                    <div id="selectionActions" class="d-none d-flex gap-2 ms-2 flex-wrap">
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="billSelected()">
+                            <i class="bi bi-receipt me-1"></i>Bill Selected (<span class="sel-count">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="approveSelected()">
+                            <i class="bi bi-check-circle-fill me-1"></i>Approve &amp; Pay (<span class="sel-count">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-invoice rounded-pill px-3" onclick="generateInvoice()">
+                            <i class="bi bi-file-earmark-text me-1"></i>Invoice / Statement (<span class="sel-count">0</span>)
+                        </button>
+                    </div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="exportToCsv()" title="Export current records to CSV">
+                        <i class="bi bi-download me-1"></i>Export CSV
+                    </button>
+                    <button type="button" class="btn btn-danger rounded-pill px-4"
+                            onclick="billAndPayAll()"
+                            title="Bill all unbilled receipts and immediately mark them as Paid">
+                            <i class="bi bi-lightning-fill me-1"></i>Bill All &amp; Pay
+                    </button>
+                    <button type="button" class="btn btn-dark rounded-pill px-4" 
+                            onclick="closeMonth()">
+                        <i class="bi bi-check2-all me-1"></i>Close Month
+                    </button>
+                    <button type="button" class="btn btn-invoice rounded-pill px-4"
+                            onclick="generateMonthlyPaymentLetter()"
+                            title="Generate payment letter grouped by driver">
+                        <i class="bi bi-file-earmark-text me-1"></i>Monthly Payment Letter
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ Receipts by Category ═══════════════════════════════ -->
+        
+        <!-- Mahberat Receipts Section -->
+        @{
+            var mahberatReceipts = Model.Receipts.Where(r => r.receipt_type == "mahberat" || string.IsNullOrEmpty(r.receipt_type)).ToList();
+            var mahberatKg = mahberatReceipts.Sum(r => (decimal?)r.kilogram ?? 0m);
+            var mahberatAmt = mahberatReceipts.Sum(r => (decimal?)r.total_price ?? 0m);
+            var mahberatUnbilled = mahberatReceipts.Count(r => r.status == "Registered" || r.status == "Pending");
+            var mahberatBilled = mahberatReceipts.Count(r => r.status == "Billed");
+            var mahberatApproved = mahberatReceipts.Count(r => r.status == "Approved" || r.status == "MahberatApproved");
+        }
+        @if (mahberatReceipts.Any() || Model.SelectedReceiptType == "all" || Model.SelectedReceiptType == "mahberat")
+        {
+        <div class="glass-card mb-4">
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary rounded-pill">Mahberat</span>
+                    <span class="text-muted small">@mahberatReceipts.Count record(s)</span>
+                </div>
+                <div class="d-flex gap-3 small">
+                    <span class="text-warning">@mahberatUnbilled unbilled</span>
+                    <span class="text-primary">@mahberatBilled billed</span>
+                    <span class="text-success">@mahberatApproved approved</span>
+                    <span class="fw-semibold">@mahberatKg.ToString("N0") kg</span>
+                    <span class="fw-semibold text-success">@mahberatAmt.ToString("N0") ETB</span>
+                </div>
+            </div>
+            <div class="p-0">
+                @if (!mahberatReceipts.Any())
+                {
+                    <div class="text-center text-muted py-4">No Mahberat receipts</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="data-table" id="mahberatTable">
+                            <thead>
+                                <tr>
+                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('mahberat')"></th>
+                                    <th>Receipt #</th>
+                                    <th>Date</th>
+                                    <th>Driver</th>
+                                    <th>Plate</th>
+                                    <th>Wereda</th>
+                                    <th>Mahberat</th>
+                                    <th class="text-end">KG</th>
+                                    <th class="text-end">ETB/KG</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in mahberatReceipts)
+                                {
+                                    var statusClass = r.status switch {
+                                        "Registered" or "Pending" => "badge-unbilled",
+                                        "Billed" => "badge-billed",
+                                        "MahberatApproved" or "Approved" => "badge-approved",
+                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        _ => "badge-unbilled"
+                                    };
+                                    <tr data-id="@r.id" data-type="mahberat" data-status="@r.status"
+                                        data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
+                                        <td>
+                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                            {
+                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="mahberat">
+                                            }
+                                        </td>
+                                        <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
+                                        <td>@r.receipt_date?.ToString("dd MMM")</td>
+                                        <td>@r.driver_name</td>
+                                        <td><span class="badge bg-dark">@r.plate_number</span></td>
+                                        <td>@r.wereda_name</td>
+                                        <td>@r.mahberat_name</td>
+                                        <td class="text-end">@r.kilogram.ToString("N2")</td>
+                                        <td class="text-end text-muted small">@r.price.ToString("N2")</td>
+                                        <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
+                                        <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
+                                        <td class="text-center">
+                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
+                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                                {
+                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'mahberat')">Bill</button>
+                                                }
+                                                else if (r.status == "Billed")
+                                                {
+                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'mahberat')">Approve &amp; Pay</button>
+                                                }
+                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
+                                                {
+                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
+                                                }
+                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'mahberat')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="7" class="fw-bold text-end">Subtotal</td>
+                                    <td class="text-end fw-bold">@mahberatKg.ToString("N2") kg</td>
+                                    <td class="text-end text-muted small">
+                                        @(mahberatKg > 0 ? (mahberatAmt / mahberatKg).ToString("N2") : "—") avg
+                                    </td>
+                                    <td class="text-end fw-bold text-success">@mahberatAmt.ToString("N2") ETB</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+        }
+
+        <!-- Outsource Receipts Section -->
+        @{
+            var outsourceReceipts = Model.Receipts.Where(r => r.receipt_type == "outsource").ToList();
+            var outsourceKg = outsourceReceipts.Sum(r => (decimal?)r.kilogram ?? 0m);
+            var outsourceAmt = outsourceReceipts.Sum(r => (decimal?)r.total_price ?? 0m);
+            var outsourceUnbilled = outsourceReceipts.Count(r => r.status == "Registered" || r.status == "Pending");
+            var outsourceBilled = outsourceReceipts.Count(r => r.status == "Billed");
+            var outsourceApproved = outsourceReceipts.Count(r => r.status == "Approved" || r.status == "MahberatApproved");
+        }
+        @if (outsourceReceipts.Any() || Model.SelectedReceiptType == "all" || Model.SelectedReceiptType == "outsource")
+        {
+        <div class="glass-card mb-4">
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning text-dark rounded-pill">Outsource</span>
+                    <span class="text-muted small">@outsourceReceipts.Count record(s)</span>
+                </div>
+                <div class="d-flex gap-3 small">
+                    <span class="text-warning">@outsourceUnbilled unbilled</span>
+                    <span class="text-primary">@outsourceBilled billed</span>
+                    <span class="text-success">@outsourceApproved approved</span>
+                    <span class="fw-semibold">@outsourceKg.ToString("N0") kg</span>
+                    <span class="fw-semibold text-success">@outsourceAmt.ToString("N0") ETB</span>
+                </div>
+            </div>
+            <div class="p-0">
+                @if (!outsourceReceipts.Any())
+                {
+                    <div class="text-center text-muted py-4">No Outsource receipts</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="data-table" id="outsourceTable">
+                            <thead>
+                                <tr>
+                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('outsource')"></th>
+                                    <th>Receipt #</th>
+                                    <th>Date</th>
+                                    <th>Driver</th>
+                                    <th>Plate</th>
+                                    <th>Company</th>
+                                    <th class="text-end">KG</th>
+                                    <th class="text-end">ETB/KG</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in outsourceReceipts)
+                                {
+                                    var statusClass = r.status switch {
+                                        "Registered" or "Pending" => "badge-unbilled",
+                                        "Billed" => "badge-billed",
+                                        "MahberatApproved" or "Approved" => "badge-approved",
+                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        _ => "badge-unbilled"
+                                    };
+                                    <tr data-id="@r.id" data-type="outsource" data-status="@r.status"
+                                        data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
+                                        <td>
+                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                            {
+                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="outsource">
+                                            }
+                                        </td>
+                                        <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
+                                        <td>@r.receipt_date?.ToString("dd MMM")</td>
+                                        <td>@r.driver_name</td>
+                                        <td><span class="badge bg-dark">@r.plate_number</span></td>
+                                        <td>@r.mahberat_name</td>
+                                        <td class="text-end">@r.kilogram.ToString("N2")</td>
+                                        <td class="text-end text-muted small">@r.price.ToString("N2")</td>
+                                        <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
+                                        <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
+                                        <td class="text-center">
+                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
+                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                                {
+                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'outsource')">Bill</button>
+                                                }
+                                                else if (r.status == "Billed")
+                                                {
+                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'outsource')">Approve &amp; Pay</button>
+                                                }
+                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
+                                                {
+                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
+                                                }
+                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'outsource')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="5" class="fw-bold text-end">Subtotal</td>
+                                    <td class="text-end fw-bold">@outsourceKg.ToString("N2") kg</td>
+                                    <td class="text-end text-muted small">
+                                        @(outsourceKg > 0 ? (outsourceAmt / outsourceKg).ToString("N2") : "—") avg
+                                    </td>
+                                    <td class="text-end fw-bold text-success">@outsourceAmt.ToString("N2") ETB</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+        }
+
+        <!-- Private Company Receipts Section -->
+        @{
+            var privateReceipts = Model.Receipts.Where(r => r.receipt_type == "private").ToList();
+            var privateKg = privateReceipts.Sum(r => (decimal?)r.kilogram ?? 0m);
+            var privateAmt = privateReceipts.Sum(r => (decimal?)r.total_price ?? 0m);
+            var privateUnbilled = privateReceipts.Count(r => r.status == "Registered" || r.status == "Pending");
+            var privateBilled = privateReceipts.Count(r => r.status == "Billed");
+            var privateApproved = privateReceipts.Count(r => r.status == "Approved" || r.status == "MahberatApproved");
+        }
+        @if (Model.SelectedReceiptType == "all" || Model.SelectedReceiptType == "private")
+        {
+        <div class="glass-card mb-4">
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-info rounded-pill">🏢 Private Company</span>
+                    <span class="text-muted small">@privateReceipts.Count record(s)</span>
+                </div>
+                <div class="d-flex gap-3 small">
+                    <span class="text-warning">@privateUnbilled unbilled</span>
+                    <span class="text-primary">@privateBilled billed</span>
+                    <span class="text-success">@privateApproved approved</span>
+                    <span class="fw-semibold">@privateKg.ToString("N0") kg</span>
+                    <span class="fw-semibold text-success">@privateAmt.ToString("N0") ETB</span>
+                </div>
+            </div>
+            <div class="p-0">
+                @if (!privateReceipts.Any())
+                {
+                    <div class="text-center text-muted py-4">No Private Company receipts</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="data-table" id="privateTable">
+                            <thead>
+                                <tr>
+                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('private')"></th>
+                                    <th>Receipt #</th>
+                                    <th>Date</th>
+                                    <th>Driver</th>
+                                    <th>Plate</th>
+                                    <th>Company</th>
+                                    <th class="text-end">KG</th>
+                                    <th class="text-end">ETB/KG</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in privateReceipts)
+                                {
+                                    var statusClass = r.status switch {
+                                        "Registered" or "Pending" => "badge-unbilled",
+                                        "Billed" => "badge-billed",
+                                        "MahberatApproved" or "Approved" => "badge-approved",
+                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        _ => "badge-unbilled"
+                                    };
+                                    <tr data-id="@r.id" data-type="private" data-status="@r.status"
+                                        data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
+                                        <td>
+                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                            {
+                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="private">
+                                            }
+                                        </td>
+                                        <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
+                                        <td>@r.receipt_date?.ToString("dd MMM")</td>
+                                        <td>@r.driver_name</td>
+                                        <td><span class="badge bg-dark">@r.plate_number</span></td>
+                                        <td>@r.mahberat_name</td>
+                                        <td class="text-end">@r.kilogram.ToString("N2")</td>
+                                        <td class="text-end text-muted small">@r.price.ToString("N2")</td>
+                                        <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
+                                        <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
+                                        <td class="text-center">
+                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
+                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                                {
+                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'private')">Bill</button>
+                                                }
+                                                else if (r.status == "Billed")
+                                                {
+                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'private')">Approve &amp; Pay</button>
+                                                }
+                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
+                                                {
+                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
+                                                }
+                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'private')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="5" class="fw-bold text-end">Subtotal</td>
+                                    <td class="text-end fw-bold">@privateKg.ToString("N2") kg</td>
+                                    <td class="text-end text-muted small">
+                                        @(privateKg > 0 ? (privateAmt / privateKg).ToString("N2") : "—") avg
+                                    </td>
+                                    <td class="text-end fw-bold text-success">@privateAmt.ToString("N2") ETB</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+        }
+
+        <!-- Direct/Transport Receipts Section -->
+        @{
+            var directReceipts = Model.Receipts.Where(r => r.receipt_type == "direct").ToList();
+            var directKg = directReceipts.Sum(r => (decimal?)r.kilogram ?? 0m);
+            var directAmt = directReceipts.Sum(r => (decimal?)r.total_price ?? 0m);
+            var directUnbilled = directReceipts.Count(r => r.status == "Registered" || r.status == "Pending");
+            var directBilled = directReceipts.Count(r => r.status == "Billed");
+            var directApproved = directReceipts.Count(r => r.status == "Approved" || r.status == "MahberatApproved");
+            var directPaid = directReceipts.Count(r => r.status == "Paid" || r.status == "SubCityFinancePaid");
+        }
+        @if (directReceipts.Any() || Model.SelectedReceiptType == "all" || Model.SelectedReceiptType == "direct")
+        {
+        <div class="glass-card mb-4">
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary rounded-pill">Direct Transport</span>
+                    <span class="text-muted small">@directReceipts.Count record(s)</span>
+                </div>
+                <div class="d-flex gap-3 small">
+                    <span class="text-warning">@directUnbilled unbilled</span>
+                    <span class="text-primary">@directBilled billed</span>
+                    <span class="text-success">@directApproved approved</span>
+                    <span class="text-info">@directPaid paid</span>
+                    <span class="fw-semibold">@directKg.ToString("N0") kg</span>
+                    <span class="fw-semibold text-success">@directAmt.ToString("N0") ETB</span>
+                </div>
+            </div>
+            <div class="p-0">
+                @if (!directReceipts.Any())
+                {
+                    <div class="text-center text-muted py-4">No Direct Transport receipts</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="data-table" id="directTable">
+                            <thead>
+                                <tr>
+                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('direct')"></th>
+                                    <th>Request #</th>
+                                    <th>Date</th>
+                                    <th>Driver</th>
+                                    <th>Plate</th>
+                                    <th>Mahberat</th>
+                                    <th class="text-end">KG</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in directReceipts)
+                                {
+                                    var statusClass = r.status switch {
+                                        "Registered" or "Pending" => "badge-unbilled",
+                                        "Billed" => "badge-billed",
+                                        "MahberatApproved" or "Approved" => "badge-approved",
+                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        _ => "badge-unbilled"
+                                    };
+                                    <tr data-id="@r.id" data-type="direct" data-status="@r.status"
+                                        data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
+                                        <td>
+                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                            {
+                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="direct">
+                                            }
+                                        </td>
+                                        <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
+                                        <td>@r.receipt_date?.ToString("dd MMM")</td>
+                                        <td>@r.driver_name</td>
+                                        <td><span class="badge bg-dark">@r.plate_number</span></td>
+                                        <td>@r.mahberat_name</td>
+                                        <td class="text-end">@r.kilogram.ToString("N2")</td>
+                                        <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
+                                        <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
+                                        <td class="text-center">
+                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
+                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
+                                                {
+                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'direct')">Bill</button>
+                                                }
+                                                else if (r.status == "Billed")
+                                                {
+                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'direct')">Approve &amp; Pay</button>
+                                                }
+                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
+                                                {
+                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
+                                                }
+                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'direct')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="5" class="fw-bold text-end">Subtotal</td>
+                                    <td class="text-end fw-bold">@directKg.ToString("N2") kg</td>
+                                    <td class="text-end fw-bold text-success">@directAmt.ToString("N2") ETB</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+        }
+
+        <!-- Grand Total -->
+        @if (Model.Receipts.Any())
+        {
+        <div class="glass-card mb-4" style="background: linear-gradient(135deg,#f0fdf4,#dcfce7);">
+            <div class="d-flex justify-content-end align-items-center px-4 py-3 gap-4">
+                <div class="text-end">
+                    <div class="text-muted small">Grand Total</div>
+                    <div class="fs-4 fw-bold">@Model.TotalKg.ToString("N2") kg</div>
+                </div>
+                <div class="text-end">
+                    <div class="text-muted small">Total Amount</div>
+                    <div class="fs-4 fw-bold text-success">@Model.TotalAmount.ToString("N2") ETB</div>
+                </div>
+            </div>
+        </div>
+        }
+
+        <!-- ══ Paid Receipt Summary ════════════════════════════════ -->
+        @{
+            var paidReceipts = Model.Receipts
+                .Where(r => r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
+                .OrderByDescending(r => r.receipt_date)
+                .ToList();
+        }
+        @if (paidReceipts.Any())
+        {
+        <div class="glass-card mb-4">
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom"
+                 style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-success rounded-pill px-3 py-2" style="font-size:.85rem">
+                        <i class="bi bi-check-circle-fill me-1"></i>Paid / Closed
+                    </span>
+                    <span class="fw-semibold">@paidReceipts.Count receipt(s)</span>
+                </div>
+                <div class="d-flex gap-4 small fw-semibold">
+                    <span>@paidReceipts.Sum(r => r.kilogram).ToString("N2") kg</span>
+                    <span class="text-success fs-6">@Model.PaidAmount.ToString("N2") ETB</span>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Receipt #</th>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Driver</th>
+                            <th>Plate</th>
+                            <th>Wereda / Entity</th>
+                            <th class="text-end">KG</th>
+                            <th class="text-end">ETB/KG</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int pIdx = 1; }
+                        @foreach (var r in paidReceipts)
+                        {
+                            <tr>
+                                <td class="text-muted small">@pIdx</td>
+                                <td><span class="badge bg-light text-dark border">@r.receipt_number</span></td>
+                                <td class="small">@r.receipt_date?.ToString("dd MMM yyyy")</td>
+                                <td><span class="badge rounded-pill @(r.receipt_type == "outsource" ? "bg-warning text-dark" : r.receipt_type == "private" ? "bg-info text-dark" : r.receipt_type == "direct" ? "bg-secondary" : "bg-primary")">@r.receipt_type</span></td>
+                                <td class="small fw-semibold">@r.driver_name</td>
+                                <td><span class="badge bg-dark rounded-pill">@r.plate_number</span></td>
+                                <td class="small">@r.wereda_name @(string.IsNullOrEmpty(r.mahberat_name) ? "" : "/ " + r.mahberat_name)</td>
+                                <td class="text-end small">@r.kilogram.ToString("N2")</td>
+                                <td class="text-end text-muted small">@r.price.ToString("N2")</td>
+                                <td class="text-end fw-semibold text-success">@r.total_price.ToString("N2") ETB</td>
+                                <td class="text-center">
+                                    <span class="badge bg-success rounded-pill" style="font-size:.72rem">
+                                        <i class="bi bi-check-circle-fill me-1"></i>@r.status
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, '@r.receipt_type')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
+                                </td>
+                            </tr>
+                            pIdx++;
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="7" class="fw-bold text-end ps-3">TOTAL PAID</td>
+                            <td class="text-end fw-bold">@paidReceipts.Sum(r => r.kilogram).ToString("N2") kg</td>
+                            <td></td>
+                            <td class="text-end fw-bold text-success fs-6">@Model.PaidAmount.ToString("N2") ETB</td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        }
+
+    </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal fade confirm-modal" id="confirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmModalTitle">Confirm Action</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmModalBody">Are you sure you want to proceed?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4" id="confirmBtn" onclick="confirmAction()">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+var _selectedType = '@Model.SelectedReceiptType';
+var _currentAction = '';
+var _selectedIds = [];
+var _selectedType2 = '';
+
+function selectReceiptType(type) {
+    _selectedType = type;
+    window.location.href = `?receiptType=${type}&fromDate=${document.getElementById('fromDate').value}&toDate=${document.getElementById('toDate').value}`;
+}
+
+function setMonth(offset) {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const firstDay = `${year}-${month}-01`;
+    const lastDate = new Date(year, d.getMonth() + 1, 0).getDate();
+    const lastDay = `${year}-${month}-${String(lastDate).padStart(2, '0')}`;
+    document.getElementById('fromDate').value = firstDay;
+    document.getElementById('toDate').value = lastDay;
+    loadReceipts();
+}
+
+function loadReceipts() {
+    const fromDate = document.getElementById('fromDate').value;
+    const toDate = document.getElementById('toDate').value;
+    window.location.href = `?receiptType=${_selectedType}&fromDate=${fromDate}&toDate=${toDate}`;
+}
+
+function toggleSelectAll(type) {
+    if (type) {
+        // Toggle for specific table
+        const table = document.getElementById(type + 'Table');
+        if (table) {
+            const checkbox = table.querySelector('thead input[type="checkbox"]');
+            const isChecked = checkbox?.checked || false;
+            table.querySelectorAll('.receipt-checkbox').forEach(cb => {
+                cb.checked = isChecked;
+            });
+        }
+    } else {
+        // Toggle all
+        const selectAll = document.getElementById('selectAll')?.checked || document.querySelector('thead input[type="checkbox"]')?.checked || false;
+        document.querySelectorAll('.receipt-checkbox').forEach(cb => {
+            cb.checked = selectAll;
+        });
+    }
+    updateSelectedIds();
+}
+
+// _selectedTypeMap: { "id": "mahberat"|"outsource"|"private"|"direct" }
+let _selectedTypeMap = {};
+
+function updateSelectedIds() {
+    const checked = Array.from(document.querySelectorAll('.receipt-checkbox:checked'));
+    _selectedIds   = checked.map(cb => cb.value);
+    _selectedType2 = checked[0]?.dataset.type || 'mahberat';
+
+    // Build per-ID type map so the backend routes each ID to the correct table
+    _selectedTypeMap = {};
+    checked.forEach(cb => { _selectedTypeMap[cb.value] = cb.dataset.type || 'mahberat'; });
+
+    // Update selection action buttons visibility & counts
+    const selectionActions = document.getElementById('selectionActions');
+    const countSpans = document.querySelectorAll('.sel-count');
+    if (selectionActions) {
+        if (_selectedIds.length > 0) {
+            selectionActions.classList.remove('d-none');
+            countSpans.forEach(s => s.textContent = _selectedIds.length);
+        } else {
+            selectionActions.classList.add('d-none');
+            countSpans.forEach(s => s.textContent = '0');
+        }
+    }
+}
+
+// Also build map for all visible rows (used by closeMonth / billAndPayAll / letter)
+function buildTypeMapForIds(ids) {
+    const map = {};
+    ids.forEach(id => {
+        const row = document.querySelector(`tr[data-id="${id}"]`);
+        if (row) map[id] = row.dataset.type || 'mahberat';
+    });
+    return map;
+}
+
+document.querySelectorAll('.receipt-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedIds);
+});
+
+function buildReceiptBreakdown(ids) {
+    const categories = {
+        mahberat: { name: 'Mahberat',        icon: 'bi-building',      color: 'primary', receipts: [], kg: 0, amount: 0 },
+        outsource:{ name: 'Outsource',       icon: 'bi-truck',         color: 'warning', receipts: [], kg: 0, amount: 0 },
+        private:  { name: 'Private Company', icon: 'bi-building-lock', color: 'info',    receipts: [], kg: 0, amount: 0 },
+        direct:   { name: 'Direct',          icon: 'bi-receipt',       color: 'success', receipts: [], kg: 0, amount: 0 }
+    };
+
+    ids.forEach(id => {
+        const row = document.querySelector(`tr[data-id="${id}"]`);
+        if (!row) return;
+
+        const status = row.dataset.status || '';
+        if (['Paid','Closed','SubCityFinancePaid'].includes(status)) return;
+
+        const type   = row.dataset.type || 'mahberat';
+        const cat    = categories[type];
+        if (!cat) return;
+
+        // ── Read values from data attributes — no column counting ─────────
+        const kg     = parseFloat(row.dataset.kg    || '0');
+        const price  = parseFloat(row.dataset.price || '0');
+        const amount = parseFloat(row.dataset.amount|| '0');
+
+        // Derive a sensible rate for display
+        const rate = (price > 0 && price < 100000) ? price
+                   : (kg > 0 && amount > 0)        ? amount / kg
+                   : 0;
+
+        // Receipt number: first badge text inside the row
+        const num    = row.querySelector('td:nth-child(2)')?.textContent.trim() || id;
+        const date   = row.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+        const driver = row.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+
+        cat.receipts.push({ num, date, driver, kg, rate, amount, status });
+        cat.kg     += kg;
+        cat.amount += amount;
+    });
+
+    let grandKg = 0, grandAmt = 0;
+    let html = '<div style="max-height:380px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:.5rem;background:#f8fafc">';
+
+    Object.entries(categories).forEach(([key, cat]) => {
+        if (!cat.receipts.length) return;
+        grandKg  += cat.kg;
+        grandAmt += cat.amount;
+
+        const catId = 'bd-cat-' + key;
+        html += `
+        <div class="border-bottom">
+          <div class="d-flex justify-content-between align-items-center px-3 py-2"
+               style="cursor:pointer;user-select:none" onclick="document.getElementById('${catId}').classList.toggle('d-none')">
+            <div>
+              <span class="badge bg-${cat.color} rounded-pill me-1">
+                <i class="bi ${cat.icon} me-1"></i>${cat.name}
+              </span>
+              <span class="small text-muted">${cat.receipts.length} receipt(s)</span>
+            </div>
+            <div class="small fw-semibold">
+              ${cat.kg.toFixed(2)} kg &nbsp;•&nbsp;
+              <span class="text-success">${cat.amount.toFixed(2)} ETB</span>
+              <i class="bi bi-chevron-down ms-2 text-muted" style="font-size:.7rem"></i>
+            </div>
+          </div>
+          <div id="${catId}" class="d-none px-3 pb-2">
+            ${cat.receipts.slice(0, 8).map(r => `
+              <div class="d-flex justify-content-between align-items-center py-1 small border-bottom" style="font-size:.78rem">
+                <div class="text-truncate me-2" style="max-width:55%">
+                  <span class="badge bg-light text-dark border">${r.num}</span>
+                  <span class="text-muted ms-1">${r.date}</span>
+                  <span class="ms-1">${r.driver}</span>
+                </div>
+                <div class="text-end text-nowrap">
+                  ${r.kg.toFixed(2)} kg
+                  ${r.rate > 0 ? ` × ${r.rate.toFixed(2)}` : ''}
+                  = <strong>${r.amount.toFixed(2)} ETB</strong>
+                </div>
+              </div>`).join('')}
+            ${cat.receipts.length > 8
+              ? `<div class="small text-muted mt-1">… and ${cat.receipts.length - 8} more</div>`
+              : ''}
+          </div>
+        </div>`;
+    });
+
+    html += `
+      <div class="d-flex justify-content-between align-items-center px-3 py-2 fw-bold">
+        <span>Grand Total</span>
+        <span>${grandKg.toFixed(2)} kg &nbsp;•&nbsp; <span class="text-success">${grandAmt.toFixed(2)} ETB</span></span>
+      </div>
+    </div>`;
+    return html;
+}
+
+function billSelected() {
+    updateSelectedIds();
+    if (_selectedIds.length === 0) {
+        alert('Please select at least one receipt to bill.');
+        return;
+    }
+    _currentAction = 'bill';
+    document.getElementById('confirmModalTitle').textContent = 'Bill Receipts';
+    document.getElementById('confirmModalBody').textContent = `Are you sure you want to bill ${_selectedIds.length} receipt(s)?`;
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function billSingle(id, type) {
+    _selectedIds = [id];
+    _selectedType2 = type;
+    _currentAction = 'bill';
+    document.getElementById('confirmModalTitle').textContent = 'Bill Receipt';
+    document.getElementById('confirmModalBody').textContent = 'Are you sure you want to bill this receipt?';
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function approveSelected() {
+    updateSelectedIds();
+    if (_selectedIds.length === 0) {
+        alert('Please select at least one billed receipt to approve.');
+        return;
+    }
+    _currentAction = 'approve';
+    document.getElementById('confirmModalTitle').textContent = 'Approve & Pay';
+    document.getElementById('confirmModalBody').textContent = `Approve and mark as Paid ${_selectedIds.length} receipt(s)? This will close the receipts immediately.`;
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function approveSingle(id, type) {
+    _selectedIds = [id];
+    _selectedType2 = type;
+    _currentAction = 'approve';
+    document.getElementById('confirmModalTitle').textContent = 'Approve & Pay';
+    document.getElementById('confirmModalBody').textContent = 'Approve and mark this receipt as Paid? This will close it immediately.';
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function generateInvoice() {
+    updateSelectedIds();
+    if (_selectedIds.length === 0) {
+        alert('Please select receipts to generate invoice.');
+        return;
+    }
+    _currentAction = 'invoice';
+    document.getElementById('confirmModalTitle').textContent = 'Generate Invoice';
+    document.getElementById('confirmModalBody').textContent = `Generate invoice for ${_selectedIds.length} approved receipt(s)?`;
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function runPayment() {
+    updateSelectedIds();
+    if (_selectedIds.length === 0) {
+        alert('Please select approved receipts for payment.');
+        return;
+    }
+    _currentAction = 'payment';
+    document.getElementById('confirmModalTitle').textContent = 'Run Payment';
+    document.getElementById('confirmModalBody').textContent = `Run payment for ${_selectedIds.length} approved receipt(s)? This will process driver payments.`;
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function viewInvoice(id, type) {
+    window.open(`/Dashboard/Staff/Invoice?id=${id}&type=${type || 'mahberat'}`, '_blank');
+}
+
+function closeMonth() {
+    updateSelectedIds();
+    if (_selectedIds.length === 0) {
+        _selectedIds = Array.from(document.querySelectorAll('tr[data-id]')).map(tr => tr.dataset.id);
+    }
+    _currentAction = 'closeMonth';
+    
+    // Build detailed category breakdown
+    const breakdown = buildReceiptBreakdown(_selectedIds);
+    
+    document.getElementById('confirmModalTitle').textContent = 'Close Month (Selected)';
+    document.getElementById('confirmModalBody').innerHTML = 
+        `<div class="mb-3">
+            <strong>Close month for ${_selectedIds.length} selected receipt(s)?</strong>
+            <p class="mb-2 small text-muted">This will Bill → Pay all unbilled receipts.</p>
+        </div>
+        ${breakdown}`;
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function billAndPayAll() {
+    _currentAction = 'billAndPayAll';
+    const fromDate = document.getElementById('fromDate').value;
+    const toDate   = document.getElementById('toDate').value;
+    const type     = _selectedType || 'all';
+    
+    // Get all receipts for breakdown
+    const allIds = Array.from(document.querySelectorAll('tr[data-id]')).map(tr => tr.dataset.id);
+    const breakdown = buildReceiptBreakdown(allIds);
+    
+    document.getElementById('confirmModalTitle').textContent = '⚡ Bill All & Pay';
+    document.getElementById('confirmModalBody').innerHTML =
+        `<strong>This will:</strong><ol class="mt-2 mb-2">
+            <li>Bill every <em>Registered / Pending</em> receipt in the selected date range</li>
+            <li>Immediately mark them all as <strong class="text-success">Paid</strong></li>
+        </ol>
+        <div class="mb-3 text-muted small">Range: ${fromDate} → ${toDate} &nbsp;|&nbsp; Type: ${type}</div>
+        ${breakdown}`;
+    document.getElementById('confirmBtn').className = 'btn btn-danger rounded-pill px-4';
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function generateDriverLetter() {
+    updateSelectedIds();
+    if (_selectedIds.length === 0) {
+        _selectedIds = Array.from(document.querySelectorAll('tr[data-id]')).map(tr => tr.dataset.id);
+    }
+    if (_selectedIds.length === 0) {
+        alert('No receipts to generate letter for.');
+        return;
+    }
+    _currentAction = 'driverLetter';
+    document.getElementById('confirmModalTitle').textContent = 'Generate Driver Letter';
+    document.getElementById('confirmModalBody').textContent = `Generate payment letter for ${_selectedIds.length} receipt(s) for drivers?`;
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function generateMonthlyPaymentLetter() {
+    _currentAction = 'monthlyPaymentLetter';
+    
+    // Get all paid/billed receipts for the month
+    const allIds = Array.from(document.querySelectorAll('tr[data-id]')).map(tr => tr.dataset.id);
+    const breakdown = buildDriverPaymentBreakdown(allIds);
+    
+    const fromDate = document.getElementById('fromDate').value;
+    const toDate   = document.getElementById('toDate').value;
+    
+    document.getElementById('confirmModalTitle').textContent = '📄 Monthly Payment Letter';
+    document.getElementById('confirmModalBody').innerHTML = 
+        `<div class="mb-3">
+            <strong>Generate payment letter for drivers?</strong>
+            <p class="mb-2 small text-muted">Period: ${fromDate} → ${toDate}</p>
+        </div>
+        ${breakdown}`;
+    document.getElementById('confirmBtn').className = 'btn btn-invoice rounded-pill px-4';
+    document.getElementById('confirmBtn').textContent = 'Generate Letter';
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function buildDriverPaymentBreakdown(ids) {
+    const colorMap = { Mahberat:'primary', Outsource:'warning', Private:'info', Direct:'success' };
+    const drivers = {};
+
+    ids.forEach(id => {
+        const row = document.querySelector(`tr[data-id="${id}"]`);
+        if (!row) return;
+
+        const status = row.dataset.status || '';
+        if (['Paid','Closed','SubCityFinancePaid'].includes(status)) return;
+
+        const type   = row.dataset.type || 'mahberat';
+        const kg     = parseFloat(row.dataset.kg    || '0');
+        const price  = parseFloat(row.dataset.price || '0');
+        const amount = parseFloat(row.dataset.amount|| '0');
+        const rate   = (price > 0 && price < 100000) ? price
+                     : (kg > 0 && amount > 0) ? amount / kg : 0;
+
+        const num    = row.querySelector('td:nth-child(2)')?.textContent.trim() || id;
+        const date   = row.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+        const driver = row.querySelector('td:nth-child(4)')?.textContent.trim() || 'Unknown Driver';
+        const plate  = row.querySelector('td:nth-child(5)')?.textContent.trim() || '';
+        const catName = type.charAt(0).toUpperCase() + type.slice(1);
+
+        if (!drivers[driver]) {
+            drivers[driver] = { name: driver, receipts: [], totalKg: 0, totalAmount: 0, categories: {} };
+        }
+        const d = drivers[driver];
+        if (!d.categories[catName]) d.categories[catName] = { count:0, kg:0, amount:0 };
+        d.categories[catName].count++;
+        d.categories[catName].kg     += kg;
+        d.categories[catName].amount += amount;
+        d.receipts.push({ num, date, plate, kg, rate, amount, type: catName });
+        d.totalKg     += kg;
+        d.totalAmount += amount;
+    });
+
+    const sorted = Object.values(drivers).sort((a,b) => b.totalAmount - a.totalAmount);
+    let grandKg = 0, grandAmt = 0;
+
+    let html = '<div style="max-height:420px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:.5rem;background:#f8fafc">';
+
+    sorted.forEach((d, i) => {
+        grandKg  += d.totalKg;
+        grandAmt += d.totalAmount;
+
+        const badges = Object.entries(d.categories).map(([c, v]) =>
+            `<span class="badge bg-${colorMap[c]||'secondary'} rounded-pill" style="font-size:.65rem">${c}: ${v.count}</span>`
+        ).join(' ');
+
+        const drvId = 'drv-' + i;
+        html += `
+        <div class="border-bottom">
+          <div class="d-flex justify-content-between align-items-center px-3 py-2"
+               style="cursor:pointer;user-select:none" onclick="document.getElementById('${drvId}').classList.toggle('d-none')">
+            <div>
+              <i class="bi bi-person-badge text-primary me-1"></i>
+              <strong style="font-size:.88rem">${d.name}</strong>
+              <div class="mt-1">${badges}</div>
+            </div>
+            <div class="text-end ms-3 small">
+              <div class="fw-semibold">${d.totalKg.toFixed(2)} kg</div>
+              <div class="fw-bold text-success">${d.totalAmount.toFixed(2)} ETB</div>
+              <div class="text-muted">${d.receipts.length} receipt(s)</div>
+            </div>
+          </div>
+          <div id="${drvId}" class="d-none px-3 pb-2">
+            ${d.receipts.slice(0,5).map(r => `
+              <div class="d-flex justify-content-between py-1 small border-bottom" style="font-size:.78rem">
+                <div class="text-truncate me-2" style="max-width:55%">
+                  <span class="badge bg-light text-dark border">${r.num}</span>
+                  <span class="text-muted ms-1">${r.date}</span>
+                  <span class="ms-1 badge bg-secondary" style="font-size:.62rem">${r.plate}</span>
+                </div>
+                <div class="text-end text-nowrap">
+                  ${r.kg.toFixed(2)} kg
+                  ${r.rate > 0 ? ` × ${r.rate.toFixed(2)}` : ''}
+                  = <strong>${r.amount.toFixed(2)} ETB</strong>
+                </div>
+              </div>`).join('')}
+            ${d.receipts.length > 5 ? `<div class="small text-muted mt-1">… and ${d.receipts.length-5} more</div>` : ''}
+          </div>
+        </div>`;
+    });
+
+    html += `
+      <div class="d-flex justify-content-between align-items-center px-3 py-2 fw-bold">
+        <span>Grand Total <span class="badge bg-secondary ms-1">${sorted.length} Driver(s)</span></span>
+        <span>${grandKg.toFixed(2)} kg &nbsp;•&nbsp; <span class="text-success">${grandAmt.toFixed(2)} ETB</span></span>
+      </div>
+    </div>`;
+    return html;
+}
+
+async function confirmAction() {
+    const btn = document.getElementById('confirmBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Processing...';
+
+    try {
+        let url = '';
+        let data = {};
+
+        switch (_currentAction) {
+            case 'bill':
+                url = '/Dashboard/Staff/MonthlyClosing?handler=Bill';
+                data = { ids: _selectedIds, receiptType: _selectedType2, receiptTypes: _selectedTypeMap };
+                break;
+            case 'approve':
+                url = '/Dashboard/Staff/MonthlyClosing?handler=Approve';
+                data = { ids: _selectedIds, receiptType: _selectedType2, receiptTypes: _selectedTypeMap };
+                break;
+            case 'invoice':
+                url = '/Dashboard/Staff/MonthlyClosing?handler=Invoice';
+                data = { ids: _selectedIds, receiptType: _selectedType2, receiptTypes: _selectedTypeMap };
+                break;
+            case 'payment':
+                url = '/Dashboard/Staff/MonthlyClosing?handler=Payment';
+                data = { ids: _selectedIds, receiptType: _selectedType2, receiptTypes: _selectedTypeMap };
+                break;
+            case 'closeMonth': {
+                const allCloseIds = _selectedIds.length > 0 ? _selectedIds
+                    : Array.from(document.querySelectorAll('tr[data-id]')).map(tr => tr.dataset.id);
+                url = '/Dashboard/Staff/MonthlyClosing?handler=CloseMonth';
+                data = { ids: allCloseIds, receiptType: 'all', receiptTypes: buildTypeMapForIds(allCloseIds) };
+                break;
+            }
+            case 'billAndPayAll':
+                url = '/Dashboard/Staff/MonthlyClosing?handler=BillAndPayAll'
+                    + `&fromDate=${document.getElementById('fromDate').value}`
+                    + `&toDate=${document.getElementById('toDate').value}`;
+                data = { ids: [], receiptType: _selectedType || 'all', receiptTypes: {} };
+                break;
+            case 'driverLetter':
+                url = '/Dashboard/Staff/MonthlyClosing?handler=DriverLetter';
+                data = { ids: _selectedIds, receiptType: _selectedType2, receiptTypes: _selectedTypeMap };
+                break;
+            case 'monthlyPaymentLetter': {
+                const allLetterIds = Array.from(document.querySelectorAll('tr[data-id]')).map(tr => tr.dataset.id);
+                url = '/Dashboard/Staff/MonthlyClosing?handler=MonthlyPaymentLetter'
+                    + `&fromDate=${document.getElementById('fromDate').value}`
+                    + `&toDate=${document.getElementById('toDate').value}`;
+                data = { ids: allLetterIds, receiptType: _selectedType || 'all', receiptTypes: buildTypeMapForIds(allLetterIds) };
+                break;
+            }
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+            },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('confirmModal'))?.hide();
+            if (result.redirect) {
+                window.location.href = result.redirect;
+            } else {
+                location.reload();
+            }
+        } else {
+            alert(result.message || 'An error occurred');
+        }
+    } catch (e) {
+        alert('Error: ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = 'Confirm';
+    btn.className = 'btn btn-primary rounded-pill px-4';
+}
+
+function exportToCsv() {
+    const rows = Array.from(document.querySelectorAll('table.data-table tbody tr'));
+    if (!rows.length) {
+        alert('No receipt records to export.');
+        return;
+    }
+    const headers = ['Receipt Number', 'Date', 'Type', 'Driver', 'Plate', 'Entity/Wereda', 'Kilogram (kg)', 'Rate (ETB/kg)', 'Amount (ETB)', 'Status'];
+    const csvRows = [headers.join(',')];
+
+    rows.forEach(r => {
+        const id = r.dataset.id;
+        if (!id) return;
+        const type = r.dataset.type || '';
+        const kg = r.dataset.kg || '0';
+        const price = r.dataset.price || '0';
+        const amount = r.dataset.amount || '0';
+        const status = r.dataset.status || '';
+        
+        const num = r.querySelector('td:nth-child(2)')?.textContent.trim().replace(/"/g, '""') || '';
+        const date = r.querySelector('td:nth-child(3)')?.textContent.trim().replace(/"/g, '""') || '';
+        const driver = r.querySelector('td:nth-child(4)')?.textContent.trim().replace(/"/g, '""') || '';
+        const plate = r.querySelector('td:nth-child(5)')?.textContent.trim().replace(/"/g, '""') || '';
+        const entity = r.querySelector('td:nth-child(6)')?.textContent.trim().replace(/"/g, '""') || '';
+
+        csvRows.push([
+            `"${num}"`,
+            `"${date}"`,
+            `"${type}"`,
+            `"${driver}"`,
+            `"${plate}"`,
+            `"${entity}"`,
+            `"${kg}"`,
+            `"${price}"`,
+            `"${amount}"`,
+            `"${status}"`
+        ].join(','));
+    });
+
+    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(csvRows.join('\n'));
+    const link = document.createElement('a');
+    link.setAttribute('href', csvContent);
+    link.setAttribute('download', `Monthly_Closing_${document.getElementById('fromDate').value}_to_${document.getElementById('toDate').value}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Auto-select current month on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const fromInput = document.getElementById('fromDate');
+    const toInput = document.getElementById('toDate');
+    if (!fromInput.value || !toInput.value) {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const firstDay = `${year}-${month}-01`;
+        const lastDate = new Date(year, now.getMonth() + 1, 0).getDate();
+        const lastDay = `${year}-${month}-${String(lastDate).padStart(2, '0')}`;
+        
+        if (!fromInput.value) fromInput.value = firstDay;
+        if (!toInput.value) toInput.value = lastDay;
+    }
+});
+</script>
+}

@@ -1,0 +1,90 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.NoticesModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Notices";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-megaphone text-warning me-2"></i>Notices &amp; Announcements</h4>
+        <p class="text-muted mb-0 small">Post notices for staff and field teams</p>
+    </div>
+    <button class="btn btn-warning btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addNoticeModal">
+        <i class="bi bi-plus-lg me-1"></i>Post Notice
+    </button>
+</div>
+
+@if (TempData["Success"] != null)
+{<div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle me-1"></i>@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>}
+
+<div class="row g-3">
+    @if (!Model.Notices.Any())
+    {
+        <div class="col-12 text-center py-5 text-muted">
+            <i class="bi bi-megaphone fs-1 d-block mb-2 opacity-25"></i>
+            <p>No notices posted yet.</p>
+        </div>
+    }
+    @foreach (var n in Model.Notices)
+    {
+        var borderColor = n.Type == "urgent" ? "#dc3545" : n.Type == "info" ? "#0d6efd" : "#198754";
+        var badgeCls    = n.Type == "urgent" ? "bg-danger" : n.Type == "info" ? "bg-primary" : "bg-success";
+        <div class="col-md-6 col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100" style="border-left:4px solid @borderColor!important">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="badge @badgeCls">@n.Type</span>
+                        <small class="text-muted">@n.CreatedAt.ToString("MMM dd")</small>
+                    </div>
+                    <h6 class="fw-bold mb-1">@n.Title</h6>
+                    <p class="text-muted small mb-2">@n.Content</p>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted"><i class="bi bi-person me-1"></i>@n.PostedBy</small>
+                        <form method="post" asp-page-handler="Delete" class="d-inline">
+                            <input type="hidden" name="id" value="@n.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"
+                                    onclick="return confirm('Delete this notice?')">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Add Notice Modal -->
+<div class="modal fade" id="addNoticeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-page-handler="Add">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="bi bi-megaphone me-2"></i>Post Notice</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Title *</label>
+                    <input type="text" class="form-control" name="Title" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Content *</label>
+                    <textarea class="form-control" name="Content" rows="4" required></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Type</label>
+                    <select class="form-select" name="Type">
+                        <option value="general">General</option>
+                        <option value="info">Info</option>
+                        <option value="urgent">Urgent</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-warning"><i class="bi bi-send me-1"></i>Post</button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,1414 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat.ReportsModel
+@{
+    var userName = HttpContext.Session.GetString("UserName");
+    if (userName == null) { Response.Redirect("/Login"); return; }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Reports — Wereda Mahberat — Yeka Cleaning</title>
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+<link rel="stylesheet" href="~/css/dashboard.css"/>
+<style>
+body { background:#f0f4f8 !important; }
+
+/* ── hero ── */
+.rpt-hero {
+  background:linear-gradient(135deg,#312e81 0%,#4f46e5 55%,#0891b2 100%);
+  border-radius:20px; padding:26px 32px;
+  display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:14px; margin-bottom:22px;
+  box-shadow:0 8px 32px rgba(79,70,229,.25);
+  position:relative; overflow:hidden;
+}
+.rpt-hero::before {
+  content:''; position:absolute; top:-30px; right:-30px;
+  width:160px; height:160px; border-radius:50%; background:rgba(255,255,255,.06);
+}
+.rpt-hero-title { font-size:1.35rem; font-weight:900; color:#fff; line-height:1.2; }
+.rpt-hero-sub   { font-size:.8rem; color:rgba(255,255,255,.7); margin-top:4px; }
+
+/* ── filter bar ── */
+.filter-bar {
+  background:#fff; border-radius:16px; padding:16px 20px;
+  display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap;
+  box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:22px;
+  border:1px solid #e2e8f0;
+}
+.filter-bar label { font-size:.72rem; font-weight:800; text-transform:uppercase;
+                    letter-spacing:.4px; color:#64748b; display:block; margin-bottom:5px; }
+.filter-bar input,.filter-bar select {
+  border:1.5px solid #e2e8f0; border-radius:10px; padding:7px 12px;
+  font-size:.83rem; color:#0f172a; background:#f8fafc; outline:none; transition:border-color .15s;
+}
+.filter-bar input:focus,.filter-bar select:focus { border-color:#4f46e5; background:#fff; }
+.btn-apply {
+  background:linear-gradient(135deg,#4f46e5,#0891b2);
+  color:#fff; border:none; border-radius:10px; padding:9px 22px;
+  font-size:.83rem; font-weight:700; cursor:pointer; white-space:nowrap;
+  display:inline-flex; align-items:center; gap:6px; transition:opacity .15s;
+}
+.btn-apply:hover { opacity:.88; }
+.btn-print {
+  background:#fff; color:#4f46e5; border:1.5px solid #c7d2fe;
+  border-radius:10px; padding:9px 18px; font-size:.83rem; font-weight:700;
+  cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+  transition:all .15s; white-space:nowrap; text-decoration:none;
+}
+.btn-print:hover { background:#eff6ff; border-color:#4f46e5; }
+
+/* ── KPI row ── */
+.kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px; }
+@@media(max-width:900px){ .kpi-row { grid-template-columns:repeat(2,1fr); } }
+.kpi-box {
+  background:#fff; border-radius:15px; padding:16px 18px;
+  box-shadow:0 1px 4px rgba(0,0,0,.06); border-left:4px solid var(--c,#4f46e5);
+  display:flex; align-items:center; gap:12px; transition:transform .15s;
+}
+.kpi-box:hover { transform:translateY(-2px); }
+.kpi-ico { width:46px; height:46px; border-radius:12px; flex-shrink:0;
+           display:flex; align-items:center; justify-content:center;
+           font-size:1.3rem; background:var(--ibg,#eef2ff); color:var(--c,#4f46e5); }
+.kpi-v   { font-size:1.75rem; font-weight:900; color:var(--c,#4f46e5); line-height:1; }
+.kpi-l   { font-size:.72rem; color:#64748b; font-weight:600; margin-top:3px; }
+.kpi-s   { font-size:.67rem; color:#94a3b8; }
+
+/* ── section title ── */
+.sec-title {
+  display:flex; align-items:center; gap:8px; margin:20px 0 12px;
+  font-size:.78rem; font-weight:800; text-transform:uppercase;
+  letter-spacing:.5px; color:#475569;
+}
+.sec-title::after { content:''; flex:1; height:1px; background:#e2e8f0; margin-left:6px; }
+.sec-dot { width:8px; height:8px; border-radius:50%; background:var(--d,#4f46e5); flex-shrink:0; }
+
+/* ── chart cards ── */
+.ch-card {
+  background:#fff; border-radius:16px;
+  box-shadow:0 1px 4px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.04);
+  overflow:hidden; height:100%;
+}
+.ch-header { padding:14px 18px 10px; border-bottom:1px solid #f1f5f9;
+             display:flex; align-items:center; justify-content:space-between; }
+.ch-title { font-size:.88rem; font-weight:800; color:#1e293b; }
+.ch-sub   { font-size:.71rem; color:#94a3b8; }
+.ch-body  { padding:14px 18px; }
+
+/* ── donut legend ── */
+.dl { list-style:none; padding:0; margin:0; }
+.dl li { display:flex; align-items:center; gap:8px; font-size:.78rem;
+         color:#374151; padding:5px 0; border-bottom:1px solid #f8fafc; }
+.dl li:last-child { border:none; }
+.dl-dot { width:10px; height:10px; border-radius:3px; flex-shrink:0; }
+.dl-pct { margin-left:auto; font-size:.7rem; color:#94a3b8; font-weight:600; }
+.dl-val { font-weight:800; color:#1e293b; min-width:28px; text-align:right; }
+
+/* ── tables ── */
+.rpt-table-wrap {
+  background:#fff; border-radius:16px; overflow:hidden;
+  box-shadow:0 1px 4px rgba(0,0,0,.06); border:1px solid #e8ecf0;
+}
+.rpt-table-head th {
+  background:linear-gradient(135deg,#4f46e5,#0891b2);
+  color:#fff; font-weight:700; font-size:.74rem; padding:10px 13px; white-space:nowrap;
+}
+.rpt-table td { font-size:.8rem; padding:9px 13px; vertical-align:middle; border-top:1px solid #f1f5f9; }
+.rpt-table tbody tr:nth-child(even) td { background:#f8fafc; }
+.rpt-table tbody tr:hover td { background:#eff6ff; }
+
+/* ── billing table ── */
+.bill-table-head th {
+  background:linear-gradient(135deg,#059669,#0d9488);
+  color:#fff; font-weight:700; font-size:.74rem; padding:10px 13px; white-space:nowrap;
+}
+
+/* ── permit table ── */
+.permit-table-head th {
+  background:linear-gradient(135deg,#7c3aed,#4f46e5);
+  color:#fff; font-weight:700; font-size:.74rem; padding:10px 13px; white-space:nowrap;
+}
+
+/* ── add-bill card ── */
+.add-bill-card {
+  background:#fff; border-radius:16px; overflow:hidden;
+  box-shadow:0 1px 4px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.04);
+  border:1.5px solid #a7f3d0; margin-bottom:22px;
+}
+.add-bill-header {
+  background:linear-gradient(135deg,#059669,#0d9488);
+  padding:13px 18px; display:flex; align-items:center; justify-content:space-between;
+}
+.add-bill-body { padding:18px 20px; }
+.add-bill-body label { font-size:.71rem; font-weight:800; text-transform:uppercase;
+                       letter-spacing:.35px; color:#475569; display:block; margin-bottom:4px; }
+.add-bill-body input,.add-bill-body select,.add-bill-body textarea {
+  border:1.5px solid #e2e8f0; border-radius:9px; padding:7px 11px;
+  font-size:.83rem; color:#0f172a; background:#f8fafc; outline:none;
+  width:100%; transition:border-color .15s;
+}
+.add-bill-body input:focus,.add-bill-body select:focus { border-color:#059669; background:#fff; }
+.btn-add-bill {
+  background:linear-gradient(135deg,#059669,#0d9488);
+  color:#fff; border:none; border-radius:10px; padding:9px 22px;
+  font-size:.84rem; font-weight:700; cursor:pointer;
+  display:inline-flex; align-items:center; gap:6px; transition:opacity .15s;
+}
+.btn-add-bill:hover { opacity:.88; }
+
+/* ── report generator card ── */
+.rgen-card {
+  background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);
+  border-radius:18px; padding:24px 28px; margin-bottom:22px;
+  box-shadow:0 8px 32px rgba(0,0,0,.2);
+}
+
+/* ── permit step badges ── */
+.step-done  { background:#d1fae5; color:#065f46; border-radius:20px; padding:2px 9px; font-size:.65rem; font-weight:700; }
+.step-wait  { background:#fef3c7; color:#92400e; border-radius:20px; padding:2px 9px; font-size:.65rem; font-weight:700; }
+.step-final { background:#059669; color:#fff;    border-radius:20px; padding:2px 9px; font-size:.65rem; font-weight:700; }
+
+/* ── status badge ── */
+.sb { display:inline-flex; align-items:center; gap:3px; padding:3px 9px;
+      border-radius:20px; font-size:.67rem; font-weight:700; white-space:nowrap; }
+.sb-green  { background:#d1fae5; color:#065f46; }
+.sb-amber  { background:#fef3c7; color:#92400e; }
+.sb-blue   { background:#dbeafe; color:#1e40af; }
+.sb-purple { background:#ede9fe; color:#4c1d95; }
+.sb-pay    { background:#059669; color:#fff; }
+.sb-red    { background:#fee2e2; color:#7f1d1d; }
+.sb-gray   { background:#f1f5f9; color:#475569; }
+.sb-teal   { background:#ccfbf1; color:#0f4c3a; }
+
+/* ── empty ── */
+.empty-box { text-align:center; padding:40px; color:#94a3b8; }
+.empty-box i { font-size:2.5rem; display:block; opacity:.2; margin-bottom:8px; }
+
+/* ── toast ── */
+.rpt-toast {
+  position:fixed; bottom:24px; right:24px; z-index:9999;
+  background:#059669; color:#fff; padding:12px 20px; border-radius:12px;
+  font-size:.84rem; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.15);
+  display:flex; align-items:center; gap:8px; animation:slideUp .3s ease;
+}
+@@keyframes slideUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── print ── */
+@@media print {
+  .no-print,.sidebar,.navbar,.filter-bar,.add-bill-card,.rgen-card { display:none !important; }
+  body { background:#fff !important; }
+  .rpt-hero { background:#312e81 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .kpi-box,.ch-card,.rpt-table-wrap { break-inside:avoid; }
+  main { margin-left:0 !important; padding-top:0 !important; }
+  .col-md-9,.col-lg-10 { width:100% !important; max-width:100% !important; }
+}
+</style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top no-print">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><i class="bi bi-droplet-fill"></i> Yeka Cleaning</a>
+    <div class="nav-user">
+      <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+      @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_NavProfileDropdown.cshtml")
+    </div>
+  </div>
+</nav>
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none no-print">
+  <div class="container-fluid">
+    <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+    <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><i class="bi bi-droplet-fill"></i> Yeka</a>
+    <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i></a>
+  </div>
+</nav>
+
+<!-- Sidebar -->
+<nav id="sidebarMenu" class="sidebar d-lg-none no-print">
+  @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar no-print" style="transform:none;">
+  @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+</nav>
+
+<!-- Main -->
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+
+  @if (!string.IsNullOrEmpty(Model.DbError)) {
+    <div class="alert alert-warning py-2 mb-3 no-print">
+      <i class="bi bi-exclamation-triangle me-1"></i>@Model.DbError
+    </div>
+  }
+  @if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
+    <div id="rptToast" class="rpt-toast no-print">
+      <i class="bi bi-check-circle-fill"></i> @Model.SuccessMessage
+    </div>
+    <script>setTimeout(()=>{ const t=document.getElementById('rptToast'); if(t) t.style.opacity='0'; },3500);</script>
+  }
+
+  <!-- ── HERO ── -->
+  <div class="rpt-hero mt-3">
+    <div style="z-index:1">
+      <div class="rpt-hero-title"><i class="bi bi-bar-chart-line me-2" style="opacity:.8"></i>Reports &amp; Analytics</div>
+      <div class="rpt-hero-sub">
+        <strong style="color:#fff">@userName</strong> &nbsp;·&nbsp; <span class="badge" style="background:rgba(255,255,255,.2);color:#fff;font-size:.78rem">@Model.MahberatName</span> &nbsp;·&nbsp;
+        @Model.FromDate &nbsp;→&nbsp; @Model.ToDate
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;z-index:1;flex-wrap:wrap" class="no-print">
+      <button class="btn-print" onclick="exportPDF()">
+        <i class="bi bi-file-earmark-pdf"></i> Export PDF
+      </button>
+      <button class="btn-print" onclick="window.print()">
+        <i class="bi bi-printer"></i> Print
+      </button>
+    </div>
+  </div>
+
+  <!-- ── FILTER BAR ── -->
+  <form method="get" class="filter-bar no-print">
+    <div>
+      <label>From Date</label>
+      <input type="date" name="FromDate" value="@Model.FromDate"/>
+    </div>
+    <div>
+      <label>To Date</label>
+      <input type="date" name="ToDate" value="@Model.ToDate"/>
+    </div>
+    <div>
+      <label>Report Type</label>
+      <select name="ReportType">
+        @{ var rt = Model.ReportType; }
+        <option value="all"       selected="@(rt=="all"       ?"selected":null)">All</option>
+        <option value="receipts"  selected="@(rt=="receipts"  ?"selected":null)">Receipts Only</option>
+        <option value="transport" selected="@(rt=="transport" ?"selected":null)">Transport Only</option>
+        <option value="billing"   selected="@(rt=="billing"   ?"selected":null)">Billing Only</option>
+      </select>
+    </div>
+    <button type="submit" class="btn-apply">
+      <i class="bi bi-funnel-fill"></i> Apply Filter
+    </button>
+    <a href="/Dashboard/WeredaMahberat/Reports" class="btn-print">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </a>
+  </form>
+
+  <!-- ══════════════════════════════════════════════════════════
+       RECEIPT SUMMARY
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "transport" && Model.ReportType != "billing") {
+    <div class="sec-title"><span class="sec-dot" style="--d:#059669"></span>Receipt Summary</div>
+    <div class="kpi-row">
+      <div class="kpi-box" style="--c:#4f46e5;--ibg:#eef2ff">
+        <div class="kpi-ico"><i class="bi bi-receipt-cutoff"></i></div>
+        <div>
+          <div class="kpi-v">@Model.TotalReceipts</div>
+          <div class="kpi-l">Total Receipts</div>
+          <div class="kpi-s">In selected period</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#f59e0b;--ibg:#fffbeb">
+        <div class="kpi-ico"><i class="bi bi-hourglass-split"></i></div>
+        <div>
+          <div class="kpi-v">@Model.PendingReceipts</div>
+          <div class="kpi-l">Pending</div>
+          <div class="kpi-s">Awaiting approval</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#0891b2;--ibg:#ecfeff">
+        <div class="kpi-ico"><i class="bi bi-boxes"></i></div>
+        <div>
+          <div class="kpi-v">@Model.TotalKg.ToString("N0")</div>
+          <div class="kpi-l">Total KG</div>
+          <div class="kpi-s">Avg @Model.AvgKgPerReceipt kg/receipt</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#059669;--ibg:#ecfdf5">
+        <div class="kpi-ico"><i class="bi bi-cash-coin"></i></div>
+        <div>
+          <div class="kpi-v" style="font-size:1.35rem">@Model.TotalAmount.ToString("N0")</div>
+          <div class="kpi-l">Total ETB</div>
+          <div class="kpi-s">@Model.PaidReceipts receipt(s) paid</div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       TRANSPORT SUMMARY
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "receipts" && Model.ReportType != "billing") {
+    <div class="sec-title"><span class="sec-dot" style="--d:#1d4ed8"></span>Transport Summary</div>
+    <div class="kpi-row">
+      <div class="kpi-box" style="--c:#1d4ed8;--ibg:#eff6ff">
+        <div class="kpi-ico"><i class="bi bi-truck"></i></div>
+        <div>
+          <div class="kpi-v">@Model.TotalTransport</div>
+          <div class="kpi-l">Total Trips</div>
+          <div class="kpi-s">In selected period</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#f59e0b;--ibg:#fffbeb">
+        <div class="kpi-ico"><i class="bi bi-hourglass"></i></div>
+        <div>
+          <div class="kpi-v">@Model.PendingTransport</div>
+          <div class="kpi-l">In Progress</div>
+          <div class="kpi-s">Active requests</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#059669;--ibg:#ecfdf5">
+        <div class="kpi-ico"><i class="bi bi-check-circle-fill"></i></div>
+        <div>
+          <div class="kpi-v">@Model.PaidTransport</div>
+          <div class="kpi-l">Completed &amp; Paid</div>
+          <div class="kpi-s">Fully settled</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#8b5cf6;--ibg:#f5f3ff">
+        <div class="kpi-ico"><i class="bi bi-cash-stack"></i></div>
+        <div>
+          <div class="kpi-v" style="font-size:1.35rem">@Model.TotalTransportCost.ToString("N0")</div>
+          <div class="kpi-l">Transport Cost ETB</div>
+          <div class="kpi-s">Paid trips only</div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       BILLING SUMMARY (monthly_receipts)
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "receipts" && Model.ReportType != "transport") {
+    <div class="sec-title"><span class="sec-dot" style="--d:#059669"></span>
+      Billing Summary
+      <span style="background:#d1fae5;color:#065f46;border-radius:12px;padding:2px 10px;font-size:.67rem;font-weight:700;margin-left:4px">All time</span>
+    </div>
+    <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+      <div class="kpi-box" style="--c:#059669;--ibg:#ecfdf5">
+        <div class="kpi-ico"><i class="bi bi-file-earmark-text"></i></div>
+        <div>
+          <div class="kpi-v">@Model.TotalBills</div>
+          <div class="kpi-l">Total Bills</div>
+          <div class="kpi-s">All records</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#f59e0b;--ibg:#fffbeb">
+        <div class="kpi-ico"><i class="bi bi-clock-history"></i></div>
+        <div>
+          <div class="kpi-v">@Model.PendingBills</div>
+          <div class="kpi-l">Pending</div>
+          <div class="kpi-s">Awaiting approval</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#0891b2;--ibg:#ecfeff">
+        <div class="kpi-ico"><i class="bi bi-wallet2"></i></div>
+        <div>
+          <div class="kpi-v" style="font-size:1.3rem">@Model.TotalBilledAmount.ToString("N0")</div>
+          <div class="kpi-l">Total Billed ETB</div>
+          <div class="kpi-s">@Model.PaidBills bill(s) paid</div>
+        </div>
+      </div>
+      <div class="kpi-box" style="--c:#ef4444;--ibg:#fef2f2">
+        <div class="kpi-ico"><i class="bi bi-exclamation-diamond"></i></div>
+        <div>
+          <div class="kpi-v" style="font-size:1.3rem">@Model.TotalBillBalance.ToString("N0")</div>
+          <div class="kpi-l">Outstanding Balance</div>
+          <div class="kpi-s">ETB unpaid</div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       CHARTS ROW 1 — monthly KG+ETB & receipt donut
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "transport" && Model.ReportType != "billing") {
+    <div class="row g-3 mb-3">
+      <div class="col-lg-8">
+        <div class="ch-card">
+          <div class="ch-header">
+            <div>
+              <div class="ch-title"><i class="bi bi-bar-chart-line me-2 text-success"></i>Monthly KG &amp; ETB — Last 6 Months</div>
+              <div class="ch-sub">Green bars = KG collected · Blue line = ETB earned</div>
+            </div>
+          </div>
+          <div class="ch-body">
+            @if (Model.ChartMonthLabels.Any()) {
+              <div style="position:relative;height:220px"><canvas id="chartMonthly"></canvas></div>
+            } else {
+              <div class="empty-box"><i class="bi bi-bar-chart"></i>No monthly data available.</div>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="ch-card">
+          <div class="ch-header">
+            <div>
+              <div class="ch-title"><i class="bi bi-pie-chart-fill me-2 text-success"></i>Receipt Status</div>
+              <div class="ch-sub">Period breakdown</div>
+            </div>
+          </div>
+          <div class="ch-body">
+            @{ int totalR = Model.RPending + Model.RApproved + Model.RBilled; }
+            @if (totalR > 0) {
+              <div style="position:relative;height:165px;margin-bottom:12px">
+                <canvas id="chartReceiptDonut"></canvas>
+              </div>
+              <ul class="dl">
+                @{ decimal pct(int v) => totalR > 0 ? Math.Round(v * 100m / totalR, 1) : 0; }
+                <li><span class="dl-dot" style="background:#f59e0b"></span>Pending<span class="dl-pct">@pct(Model.RPending)%</span><span class="dl-val">@Model.RPending</span></li>
+                <li><span class="dl-dot" style="background:#10b981"></span>Approved<span class="dl-pct">@pct(Model.RApproved)%</span><span class="dl-val">@Model.RApproved</span></li>
+                <li><span class="dl-dot" style="background:#059669"></span>Billed/Paid<span class="dl-pct">@pct(Model.RBilled)%</span><span class="dl-val">@Model.RBilled</span></li>
+              </ul>
+            } else {
+              <div class="empty-box" style="padding:30px 10px"><i class="bi bi-receipt"></i>No data.</div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       BILLING TREND CHART
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "receipts" && Model.ReportType != "transport" && Model.ChartBillMonthLabels.Any()) {
+    <div class="row g-3 mb-3">
+      <div class="col-12">
+        <div class="ch-card">
+          <div class="ch-header">
+            <div>
+              <div class="ch-title"><i class="bi bi-graph-up-arrow me-2 text-success"></i>Billing Trend — Billed vs Paid by Month</div>
+              <div class="ch-sub">Green = total billed · Teal = paid amount</div>
+            </div>
+          </div>
+          <div class="ch-body">
+            <div style="position:relative;height:200px"><canvas id="chartBillTrend"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       CHARTS ROW 2 — drivers + transport donut
+  ══════════════════════════════════════════════════════════ -->
+  <div class="row g-3 mb-3">
+    @if (Model.ReportType != "transport" && Model.ReportType != "billing" && Model.ChartDriverLabels.Any()) {
+      <div class="col-lg-6">
+        <div class="ch-card">
+          <div class="ch-header">
+            <div>
+              <div class="ch-title"><i class="bi bi-person-badge me-2 text-primary"></i>Top Drivers by KG</div>
+              <div class="ch-sub">Period: @Model.FromDate → @Model.ToDate</div>
+            </div>
+          </div>
+          <div class="ch-body">
+            <div style="position:relative;height:220px"><canvas id="chartDrivers"></canvas></div>
+          </div>
+        </div>
+      </div>
+    }
+    @if (Model.ReportType != "transport" && Model.ReportType != "billing" && Model.ChartWeredaLabels.Any()) {
+      <div class="col-lg-6">
+        <div class="ch-card">
+          <div class="ch-header">
+            <div>
+              <div class="ch-title"><i class="bi bi-map me-2 text-info"></i>KG by Wereda</div>
+              <div class="ch-sub">Collection distribution</div>
+            </div>
+          </div>
+          <div class="ch-body">
+            <div style="position:relative;height:220px"><canvas id="chartWereda"></canvas></div>
+          </div>
+        </div>
+      </div>
+    }
+    @if (Model.ReportType != "receipts" && Model.ReportType != "billing" && Model.TotalTransport > 0) {
+      <div class="col-lg-@(Model.ReportType == "transport" ? "5" : "12")">
+        <div class="ch-card">
+          <div class="ch-header">
+            <div>
+              <div class="ch-title"><i class="bi bi-pie-chart me-2 text-warning"></i>Transport Status Breakdown</div>
+              <div class="ch-sub">Period breakdown</div>
+            </div>
+          </div>
+          <div class="ch-body">
+            @{ int totalT = Model.TPending + Model.TActive + Model.TInReview + Model.TPaid + Model.TRejected;
+               decimal tpct(int v) => totalT > 0 ? Math.Round(v * 100m / totalT, 1) : 0; }
+            <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+              <div style="position:relative;height:180px;width:180px;flex-shrink:0">
+                <canvas id="chartTransportDonut"></canvas>
+              </div>
+              <ul class="dl" style="flex:1;min-width:160px">
+                <li><span class="dl-dot" style="background:#f59e0b"></span>Pending<span class="dl-pct">@tpct(Model.TPending)%</span><span class="dl-val">@Model.TPending</span></li>
+                <li><span class="dl-dot" style="background:#0891b2"></span>Active<span class="dl-pct">@tpct(Model.TActive)%</span><span class="dl-val">@Model.TActive</span></li>
+                <li><span class="dl-dot" style="background:#8b5cf6"></span>In Review<span class="dl-pct">@tpct(Model.TInReview)%</span><span class="dl-val">@Model.TInReview</span></li>
+                <li><span class="dl-dot" style="background:#059669"></span>Paid<span class="dl-pct">@tpct(Model.TPaid)%</span><span class="dl-val">@Model.TPaid</span></li>
+                <li><span class="dl-dot" style="background:#ef4444"></span>Rejected<span class="dl-pct">@tpct(Model.TRejected)%</span><span class="dl-val">@Model.TRejected</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       MODERN REPORT GENERATOR
+  ══════════════════════════════════════════════════════════ -->
+  <div class="rgen-card no-print">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center">
+          <i class="bi bi-file-earmark-bar-graph" style="color:#a5b4fc;font-size:1.2rem"></i>
+        </div>
+        <div>
+          <div style="color:#fff;font-weight:800;font-size:1rem">Report Generator</div>
+          <div style="color:rgba(255,255,255,.5);font-size:.73rem">Build, preview and export a custom report</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="generateReport()" style="background:linear-gradient(135deg,#4f46e5,#0891b2);color:#fff;border:none;border-radius:9px;padding:8px 18px;font-size:.82rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-lightning-fill"></i> Generate
+        </button>
+        <button onclick="exportPDF()" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;border-radius:9px;padding:8px 18px;font-size:.82rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-file-earmark-pdf"></i> Export PDF
+        </button>
+        <button onclick="exportCSV()" style="background:rgba(255,255,255,.1);color:#e2e8f0;border:1.5px solid rgba(255,255,255,.15);border-radius:9px;padding:8px 18px;font-size:.82rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-filetype-csv"></i> CSV
+        </button>
+      </div>
+    </div>
+    <!-- Report config row -->
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+      <div style="flex:1;min-width:130px">
+        <label style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.35px;color:rgba(255,255,255,.45);display:block;margin-bottom:5px">Report Type</label>
+        <select id="genType" style="background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.12);border-radius:9px;padding:7px 10px;font-size:.82rem;color:#e2e8f0;outline:none;width:100%">
+          <option value="receipts">Receipts</option>
+          <option value="transport">Transport</option>
+          <option value="billing">Billing</option>
+          <option value="all">All Combined</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:130px">
+        <label style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.35px;color:rgba(255,255,255,.45);display:block;margin-bottom:5px">From</label>
+        <input type="date" id="genFrom" value="@Model.FromDate" style="background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.12);border-radius:9px;padding:7px 10px;font-size:.82rem;color:#e2e8f0;outline:none;width:100%"/>
+      </div>
+      <div style="flex:1;min-width:130px">
+        <label style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.35px;color:rgba(255,255,255,.45);display:block;margin-bottom:5px">To</label>
+        <input type="date" id="genTo" value="@Model.ToDate" style="background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.12);border-radius:9px;padding:7px 10px;font-size:.82rem;color:#e2e8f0;outline:none;width:100%"/>
+      </div>
+      <div style="flex:1;min-width:130px">
+        <label style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.35px;color:rgba(255,255,255,.45);display:block;margin-bottom:5px">Grouping</label>
+        <select id="genGroup" style="background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.12);border-radius:9px;padding:7px 10px;font-size:.82rem;color:#e2e8f0;outline:none;width:100%">
+          <option value="none">None</option>
+          <option value="month">By Month</option>
+          <option value="driver">By Driver</option>
+          <option value="status">By Status</option>
+        </select>
+      </div>
+    </div>
+    <!-- Report preview area -->
+    <div id="reportPreview" style="background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;min-height:80px;color:rgba(255,255,255,.45);font-size:.82rem;text-align:center">
+      <i class="bi bi-arrow-up-circle" style="font-size:1.6rem;opacity:.3;display:block;margin-bottom:6px"></i>
+      Configure your report above and click <strong style="color:#a5b4fc">Generate</strong>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       ADD BILL FORM (with remembered last values)
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "receipts" && Model.ReportType != "transport") {
+    <div class="add-bill-card no-print">
+      <div class="add-bill-header">
+        <div style="display:flex;align-items:center;gap:8px">
+          <i class="bi bi-plus-circle-fill text-white" style="font-size:1.1rem"></i>
+          <span style="color:#fff;font-weight:800;font-size:.92rem">Add New Bill</span>
+          <span style="background:rgba(255,255,255,.2);color:#fff;border-radius:12px;padding:1px 10px;font-size:.67rem;font-weight:700">Last values remembered</span>
+        </div>
+        <button onclick="document.getElementById('addBillForm').classList.toggle('d-none')"
+                style="background:rgba(255,255,255,.15);border:none;border-radius:8px;color:#fff;padding:4px 12px;font-size:.75rem;font-weight:600;cursor:pointer">
+          <i class="bi bi-chevron-down"></i> Toggle
+        </button>
+      </div>
+      <div id="addBillForm" class="add-bill-body">
+        <form method="post" asp-page-handler="AddBill">
+          @Html.AntiForgeryToken()
+          <!-- Pass filter state through hidden fields -->
+          <input type="hidden" name="FromDate"   value="@Model.FromDate"/>
+          <input type="hidden" name="ToDate"     value="@Model.ToDate"/>
+          <input type="hidden" name="ReportType" value="@Model.ReportType"/>
+
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label>Receipt / Bill Number <span style="color:#ef4444">*</span></label>
+              <input type="text" name="BillReceiptNumber" placeholder="e.g. BL-2026-001" required autocomplete="off"/>
+            </div>
+            <div class="col-md-2">
+              <label>Month</label>
+              <select name="BillMonth">
+                @{ var months = new[]{"January","February","March","April","May","June","July","August","September","October","November","December"};
+                   foreach (var m in months) { <option value="@m" selected="@(m==Model.BillMonth?"selected":null)">@m</option> } }
+              </select>
+            </div>
+            <div class="col-md-1">
+              <label>Year</label>
+              <input type="number" name="BillYear" value="@Model.BillYear" min="2020" max="2035"/>
+            </div>
+            <div class="col-md-2">
+              <label>Total Amount (ETB)</label>
+              <input type="number" step="0.01" name="BillTotalAmount" placeholder="0.00"/>
+            </div>
+            <div class="col-md-2">
+              <label>Paid Amount (ETB)</label>
+              <input type="number" step="0.01" name="BillPaidAmount" placeholder="0.00"/>
+            </div>
+            <div class="col-md-2">
+              <label>Status</label>
+              <select name="BillStatus">
+                <option value="Pending">Pending</option>
+                <option value="Level 1 Approved">Level 1 Approved</option>
+                <option value="Approved">Approved</option>
+                <option value="Billed">Billed</option>
+                <option value="Paid">Paid</option>
+              </select>
+            </div>
+            <div class="col-md-8">
+              <label>Source / Description <span style="color:#94a3b8;font-weight:400;text-transform:none">(auto-remembered)</span></label>
+              <input type="text" name="BillSource" value="@Model.BillSource" placeholder="e.g. driver name, route, notes…" autocomplete="off"/>
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+              <button type="submit" class="btn-add-bill w-100">
+                <i class="bi bi-plus-circle-fill"></i> Add Bill
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       BILLING RECORDS TABLE
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "receipts" && Model.ReportType != "transport") {
+    <div class="sec-title">
+      <span class="sec-dot" style="--d:#059669"></span>
+      Billing Records (@Model.BillingRows.Count)
+    </div>
+    <div class="rpt-table-wrap mb-4">
+      @if (!Model.BillingRows.Any()) {
+        <div class="empty-box"><i class="bi bi-file-earmark-text"></i>No billing records yet. Use the form above to add one.</div>
+      } else {
+        <div style="overflow-x:auto">
+          <table class="table mb-0 rpt-table">
+            <thead>
+              <tr class="bill-table-head">
+                <th>#</th>
+                <th>Receipt No</th>
+                <th>Month / Year</th>
+                <th class="text-end">Billed ETB</th>
+                <th class="text-end">Paid ETB</th>
+                <th class="text-end">Balance</th>
+                <th>Status</th>
+                <th>Source</th>
+                <th>Created</th>
+                <th class="no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+            @{ int bi = 0; }
+            @foreach (dynamic b in Model.BillingRows) {
+              bi++;
+              string bst  = Convert.ToString(b.status) ?? "";
+              string bsc  = bst switch {
+                "Paid"             => "sb-pay",
+                "Approved"         => "sb-green",
+                "Level 1 Approved" => "sb-teal",
+                "Billed"           => "sb-blue",
+                "Pending"          => "sb-amber",
+                _                  => "sb-gray"
+              };
+              decimal btot = 0; try { btot = Convert.ToDecimal(b.total_amount ?? 0); } catch {}
+              decimal bpd  = 0; try { bpd  = Convert.ToDecimal(b.paid_amount  ?? 0); } catch {}
+              decimal bbal = 0; try { bbal = Convert.ToDecimal(b.balance      ?? 0); } catch {}
+              <tr>
+                <td style="color:#94a3b8;font-weight:600">@bi</td>
+                <td><span style="font-family:monospace;font-weight:800;color:#059669;font-size:.8rem">@b.receipt_number</span></td>
+                <td style="font-weight:600;white-space:nowrap">@b.month @b.year</td>
+                <td class="text-end" style="font-weight:700;color:#1d4ed8">@btot.ToString("N0")</td>
+                <td class="text-end" style="font-weight:700;color:#059669">@bpd.ToString("N0")</td>
+                <td class="text-end" style="font-weight:700;color:@(bbal>0?"#ef4444":"#059669")">@bbal.ToString("N0")</td>
+                <td><span class="sb @bsc">@bst</span></td>
+                <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;color:#64748b" title="@b.source">@(string.IsNullOrEmpty(Convert.ToString(b.source))?"—":(object)b.source)</td>
+                <td style="color:#94a3b8;font-size:.74rem;white-space:nowrap">@b.created</td>
+                <td class="no-print">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap">
+                    @if (bst == "Pending") {
+                      <form method="post" asp-page-handler="ApproveLevel1" style="display:inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@b.id"/>
+                        <button type="submit" style="background:#0d9488;color:#fff;border:none;border-radius:7px;padding:3px 9px;font-size:.69rem;font-weight:700;cursor:pointer" title="Level 1 Approve">
+                          <i class="bi bi-check"></i> L1
+                        </button>
+                      </form>
+                    }
+                    @if (bst == "Level 1 Approved") {
+                      <form method="post" asp-page-handler="ApproveLevel2" style="display:inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@b.id"/>
+                        <button type="submit" style="background:#059669;color:#fff;border:none;border-radius:7px;padding:3px 9px;font-size:.69rem;font-weight:700;cursor:pointer" title="Final Approve">
+                          <i class="bi bi-check-all"></i> L2
+                        </button>
+                      </form>
+                    }
+                    <form method="post" asp-page-handler="DeleteBill" style="display:inline"
+                          onsubmit="return confirm('Delete this bill?')">
+                      @Html.AntiForgeryToken()
+                      <input type="hidden" name="id" value="@b.id"/>
+                      <button type="submit" style="background:#fee2e2;color:#991b1b;border:none;border-radius:7px;padding:3px 9px;font-size:.69rem;font-weight:700;cursor:pointer">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            }
+            </tbody>
+            <tfoot>
+              <tr style="background:#f0fdf4;border-top:2px solid #6ee7b7">
+                <td colspan="3" style="font-weight:800;font-size:.82rem;padding:10px 13px;color:#065f46">
+                  TOTALS (@Model.BillingRows.Count records)
+                </td>
+                <td class="text-end" style="font-weight:900;color:#1d4ed8">@Model.TotalBilledAmount.ToString("N0")</td>
+                <td class="text-end" style="font-weight:900;color:#059669">@Model.TotalPaidBillAmount.ToString("N0")</td>
+                <td class="text-end" style="font-weight:900;color:@(Model.TotalBillBalance>0?"#ef4444":"#059669")">@Model.TotalBillBalance.ToString("N0")</td>
+                <td colspan="4"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       PERMIT / DOUBLE-ENTRY APPROVAL TRAIL
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "receipts" && Model.ReportType != "billing") {
+    <div class="sec-title">
+      <span class="sec-dot" style="--d:#7c3aed"></span>
+      Permit &amp; Double-Entry Approval Trail (@Model.PermitRows.Count)
+    </div>
+    <div class="rpt-table-wrap mb-4">
+      @if (!Model.PermitRows.Any()) {
+        <div class="empty-box"><i class="bi bi-shield-check"></i>No completed permit records in this period.</div>
+      } else {
+        <div style="overflow-x:auto">
+          <table class="table mb-0 rpt-table">
+            <thead>
+              <tr class="permit-table-head">
+                <th>#</th>
+                <th>Request No</th>
+                <th>Route</th>
+                <th>Driver / Vehicle</th>
+                <th class="text-center">KG</th>
+                <th class="text-center">Cost ETB</th>
+                <th>Mahberat Sign-off</th>
+                <th>Staff Sign-off</th>
+                <th>Final Status</th>
+              </tr>
+            </thead>
+            <tbody>
+            @{ int pi = 0; }
+            @foreach (dynamic p in Model.PermitRows) {
+              pi++;
+              string pst = Convert.ToString(p.status) ?? "";
+              string psc = pst switch {
+                "Paid"             => "sb-pay",
+                "StaffApproved"    => "sb-green",
+                "ReceiptVerified"  => "sb-teal",
+                "MahberatVerified" => "sb-blue",
+                _                  => "sb-gray"
+              };
+              decimal pkg   = 0; try { pkg   = Convert.ToDecimal(p.actual_kilogram ?? 0); } catch {}
+              decimal pcost = 0; try { pcost = Convert.ToDecimal(p.transport_cost  ?? 0); } catch {}
+              bool hasL1    = !string.IsNullOrEmpty(Convert.ToString(p.verified_at));
+              bool hasL2    = !string.IsNullOrEmpty(Convert.ToString(p.staff_at));
+              bool isPaid   = pst == "Paid";
+              <tr>
+                <td style="color:#94a3b8;font-weight:600">@pi</td>
+                <td><span style="font-family:monospace;font-weight:800;color:#7c3aed;font-size:.78rem">@p.request_number</span></td>
+                <td style="max-width:150px">
+                  <div style="font-size:.79rem;font-weight:600">@(string.IsNullOrEmpty(Convert.ToString(p.pickup_location))?"—":(object)p.pickup_location)</div>
+                  <div style="font-size:.69rem;color:#94a3b8">→ @(string.IsNullOrEmpty(Convert.ToString(p.destination))?"—":(object)p.destination)</div>
+                </td>
+                <td>
+                  <div style="font-size:.79rem;font-weight:600">@(string.IsNullOrEmpty(Convert.ToString(p.driver_name))?"—":(object)p.driver_name)</div>
+                  <div style="font-size:.69rem;color:#94a3b8">@(string.IsNullOrEmpty(Convert.ToString(p.vehicle_plate))?"—":(object)p.vehicle_plate)</div>
+                </td>
+                <td class="text-center" style="font-weight:700;color:#0891b2">@(pkg>0?pkg.ToString("N1"):"—")</td>
+                <td class="text-center" style="font-weight:700;color:#059669">@(pcost>0?pcost.ToString("N0"):"—")</td>
+                <!-- Mahberat sign-off -->
+                <td>
+                  @if (hasL1) {
+                    <div>
+                      <span class="step-done"><i class="bi bi-check-circle-fill"></i> Verified</span>
+                      <div style="font-size:.66rem;color:#94a3b8;margin-top:2px">@p.verified_at</div>
+                      @if (!string.IsNullOrEmpty(Convert.ToString(p.verified_notes))) {
+                        <div style="font-size:.65rem;color:#475569;font-style:italic;margin-top:1px">@p.verified_notes</div>
+                      }
+                    </div>
+                  } else {
+                    <span class="step-wait"><i class="bi bi-clock"></i> Pending</span>
+                  }
+                </td>
+                <!-- Staff sign-off (double-entry) -->
+                <td>
+                  @if (hasL2) {
+                    <div>
+                      <span class="step-done"><i class="bi bi-check-all"></i> Approved</span>
+                      <div style="font-size:.66rem;color:#94a3b8;margin-top:2px">@p.staff_at</div>
+                      @if (!string.IsNullOrEmpty(Convert.ToString(p.staff_notes))) {
+                        <div style="font-size:.65rem;color:#475569;font-style:italic;margin-top:1px">@p.staff_notes</div>
+                      }
+                    </div>
+                  } else {
+                    <span class="step-wait"><i class="bi bi-clock"></i> Awaiting</span>
+                  }
+                </td>
+                <td>
+                  @if (isPaid) {
+                    <span class="step-final"><i class="bi bi-cash-coin"></i> PAID @p.paid_at</span>
+                  } else {
+                    <span class="sb @psc">@pst.Replace("StaffApproved","Staff OK").Replace("MahberatVerified","M.Verified").Replace("ReceiptVerified","Verified")</span>
+                  }
+                </td>
+              </tr>
+            }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       RECEIPT DETAIL TABLE
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "transport" && Model.ReportType != "billing") {
+    <div class="sec-title"><span class="sec-dot" style="--d:#059669"></span>Receipt Detail (@Model.ReceiptRows.Count records)</div>
+    <div class="rpt-table-wrap mb-4">
+      @if (!Model.ReceiptRows.Any()) {
+        <div class="empty-box"><i class="bi bi-inbox"></i>No receipts found for this period.</div>
+      } else {
+        <div style="overflow-x:auto">
+          <table class="table mb-0 rpt-table">
+            <thead class="rpt-table-head">
+              <tr><th>#</th><th>Wereda</th><th>Mahberat</th><th>Driver</th>
+                  <th class="text-center">KG</th><th class="text-center">Price</th>
+                  <th class="text-center">Total ETB</th><th>Status</th><th>Date</th></tr>
+            </thead>
+            <tbody>
+            @{ int ri = 0; }
+            @foreach (dynamic r in Model.ReceiptRows) {
+              ri++;
+              string st = Convert.ToString(r.status) ?? "";
+              string sc = st switch {
+                "Approved" or "Billed" => "sb-green",
+                "Paid"    => "sb-pay",
+                "Pending" => "sb-amber",
+                _         => "sb-gray"
+              };
+              <tr>
+                <td style="color:#94a3b8;font-weight:600">@ri</td>
+                <td style="font-weight:600">@(string.IsNullOrEmpty(Convert.ToString(r.wereda_name))?"—":(object)r.wereda_name)</td>
+                <td>@(string.IsNullOrEmpty(Convert.ToString(r.mahberat_name))?"—":(object)r.mahberat_name)</td>
+                <td>@(string.IsNullOrEmpty(Convert.ToString(r.driver_name))?"—":(object)r.driver_name)</td>
+                <td class="text-center" style="font-weight:700;color:#0891b2">@(((decimal)(r.kilogram??0m)).ToString("N1"))</td>
+                <td class="text-center" style="color:#64748b">@(((decimal)(r.price??0m)).ToString("N2"))</td>
+                <td class="text-center" style="font-weight:700;color:#059669">@(((decimal)(r.total??0m)).ToString("N0"))</td>
+                <td><span class="sb @sc">@st</span></td>
+                <td style="color:#64748b;font-size:.77rem">@(r.receipt_date?.ToString("dd MMM yyyy") ?? r.ts ?? "—")</td>
+              </tr>
+            }
+            </tbody>
+            <tfoot>
+              <tr style="background:#f8fafc;border-top:2px solid #e2e8f0">
+                <td colspan="4" style="font-weight:800;font-size:.82rem;padding:10px 13px;color:#1e293b">TOTAL (@Model.ReceiptRows.Count records)</td>
+                <td class="text-center" style="font-weight:900;color:#0891b2;font-size:.88rem">@Model.TotalKg.ToString("N1")</td>
+                <td></td>
+                <td class="text-center" style="font-weight:900;color:#059669;font-size:.88rem">@Model.TotalAmount.ToString("N0")</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════
+       TRANSPORT DETAIL TABLE
+  ══════════════════════════════════════════════════════════ -->
+  @if (Model.ReportType != "receipts" && Model.ReportType != "billing") {
+    <div class="sec-title"><span class="sec-dot" style="--d:#1d4ed8"></span>Transport Detail (@Model.TransportRows.Count records)</div>
+    <div class="rpt-table-wrap mb-4">
+      @if (!Model.TransportRows.Any()) {
+        <div class="empty-box"><i class="bi bi-truck"></i>No transport requests found for this period.</div>
+      } else {
+        <div style="overflow-x:auto">
+          <table class="table mb-0 rpt-table">
+            <thead class="rpt-table-head">
+              <tr><th>#</th><th>Request No</th><th>Route</th><th>Driver</th><th>Vehicle</th>
+                  <th class="text-center">KG</th><th class="text-center">Cost ETB</th><th>Status</th><th>Date</th></tr>
+            </thead>
+            <tbody>
+            @{ int ti = 0; }
+            @foreach (dynamic t in Model.TransportRows) {
+              ti++;
+              string tst = Convert.ToString(t.status) ?? "";
+              string tsc = tst switch {
+                "Paid"              => "sb-pay",
+                "StaffApproved"     => "sb-green",
+                "MahberatVerified"  => "sb-green",
+                "ReceiptSubmitted"  => "sb-purple",
+                "DriverAccepted"    => "sb-blue",
+                "DriverAssigned"    => "sb-blue",
+                "PendingDispatcher" => "sb-amber",
+                _ when tst.Contains("Rejected") => "sb-red",
+                _                  => "sb-gray"
+              };
+              decimal tkg   = 0; try { tkg   = Convert.ToDecimal(t.actual_kilogram ?? 0); } catch {}
+              decimal tcost = 0; try { tcost = Convert.ToDecimal(t.transport_cost  ?? 0); } catch {}
+              <tr>
+                <td style="color:#94a3b8;font-weight:600">@ti</td>
+                <td><span style="font-family:monospace;font-weight:800;color:#1d4ed8;font-size:.78rem">@t.request_number</span></td>
+                <td style="max-width:160px">
+                  <div style="font-weight:600;font-size:.8rem">@(string.IsNullOrEmpty(Convert.ToString(t.pickup_location))?"—":(object)t.pickup_location)</div>
+                  <div style="font-size:.7rem;color:#94a3b8">→ @(string.IsNullOrEmpty(Convert.ToString(t.destination))?"—":(object)t.destination)</div>
+                </td>
+                <td style="font-weight:600;font-size:.8rem">@(string.IsNullOrEmpty(Convert.ToString(t.driver_name))?"—":(object)t.driver_name)</td>
+                <td style="font-size:.77rem;color:#64748b">@(string.IsNullOrEmpty(Convert.ToString(t.vehicle_plate))?"—":(object)t.vehicle_plate)</td>
+                <td class="text-center" style="font-weight:700;color:#0891b2">@(tkg>0?tkg.ToString("N1"):"—")</td>
+                <td class="text-center" style="font-weight:700;color:#059669">@(tcost>0?tcost.ToString("N0"):"—")</td>
+                <td><span class="sb @tsc">@tst.Replace("PendingDispatcher","Pending").Replace("MahberatVerified","Verified")</span></td>
+                <td style="color:#64748b;font-size:.77rem">@t.created</td>
+              </tr>
+            }
+            </tbody>
+            @if (Model.TotalTransportCost > 0) {
+              <tfoot>
+                <tr style="background:#f8fafc;border-top:2px solid #e2e8f0">
+                  <td colspan="6" style="font-weight:800;font-size:.82rem;padding:10px 13px;color:#1e293b">TOTAL TRANSPORT COST (paid trips)</td>
+                  <td class="text-center" style="font-weight:900;color:#059669;font-size:.88rem">@Model.TotalTransportCost.ToString("N0")</td>
+                  <td colspan="2"></td>
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ── PRINT FOOTER ── -->
+  <div style="text-align:center;font-size:.7rem;color:#94a3b8;padding:16px 0 32px;border-top:1px solid #e2e8f0">
+    Yeka Cleaning Management System &nbsp;·&nbsp; Wereda Mahberat Report &nbsp;·&nbsp;
+    Generated: @DateTime.Now.ToString("dd MMM yyyy HH:mm") &nbsp;·&nbsp; User: @userName
+  </div>
+
+</main>
+
+<!-- ══════════════════════════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════════════════════════ -->
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="~/js/html2pdf.bundle.min.js"></script>
+<script>
+function toggleSidebar() {
+  document.getElementById('sidebarMenu').classList.toggle('show');
+  document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+
+Chart.defaults.font.family = "'Inter','Segoe UI',sans-serif";
+Chart.defaults.color = '#64748b';
+
+const MONTH_LABELS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartMonthLabels));
+const MONTH_KG     = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartMonthKg));
+const MONTH_AMT    = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartMonthAmt));
+const DRV_LABELS   = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartDriverLabels));
+const DRV_KG       = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartDriverKg));
+const WRD_LABELS   = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartWeredaLabels));
+const WRD_KG       = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartWeredaKg));
+const BILL_LABELS  = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartBillMonthLabels));
+const BILL_AMT     = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartBillMonthAmt));
+const BILL_PAID    = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartBillMonthPaid));
+
+// ── Monthly KG + ETB ──────────────────────────────────────────────────
+if (MONTH_LABELS.length && document.getElementById('chartMonthly')) {
+  new Chart(document.getElementById('chartMonthly'), {
+    type: 'bar',
+    data: {
+      labels: MONTH_LABELS,
+      datasets: [
+        { label:'KG',  data:MONTH_KG,  backgroundColor:'rgba(5,150,105,.7)', borderColor:'#059669',
+          borderWidth:1.5, borderRadius:6, yAxisID:'y' },
+        { label:'ETB', type:'line', data:MONTH_AMT, borderColor:'#4f46e5',
+          backgroundColor:'rgba(79,70,229,.08)', borderWidth:2.5, pointRadius:4,
+          tension:0.4, fill:true, yAxisID:'y2' }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'top', labels:{ font:{size:11}, boxWidth:12 } } },
+      scales: {
+        y:  { beginAtZero:true, grid:{color:'#f1f5f9'}, ticks:{font:{size:11}}, title:{display:true,text:'KG',font:{size:10}} },
+        y2: { beginAtZero:true, position:'right', grid:{display:false}, ticks:{font:{size:11}}, title:{display:true,text:'ETB',font:{size:10}} }
+      }
+    }
+  });
+}
+
+// ── Billing Trend ─────────────────────────────────────────────────────
+if (BILL_LABELS.length && document.getElementById('chartBillTrend')) {
+  new Chart(document.getElementById('chartBillTrend'), {
+    type: 'bar',
+    data: {
+      labels: BILL_LABELS,
+      datasets: [
+        { label:'Billed ETB', data:BILL_AMT,  backgroundColor:'rgba(5,150,105,.65)', borderColor:'#059669',
+          borderWidth:1.5, borderRadius:6 },
+        { label:'Paid ETB',   data:BILL_PAID, backgroundColor:'rgba(8,145,178,.65)', borderColor:'#0891b2',
+          borderWidth:1.5, borderRadius:6 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'top', labels:{ font:{size:11}, boxWidth:12 } } },
+      scales: {
+        y: { beginAtZero:true, grid:{color:'#f1f5f9'}, ticks:{font:{size:11}} }
+      }
+    }
+  });
+}
+
+// ── Receipt donut ─────────────────────────────────────────────────────
+@{ int totalRJ = Model.RPending + Model.RApproved + Model.RBilled; }
+@if (totalRJ > 0) {
+  <text>
+  if (document.getElementById('chartReceiptDonut')) {
+    new Chart(document.getElementById('chartReceiptDonut'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Pending','Approved','Billed/Paid'],
+        datasets: [{ data: [@Model.RPending, @Model.RApproved, @Model.RBilled],
+          backgroundColor: ['#f59e0b','#10b981','#059669'],
+          borderWidth:2, borderColor:'#fff', hoverOffset:6 }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, cutout:'68%',
+                 plugins:{ legend:{ display:false } } }
+    });
+  }
+  </text>
+}
+
+// ── Transport donut ───────────────────────────────────────────────────
+@{ int totalTJ = Model.TPending + Model.TActive + Model.TInReview + Model.TPaid + Model.TRejected; }
+@if (totalTJ > 0) {
+  <text>
+  if (document.getElementById('chartTransportDonut')) {
+    new Chart(document.getElementById('chartTransportDonut'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Pending','Active','In Review','Paid','Rejected'],
+        datasets: [{ data: [@Model.TPending, @Model.TActive, @Model.TInReview, @Model.TPaid, @Model.TRejected],
+          backgroundColor: ['#f59e0b','#0891b2','#8b5cf6','#059669','#ef4444'],
+          borderWidth:2, borderColor:'#fff', hoverOffset:6 }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, cutout:'60%',
+                 plugins:{ legend:{ display:false } } }
+    });
+  }
+  </text>
+}
+
+// ── Top drivers ───────────────────────────────────────────────────────
+if (DRV_LABELS.length && document.getElementById('chartDrivers')) {
+  new Chart(document.getElementById('chartDrivers'), {
+    type: 'bar',
+    data: {
+      labels: DRV_LABELS,
+      datasets: [{ label:'KG', data:DRV_KG,
+        backgroundColor: ['rgba(8,145,178,.75)','rgba(79,70,229,.75)','rgba(5,150,105,.75)',
+          'rgba(245,158,11,.75)','rgba(139,92,246,.75)','rgba(239,68,68,.75)','rgba(16,185,129,.75)'],
+        borderRadius:5, borderWidth:1 }]
+    },
+    options: {
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales: {
+        x: { beginAtZero:true, grid:{color:'#f1f5f9'}, ticks:{font:{size:11}} },
+        y: { ticks:{font:{size:11}} }
+      }
+    }
+  });
+}
+
+// ── Wereda pie ────────────────────────────────────────────────────────
+if (WRD_LABELS.length && document.getElementById('chartWereda')) {
+  new Chart(document.getElementById('chartWereda'), {
+    type: 'pie',
+    data: {
+      labels: WRD_LABELS,
+      datasets: [{ data:WRD_KG,
+        backgroundColor: ['#059669','#0891b2','#4f46e5','#f59e0b','#8b5cf6','#ef4444'],
+        borderWidth:2, borderColor:'#fff', hoverOffset:6 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'right', labels:{ font:{size:11}, boxWidth:12 } } }
+    }
+  });
+}
+
+// ── Report Generator ──────────────────────────────────────────────────
+function generateReport() {
+  const type    = document.getElementById('genType').value;
+  const from    = document.getElementById('genFrom').value;
+  const to      = document.getElementById('genTo').value;
+  const groupBy = document.getElementById('genGroup').value;
+  const preview = document.getElementById('reportPreview');
+
+  // Build summary from visible page data
+  const kpis = [];
+  if (type === 'receipts' || type === 'all') {
+    kpis.push({ label:'Total Receipts',  val:'@Model.TotalReceipts',      color:'#4f46e5' });
+    kpis.push({ label:'Total KG',        val:'@Model.TotalKg.ToString("N1")', color:'#0891b2' });
+    kpis.push({ label:'Total ETB',       val:'@Model.TotalAmount.ToString("N0")', color:'#059669' });
+  }
+  if (type === 'transport' || type === 'all') {
+    kpis.push({ label:'Total Trips',     val:'@Model.TotalTransport',     color:'#1d4ed8' });
+    kpis.push({ label:'Transport Cost',  val:'@Model.TotalTransportCost.ToString("N0")', color:'#8b5cf6' });
+  }
+  if (type === 'billing' || type === 'all') {
+    kpis.push({ label:'Total Bills',     val:'@Model.TotalBills',         color:'#059669' });
+    kpis.push({ label:'Billed ETB',      val:'@Model.TotalBilledAmount.ToString("N0")', color:'#0891b2' });
+    kpis.push({ label:'Balance ETB',     val:'@Model.TotalBillBalance.ToString("N0")', color:'#ef4444' });
+  }
+
+  const kpiHtml = kpis.map(k =>
+    `<div style="background:rgba(255,255,255,.07);border-radius:10px;padding:10px 14px;min-width:110px;text-align:center">
+       <div style="font-size:1.3rem;font-weight:900;color:${k.color}">${k.val}</div>
+       <div style="font-size:.67rem;color:rgba(255,255,255,.5);margin-top:2px">${k.label}</div>
+     </div>`
+  ).join('');
+
+  preview.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+      <div style="color:#a5b4fc;font-weight:800;font-size:.88rem">
+        <i class="bi bi-file-earmark-check me-1"></i>
+        ${type.charAt(0).toUpperCase()+type.slice(1)} Report &nbsp;·&nbsp; ${from} → ${to}
+        &nbsp;·&nbsp; Grouped by: ${groupBy}
+      </div>
+      <span style="background:rgba(5,150,105,.2);color:#6ee7b7;border-radius:20px;padding:2px 12px;font-size:.67rem;font-weight:700">
+        ✓ Generated ${new Date().toLocaleTimeString()}
+      </span>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">${kpiHtml}</div>`;
+}
+
+// ── PDF Export ────────────────────────────────────────────────────────
+async function exportPDF() {
+  showPdfToast('<i class="bi bi-hourglass-split me-2"></i>Generating PDF report... Please wait', 'info');
+
+  try {
+    if (typeof html2pdf === 'undefined') {
+      showPdfToast('PDF library not loaded. Falling back to print...', 'warning');
+      window.print();
+      return;
+    }
+
+    const reportMain = document.querySelector('main');
+    if (!reportMain) {
+      showPdfToast('Report content not found.', 'danger');
+      return;
+    }
+
+    const clone = reportMain.cloneNode(true);
+
+    // Remove non-printable and interactive control elements
+    clone.querySelectorAll('.no-print, form.filter-bar, .add-bill-card, .rgen-card, .alert, #rptToast, #pdfStatusToast').forEach(el => el.remove());
+    clone.querySelectorAll('th.no-print, td.no-print').forEach(el => el.remove());
+
+    // Convert live Chart.js canvases to static images for crisp PDF rendering
+    const origCanvases = reportMain.querySelectorAll('canvas');
+    origCanvases.forEach(origCanvas => {
+      const id = origCanvas.id;
+      if (id) {
+        const cloneCanvas = clone.querySelector('#' + id);
+        if (cloneCanvas) {
+          try {
+            const dataUrl = origCanvas.toDataURL('image/png', 1.0);
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            img.style.width = '100%';
+            img.style.height = 'auto';
+            img.style.maxHeight = '240px';
+            img.style.objectFit = 'contain';
+            img.style.display = 'block';
+            img.style.margin = '0 auto';
+            const parent = cloneCanvas.parentElement;
+            if (parent) {
+              parent.style.height = 'auto';
+              parent.style.minHeight = '180px';
+              parent.innerHTML = '';
+              parent.appendChild(img);
+            }
+          } catch (e) {
+            console.warn('Canvas conversion error:', e);
+          }
+        }
+      }
+    });
+
+    // Dedicated offscreen container for PDF rendering
+    const wrapper = document.createElement('div');
+    wrapper.id = 'pdf-export-container';
+    wrapper.style.position = 'fixed';
+    wrapper.style.left = '-99999px';
+    wrapper.style.top = '0';
+    wrapper.style.width = '1050px';
+    wrapper.style.backgroundColor = '#ffffff';
+    wrapper.style.color = '#0f172a';
+    wrapper.style.padding = '24px 30px';
+    wrapper.style.fontFamily = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+    // Clean up hero banner in clone
+    const hero = clone.querySelector('.rpt-hero');
+    if (hero) {
+      hero.style.marginBottom = '20px';
+      hero.style.padding = '20px 24px';
+      hero.style.borderRadius = '14px';
+      hero.style.background = 'linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4338ca 100%)';
+    }
+
+    // Official Report PDF header
+    const pdfDocHeader = document.createElement('div');
+    pdfDocHeader.style.cssText = 'border-bottom: 2px solid #4f46e5; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center;';
+    pdfDocHeader.innerHTML = `
+      <div>
+        <div style="font-size: 1.4rem; font-weight: 900; color: #1e1b4b; letter-spacing: -0.3px;">
+          <span style="color:#059669">&#9679;</span> YEKA CITY WASTE MANAGEMENT
+        </div>
+        <div style="font-size: 0.84rem; color: #4b5563; font-weight: 600; margin-top: 2px;">
+          Wereda Mahberat Official Analytics &amp; Operations Report
+        </div>
+      </div>
+      <div style="text-align: right; font-size: 0.78rem; color: #475569; line-height: 1.4;">
+        <div><strong>Mahberat:</strong> @Model.MahberatName</div>
+        <div><strong>Period:</strong> @Model.FromDate &rarr; @Model.ToDate</div>
+        <div><strong>Generated:</strong> ${new Date().toLocaleString()}</div>
+      </div>
+    `;
+
+    // Prevent awkward page break cuts
+    clone.querySelectorAll('.kpi-box, .ch-card, .rpt-table-wrap, .sec-title, table tr').forEach(el => {
+      el.style.pageBreakInside = 'avoid';
+      el.style.breakInside = 'avoid';
+    });
+
+    wrapper.appendChild(pdfDocHeader);
+    wrapper.appendChild(clone);
+    document.body.appendChild(wrapper);
+
+    const rawMahberat = '@Model.MahberatName'.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `Report_${rawMahberat}_@Model.FromDate` + `_to_@Model.ToDate` + '.pdf';
+
+    const opt = {
+      margin:       [8, 8, 10, 8],
+      filename:     filename,
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { 
+        scale: 2, 
+        useCORS: true, 
+        logging: false, 
+        scrollY: 0,
+        windowWidth: 1100
+      },
+      jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak:    { mode: ['avoid-all', 'css', 'legacy'] }
+    };
+
+    await html2pdf().set(opt).from(wrapper).save();
+
+    if (document.body.contains(wrapper)) {
+      document.body.removeChild(wrapper);
+    }
+    showPdfToast('<i class="bi bi-check-circle-fill me-2"></i>PDF downloaded: ' + filename, 'success');
+  } catch (err) {
+    console.error('PDF export error:', err);
+    showPdfToast('<i class="bi bi-exclamation-triangle-fill me-2"></i>Export failed: ' + err.message, 'danger');
+  }
+}
+
+// ── Toast Helper ──────────────────────────────────────────────────────
+function showPdfToast(msg, type = 'success') {
+  const existing = document.getElementById('pdfStatusToast');
+  if (existing) existing.remove();
+
+  const colors = {
+    info:    '#3b82f6',
+    success: '#059669',
+    warning: '#f59e0b',
+    danger:  '#ef4444'
+  };
+
+  const t = document.createElement('div');
+  t.id = 'pdfStatusToast';
+  t.className = 'rpt-toast';
+  t.style.background = colors[type] || '#059669';
+  t.innerHTML = msg;
+  document.body.appendChild(t);
+
+  setTimeout(() => {
+    if (document.body.contains(t)) {
+      t.style.opacity = '0';
+      t.style.transition = 'opacity 0.4s ease';
+      setTimeout(() => t.remove(), 400);
+    }
+  }, 4000);
+}
+
+// ── CSV Export ────────────────────────────────────────────────────────
+function exportCSV() {
+  // Build CSV from billing rows
+  const rows = [['#','Receipt No','Month','Year','Billed ETB','Paid ETB','Balance','Status','Source','Created']];
+  @{ int csvI = 0; }
+  @foreach (dynamic b in Model.BillingRows) {
+    csvI++;
+    decimal bTot2 = 0; try { bTot2 = Convert.ToDecimal(b.total_amount ?? 0); } catch {}
+    decimal bPd2  = 0; try { bPd2  = Convert.ToDecimal(b.paid_amount  ?? 0); } catch {}
+    decimal bBal2 = 0; try { bBal2 = Convert.ToDecimal(b.balance      ?? 0); } catch {}
+    string bSrc2  = (Convert.ToString(b.source) ?? "").Replace("\"","\"\"");
+    <text>rows.push([@csvI,'@b.receipt_number','@b.month',@b.year,@bTot2,@bPd2,@bBal2,'@b.status',"@bSrc2",'@b.created']);</text>
+  }
+  const csvContent = rows.map(r => r.map(v => typeof v === 'string' ? `"${v}"` : v).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent);
+  a.download = `billing-report-@(DateTime.Now.ToString("yyyy-MM-dd")).csv`;
+  a.click();
+}
+</script>
+</body>
+</html>

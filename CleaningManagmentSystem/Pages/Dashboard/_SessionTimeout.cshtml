@@ -1,0 +1,184 @@
+@* ── Session Inactivity Timer ──────────────────────────────────────────────
+   Shows a warning modal after IDLE_MINUTES of no activity.
+   A 60-second countdown starts. If the user clicks "Stay Logged In" the
+   timer resets. If they ignore it, they are redirected to /Login?logout=1.
+   Activity = any mouse move, click, keypress, scroll, or touch.
+*@
+<style>
+    #sessionModal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: rgba(0,0,0,.55);
+        align-items: center;
+        justify-content: center;
+    }
+    #sessionModal.show { display: flex; }
+    #sessionModalBox {
+        background: #fff;
+        border-radius: 1rem;
+        padding: 2rem 2.5rem;
+        max-width: 400px;
+        width: 90%;
+        text-align: center;
+        box-shadow: 0 8px 40px rgba(0,0,0,.25);
+        animation: popIn .25s ease;
+    }
+    @@keyframes popIn {
+        from { transform: scale(.85); opacity: 0; }
+        to   { transform: scale(1);  opacity: 1; }
+    }
+    #sessionCountdown {
+        font-size: 3rem;
+        font-weight: 700;
+        color: #dc3545;
+        line-height: 1;
+        margin: .5rem 0 1.25rem;
+        transition: color .3s;
+    }
+    #sessionCountdown.warning { color: #fd7e14; }
+    #sessionCountdown.safe    { color: #198754; }
+    #sessionProgressBar {
+        height: 8px;
+        border-radius: 4px;
+        background: #e9ecef;
+        overflow: hidden;
+        margin-bottom: 1.5rem;
+    }
+    #sessionProgressFill {
+        height: 100%;
+        background: #dc3545;
+        transition: width .9s linear, background .3s;
+        width: 100%;
+    }
+    #btnStayLoggedIn {
+        background: #0d6efd;
+        color: #fff;
+        border: none;
+        border-radius: .5rem;
+        padding: .65rem 2rem;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background .2s, transform .1s;
+        width: 100%;
+        margin-bottom: .6rem;
+    }
+    #btnStayLoggedIn:hover { background: #0b5ed7; transform: translateY(-1px); }
+    #btnLogoutNow {
+        background: none;
+        border: none;
+        color: #6c757d;
+        font-size: .85rem;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+</style>
+
+<div id="sessionModal" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
+    <div id="sessionModalBox">
+        <div style="font-size:2.5rem; margin-bottom:.4rem;">⏱️</div>
+        <h5 id="sessionModalTitle" style="font-weight:700;margin-bottom:.25rem;">Still there?</h5>
+        <p style="color:#6c757d;font-size:.9rem;margin-bottom:.5rem;">
+            You've been inactive. Logging out in:
+        </p>
+        <div id="sessionCountdown">10</div>
+        <div id="sessionProgressBar"><div id="sessionProgressFill"></div></div>
+        <button id="btnStayLoggedIn" onclick="sessionKeepAlive()">
+            ✅ Stay Logged In
+        </button>
+        <br>
+        <button id="btnLogoutNow" onclick="sessionLogout()">
+            Logout now
+        </button>
+    </div>
+</div>
+
+<script>
+(function () {
+    // ── Config ──────────────────────────────────────────────────────────────
+    var IDLE_MINUTES  = 30;          // show warning after 30 min of no activity
+    var COUNTDOWN_SEC = 60;          // countdown duration before auto-logout
+    var PING_URL      = '/Login';    // lightweight URL to keep server session alive
+    var LOGOUT_URL    = '/Login?logout=1';
+
+    // ── State ────────────────────────────────────────────────────────────────
+    var idleTimer    = null;
+    var cdownTimer   = null;
+    var cdownLeft    = COUNTDOWN_SEC;
+    var isWarning    = false;
+
+    var modal        = document.getElementById('sessionModal');
+    var countEl      = document.getElementById('sessionCountdown');
+    var fillEl       = document.getElementById('sessionProgressFill');
+
+    // ── Reset idle timer on any user activity ────────────────────────────────
+    function resetIdle() {
+        if (isWarning) return;           // don't reset while countdown is running
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(showWarning, IDLE_MINUTES * 60 * 1000);
+    }
+
+    ['mousemove','mousedown','keydown','scroll','touchstart','click']
+        .forEach(function(ev) {
+            document.addEventListener(ev, resetIdle, { passive: true });
+        });
+
+    // ── Show the warning modal ────────────────────────────────────────────────
+    function showWarning() {
+        isWarning  = true;
+        cdownLeft  = COUNTDOWN_SEC;
+        updateCountdown();
+        modal.classList.add('show');
+        cdownTimer = setInterval(tick, 1000);
+    }
+
+    function tick() {
+        cdownLeft--;
+        updateCountdown();
+        if (cdownLeft <= 0) { sessionLogout(); }
+    }
+
+    function updateCountdown() {
+        countEl.textContent = cdownLeft;
+        var pct = (cdownLeft / COUNTDOWN_SEC) * 100;
+        fillEl.style.width = pct + '%';
+
+        // Colour shifts: green → orange → red
+        countEl.className = '';
+        fillEl.style.background = '#dc3545';
+        if (cdownLeft > 40) {
+            countEl.classList.add('safe');
+            fillEl.style.background = '#198754';
+        } else if (cdownLeft > 20) {
+            countEl.classList.add('warning');
+            fillEl.style.background = '#fd7e14';
+        }
+    }
+
+    // ── Keep alive: ping server + dismiss modal ───────────────────────────────
+    window.sessionKeepAlive = function () {
+        clearInterval(cdownTimer);
+        modal.classList.remove('show');
+        isWarning = false;
+
+        // Ping the server so the server-side session doesn't expire
+        fetch(PING_URL, { method: 'HEAD', credentials: 'same-origin' })
+            .catch(function(){});
+
+        // Restart the idle timer
+        resetIdle();
+    };
+
+    // ── Logout ────────────────────────────────────────────────────────────────
+    window.sessionLogout = function () {
+        clearInterval(cdownTimer);
+        clearTimeout(idleTimer);
+        window.location.href = LOGOUT_URL;
+    };
+
+    // ── Start on page load ───────────────────────────────────────────────────
+    resetIdle();
+})();
+</script>

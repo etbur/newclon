@@ -1,0 +1,429 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Staff.PrivateReceiptReportModel
+@{
+    Layout = "/Pages/Dashboard/Staff/_StaffLayout.cshtml";
+    ViewData["Title"] = "Private Receipt Report";
+
+    string StatusBadge(string s) => s switch {
+        "Billed"     => "bg-success",
+        "Paid"       => "bg-primary",
+        "Approved"   => "bg-info text-dark",
+        "Pending"    => "bg-warning text-dark",
+        "Registered" => "bg-secondary",
+        "Rejected"   => "bg-danger",
+        _            => "bg-secondary"
+    };
+    string StatusIcon(string s) => s switch {
+        "Billed"     => "bi-check2-all",
+        "Paid"       => "bi-cash-coin",
+        "Approved"   => "bi-check-circle",
+        "Pending"    => "bi-hourglass-split",
+        "Registered" => "bi-pencil-square",
+        _            => "bi-circle"
+    };
+    decimal fmt(object? v) => v is decimal d ? d : v is double db ? (decimal)db : 0m;
+}
+
+<style>
+.stat-pill { border-radius:14px; border:none; padding:1.1rem 1.4rem; transition:transform .15s; }
+.stat-pill:hover { transform:translateY(-2px); }
+.rpt-table th { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; background:#1a1a2e; color:#fff; }
+.rpt-table td { font-size:.85rem; vertical-align:middle; }
+.rpt-table tbody tr:hover { background:#f0f4ff; }
+.filter-card { background:#fff; border-radius:12px; border:1px solid #e5e7eb; }
+@@media print {
+    .no-print { display:none!important; }
+    .rpt-table th { background:#1a1a2e!important; color:#fff!important; -webkit-print-color-adjust:exact; }
+    body { background:#fff!important; }
+}
+</style>
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+        <div>
+            <h2 class="h4 mb-1 fw-bold">
+                <i class="bi bi-building me-2 text-primary"></i>Private Company Receipt Report
+            </h2>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0 small">
+                    <li class="breadcrumb-item"><a href="/Dashboard/Staff/Index">Dashboard</a></li>
+                    <li class="breadcrumb-item">Reports</li>
+                    <li class="breadcrumb-item active">Private Receipt</li>
+                </ol>
+            </nav>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-secondary btn-sm rounded-pill" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Print
+            </button>
+            <button class="btn btn-success btn-sm rounded-pill" data-bs-toggle="modal" data-bs-target="#billAllModal">
+                <i class="bi bi-check2-all me-1"></i>Close &amp; Bill Selected
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show rounded-3 py-2 no-print">
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- ── Summary Stats ────────────────────────────────────────────────── -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="stat-pill shadow-sm text-center" style="background:linear-gradient(135deg,#1a1a2e,#16213e);color:#fff">
+                <div class="fw-bold fs-4">@Model.TotalCount</div>
+                <div class="small opacity-75">Total</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="stat-pill shadow-sm text-center" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff">
+                <div class="fw-bold fs-5">@Model.BilledCount</div>
+                <div class="small opacity-90">Billed</div>
+                <div class="small opacity-75">@Model.BilledAmount.ToString("N2") ETB</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="stat-pill shadow-sm text-center" style="background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff">
+                <div class="fw-bold fs-5">@Model.PaidCount</div>
+                <div class="small opacity-90">Paid</div>
+                <div class="small opacity-75">@Model.PaidAmount.ToString("N2") ETB</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="stat-pill shadow-sm text-center" style="background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff">
+                <div class="fw-bold fs-5">@Model.UnbilledCount</div>
+                <div class="small opacity-90">Unbilled</div>
+                <div class="small opacity-75">@Model.UnbilledAmount.ToString("N2") ETB</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="stat-pill shadow-sm text-center" style="background:linear-gradient(135deg,#6f42c1,#8b5cf6);color:#fff">
+                <div class="fw-bold fs-5">@Model.TotalKg.ToString("N0") kg</div>
+                <div class="small opacity-90">Total KG</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="stat-pill shadow-sm text-center" style="background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff">
+                <div class="fw-bold fs-5">@Model.TotalAmount.ToString("N0")</div>
+                <div class="small opacity-90">Total ETB</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Filters ──────────────────────────────────────────────────────── -->
+    <div class="filter-card p-3 mb-4 no-print">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-sm-6 col-md-3 col-lg-2">
+                <label class="form-label small fw-semibold mb-1">Company</label>
+                <select name="FilterCompanyId" class="form-select form-select-sm">
+                    <option value="">All Companies</option>
+                    @foreach (var c in Model.Companies)
+                    {
+                        if (Model.FilterCompanyId == (int)c.id)
+                        { <option value="@c.id" selected>@c.company_name</option> }
+                        else
+                        { <option value="@c.id">@c.company_name</option> }
+                    }
+                </select>
+            </div>
+            <div class="col-sm-6 col-md-3 col-lg-2">
+                <label class="form-label small fw-semibold mb-1">Wereda</label>
+                <select name="FilterWeredaId" class="form-select form-select-sm">
+                    <option value="">All Weredas</option>
+                    @foreach (var w in Model.Weredas)
+                    {
+                        if (Model.FilterWeredaId == (int)w.id)
+                        { <option value="@w.id" selected>@w.name</option> }
+                        else
+                        { <option value="@w.id">@w.name</option> }
+                    }
+                </select>
+            </div>
+            <div class="col-sm-6 col-md-2 col-lg-2">
+                <label class="form-label small fw-semibold mb-1">Status</label>
+                <select name="FilterStatus" class="form-select form-select-sm">
+                    <option value="">All Status</option>
+                    @{ var fs = Model.FilterStatus; }
+                    @if (fs=="Registered")  { <option value="Registered"  selected>Registered</option>  } else { <option value="Registered">Registered</option>  }
+                    @if (fs=="Pending")     { <option value="Pending"     selected>Pending</option>      } else { <option value="Pending">Pending</option>      }
+                    @if (fs=="Approved")    { <option value="Approved"    selected>Approved</option>     } else { <option value="Approved">Approved</option>     }
+                    @if (fs=="Billed")      { <option value="Billed"      selected>Billed</option>       } else { <option value="Billed">Billed</option>       }
+                    @if (fs=="Paid")        { <option value="Paid"        selected>Paid</option>         } else { <option value="Paid">Paid</option>         }
+                    @if (fs=="Rejected")    { <option value="Rejected"    selected>Rejected</option>     } else { <option value="Rejected">Rejected</option>     }
+                </select>
+            </div>
+            <div class="col-sm-6 col-md-2 col-lg-2">
+                <label class="form-label small fw-semibold mb-1">Driver</label>
+                <input type="text" name="FilterDriver" value="@Model.FilterDriver"
+                       class="form-control form-control-sm" placeholder="Search driver...">
+            </div>
+            <div class="col-sm-6 col-md-2 col-lg-2">
+                <label class="form-label small fw-semibold mb-1">From</label>
+                <input type="date" name="FilterStartDate" value="@Model.FilterStartDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-sm-6 col-md-2 col-lg-2">
+                <label class="form-label small fw-semibold mb-1">To</label>
+                <input type="date" name="FilterEndDate" value="@Model.FilterEndDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-auto d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a href="/Dashboard/Staff/PrivateReceiptReport" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <i class="bi bi-x-lg me-1"></i>Reset
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- ── Receipts Table ───────────────────────────────────────────────── -->
+    <div class="card shadow-sm border-0 rounded-4">
+        <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-3">
+            <span class="fw-bold">
+                <i class="bi bi-table me-2 text-primary"></i>
+                @Model.TotalCount receipt(s) found
+            </span>
+            <div class="no-print d-flex gap-2">
+                <button class="btn btn-sm btn-outline-success rounded-pill" onclick="selectAll(true)">
+                    <i class="bi bi-check-all me-1"></i>Select All Unbilled
+                </button>
+                <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="selectAll(false)">
+                    Deselect All
+                </button>
+            </div>
+        </div>
+
+        @if (!Model.Receipts.Any())
+        {
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-inbox display-5 d-block mb-2 opacity-40"></i>
+                <div class="fw-semibold">No receipts found for this filter</div>
+            </div>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="BillSelected" id="billForm">
+                @Html.AntiForgeryToken()
+                <div class="table-responsive">
+                    <table class="table rpt-table align-middle mb-0" id="receiptTable">
+                        <thead>
+                            <tr>
+                                <th class="ps-3 no-print" style="width:36px">
+                                    <input type="checkbox" id="chkAll" class="form-check-input" onchange="toggleAll(this)">
+                                </th>
+                                <th class="ps-3">#</th>
+                                <th>Company</th>
+                                <th>Wereda</th>
+                                <th>Driver / Plate</th>
+                                <th>Date</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Price/kg</th>
+                                <th class="text-end">Amount (ETB)</th>
+                                <th class="text-center">Status</th>
+                                <th class="no-print"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{int rowNum = 0;}
+                            @foreach (var r in Model.Receipts)
+                            {
+                                rowNum++;
+                                string status  = (string?)r.status ?? "Registered";
+                                bool   billed  = status == "Billed" || status == "Paid";
+                                decimal amount = fmt(r.total_amount);
+                                <tr class="@(!billed ? "unbilled-row" : "")">
+                                    <td class="ps-3 no-print">
+                                        @if (!billed)
+                                        {
+                                            <input type="checkbox" name="selectedIds" value="@r.id"
+                                                   class="form-check-input rcp-cb">
+                                        }
+                                    </td>
+                                    <td class="ps-3 text-muted small">@rowNum</td>
+                                    <td>
+                                        <div class="fw-semibold small">@(r.company_name ?? "—")</div>
+                                        @if (!string.IsNullOrEmpty((string?)r.receipt_number))
+                                        {
+                                            <div class="text-muted" style="font-size:.72rem">@r.receipt_number</div>
+                                        }
+                                    </td>
+                                    <td class="small">@(r.wereda_name ?? "—")</td>
+                                    <td>
+                                        <div class="small fw-semibold">@(r.driver_name ?? "—")</div>
+                                        <div class="text-muted" style="font-size:.72rem">@(r.plate_number ?? "")</div>
+                                    </td>
+                                    <td class="small">
+                                        @{
+                                            string dateStr = "—";
+                                            if (r.receipt_date is DateTime dt) dateStr = dt.ToString("yyyy-MM-dd");
+                                        }
+                                        @dateStr
+                                    </td>
+                                    <td class="text-end small fw-semibold">@fmt(r.kilogram).ToString("N2")</td>
+                                    <td class="text-end small">@fmt(r.price).ToString("N2")</td>
+                                    <td class="text-end fw-bold" style="color:#1a1a2e">
+                                        @amount.ToString("N2")
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge @StatusBadge(status)" style="font-size:.72rem">
+                                            <i class="bi @StatusIcon(status) me-1"></i>@status
+                                        </span>
+                                    </td>
+                                    <td class="no-print pe-3">
+                                        @if (!billed)
+                                        {
+                                            <button type="button" class="btn btn-xs btn-outline-success rounded-pill px-2 py-0"
+                                                    style="font-size:.72rem"
+                                                    onclick="billOne(@((int)r.id))">
+                                                <i class="bi bi-check2"></i> Bill
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr style="background:#f8f9fa;font-weight:700">
+                                <td colspan="6" class="ps-3 text-end">TOTAL (@Model.TotalCount receipts)</td>
+                                <td class="text-end">@Model.TotalKg.ToString("N2") kg</td>
+                                <td></td>
+                                <td class="text-end">@Model.TotalAmount.ToString("N2") ETB</td>
+                                <td colspan="2"></td>
+                            </tr>
+                            <tr style="background:#dcfce7;font-weight:600">
+                                <td colspan="6" class="ps-3 text-end text-success">Billed / Paid</td>
+                                <td></td>
+                                <td></td>
+                                <td class="text-end text-success">@(Model.BilledAmount + Model.PaidAmount).ToString("N2") ETB</td>
+                                <td colspan="2"></td>
+                            </tr>
+                            <tr style="background:#fef9c3;font-weight:600">
+                                <td colspan="6" class="ps-3 text-end text-warning">Unbilled</td>
+                                <td></td>
+                                <td></td>
+                                <td class="text-end text-warning">@Model.UnbilledAmount.ToString("N2") ETB</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <!-- Sticky bill bar -->
+                <div id="billBar" class="d-none no-print" style="position:sticky;bottom:0;background:#1a1a2e;color:#fff;padding:.75rem 1.25rem;border-radius:0 0 1rem 1rem">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span id="billBarInfo" class="small">0 receipts selected — 0.00 ETB</span>
+                        <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-bold">
+                            <i class="bi bi-check2-all me-1"></i>Bill Selected
+                        </button>
+                    </div>
+                </div>
+            </form>
+        }
+    </div>
+
+</div>
+</div>
+
+<!-- ── Bill All Modal ───────────────────────────────────────────────────── -->
+<div class="modal fade" id="billAllModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;border-radius:1rem 1rem 0 0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-check2-all me-2"></i>Close &amp; Bill All</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form method="post" asp-page-handler="BillAll">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Company (optional)</label>
+                        <select name="companyId" class="form-select">
+                            <option value="">All Companies</option>
+                            @foreach (var c in Model.Companies)
+                            {
+                                <option value="@c.id">@c.company_name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">From Date</label>
+                            <input type="date" name="startDate" value="@Model.FilterStartDate" class="form-control" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">To Date</label>
+                            <input type="date" name="endDate" value="@Model.FilterEndDate" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="alert alert-warning small mb-0 py-2">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        Will bill <strong>@Model.UnbilledCount unbilled</strong> receipts
+                        worth <strong>@Model.UnbilledAmount.ToString("N2") ETB</strong> in the current filter.
+                    </div>
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="button" class="btn btn-light flex-grow-1 rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success flex-grow-1 rounded-pill fw-bold">
+                            <i class="bi bi-check2-all me-1"></i>Bill All
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// ── Select all unbilled ────────────────────────────────────────────────────
+function selectAll(v) {
+    document.querySelectorAll('.rcp-cb').forEach(cb => cb.checked = v);
+    updateBar();
+}
+function toggleAll(chk) {
+    document.querySelectorAll('.rcp-cb').forEach(cb => cb.checked = chk.checked);
+    updateBar();
+}
+document.querySelectorAll('.rcp-cb').forEach(cb => cb.addEventListener('change', updateBar));
+
+// ── Bill one receipt inline ────────────────────────────────────────────────
+function billOne(id) {
+    if (!confirm('Bill this receipt?')) return;
+    var form = document.getElementById('billForm');
+    // uncheck all, check only this one
+    document.querySelectorAll('.rcp-cb').forEach(cb => cb.checked = false);
+    var inp = document.createElement('input');
+    inp.type = 'hidden'; inp.name = 'selectedIds'; inp.value = id;
+    form.appendChild(inp);
+    form.submit();
+}
+
+// ── Sticky bar ────────────────────────────────────────────────────────────
+var amounts = {};
+@foreach (var r in Model.Receipts)
+{
+    if ((string?)r.status != "Billed" && (string?)r.status != "Paid")
+    {
+        <text>amounts[@((int)r.id)] = @fmt(r.total_amount).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);</text>
+    }
+}
+
+function updateBar() {
+    var cbs      = document.querySelectorAll('.rcp-cb:checked');
+    var bar      = document.getElementById('billBar');
+    var info     = document.getElementById('billBarInfo');
+    var total    = 0;
+    cbs.forEach(cb => { total += parseFloat(amounts[cb.value] || 0); });
+    if (cbs.length > 0) {
+        bar.classList.remove('d-none');
+        info.textContent = cbs.length + ' receipt(s) selected — ' + total.toLocaleString('en-ET', {minimumFractionDigits:2}) + ' ETB';
+    } else {
+        bar.classList.add('d-none');
+    }
+}
+</script>
+}

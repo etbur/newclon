@@ -1,0 +1,1434 @@
+@page
+@model CleaningManagmentSystem.Pages.IndexModel
+@{
+    Layout = null;
+
+    string CatClr(string c) => (c ?? "").ToLower() switch {
+        "news"     => "#2E86AB",
+        "services" => "#198754",
+        "gallery"  => "#6f42c1",
+        "about"    => "#fd7e14",
+        "contact"  => "#A23B72",
+        "announcement" => "#272AF5",
+        "training"     => "#198754",
+        "operations"   => "#fd7e14",
+        "hr"           => "#0dcaf0",
+        _              => "#6c757d"
+    };
+
+    string PostStrip(List<dynamic> posts)
+    {
+        if (posts == null || !posts.Any()) return "";
+        var sb = new System.Text.StringBuilder();
+        sb.Append("<div style=\"margin-top:40px;border-top:1px solid #e8ecf0;padding-top:32px\">");
+        sb.Append("<div style=\"font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin-bottom:16px\">Related Announcements</div>");
+        sb.Append("<div style=\"display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px\">");
+        foreach (dynamic p in posts)
+        {
+            string cat  = Convert.ToString(p.category) ?? "";
+            string body = Convert.ToString(p.content)  ?? "";
+            string prev = body.Length > 100 ? body[..100] + "…" : body;
+            string clr  = CatClr(cat);
+            bool pinned = Convert.ToBoolean(p.is_pinned ?? (sbyte)0);
+            DateTime? dt = p.created_at as DateTime?;
+            sb.Append($"<div style=\"background:#fff;border-radius:12px;border:1px solid #e8ecf0;padding:16px 18px;box-shadow:0 2px 8px rgba(0,0,0,.04)\">");
+            sb.Append($"<div style=\"display:flex;align-items:center;gap:6px;margin-bottom:8px\">");
+            sb.Append($"<span style=\"background:{clr};color:#fff;border-radius:5px;padding:2px 8px;font-size:.68rem;font-weight:700\">{System.Net.WebUtility.HtmlEncode(string.IsNullOrEmpty(cat) ? "General" : cat)}</span>");
+            if (pinned) sb.Append("<span style=\"font-size:.68rem;background:#272AF5;color:#fff;border-radius:5px;padding:2px 6px\">&#128204; Pinned</span>");
+            sb.Append("</div>");
+            sb.Append($"<div style=\"font-weight:700;font-size:.88rem;color:#1a1a2e;margin-bottom:5px\">{System.Net.WebUtility.HtmlEncode(Convert.ToString(p.title) ?? "")}</div>");
+            sb.Append($"<div style=\"font-size:.78rem;color:#64748b;line-height:1.5;margin-bottom:8px\">{System.Net.WebUtility.HtmlEncode(prev)}</div>");
+            sb.Append($"<div style=\"font-size:.7rem;color:#94a3b8\">{(dt.HasValue ? dt.Value.ToString("dd MMM yyyy") : "")}</div>");
+            sb.Append("</div>");
+        }
+        sb.Append("</div></div>");
+        return sb.ToString();
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@Model.SiteName</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/images/logo.png" />
+    <link rel="icon" type="image/svg+xml" href="/images/logo.svg" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --blue:   #2E86AB;
+            --blue2:  #A23B72;
+            --dark:   #0d1117;
+            --r:      14px;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #fff; color: #1a1a2e; padding-top: 60px; }
+
+        /* ════ NAVBAR ══════════════════════════════════════════════════════ */
+        .site-nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1050;
+            background: linear-gradient(135deg, #2E86AB, #A23B72);
+            box-shadow: 0 2px 24px rgba(39,42,245,.35);
+        }
+        .site-nav .inner {
+            max-width: 1200px; margin: 0 auto; display: flex;
+            align-items: center; justify-content: space-between;
+            padding: 0 24px; height: 60px;
+        }
+        .nav-brand {
+            color: #fff; font-weight: 800; font-size: 1.1rem;
+            text-decoration: none; display: flex; align-items: center; gap: 8px;
+        }
+        .nav-links { display: flex; align-items: center; gap: 4px; }
+        .nav-links a {
+            color: rgba(255,255,255,.82); text-decoration: none;
+            padding: 6px 13px; border-radius: 8px; font-size: .875rem;
+            font-weight: 500; transition: all .18s;
+        }
+        .nav-links a:hover { color: #fff; background: rgba(255,255,255,.12); }
+        .nav-login {
+            background: rgba(255,255,255,.18) !important;
+            border: 1.5px solid rgba(255,255,255,.35) !important;
+            color: #fff !important; font-weight: 600 !important;
+        }
+        .nav-login:hover { background: rgba(255,255,255,.28) !important; }
+        .translate-wrap {
+            display: flex; align-items: center;
+            background: rgba(255,255,255,.15);
+            border: 1.5px solid rgba(255,255,255,.3);
+            border-radius: 8px; padding: 3px 8px; margin-right: 6px;
+        }
+        .goog-te-banner-frame, #goog-gt-tt, .goog-te-balloon-frame {
+            display: none !important; visibility: hidden !important; height: 0 !important;
+        }
+        body > .skiptranslate { display: none !important; }
+        body { top: 0 !important; }
+        .goog-te-combo {
+            background: transparent; border: none; color: #fff;
+            font-size: .82rem; font-weight: 600; cursor: pointer;
+            outline: none; padding: 2px 4px; min-width: 80px;
+            color-scheme: dark;
+        }
+        .goog-te-combo option { color: #1a1a2e; background: #fff; }
+        @@media (max-width: 768px) {
+            .translate-wrap { margin-right: 0; margin-bottom: 4px; width: 100%; }
+            .goog-te-combo  { width: 100%; }
+        }
+        .nav-toggle {
+            display: none; background: none;
+            border: 1.5px solid rgba(255,255,255,.4);
+            color: #fff; border-radius: 8px; padding: 6px 10px;
+            cursor: pointer; font-size: 1.1rem;
+        }
+        @@media (max-width: 768px) {
+            .nav-toggle { display: block; }
+            .nav-links { display: none; flex-direction: column; position: absolute;
+                          top: 60px; left: 0; right: 0; background: #A23B72;
+                          padding: 12px 16px; gap: 4px; }
+            .nav-links.open { display: flex; }
+        }
+
+        /* ════ HERO SLIDER ══════════════════════════════════════════════════ */
+        .hero-slider {
+            position: relative;
+            width: 100%;
+            overflow: hidden;
+            background: #0d1117;
+        }
+        .hero-slider--fallback {
+            height: 620px;
+        }
+        .hero-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 0;
+            transition: opacity 1s ease-in-out;
+            background-size: cover;
+            background-position: center top;
+            background-repeat: no-repeat;
+        }
+        .hero-slide.active {
+            position: relative;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+        .hero-slider--fallback .hero-slide.active {
+            position: absolute;
+        }
+        .hero-slide--no-media {
+            min-height: 460px;
+            background: linear-gradient(135deg, #2E86AB 0%, #A23B72 100%);
+        }
+        .hero-slide-img,
+        .hero-slide-video {
+            display: block;
+            width: 100%;
+            height: auto;
+            position: relative;
+            z-index: 0;
+        }
+        /* Lighter overlay — image shows through prominently */
+        .hero-slide::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to bottom,
+                rgba(0,0,0,.08) 0%,
+                rgba(0,0,0,.10) 40%,
+                rgba(15,15,60,.72) 100%
+            );
+            z-index: 1;
+            pointer-events: none;
+        }
+        .hero-slide-inner {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 2;            max-width: 100%;
+            padding: 0;
+        }
+        .hero-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 36px 40px;
+            animation: heroFadeIn 1s ease-out;
+        }
+        @@keyframes heroFadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .hero-tag {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3);
+            border-radius: 20px; padding: 5px 14px; color: #fff;
+            font-size: .78rem; font-weight: 600; margin-bottom: 14px;
+            backdrop-filter: blur(4px);
+        }
+        .hero-content h1 {
+            font-size: clamp(1.8rem,4vw,3rem); font-weight: 800;
+            color: #fff; line-height: 1.15; margin-bottom: 12px;
+            text-shadow: 0 2px 16px rgba(0,0,0,.5);
+        }
+        .hero-content p {
+            color: rgba(255,255,255,.9); font-size: 1rem;
+            max-width: 560px; line-height: 1.6; margin-bottom: 22px;
+            text-shadow: 0 1px 8px rgba(0,0,0,.4);
+        }
+        .btn-hero-solid {
+            background: rgba(255,255,255,.18); border: 1.5px solid rgba(255,255,255,.4);
+            color: #fff; border-radius: 10px; padding: 11px 24px;
+            font-weight: 600; font-size: .88rem; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 8px; transition: all .2s;
+            backdrop-filter: blur(4px);
+        }
+        .btn-hero-solid:hover { background: rgba(255,255,255,.28); color: #fff; }
+        .btn-hero-cta {
+            background: #fff; color: #2E86AB; border: none;
+            border-radius: 10px; padding: 11px 24px;
+            font-weight: 700; font-size: .88rem; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 8px; transition: all .2s;
+        }
+        .btn-hero-cta:hover { background: #eef0ff; color: #A23B72; }
+
+        /* ── Slider navigation ───────────────────────────────────────────── */
+        .slider-dots {
+            position: absolute;
+            bottom: 110px;
+            right: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 10;
+        }
+        .slider-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            background: rgba(255,255,255,.4); border: none;
+            cursor: pointer; transition: all .3s;
+        }
+        .slider-dot.active { background: #fff; transform: scale(1.3); }
+        .slider-arrow {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3);
+            color: #fff; width: 46px; height: 46px;
+            border-radius: 50%; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; z-index: 10; transition: all .2s;
+            backdrop-filter: blur(8px);
+        }
+        .slider-arrow:hover { background: rgba(255,255,255,.35); }
+        .slider-prev { left: 20px; }
+        .slider-next { right: 20px; }
+
+        @@media (max-width: 768px) {
+            .hero-slider--fallback { height: 460px; }
+            .hero-content { padding: 16px 20px; }
+            .hero-content p { font-size: .85rem; margin-bottom: 12px; }
+            .btn-hero-cta, .btn-hero-solid { padding: 8px 14px; font-size: .78rem; }
+            .slider-dots { right: 16px; bottom: 80px; }
+        }
+        @@media (max-width: 480px) {
+            .hero-slider--fallback { height: 400px; }
+            .hero-content { padding: 12px 14px; }
+            .hero-content h1 { font-size: 1.25rem; margin-bottom: 6px; }
+            .hero-content p { display: none; }
+            .btn-hero-cta, .btn-hero-solid { padding: 6px 12px; font-size: .74rem; }
+        }
+
+        /* ════ SECTIONS ═════════════════════════════════════════════════════ */
+        .section { padding: 72px 0; }
+        .section.bg-light { background: #f8fafc; }
+        .section-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+        .sec-h { font-size: clamp(1.5rem,3vw,2rem); font-weight: 800; color: var(--dark); text-align: center; margin-bottom: 10px; }
+        .sec-s { color: #64748b; font-size: .95rem; text-align: center; max-width: 540px; margin: 0 auto 44px; }
+
+        /* ════ FEATURES & MISSION/VISION ═════════════════════════════════════ */
+        .feat { border-radius: var(--r); border: 1px solid #e8ecf0; padding: 28px 24px;
+                transition: all .2s; height: 100%; }
+        .feat:hover { border-color: #2E86AB; box-shadow: 0 8px 24px rgba(39,42,245,.1); transform: translateY(-4px); }
+        .feat-ico { width: 52px; height: 52px; border-radius: 14px;
+                    display: flex; align-items: center; justify-content: center;
+                    font-size: 1.4rem; margin-bottom: 16px; }
+
+        .mv-spotlight-card {
+            background: #fff;
+            border-radius: var(--r);
+            border: 1px solid #e8ecf0;
+            padding: 32px 28px;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+            transition: all .25s ease;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+        }
+        .mv-spotlight-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 4px;
+            background: var(--card-accent, #2E86AB);
+            border-radius: var(--r) var(--r) 0 0;
+        }
+        .mv-spotlight-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 32px rgba(46,134,171,0.12);
+            border-color: #cbd5e1;
+        }
+        .mv-header { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+        .mv-ico {
+            width: 52px; height: 52px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.4rem; color: #fff; flex-shrink: 0;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.1);
+        }
+        .mv-pill {
+            font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.06em; padding: 2px 10px; border-radius: 20px;
+            color: #fff; display: inline-block; margin-bottom: 4px;
+        }
+
+        /* ════ SERVICES ══════════════════════════════════════════════════════ */
+        .svc { border-radius: var(--r); overflow: hidden; border: 1px solid #e8ecf0;
+               background: #fff; transition: all .22s; height: 100%; }
+        .svc:hover { box-shadow: 0 8px 28px rgba(39,42,245,.13); transform: translateY(-4px); border-color: #2E86AB; }
+        .svc-img { position: relative; height: 180px; overflow: hidden; background: #e8ecf0; }
+        .svc-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s; }
+        .svc:hover .svc-img img { transform: scale(1.07); }
+        .svc-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(to bottom, rgba(39,42,245,.1) 0%, rgba(39,42,245,.5) 100%);
+            display: flex; align-items: flex-end; justify-content: flex-end; padding: 10px;
+        }
+        .svc-overlay i { font-size: 1.5rem; color: rgba(255,255,255,.9); }
+        .svc-body { padding: 16px 18px 20px; }
+        .svc-body h6 { font-weight: 700; font-size: .9rem; margin-bottom: 6px; }
+        .svc-body p  { color: #64748b; font-size: .78rem; line-height: 1.55; margin: 0; }
+
+        /* ════ POSTS ═════════════════════════════════════════════════════════ */
+        .post { border-radius: var(--r); border: 1px solid #e8ecf0; background: #fff;
+                transition: all .2s; height: 100%; overflow: hidden; }
+        .post:hover { box-shadow: 0 8px 24px rgba(0,0,0,.08); transform: translateY(-3px); }
+        .post-top { height: 4px; }
+        .post-body { padding: 18px 20px 20px; }
+        .post-cat { font-size: .7rem; font-weight: 700; text-transform: uppercase;
+                    letter-spacing: .06em; border-radius: 6px; padding: 3px 8px; display: inline-block; }
+        .post-title { font-size: .92rem; font-weight: 700; line-height: 1.4; margin: 10px 0 8px; }
+        .post-prev  { font-size: .8rem; color: #64748b; line-height: 1.6; margin-bottom: 12px; }
+        .post-date  { font-size: .72rem; color: #94a3b8; display: flex; align-items: center; gap: 5px; }
+
+        /* ════ TESTIMONIALS ══════════════════════════════════════════════════ */
+        .testi { border-radius: var(--r); border: 1px solid #e8ecf0; background: #fff;
+                 padding: 24px; transition: all .2s; height: 100%; }
+        .testi:hover { box-shadow: 0 8px 24px rgba(0,0,0,.08); transform: translateY(-3px); }
+        .testi-stars { color: #fbbf24; font-size: .95rem; margin-bottom: 12px; }
+        .testi-text { font-size: .88rem; color: #475569; line-height: 1.7; margin-bottom: 16px; font-style: italic; }
+        .testi-author { display: flex; align-items: center; gap: 12px; }
+        .testi-avatar {
+            width: 48px; height: 48px; border-radius: 50%;
+            background: linear-gradient(135deg, #2E86AB, #A23B72);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-weight: 700; font-size: 1.1rem;
+            overflow: hidden;
+        }
+        .testi-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* ════ GALLERY ═══════════════════════════════════════════════════════ */
+        .gal { border-radius: var(--r); overflow: hidden; position: relative;
+               aspect-ratio: 1; background: #e8ecf0; display: block; }
+        .gal img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; display: block; }
+        .gal:hover img { transform: scale(1.06); }
+        .gal-ov {
+            position: absolute; inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,.6) 0%, transparent 55%);
+            display: flex; align-items: flex-end; padding: 14px;
+            opacity: 0; transition: opacity .25s;
+        }
+        .gal:hover .gal-ov { opacity: 1; }
+
+        /* ════ TEAM ══════════════════════════════════════════════════════════ */
+        .team-card {
+            border-radius: var(--r); overflow: hidden; background: #fff;
+            border: 1px solid #e8ecf0; text-align: center; padding: 28px 20px;
+            transition: all .2s;
+        }
+        .team-card:hover { box-shadow: 0 8px 28px rgba(39,42,245,.13); transform: translateY(-4px); }
+        .team-avatar {
+            width: 100px; height: 100px; border-radius: 50%; margin: 0 auto 16px;
+            background: linear-gradient(135deg, #2E86AB, #A23B72);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-weight: 700; font-size: 2rem;
+            overflow: hidden; border: 4px solid #f8fafc;
+        }
+        .team-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* ════ STATS BAND ════════════════════════════════════════════════════ */
+        .stats-band {
+            background: linear-gradient(135deg, #2E86AB 0%, #A23B72 100%);
+            padding: 56px 24px;
+        }
+        .stat-item { text-align: center; color: #fff; }
+        .stat-num { font-size: 2.4rem; font-weight: 800; line-height: 1; margin-bottom: 6px; }
+        .stat-lbl { font-size: .85rem; opacity: .85; }
+
+        /* ════ CTA BANNER ════════════════════════════════════════════════════ */
+        .cta-band {
+            background: linear-gradient(135deg, #2E86AB 0%, #A23B72 100%);
+            padding: 64px 24px; text-align: center;
+        }
+
+        /* ════ FOOTER ════════════════════════════════════════════════════════ */
+        .footer { background: var(--dark); color: rgba(255,255,255,.6); padding: 52px 0 24px; }
+        .footer h6 { color: #fff; font-weight: 700; margin-bottom: 14px; font-size: .9rem; }
+        .footer a  { color: rgba(255,255,255,.5); text-decoration: none; font-size: .85rem; }
+        .footer a:hover { color: #fff; }
+        .footer-hr { border-color: rgba(255,255,255,.1) !important; }
+        .footer-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+        /* ════ CHAT ══════════════════════════════════════════════════════════ */
+        .chat-fab {
+            position: fixed; bottom: 28px; right: 28px;
+            width: 54px; height: 54px; border-radius: 50%;
+            background: #2E86AB; color: #fff; border: none; cursor: pointer;
+            box-shadow: 0 4px 20px rgba(39,42,245,.45);
+            font-size: 1.4rem; z-index: 9999; display: flex;
+            align-items: center; justify-content: center; transition: all .2s;
+        }
+        .chat-fab:hover { transform: scale(1.1); background: #A23B72; }
+        .chat-win {
+            position: fixed; bottom: 96px; right: 28px;
+            width: 340px; max-height: 480px; border-radius: 16px;
+            background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,.18);
+            display: none; flex-direction: column; overflow: hidden; z-index: 9999;
+        }
+        .chat-win.open { display: flex; }
+        .chat-hdr { background: linear-gradient(135deg,#2E86AB,#6f42c1); color: #fff;
+                    padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; }
+        .chat-msgs { flex: 1; overflow-y: auto; padding: 14px; background: #f8fafc; }
+        .msg { margin-bottom: 12px; max-width: 80%; padding: 9px 13px; border-radius: 12px;
+               font-size: .83rem; line-height: 1.5; }
+        .mb  { background: #2E86AB; color: #fff; border-bottom-left-radius: 3px; }
+        .mu  { background: #e9ecef; color: #1a1a2e; margin-left: auto; border-bottom-right-radius: 3px; }
+        .chat-inp { padding: 12px; border-top: 1px solid #e8ecf0; display: flex; gap: 8px; }
+        .chat-inp input { flex: 1; padding: 8px 14px; border: 1px solid #e8ecf0;
+                          border-radius: 20px; outline: none; font-size: .83rem; }
+        .chat-inp input:focus { border-color: #2E86AB; }
+        .chat-inp button { background: #2E86AB; color: #fff; border: none;
+                           width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+                           display: flex; align-items: center; justify-content: center; }
+
+        /* ════ EMPTY STATE ══════════════════════════════════════════════════ */
+        .empty-state {
+            text-align: center; padding: 60px 24px; color: #94a3b8;
+        }
+        .empty-state i { font-size: 3.5rem; display: block; margin-bottom: 16px; opacity: .25; }
+
+        /* ════ RESPONSIVE ═══════════════════════════════════════════════════ */
+        @@media (max-width: 992px) {
+            .grid-4 { grid-template-columns: repeat(2,1fr) !important; }
+            .grid-3 { grid-template-columns: repeat(2,1fr) !important; }
+        }
+        @@media (max-width: 576px) {
+            .slider-arrow { width: 38px; height: 38px; font-size: 1rem; }
+            .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr !important; }
+            .chat-win { width: calc(100vw - 32px); right: 16px; }
+            .stat-num { font-size: 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ════ NAVBAR ══════════════════════════════════════════════════════════ -->
+<nav class="site-nav">
+    <div class="inner">
+        <a class="nav-brand" href="/">
+            <img src="/images/logo.svg" alt="Logo"
+                 style="width:32px;height:32px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex-shrink:0">
+            @Model.SiteName
+        </a>
+        <button class="nav-toggle" id="navToggle" onclick="document.getElementById('navLinks').classList.toggle('open')">
+            <i class="bi bi-list"></i>
+        </button>
+        <div class="nav-links" id="navLinks">
+            <a href="#services">Services</a>
+            <a href="#posts">News</a>
+            <a href="#gallery">Gallery</a>
+            <a href="#about">About</a>
+            <a href="#contact">Contact</a>
+            <div class="translate-wrap ms-2"><div id="google_translate_element"></div></div>
+            <a asp-page="/Login" class="nav-login ms-2">
+                <i class="bi bi-person-fill me-1"></i>Login
+            </a>
+        </div>
+    </div>
+</nav>
+
+<!-- ════ HERO SLIDER ═════════════════════════════════════════════════════ -->
+@if (Model.HeroSlides.Any())
+{
+    <section class="hero-slider" id="heroSlider">
+        @{ int slideIdx = 0; }
+        @foreach (dynamic slide in Model.HeroSlides)
+        {
+            string imgUrl   = Convert.ToString(slide.image_url) ?? "";
+            string mType    = Convert.ToString(slide.media_type) ?? "image";
+            bool   isVideo  = mType == "video" ||
+                              imgUrl.EndsWith(".mp4") || imgUrl.EndsWith(".webm") ||
+                              imgUrl.EndsWith(".ogg") || imgUrl.EndsWith(".mov");
+            string title  = Convert.ToString(slide.title) ?? "";
+            string sub    = Convert.ToString(slide.subtitle) ?? "";
+            string desc   = Convert.ToString(slide.description) ?? "";
+            string btnTxt = Convert.ToString(slide.button_text) ?? "Learn More";
+            string btnUrl = Convert.ToString(slide.button_url) ?? "#services";
+
+            bool hasMedia = !string.IsNullOrEmpty(imgUrl);
+            <div class="hero-slide @(slideIdx == 0 ? "active" : "") @(hasMedia ? "" : "hero-slide--no-media")"
+                 data-index="@slideIdx">
+                @if (isVideo && hasMedia)
+                {
+                    <video class="hero-slide-video"
+                           autoplay muted loop playsinline>
+                        <source src="@imgUrl" type="@(imgUrl.EndsWith(".webm") ? "video/webm" : imgUrl.EndsWith(".ogg") ? "video/ogg" : "video/mp4")" />
+                    </video>
+                }
+                else if (hasMedia)
+                {
+                    <img class="hero-slide-img"
+                         src="@imgUrl"
+                         alt="@(string.IsNullOrEmpty(title) ? Model.SiteName : title)" />
+                }
+                <div class="hero-slide-inner">
+                    <div class="hero-content">
+                        @if (!string.IsNullOrEmpty(sub))
+                        {
+                            <div class="hero-tag">
+                                <i class="bi bi-stars"></i>@sub
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(title))
+                        {
+                            <h1>@title</h1>
+                        }
+                        @if (!string.IsNullOrEmpty(desc))
+                        {
+                            <p>@desc</p>
+                        }
+                        <div style="display:flex;gap:12px;flex-wrap:wrap">
+                            <a href="@btnUrl" class="btn-hero-cta">
+                                <i class="bi bi-arrow-right-circle"></i>@btnTxt
+                            </a>
+                            <a asp-page="/Login" class="btn-hero-solid">
+                                <i class="bi bi-person-fill"></i>Staff Login
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            slideIdx++;
+        }
+
+        @if (Model.HeroSlides.Count > 1)
+        {
+            <button class="slider-arrow slider-prev" onclick="heroSlide(-1)">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+            <button class="slider-arrow slider-next" onclick="heroSlide(1)">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+            <div class="slider-dots" id="sliderDots">
+                @{ int dotIdx = 0; }
+                @foreach (dynamic _ in Model.HeroSlides)
+                {
+                    <button class="slider-dot @(dotIdx == 0 ? "active" : "")"
+                            onclick="goToSlide(@dotIdx)"></button>
+                    dotIdx++;
+                }
+            </div>
+        }
+    </section>
+}
+else
+{
+    <!-- Fallback hero — built-in image slider with Unsplash images -->
+    <section class="hero-slider hero-slider--fallback" id="heroSlider">
+        @{
+            var fallbackSlides = new[] {
+                ("https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1400&q=85", "Professional Cleaning Services", "Keeping Clean & Healthy"),
+                ("https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1400&q=85", "Waste Collection", "Organized collection across all weredas"),
+                ("https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1400&q=85", "Transport & Logistics", "Real-time fleet tracking across sub-cities"),
+                ("https://images.unsplash.com/photo-1584820927498-cfe5211fd8bf?w=1400&q=85", "City Management", "Coordinating all sub-cities of Addis Ababa"),
+            };
+            int fi = 0;
+        }
+        @foreach (var (img, tag, title) in fallbackSlides)
+        {
+            <div class="hero-slide @(fi == 0 ? "active" : "")" style="background-image:url('@img')">
+                <div class="hero-slide-inner">
+                    <div class="hero-content">
+                        <div class="hero-tag"><i class="bi bi-stars"></i>@tag</div>
+                        <h1>@title</h1>
+                        @if (fi == 0)
+                        {
+                            <p>Cleaning Management System — coordinating waste collection, transport, staff and reports across all sub-cities of Addis Ababa.</p>
+                            <div style="display:flex;gap:12px;flex-wrap:wrap">
+                                <a href="#services" class="btn-hero-cta"><i class="bi bi-briefcase"></i>Our Services</a>
+                                <a asp-page="/Login" class="btn-hero-solid"><i class="bi bi-person-fill"></i>Staff Login</a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            fi++;
+        }
+        <button class="slider-arrow slider-prev" onclick="heroSlide(-1)"><i class="bi bi-chevron-left"></i></button>
+        <button class="slider-arrow slider-next" onclick="heroSlide(1)"><i class="bi bi-chevron-right"></i></button>
+        <div class="slider-dots" id="sliderDots">
+            <button class="slider-dot active" onclick="goToSlide(0)"></button>
+            <button class="slider-dot" onclick="goToSlide(1)"></button>
+            <button class="slider-dot" onclick="goToSlide(2)"></button>
+            <button class="slider-dot" onclick="goToSlide(3)"></button>
+        </div>
+    </section>
+}
+
+<!-- ════ STATS BAND ══════════════════════════════════════════════════════ -->
+<section class="stats-band">
+    <div class="section-inner">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px" class="grid-4">
+            <div class="stat-item">
+                <div class="stat-num" data-count="@Model.TotalWeredas">@Model.TotalWeredas</div>
+                <div class="stat-lbl">Active Weredas</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" data-count="@Model.TotalMahberats">@Model.TotalMahberats</div>
+                <div class="stat-lbl">Mahberats</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" data-count="@Model.TotalStaff">@Model.TotalStaff</div>
+                <div class="stat-lbl">Staff Members</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" data-count="@Model.TotalServices">@Model.TotalServices</div>
+                <div class="stat-lbl">Services Offered</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ════ MISSION, VISION & STRATEGY ══════════════════════════════════════ -->
+<section class="section bg-light" id="about">
+    <div class="section-inner">
+        <div class="sec-h">Mission, Vision &amp; Core Values</div>
+        <p class="sec-s">Our commitment to sustainable urban sanitation, modern logistics, and a cleaner future.</p>
+
+        @{
+            var missionList = Model.MissionVisionItems.Where(i => string.Equals((string)i.type, "Mission", StringComparison.OrdinalIgnoreCase)).ToList();
+            var visionList  = Model.MissionVisionItems.Where(i => string.Equals((string)i.type, "Vision", StringComparison.OrdinalIgnoreCase)).ToList();
+            var valuesList  = Model.MissionVisionItems.Where(i => string.Equals((string)i.type, "Core Values", StringComparison.OrdinalIgnoreCase) || string.Equals((string)i.type, "Values", StringComparison.OrdinalIgnoreCase) || string.Equals((string)i.type, "Objectives", StringComparison.OrdinalIgnoreCase)).ToList();
+            var whyUsList   = Model.MissionVisionItems.Where(i => string.Equals((string)i.type, "Why Choose Us", StringComparison.OrdinalIgnoreCase)).ToList();
+            var otherList   = Model.MissionVisionItems.Where(i => !string.Equals((string)i.type, "Mission", StringComparison.OrdinalIgnoreCase) && !string.Equals((string)i.type, "Vision", StringComparison.OrdinalIgnoreCase) && !string.Equals((string)i.type, "Core Values", StringComparison.OrdinalIgnoreCase) && !string.Equals((string)i.type, "Why Choose Us", StringComparison.OrdinalIgnoreCase)).ToList();
+
+            var topItems = new List<dynamic>();
+            topItems.AddRange(missionList);
+            topItems.AddRange(visionList);
+            topItems.AddRange(valuesList);
+            if (!topItems.Any() && Model.MissionVisionItems.Any())
+            {
+                topItems.AddRange(Model.MissionVisionItems.Take(3));
+            }
+        }
+
+        @if (topItems.Any())
+        {
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:24px;margin-bottom:32px">
+                @foreach (dynamic item in topItems)
+                {
+                    string itype  = Convert.ToString(item.type) ?? "Mission";
+                    string ititle = Convert.ToString(item.title) ?? "";
+                    string isub   = Convert.ToString(item.subtitle) ?? "";
+                    string idesc  = Convert.ToString(item.description) ?? "";
+                    string iicon  = Convert.ToString(item.icon_class) ?? "bi-bullseye";
+                    string iclr   = Convert.ToString(item.badge_color) ?? "#2E86AB";
+
+                    <div class="mv-spotlight-card" style="--card-accent:@iclr;">
+                        <div class="mv-header">
+                            <div class="mv-ico" style="background:@iclr;">
+                                <i class="bi @iicon"></i>
+                            </div>
+                            <div>
+                                <span class="mv-pill" style="background:@iclr;">@itype</span>
+                                <h4 style="font-weight:800;font-size:1.18rem;color:#1a1a2e;margin:0">@ititle</h4>
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(isub))
+                        {
+                            <div style="font-size:.82rem;font-weight:700;color:@iclr;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+                                <i class="bi bi-chevron-right" style="font-size:.7rem"></i>@isub
+                            </div>
+                        }
+                        <p style="color:#64748b;font-size:.9rem;line-height:1.7;margin:0;flex-grow:1">
+                            @idesc
+                        </p>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (whyUsList.Any() || otherList.Any())
+        {
+            var bottomGrid = whyUsList.Any() ? whyUsList : otherList;
+            <div style="margin-top:20px;margin-bottom:16px">
+                <h5 style="font-weight:800;font-size:1.05rem;color:#334155;text-align:center;letter-spacing:0.02em">
+                    <i class="bi bi-shield-check text-success me-2"></i>Key Operational Strengths
+                </h5>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:20px" class="grid-3">
+                @foreach (dynamic feat in bottomGrid)
+                {
+                    string ftitle = Convert.ToString(feat.title) ?? "";
+                    string fsub   = Convert.ToString(feat.subtitle) ?? "";
+                    string fdesc  = Convert.ToString(feat.description) ?? "";
+                    string ficon  = Convert.ToString(feat.icon_class) ?? "bi-check2-circle";
+                    string fclr   = Convert.ToString(feat.badge_color) ?? "#198754";
+
+                    <div class="feat" style="background:#fff">
+                        <div class="feat-ico" style="background:rgba(46,134,171,0.08);color:@fclr">
+                            <i class="bi @ficon"></i>
+                        </div>
+                        <h5 style="font-weight:700;margin-bottom:6px;font-size:1rem">@ftitle</h5>
+                        @if (!string.IsNullOrEmpty(fsub))
+                        {
+                            <div style="font-size:.78rem;font-weight:600;color:#94a3b8;margin-bottom:8px">@fsub</div>
+                        }
+                        <p style="color:#64748b;font-size:.86rem;line-height:1.6;margin:0">@fdesc</p>
+                    </div>
+                }
+            </div>
+        }
+        else if (!topItems.Any())
+        {
+            <!-- Fallback Features if table has not loaded yet -->
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px" class="grid-3">
+                <div class="mv-spotlight-card" style="--card-accent:#2E86AB;">
+                    <div class="mv-header">
+                        <div class="mv-ico" style="background:#2E86AB;"><i class="bi bi-bullseye"></i></div>
+                        <div>
+                            <span class="mv-pill" style="background:#2E86AB;">Mission</span>
+                            <h4 style="font-weight:800;font-size:1.18rem;margin:0">Our Mission</h4>
+                        </div>
+                    </div>
+                    <div style="font-size:.82rem;font-weight:700;color:#2E86AB;margin-bottom:10px">Clean, Healthy &amp; Sustainable City</div>
+                    <p style="color:#64748b;font-size:.9rem;line-height:1.7;margin:0">To deliver reliable, hygienic, environmentally sustainable, and fully digitized waste management services across all weredas.</p>
+                </div>
+                <div class="mv-spotlight-card" style="--card-accent:#198754;">
+                    <div class="mv-header">
+                        <div class="mv-ico" style="background:#198754;"><i class="bi bi-eye-fill"></i></div>
+                        <div>
+                            <span class="mv-pill" style="background:#198754;">Vision</span>
+                            <h4 style="font-weight:800;font-size:1.18rem;margin:0">Our Vision</h4>
+                        </div>
+                    </div>
+                    <div style="font-size:.82rem;font-weight:700;color:#198754;margin-bottom:10px">Leading Smart City Sanitation by 2030</div>
+                    <p style="color:#64748b;font-size:.9rem;line-height:1.7;margin:0">To be the leading smart, green, and sustainable municipal cleaning system in East Africa powered by real-time tracking.</p>
+                </div>
+                <div class="mv-spotlight-card" style="--card-accent:#A23B72;">
+                    <div class="mv-header">
+                        <div class="mv-ico" style="background:#A23B72;"><i class="bi bi-gem"></i></div>
+                        <div>
+                            <span class="mv-pill" style="background:#A23B72;">Core Values</span>
+                            <h4 style="font-weight:800;font-size:1.18rem;margin:0">Core Values</h4>
+                        </div>
+                    </div>
+                    <div style="font-size:.82rem;font-weight:700;color:#A23B72;margin-bottom:10px">Integrity, Stewardship &amp; Transparency</div>
+                    <p style="color:#64748b;font-size:.9rem;line-height:1.7;margin:0">Operational transparency, rapid response logistics, and community partnership for a cleaner, healthier city.</p>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- ════ SERVICES ════════════════════════════════════════════════════════ -->
+<section class="section" id="services">
+    <div class="section-inner">
+        <div class="sec-h">Our Services</div>
+        <p class="sec-s">Professional cleaning solutions for every need across sub-city.</p>
+
+        @if (Model.Services.Any())
+        {
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px" class="grid-4">
+                @{ int svcIdx = 0; }
+                @foreach (dynamic svc in Model.Services)
+                {
+                    string img  = Convert.ToString(svc.image_url) ?? "";
+                    string icon = Convert.ToString(svc.icon_class) ?? "bi-brush";
+                    string desc = Convert.ToString(svc.description) ?? "";
+                    string prev = desc.Length > 85 ? desc[..85] + "…" : desc;
+                    <div class="svc">
+                        <div class="svc-img">
+                            @if (!string.IsNullOrEmpty(img))
+                            {
+                                <img src="@img" alt="@svc.name" loading="lazy" />
+                            }
+                            <div class="svc-overlay"><i class="bi @icon"></i></div>
+                        </div>
+                        <div class="svc-body">
+                            <h6>@svc.name</h6>
+                            @if (!string.IsNullOrEmpty(prev)) { <p>@prev</p> }
+                        </div>
+                    </div>
+                    svcIdx++;
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <i class="bi bi-briefcase"></i>
+                <div style="font-size:1rem;font-weight:600;color:#64748b;margin-bottom:6px">No services added yet</div>
+                <div style="font-size:.85rem">Services can be managed via the admin dashboard.</div>
+            </div>
+        }
+        @Html.Raw(PostStrip(Model.ServicesPosts))
+    </div>
+</section>
+
+<!-- ════ POSTS / NEWS ════════════════════════════════════════════════════ -->
+<section class="section bg-light" id="posts">
+    <div class="section-inner">
+        <div class="sec-h">Latest News & Announcements</div>
+        <p class="sec-s">Stay updated with the latest from Cleaning Management.</p>
+
+        @if (Model.Posts.Any())
+        {
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px" class="grid-3">
+            @foreach (dynamic post in Model.Posts)
+            {
+                bool pinned = Convert.ToBoolean(post.is_pinned ?? (sbyte)0);
+                string cat  = Convert.ToString(post.category) ?? "";
+                string pri  = Convert.ToString(post.priority) ?? "Normal";
+                string body = Convert.ToString(post.content) ?? "";
+                string prev = body.Length > 130 ? body[..130] + "…" : body;
+                DateTime? dt = post.created_at as DateTime?;
+                string clr = CatClr(cat);
+                string imgUrl = Convert.ToString(post.image_url) ?? "";
+                string firstImg = !string.IsNullOrEmpty(imgUrl) ? imgUrl.Split(',')[0].Trim() : "";
+
+                <div class="post" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between" onclick="location.href='/BlogPost/@post.id'">
+                    <div>
+                        @if (!string.IsNullOrEmpty(firstImg))
+                        {
+                            <div style="height:160px;overflow:hidden;background:#f1f5f9;border-top-left-radius:var(--r);border-top-right-radius:var(--r)">
+                                <img src="@firstImg" alt="@post.title" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.style.display='none'"/>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="post-top" style="background:@clr"></div>
+                        }
+                        <div class="post-body">
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+                                <span class="post-cat" style="background:@clr;color:#fff">
+                                    @(string.IsNullOrEmpty(cat) ? "General" : cat)
+                                </span>
+                                <div style="display:flex;gap:4px">
+                                    @if (pinned) { <span style="font-size:.65rem;background:#272AF5;color:#fff;border-radius:5px;padding:2px 6px"><i class="bi bi-pin-fill"></i> Pinned</span> }
+                                    @if (pri != "Normal") { <span style="font-size:.65rem;background:#dc3545;color:#fff;border-radius:5px;padding:2px 6px">@pri</span> }
+                                </div>
+                            </div>
+                            <div class="post-title">@post.title</div>
+                            <div class="post-prev">@prev</div>
+                        </div>
+                    </div>
+                    <div style="padding:0 20px 18px 20px">
+                        <div class="post-date">
+                            <i class="bi bi-calendar3"></i>
+                            @(dt.HasValue ? dt.Value.ToString("dd MMMM yyyy") : "—")
+                        </div>
+                    </div>
+                </div>
+            }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <i class="bi bi-postcard"></i>
+                <div style="font-size:1rem;font-weight:600;color:#64748b;margin-bottom:6px">No announcements yet</div>
+                <div style="font-size:.85rem">Check back soon for updates.</div>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- ════ GALLERY ═════════════════════════════════════════════════════════ -->
+<section class="section" id="gallery">
+    <div class="section-inner">
+        <div class="sec-h">Gallery</div>
+        <p class="sec-s">A glimpse of our work across sub-city.</p>
+        <div style="text-align:center;margin-bottom:32px">
+            <a asp-page="/Gallery"
+               style="display:inline-flex;align-items:center;gap:6px;
+                      background:linear-gradient(135deg,#2E86AB,#A23B72);
+                      color:#fff;border-radius:10px;padding:9px 22px;
+                      font-size:.88rem;font-weight:600;text-decoration:none;transition:opacity .18s"
+               onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
+                <i class="bi bi-images"></i> View Full Gallery
+            </a>
+        </div>
+
+        @if (Model.Gallery.Any())
+        {
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px" class="grid-3">
+            @foreach (dynamic g in Model.Gallery)
+            {
+                string gImg  = Convert.ToString(g.image_url) ?? "";
+                string gTitle= Convert.ToString(g.title)     ?? "";
+                string gCat  = Convert.ToString(g.category)  ?? "";
+                <div class="gal">
+                    @if (!string.IsNullOrEmpty(gImg))
+                    {
+                        <img src="@gImg" alt="@gTitle" loading="lazy" />
+                    }
+                    <div class="gal-ov">
+                        <div>
+                            <div style="color:#fff;font-weight:600;font-size:.85rem">@gTitle</div>
+                            @if (!string.IsNullOrEmpty(gCat)) { <div style="color:rgba(255,255,255,.7);font-size:.72rem">@gCat</div> }
+                        </div>
+                    </div>
+                </div>
+            }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <i class="bi bi-images"></i>
+                <div style="font-size:1rem;font-weight:600;color:#64748b;margin-bottom:6px">No photos published yet</div>
+                <div style="font-size:.85rem">Staff can upload and publish photos via the dashboard.</div>
+            </div>
+        }
+        @Html.Raw(PostStrip(Model.GalleryPosts))
+    </div>
+</section>
+
+<!-- ════ TESTIMONIALS ════════════════════════════════════════════════════ -->
+@if (Model.Testimonials.Any())
+{
+    <section class="section bg-light">
+        <div class="section-inner">
+            <div class="sec-h">What Our Clients Say</div>
+            <p class="sec-s">Trusted by residents, businesses and institutions across .</p>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px" class="grid-3">
+                @foreach (dynamic t in Model.Testimonials)
+                {
+                    string name = Convert.ToString(t.client_name) ?? "Client";
+                    string tit  = Convert.ToString(t.client_title) ?? "";
+                    string comp = Convert.ToString(t.client_company) ?? "";
+                    string txt  = Convert.ToString(t.content) ?? "";
+                    int rating  = Convert.ToInt32(t.rating ?? 5);
+                    string img  = Convert.ToString(t.image_url) ?? "";
+                    string initial = name.Length > 0 ? name[0].ToString().ToUpper() : "?";
+
+                    <div class="testi">
+                        <div class="testi-stars">
+                            @for (int i = 0; i < 5; i++)
+                            {
+                                if (i < rating) { <i class="bi bi-star-fill"></i> }
+                                else { <i class="bi bi-star"></i> }
+                            }
+                        </div>
+                        <div class="testi-text">"@txt"</div>
+                        <div class="testi-author">
+                            <div class="testi-avatar">
+                                @if (!string.IsNullOrEmpty(img))
+                                {
+                                    <img src="@img" alt="@name" />
+                                }
+                                else
+                                {
+                                    @initial
+                                }
+                            </div>
+                            <div>
+                                <div style="font-weight:700;font-size:.88rem;color:#1a1a2e">@name</div>
+                                <div style="font-size:.75rem;color:#64748b">
+                                    @tit@(string.IsNullOrEmpty(comp) ? "" : $" · {comp}")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<!-- ════ ABOUT ═══════════════════════════════════════════════════════════ -->
+<section class="section" id="about">
+    <div class="section-inner">
+        <div class="sec-h">About Us</div>
+        <p class="sec-s">Committed to keeping clean, healthy and digitally managed.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center" class="grid-2">
+            <div>
+                <h3 style="font-weight:800;color:#1a1a2e;margin-bottom:16px">Our Story</h3>
+                @if (!string.IsNullOrEmpty(Model.HeroSubtitle))
+                {
+                    <p style="color:#64748b;font-size:.95rem;line-height:1.75;margin-bottom:24px">
+                        @Model.HeroSubtitle
+                    </p>
+                }
+                else
+                {
+                    <p style="color:#64748b;font-size:.95rem;line-height:1.75;margin-bottom:16px">
+                         Cleaning Management System was established to modernise and coordinate
+                        waste collection, transport logistics, staff management and financial reporting
+                        across all sub-cities of Addis Ababa.
+                    </p>
+                    <p style="color:#64748b;font-size:.95rem;line-height:1.75;margin-bottom:24px">
+                        Our platform connects weredas, mahberats, outsource companies, private contractors
+                        and city managers in one fully digital system.
+                    </p>
+                }
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                    <div style="background:#f8fafc;border-radius:14px;padding:20px;text-align:center">
+                        <div style="font-size:2rem;font-weight:800;color:#2E86AB;line-height:1">@Model.TotalWeredas</div>
+                        <div style="font-size:.78rem;color:#64748b;margin-top:4px">Active Weredas</div>
+                    </div>
+                    <div style="background:#f8fafc;border-radius:14px;padding:20px;text-align:center">
+                        <div style="font-size:2rem;font-weight:800;color:#A23B72;line-height:1">@Model.TotalMahberats</div>
+                        <div style="font-size:.78rem;color:#64748b;margin-top:4px">Mahberats</div>
+                    </div>
+                    <div style="background:#f8fafc;border-radius:14px;padding:20px;text-align:center">
+                        <div style="font-size:2rem;font-weight:800;color:#198754;line-height:1">@Model.TotalStaff</div>
+                        <div style="font-size:.78rem;color:#64748b;margin-top:4px">Staff Members</div>
+                    </div>
+                    <div style="background:#f8fafc;border-radius:14px;padding:20px;text-align:center">
+                        <div style="font-size:2rem;font-weight:800;color:#fd7e14;line-height:1">@Model.TotalServices</div>
+                        <div style="font-size:.78rem;color:#64748b;margin-top:4px">Services</div>
+                    </div>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="feat" style="text-align:center">
+                    <div class="feat-ico" style="background:#eef0ff;color:#2E86AB;margin:0 auto 14px"><i class="bi bi-heart-fill"></i></div>
+                    <h6 style="font-weight:700">Customer First</h6>
+                    <p style="color:#64748b;font-size:.8rem">Every decision is made with residents and staff in mind.</p>
+                </div>
+                <div class="feat" style="text-align:center">
+                    <div class="feat-ico" style="background:#e6f9f1;color:#198754;margin:0 auto 14px"><i class="bi bi-star-fill"></i></div>
+                    <h6 style="font-weight:700">Quality Excellence</h6>
+                    <p style="color:#64748b;font-size:.8rem">Certified staff and verified processes at every step.</p>
+                </div>
+                <div class="feat" style="text-align:center">
+                    <div class="feat-ico" style="background:#fff8e1;color:#fd7e14;margin:0 auto 14px"><i class="bi bi-globe2"></i></div>
+                    <h6 style="font-weight:700">Eco-Friendly</h6>
+                    <p style="color:#64748b;font-size:.8rem">Sustainable practices for a greener Addis Ababa.</p>
+                </div>
+                <div class="feat" style="text-align:center">
+                    <div class="feat-ico" style="background:#f3e8ff;color:#6f42c1;margin:0 auto 14px"><i class="bi bi-cpu"></i></div>
+                    <h6 style="font-weight:700">Tech-Driven</h6>
+                    <p style="color:#64748b;font-size:.8rem">Real-time data, digital receipts and instant reports.</p>
+                </div>
+            </div>
+        </div>
+        @Html.Raw(PostStrip(Model.AboutPosts))
+    </div>
+</section>
+
+<!-- ════ TEAM ════════════════════════════════════════════════════════════ -->
+@if (Model.TeamMembers.Any())
+{
+    <section class="section bg-light">
+        <div class="section-inner">
+            <div class="sec-h">Our Leadership</div>
+            <p class="sec-s">Meet the people driving Cleaning forward.</p>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px" class="grid-4">
+                @foreach (dynamic m in Model.TeamMembers)
+                {
+                    string name = Convert.ToString(m.full_name) ?? "";
+                    string pos  = Convert.ToString(m.position) ?? "";
+                    string bio  = Convert.ToString(m.bio) ?? "";
+                    string img  = Convert.ToString(m.image_url) ?? "";
+                    string initial = name.Length > 0 ? name[0].ToString().ToUpper() : "?";
+
+                    <div class="team-card">
+                        <div class="team-avatar">
+                            @if (!string.IsNullOrEmpty(img))
+                            {
+                                <img src="@img" alt="@name" />
+                            }
+                            else
+                            {
+                                @initial
+                            }
+                        </div>
+                        <div style="font-weight:700;font-size:.95rem;color:#1a1a2e;margin-bottom:4px">@name</div>
+                        <div style="font-size:.8rem;color:#2E86AB;font-weight:600;margin-bottom:8px">@pos</div>
+                        @if (!string.IsNullOrEmpty(bio))
+                        {
+                            <div style="font-size:.78rem;color:#64748b;line-height:1.5">@bio</div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<!-- ════ CONTACT ══════════════════════════════════════════════════════════ -->
+<section class="section" id="contact">
+    <div class="section-inner">
+        <div class="sec-h">Contact Us</div>
+        <p class="sec-s">Reach out — we're here to help.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start" class="grid-2">
+            <div style="background:#fff;border-radius:14px;padding:36px 32px;box-shadow:0 4px 24px rgba(0,0,0,.06)">
+                <h5 style="font-weight:800;margin-bottom:20px">Get in Touch</h5>
+                <form>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+                        <div>
+                            <label style="font-weight:600;font-size:.85rem;display:block;margin-bottom:6px">Your Name</label>
+                            <input type="text" placeholder="Enter your name"
+                                   style="width:100%;padding:10px 14px;border:1.5px solid #e8ecf0;border-radius:10px;font-size:.88rem;outline:none" />
+                        </div>
+                        <div>
+                            <label style="font-weight:600;font-size:.85rem;display:block;margin-bottom:6px">Email</label>
+                            <input type="email" placeholder="Enter your email"
+                                   style="width:100%;padding:10px 14px;border:1.5px solid #e8ecf0;border-radius:10px;font-size:.88rem;outline:none" />
+                        </div>
+                    </div>
+                    <div style="margin-bottom:14px">
+                        <label style="font-weight:600;font-size:.85rem;display:block;margin-bottom:6px">Service Needed</label>
+                        <select style="width:100%;padding:10px 14px;border:1.5px solid #e8ecf0;border-radius:10px;font-size:.88rem;outline:none">
+                            @foreach (dynamic s in Model.Services)
+                            {
+                                <option>@s.name</option>
+                            }
+                        </select>
+                    </div>
+                    <div style="margin-bottom:20px">
+                        <label style="font-weight:600;font-size:.85rem;display:block;margin-bottom:6px">Message</label>
+                        <textarea rows="4" placeholder="Tell us about your needs"
+                                  style="width:100%;padding:10px 14px;border:1.5px solid #e8ecf0;border-radius:10px;font-size:.88rem;outline:none;resize:vertical"></textarea>
+                    </div>
+                    <button type="submit"
+                            style="width:100%;padding:12px;background:linear-gradient(135deg,#2E86AB,#A23B72);
+                                   color:#fff;border:none;border-radius:10px;font-weight:700;font-size:.95rem;cursor:pointer">
+                        <i class="bi bi-send me-2"></i>Send Message
+                    </button>
+                </form>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:20px">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                    <div style="background:#f8fafc;border-radius:14px;padding:22px;text-align:center">
+                        <div style="width:48px;height:48px;border-radius:12px;background:#eef0ff;
+                                    display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:#2E86AB;margin:0 auto 12px">
+                            <i class="bi bi-geo-alt-fill"></i>
+                        </div>
+                        <h6 style="font-weight:700;font-size:.9rem;margin-bottom:4px">Location</h6>
+                        <p style="font-size:.82rem;color:#64748b;margin:0">@Model.OfficeAddress</p>
+                    </div>
+                    <div style="background:#f8fafc;border-radius:14px;padding:22px;text-align:center">
+                        <div style="width:48px;height:48px;border-radius:12px;background:#eef0ff;
+                                    display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:#2E86AB;margin:0 auto 12px">
+                            <i class="bi bi-telephone-fill"></i>
+                        </div>
+                        <h6 style="font-weight:700;font-size:.9rem;margin-bottom:4px">Phone</h6>
+                        <p style="font-size:.82rem;color:#64748b;margin:0">@Model.AdminPhone</p>
+                    </div>
+                    <div style="background:#f8fafc;border-radius:14px;padding:22px;text-align:center">
+                        <div style="width:48px;height:48px;border-radius:12px;background:#eef0ff;
+                                    display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:#2E86AB;margin:0 auto 12px">
+                            <i class="bi bi-envelope-fill"></i>
+                        </div>
+                        <h6 style="font-weight:700;font-size:.9rem;margin-bottom:4px">Email</h6>
+                        <p style="font-size:.82rem;color:#64748b;margin:0">@Model.AdminEmail</p>
+                    </div>
+                    <div style="background:#f8fafc;border-radius:14px;padding:22px;text-align:center">
+                        <div style="width:48px;height:48px;border-radius:12px;background:#eef0ff;
+                                    display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:#2E86AB;margin:0 auto 12px">
+                            <i class="bi bi-clock-fill"></i>
+                        </div>
+                        <h6 style="font-weight:700;font-size:.9rem;margin-bottom:4px">Hours</h6>
+                        <p style="font-size:.82rem;color:#64748b;margin:0">Mon–Fri 8AM–6PM<br>Sat–Sun Closed</p>
+                    </div>
+                </div>
+                <div style="background:#f8fafc;border-radius:14px;overflow:hidden">
+                    @{
+                        var hours = new (string Day, string Time, bool Closed)[] {
+                            ("Monday",    "8:00 AM – 6:00 PM", false),
+                            ("Tuesday",   "8:00 AM – 6:00 PM", false),
+                            ("Wednesday", "8:00 AM – 6:00 PM", false),
+                            ("Thursday",  "8:00 AM – 6:00 PM", false),
+                            ("Friday",    "8:00 AM – 5:00 PM", false),
+                            ("Saturday",  "Closed", true),
+                            ("Sunday",    "Closed", true)
+                        };
+                    }
+                    @foreach (var h in hours)
+                    {
+                        <div style="display:flex;justify-content:space-between;padding:12px 20px;
+                                    border-bottom:1px solid #e8ecf0;font-size:.85rem">
+                            <span style="font-weight:600;color:#374151">@h.Day</span>
+                            <span style="color:@(h.Closed ? "#ef4444" : "#64748b");font-weight:@(h.Closed ? "700" : "400")">@h.Time</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        @Html.Raw(PostStrip(Model.ContactPosts))
+    </div>
+</section>
+
+<!-- ════ CTA ══════════════════════════════════════════════════════════════ -->
+<section class="cta-band">
+    <h2 style="font-weight:800;color:#fff;margin-bottom:10px">Ready to get started?</h2>
+    <p style="color:rgba(255,255,255,.72);margin-bottom:28px;font-size:1rem">
+        Log in to access the full management system — receipts, approvals, reports and more.
+    </p>
+    <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+        <a asp-page="/Login" class="btn-hero-cta"><i class="bi bi-person-fill"></i>Staff Login</a>
+        <a href="#contact" class="btn-hero-solid"><i class="bi bi-envelope"></i>Contact Us</a>
+    </div>
+</section>
+
+<!-- ════ FOOTER ══════════════════════════════════════════════════════════ -->
+<footer class="footer">
+    <div class="footer-inner">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 2fr;gap:32px" class="grid-2">
+            <div>
+                <h6><img src="/images/logo.svg" alt="Logo" style="width:20px;height:20px;border-radius:50%;background:#fff;padding:1px;object-fit:contain;margin-right:8px;vertical-align:middle">@Model.SiteName</h6>
+                <p style="font-size:.85rem;line-height:1.6">@Model.SiteTagline</p>
+            </div>
+            <div>
+                <h6>Navigation</h6>
+                <ul style="list-style:none;line-height:2">
+                    <li><a href="#services">Services</a></li>
+                    <li><a href="#posts">News</a></li>
+                    <li><a href="#gallery">Gallery</a></li>
+                </ul>
+            </div>
+            <div>
+                <h6>Links</h6>
+                <ul style="list-style:none;line-height:2">
+                    <li><a href="#about">About Us</a></li>
+                    <li><a href="#contact">Contact</a></li>
+                    <li><a asp-page="/Login">Login</a></li>
+                </ul>
+            </div>
+            <div>
+                <h6>Contact</h6>
+                <p style="font-size:.85rem;margin-bottom:6px"><i class="bi bi-telephone" style="color:#93c5fd;margin-right:8px"></i>@Model.AdminPhone</p>
+                <p style="font-size:.85rem;margin-bottom:6px"><i class="bi bi-envelope" style="color:#93c5fd;margin-right:8px"></i>@Model.AdminEmail</p>
+                <p style="font-size:.85rem"><i class="bi bi-geo-alt" style="color:#93c5fd;margin-right:8px"></i>@Model.OfficeAddress</p>
+            </div>
+        </div>
+        <hr class="footer-hr mt-4 mb-3" />
+        <p style="text-align:center;font-size:.82rem">&copy; @DateTime.Now.Year @Model.SiteName. All rights reserved.</p>
+    </div>
+</footer>
+
+<!-- ════ CHAT ══════════════════════════════════════════════════════════════ -->
+<button class="chat-fab" onclick="document.getElementById('chatWin').classList.toggle('open')" title="Support">
+    <i class="bi bi-chat-dots-fill"></i>
+</button>
+<div class="chat-win" id="chatWin">
+    <div class="chat-hdr">
+        <div style="display:flex;align-items:center;gap:8px">
+            <i class="bi bi-robot" style="font-size:1.1rem"></i>
+            <span style="font-weight:600"> Support</span>
+        </div>
+        <button onclick="document.getElementById('chatWin').classList.remove('open')"
+                style="background:none;border:none;color:#fff;cursor:pointer;font-size:1rem">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+    <div class="chat-msgs" id="cMsgs">
+        <div class="msg mb">
+            Hello! Welcome to  Cleaning. How can I help?
+            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+                @foreach (var q in new[]{"Services","Contact","Login Help","Gallery"})
+                {
+                    <span onclick="cSend('@q')"
+                          style="background:#fff;border:1px solid #272AF5;color:#272AF5;
+                                 border-radius:12px;padding:3px 10px;font-size:.72rem;cursor:pointer">@q</span>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="chat-inp">
+        <input type="text" id="cIn" placeholder="Type your message…" onkeydown="if(event.key==='Enter')cSendInput()" />
+        <button onclick="cSendInput()"><i class="bi bi-send-fill"></i></button>
+    </div>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+// ── HERO SLIDER ──────────────────────────────────────────────────────────
+var currentSlide = 0;
+var slides = document.querySelectorAll('.hero-slide');
+var dots   = document.querySelectorAll('.slider-dot');
+var slideCount = slides.length;
+var autoInterval;
+
+function showSlide(n) {
+    if (slideCount === 0) return;
+    if (n >= slideCount) currentSlide = 0;
+    else if (n < 0) currentSlide = slideCount - 1;
+    else currentSlide = n;
+
+    slides.forEach(function(s, i) {
+        s.classList.toggle('active', i === currentSlide);
+    });
+    dots.forEach(function(d, i) {
+        d.classList.toggle('active', i === currentSlide);
+    });
+
+    // Re-trigger animation
+    var active = slides[currentSlide];
+    var content = active.querySelector('.hero-content');
+    if (content) {
+        content.style.animation = 'none';
+        void content.offsetWidth;
+        content.style.animation = '';
+    }
+}
+
+function heroSlide(dir) {
+    showSlide(currentSlide + dir);
+    resetAuto();
+}
+
+function goToSlide(n) {
+    showSlide(n);
+    resetAuto();
+}
+
+function resetAuto() {
+    clearInterval(autoInterval);
+    if (slideCount > 1) {
+        autoInterval = setInterval(function() { showSlide(currentSlide + 1); }, 6000);
+    }
+}
+
+// Kick off auto-play
+if (slideCount > 1) { resetAuto(); }
+
+// Keyboard nav
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowLeft')  heroSlide(-1);
+    if (e.key === 'ArrowRight') heroSlide(1);
+});
+
+// Touch swipe
+var touchStartX = 0;
+var heroEl = document.getElementById('heroSlider');
+if (heroEl) {
+    heroEl.addEventListener('touchstart', function(e) {
+        touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    heroEl.addEventListener('touchend', function(e) {
+        var diff = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(diff) > 50) {
+            heroSlide(diff < 0 ? 1 : -1);
+        }
+    }, { passive: true });
+}
+
+// ── SMOOTH SCROLL ────────────────────────────────────────────────────────
+document.querySelectorAll('a[href^="#"]').forEach(function(a) {
+    a.addEventListener('click', function(e) {
+        var t = document.querySelector(this.getAttribute('href'));
+        if (t) { e.preventDefault(); t.scrollIntoView({ behavior:'smooth', block:'start' }); }
+    });
+});
+
+// ── CHAT ─────────────────────────────────────────────────────────────────
+function cSend(msg) {
+    addM(msg,'u'); setTimeout(function(){ addM(cReply(msg.toLowerCase()),'b'); },400);
+}
+function cSendInput() {
+    var v = document.getElementById('cIn').value.trim();
+    if(v){ cSend(v); document.getElementById('cIn').value=''; }
+}
+function addM(txt,who) {
+    var el=document.getElementById('cMsgs'), d=document.createElement('div');
+    d.className='msg '+(who==='b'?'mb':'mu');
+    d.textContent=txt;
+    el.appendChild(d); el.scrollTop=el.scrollHeight;
+}
+function cReply(m) {
+    if(m.includes('service')||m.includes('clean')) return 'We offer residential, commercial, waste collection and transport services. See the Services section above!';
+    if(m.includes('contact')||m.includes('phone')||m.includes('email')) return 'Reach us: +251 11 234 5678 or info@yeka-cleaning.et';
+    if(m.includes('login')||m.includes('staff')||m.includes('password')) return 'Click the Login button in the top navigation to access the staff dashboard.';
+    if(m.includes('gallery')||m.includes('photo')) return 'Scroll down to our Gallery section to see photos of our work!';
+    if(m.includes('news')||m.includes('post')||m.includes('announce')) return 'Check the News & Announcements section on this page for the latest updates.';
+    return 'Thanks for reaching out! For detailed help, visit our Contact page or call +251 11 234 5678.';
+}
+
+// ── STAT COUNTER ANIMATION ───────────────────────────────────────────────
+document.querySelectorAll('.stat-num').forEach(function(el) {
+    var target = parseInt(el.getAttribute('data-count')) || 0;
+    var current = 0;
+    var step = Math.max(1, Math.floor(target / 40));
+    var timer = setInterval(function() {
+        current += step;
+        if (current >= target) {
+            current = target;
+            clearInterval(timer);
+        }
+        el.textContent = current;
+    }, 30);
+});
+</script>
+
+</body>
+</html>

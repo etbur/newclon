@@ -1,0 +1,22 @@
+@* Google Translate widget — drop this inside any .nav-user container *@
+<div class="gt-nav-wrap me-1" title="Translate page">
+    <i class="bi bi-translate" style="color:rgba(255,255,255,.8);margin-right:4px;font-size:.8rem"></i>
+    <div id="google_translate_element"></div>
+</div>
+
+@* Translate scripts — safe to include multiple times; browser deduplicates *@
+@section Scripts {
+    <script type="text/javascript">
+    if (typeof googleTranslateElementInit === 'undefined') {
+        window.googleTranslateElementInit = function () {
+            new google.translate.TranslateElement({
+                pageLanguage: 'en',
+                includedLanguages: 'en,am,om,ti,so',
+                layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+                autoDisplay: false
+            }, 'google_translate_element');
+        };
+    }
+    </script>
+    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+}

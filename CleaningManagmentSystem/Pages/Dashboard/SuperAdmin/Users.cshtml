@@ -1,0 +1,2022 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.UsersModel
+@using CleaningManagmentSystem.Controllers
+@using CleaningManagmentSystem.Models
+@{
+    var sessionUser = HttpContext.Session.GetString("UserName");
+    if (sessionUser == null) { Response.Redirect("/Login"); return; }
+
+    string Badge(string r) => RoleHelper.GetRoleBadgeClass(r);
+    string Label(string r) => RoleHelper.GetRoleDisplayName(r);
+    bool IsMobile(string r) => RoleHelper.IsMobileRole(r);
+
+    string GetRoleBadgeStyle(string? role)
+    {
+        var r = (role ?? "").Trim().ToLower();
+        return r switch
+        {
+            "devadmin" => "background-color:#1e293b !important; color:#f8fafc !important; border:1px solid #334155 !important;",
+            "superadmin" or "cityadmin" => "background-color:#fee2e2 !important; color:#991b1b !important; border:1px solid #fca5a5 !important;",
+            "citymanager" or "manager" => "background-color:#dbeafe !important; color:#1e40af !important; border:1px solid #93c5fd !important;",
+            "cityhr" or "hr" => "background-color:#e0e7ff !important; color:#3730a3 !important; border:1px solid #c7d2fe !important;",
+            "citystaff" or "staff" => "background-color:#f1f5f9 !important; color:#334155 !important; border:1px solid #cbd5e1 !important;",
+            "subcityadmin" => "background-color:#fef3c7 !important; color:#92400e !important; border:1px solid #fcd34d !important;",
+            "dispatchofficer" or "dispatch_officer" or "dispatcher" => "background-color:#e0f2fe !important; color:#0369a1 !important; border:1px solid #7dd3fc !important;",
+            "finance" => "background-color:#dcfce7 !important; color:#166534 !important; border:1px solid #86efac !important;",
+            "driver" or "outsource_driver" or "private_driver" or "agency_driver" or "privatedriver" => "background-color:#dcfce7 !important; color:#166534 !important; border:1px solid #86efac !important;",
+            "weredamahberat" or "wereda_mahberat" or "wereda mahberat" => "background-color:#fef9c3 !important; color:#854d0e !important; border:1px solid #fde047 !important;",
+            "privatecompanyrep" or "private_company_rep" or "private company rep" => "background-color:#ede9fe !important; color:#5b21b6 !important; border:1px solid #c4b5fd !important;",
+            "outsource" => "background-color:#fae8ff !important; color:#86198f !important; border:1px solid #f0abfc !important;",
+            "cleaner" or "outsource_staff" or "outsource staff" => "background-color:#f3f4f6 !important; color:#374151 !important; border:1px solid #d1d5db !important;",
+            "user" or "customer" => "background-color:#f1f5f9 !important; color:#475569 !important; border:1px solid #cbd5e1 !important;",
+            "agency" or "agency_manager" or "agency_dispatcher" or "agency_finance" or "agency_staff" or "agency_hr" or "agency_driver" => "background-color:#ffedd5 !important; color:#9a3412 !important; border:1px solid #fdba74 !important;",
+            _ => "background-color:#f1f5f9 !important; color:#334155 !important; border:1px solid #cbd5e1 !important;"
+        };
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+    <title>Manage Users – Yeka Cleaning</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <link rel="stylesheet" href="~/css/dashboard.css"/>
+    <style>
+        /* ── Base & Spacing ──────────────────────── */
+        :root {
+            --app-primary: #2563eb;
+            --app-primary-hover: #1d4ed8;
+            --app-surface: #ffffff;
+            --app-border: #e2e8f0;
+            --app-text: #0f172a;
+            --app-muted: #64748b;
+        }
+
+        body {
+            background-color: #f8fafc;
+            color: var(--app-text);
+            overflow-x: hidden;
+        }
+
+        /* ── Role badges & Table ─────────────────── */
+        .badge-role { 
+            font-size: .78rem; 
+            padding: .38em .75em; 
+            border-radius: 20px; 
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        
+        .table td, .table th { 
+            vertical-align: middle; 
+            padding: 0.75rem 0.85rem;
+        }
+
+        .action-btn-group {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .action-btn-sm {
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        .action-btn-sm:hover {
+            transform: translateY(-1px);
+        }
+
+        /* ── Toolbar Card & Filter Group ─────────── */
+        .users-toolbar-card {
+            background: #ffffff;
+            border: 1px solid var(--app-border);
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        }
+
+        .filter-form-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .filter-input-search {
+            flex: 2 1 220px;
+            min-width: 180px;
+        }
+
+        .filter-select-role {
+            flex: 1.5 1 180px;
+            min-width: 150px;
+        }
+
+        .filter-select-sc {
+            flex: 1.2 1 150px;
+            min-width: 130px;
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        /* ── Stat chips ──────────────────────────── */
+        .stat-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 30px;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        /* ── Table Card ──────────────────────────── */
+        .users-table-card {
+            border: 1px solid var(--app-border);
+            border-radius: 14px;
+            background: #ffffff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+            overflow: hidden;
+        }
+
+        .users-table thead th {
+            background-color: #1e293b;
+            color: #f8fafc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            border-bottom: none;
+            padding-top: 12px;
+            padding-bottom: 12px;
+        }
+
+        .users-table tbody tr {
+            transition: background-color 0.15s ease;
+        }
+        .users-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .table-responsive {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+            -webkit-overflow-scrolling: touch;
+        }
+        .table-responsive::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .table-responsive::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        /* ── Modal Optimizations ─────────────────── */
+        .modal-dialog-scrollable {
+            max-height: calc(100% - 1.5rem);
+        }
+        .modal-dialog-scrollable .modal-content {
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 16px;
+        }
+        .modal-dialog-scrollable .modal-body {
+            overflow-y: auto !important;
+            flex: 1 1 auto;
+            min-height: 0;
+            max-height: calc(90vh - 130px);
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .modal-dialog-scrollable .modal-body::-webkit-scrollbar {
+            width: 5px;
+        }
+        .modal-dialog-scrollable .modal-body::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .modal-dialog-scrollable .modal-footer {
+            flex-shrink: 0;
+            position: sticky;
+            bottom: 0;
+            z-index: 10;
+            background: #f8fafc;
+        }
+
+        /* ── Responsive adjustments ─────────────── */
+        @@media (max-width: 767.98px) {
+            body {
+                padding-top: 60px;
+            }
+            .page-main-container {
+                padding-left: 10px !important;
+                padding-right: 10px !important;
+                padding-top: 12px !important;
+                padding-bottom: 24px !important;
+            }
+            .users-toolbar-card {
+                padding: 12px;
+                border-radius: 12px;
+            }
+            .filter-input-search, .filter-select-role, .filter-select-sc {
+                flex: 1 1 100%;
+                min-width: 100%;
+            }
+            .filter-actions {
+                width: 100%;
+            }
+            .filter-actions .btn {
+                flex: 1 1 auto;
+            }
+            .table td, .table th {
+                padding: 0.6rem 0.65rem;
+                font-size: 0.85rem;
+            }
+            .badge-role {
+                font-size: 0.7rem;
+                padding: 0.25em 0.5em;
+            }
+            .modal-dialog {
+                margin: 0.5rem;
+            }
+            .modal-dialog-scrollable .modal-content {
+                max-height: 94vh;
+            }
+            .modal-dialog-scrollable .modal-body {
+                padding: 1rem !important;
+                max-height: calc(94vh - 120px);
+            }
+            .stat-pill {
+                font-size: 0.72rem;
+                padding: 4px 8px;
+            }
+        }
+
+        @@media (max-width: 575.98px) {
+            .page-header-actions {
+                width: 100%;
+                display: flex;
+            }
+            .page-header-actions .btn {
+                flex: 1 1 50%;
+                text-align: center;
+                justify-content: center;
+            }
+            .user-stats-bar {
+                flex-direction: row;
+                justify-content: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Desktop navbar (>= 768px) -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-md-flex">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin">
+            <i class="bi bi-droplet-fill"></i> Yeka Cleaning
+        </a>
+        <div class="nav-user">
+            <!-- Google Translate -->
+            <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
+            <span class="d-none d-sm-inline">@sessionUser</span>
+            <a class="btn-logout" href="/Login?logout=1">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </a>
+        </div>
+    </div>
+</nav>
+
+<!-- Mobile navbar (< 768px) -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-md-none">
+    <div class="container-fluid px-3">
+        <button class="navbar-toggler p-1 border-0" type="button" onclick="toggleSidebar()" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <a class="navbar-brand me-auto ms-2" href="/Dashboard/SuperAdmin">
+            <i class="bi bi-droplet-fill"></i> Yeka
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <div class="gt-nav-wrap"><div id="google_translate_element_mobile"></div></div>
+            <a class="btn-logout px-2 py-1" href="/Login?logout=1" title="Logout">
+                <i class="bi bi-box-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+</nav>
+
+<!-- Mobile sidebar (< 768px) -->
+<nav id="sidebarMenu" class="sidebar d-md-none">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+
+<!-- Desktop sidebar (>= 768px) -->
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 page-main-container px-3 px-md-4 py-3 py-md-4 pt-md-5">
+
+    <!-- ── Page header ─────────────────────────────────────────────────── -->
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center pt-2 pb-3 mb-3 border-bottom gap-2">
+        <div>
+            <h1 class="h3 mb-1 fw-bold text-dark d-flex align-items-center flex-wrap gap-2">
+                <span class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-3 p-2 fs-5">
+                    <i class="bi bi-people-fill"></i>
+                </span>
+                <span>@(Model.IsSubCityAdmin ? $"Manage Users – {Model.SessionSubCityName}" : "Manage Users")</span>
+            </h1>
+            @if (Model.IsSubCityAdmin)
+            {
+                <small class="text-muted d-block"><i class="bi bi-geo-alt-fill text-primary me-1"></i>Sub-City Admin User Management (@Model.SessionSubCityName)</small>
+            }
+        </div>
+        <div class="page-header-actions d-flex gap-2 flex-wrap">
+            @if (!Model.IsSubCityAdmin)
+            {
+                <button class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 shadow-sm px-3 py-2 fw-semibold"
+                        data-bs-toggle="modal" data-bs-target="#modalPrivate">
+                    <i class="bi bi-building-add"></i>
+                    <span>Register Private Rep</span>
+                </button>
+            }
+            <button class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 shadow-sm px-3 py-2 fw-semibold"
+                    data-bs-toggle="modal" data-bs-target="#modalAdd">
+                <i class="bi bi-person-plus-fill"></i>
+                <span>Add User</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ── Alerts ──────────────────────────────────────────────────────── -->
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 rounded-3 shadow-sm border-0 d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-check-circle-fill text-success fs-5"></i>
+            <div class="flex-grow-1">@Model.SuccessMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 rounded-3 shadow-sm border-0 d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+            <div class="flex-grow-1">@Model.ErrorMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @{
+        var unlinkedPrivateReps = Model.UsersList
+            .Where(u => u.Role?.ToLower() == "privatecompanyrep" && u.IsActive).ToList();
+    }
+    @if (unlinkedPrivateReps.Any())
+    {
+        <div class="alert alert-warning alert-dismissible fade show py-2 rounded-3 shadow-sm border-0 d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+            <div class="flex-grow-1">
+                <strong>@unlinkedPrivateReps.Count Private Company Rep user(s)</strong>
+                may not have a company linked. Go to
+                <a href="/Dashboard/SuperAdmin/PrivateCleaningCompany" class="alert-link fw-bold">
+                    Private Cleaning Companies</a>
+                and link each rep to their company.
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- ── Search + Role filter + Stats Toolbar ────────────────────────── -->
+    <div class="users-toolbar-card">
+        <form method="get" id="userFilterForm" class="filter-form-wrap">
+            <div class="filter-input-search position-relative">
+                <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+                <input class="form-control form-control-sm ps-5 rounded-3" name="searchQuery" id="tableLiveSearch"
+                       value="@Model.SearchQuery" placeholder="Search name, username, phone..."
+                       autocomplete="off"/>
+            </div>
+
+            <div class="filter-select-role">
+                <select class="form-select form-select-sm rounded-3" name="roleFilter" id="tableRoleFilter">
+                    <option value="">All Roles</option>
+                    @if (Model.IsDevAdmin)
+                    {
+                        <optgroup label="🌟 System Level">
+                            <option value="devadmin" selected="@(Model.RoleFilter=="devadmin")">⚡ Dev / System Owner</option>
+                        </optgroup>
+                    }
+                    @if (Model.IsDevAdmin || Model.IsCityAdmin)
+                    {
+                        <optgroup label="🏛️ City Admin Branch">
+                            @if (Model.IsDevAdmin)
+                            {
+                                <option value="superadmin" selected="@(Model.RoleFilter=="superadmin")">🏛️ City Admin</option>
+                            }
+                            <option value="cityhr" selected="@(Model.RoleFilter=="cityhr")">👥 City HR</option>
+                            <option value="citymanager" selected="@(Model.RoleFilter=="citymanager")">🏙️ City Manager</option>
+                            <option value="citystaff" selected="@(Model.RoleFilter=="citystaff")">📋 City Staff</option>
+                        </optgroup>
+                    }
+                    <optgroup label="🏙️ Sub-City Branch">
+                        @if (Model.IsDevAdmin || Model.IsCityAdmin)
+                        {
+                            <option value="subcityadmin" selected="@(Model.RoleFilter=="subcityadmin")">🏢 Sub-City Admin</option>
+                        }
+                        <option value="manager" selected="@(Model.RoleFilter=="manager")">👔 Sub-City Manager</option>
+                        <option value="staff" selected="@(Model.RoleFilter=="staff")">🧹 Ordinary Staff</option>
+                        <option value="dispatchofficer" selected="@(Model.RoleFilter?.ToLower()=="dispatchofficer")">🚚 Dispatcher</option>
+                        <option value="finance" selected="@(Model.RoleFilter=="finance")">💰 Sub-City Finance</option>
+                        <option value="driver" selected="@(Model.RoleFilter=="driver")">🚗 Driver</option>
+                        <option value="hr" selected="@(Model.RoleFilter=="hr")">👥 Sub-City HR</option>
+                        <option value="wereda_mahberat" selected="@(Model.RoleFilter=="wereda_mahberat")">🏘️ Wereda Mahberat</option>
+                        <option value="PrivateCompanyRep" selected="@(Model.RoleFilter?.ToLower()=="privatecompanyrep")">🏢 Private Company Rep</option>
+                        <option value="private_driver" selected="@(Model.RoleFilter?.ToLower()=="private_driver")">🚗 Private Driver</option>
+                        <option value="outsource" selected="@(Model.RoleFilter=="outsource")">🏢 Outsource Company</option>
+                        <option value="outsource_driver" selected="@(Model.RoleFilter=="outsource_driver")">🚗 Outsource Driver</option>
+                        <option value="cleaner" selected="@(Model.RoleFilter=="cleaner")">🧹 Outsource Staff / Cleaner</option>
+                    </optgroup>
+                    @if (Model.IsDevAdmin)
+                    {
+                        <optgroup label="🏢 Agency Branch">
+                            <option value="agency_manager" selected="@(Model.RoleFilter=="agency_manager" || Model.RoleFilter=="agency")">💼 Agency Manager</option>
+                            <option value="agency_hr" selected="@(Model.RoleFilter=="agency_hr")">👥 Agency HR</option>
+                            <option value="agency_staff" selected="@(Model.RoleFilter=="agency_staff")">📄 Agency Staff</option>
+                            <option value="agency_dispatcher" selected="@(Model.RoleFilter=="agency_dispatcher")">📦 Agency Dispatcher</option>
+                            <option value="agency_finance" selected="@(Model.RoleFilter=="agency_finance")">💳 Agency Finance</option>
+                            <option value="agency_driver" selected="@(Model.RoleFilter=="agency_driver")">🚚 Agency Driver</option>
+                        </optgroup>
+                    }
+                </select>
+            </div>
+
+            @if (Model.IsSubCityAdmin)
+            {
+                <div class="filter-select-sc">
+                    <span class="badge bg-light text-primary border px-2 py-2 d-flex align-items-center gap-1 rounded-3 w-100 justify-content-center" style="min-height:31px;">
+                        <i class="bi bi-geo-alt-fill"></i> @(string.IsNullOrEmpty(Model.SessionSubCityName) ? "Your Sub-City" : Model.SessionSubCityName)
+                    </span>
+                </div>
+            }
+            else
+            {
+                <div class="filter-select-sc">
+                    <select class="form-select form-select-sm rounded-3" name="subCityFilter" id="tableSubCityFilter">
+                        <option value="">All Sub-Cities</option>
+                        @foreach (var sc in Model.SubCities)
+                        {
+                            <option value="@sc.id" selected="@(Model.SubCityFilter == sc.id.ToString())">@sc.name</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div class="filter-actions">
+                <button class="btn btn-primary btn-sm rounded-3 px-3 d-inline-flex align-items-center gap-1" type="submit" title="Apply Server Filter">
+                    <i class="bi bi-search"></i>
+                    <span class="d-none d-sm-inline">Filter</span>
+                </button>
+                @if (!string.IsNullOrEmpty(Model.SearchQuery) || !string.IsNullOrEmpty(Model.RoleFilter) || (!Model.IsSubCityAdmin && !string.IsNullOrEmpty(Model.SubCityFilter)))
+                {
+                    <a class="btn btn-outline-danger btn-sm rounded-3 px-2 d-inline-flex align-items-center gap-1" href="/Dashboard/SuperAdmin/Users" title="Reset Filters">
+                        <i class="bi bi-x-circle"></i>
+                        <span class="d-none d-sm-inline">Clear</span>
+                    </a>
+                }
+            </div>
+        </form>
+
+        <!-- Stats Chips Row -->
+        <div class="user-stats-bar d-flex gap-2 flex-wrap align-items-center mt-3 pt-2 border-top">
+            <div class="stat-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-10">
+                <i class="bi bi-people-fill me-1"></i>Total: <strong>@Model.UsersList.Count</strong>
+            </div>
+            <div class="stat-pill bg-success bg-opacity-10 text-success border border-success border-opacity-10">
+                <i class="bi bi-check-circle-fill me-1"></i>Active: <strong>@Model.UsersList.Count(u => u.IsActive)</strong>
+            </div>
+            <div class="stat-pill bg-danger bg-opacity-10 text-danger border border-danger border-opacity-10">
+                <i class="bi bi-x-circle-fill me-1"></i>Inactive: <strong>@Model.UsersList.Count(u => !u.IsActive)</strong>
+            </div>
+            <div class="stat-pill bg-info bg-opacity-10 text-info-emphasis border border-info border-opacity-10">
+                <i class="bi bi-phone-fill me-1"></i>Mobile: <strong>@Model.UsersList.Count(u => u.IsMobile)</strong>
+            </div>
+            <div id="liveFilterBadge" class="stat-pill bg-warning bg-opacity-10 text-warning-emphasis border border-warning border-opacity-25 ms-auto" style="display:none;">
+                <i class="bi bi-funnel-fill me-1"></i>Showing: <strong id="liveMatchCount">@Model.UsersList.Count</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Users Table Card ────────────────────────────────────────────── -->
+    <div class="users-table-card">
+        <div class="table-responsive">
+            <table class="table users-table table-hover align-middle mb-0" id="usersTable">
+                <thead>
+                    <tr>
+                        <th class="ps-3 text-nowrap" style="width:50px">#</th>
+                        <th class="text-nowrap">User</th>
+                        <th class="text-nowrap">Username / Login</th>
+                        <th class="text-nowrap">Role</th>
+                        <th class="text-nowrap">Sub-City</th>
+                        <th class="text-nowrap">Phone</th>
+                        <th class="text-nowrap">Status</th>
+                        <th class="text-center text-nowrap" style="width:60px">Mobile</th>
+                        <th class="text-center text-nowrap" style="width:120px">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    @if (!Model.UsersList.Any())
+                    {
+                        <tr id="emptyTableRow">
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                                <span class="fw-semibold">No users found</span>
+                                <p class="small text-muted mb-0">Try clearing filters or add a new user.</p>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var u in Model.UsersList)
+                    {
+                        var rowCss = string.IsNullOrWhiteSpace(u.Role) ? "table-warning" : "";
+                        var scName = u.SubCityId > 0 && Model.SubCityNames.TryGetValue(u.SubCityId, out var _scn) ? _scn : "";
+                        var uRole = u.Role ?? "";
+                        bool isDevRole = uRole.Equals("devadmin", StringComparison.OrdinalIgnoreCase);
+                        bool isSuperRole = uRole.Equals("superadmin", StringComparison.OrdinalIgnoreCase);
+                        bool isAgencyRole = RoleHelper.IsAgencyRole(uRole);
+                        bool isCityRole = RoleHelper.IsCityWideRole(uRole);
+
+                        bool canManage = Model.IsDevAdmin ||
+                            (Model.IsCityAdmin && !isDevRole && !isSuperRole && !isAgencyRole) ||
+                            (Model.IsSubCityAdmin && u.SubCityId == Model.SessionSubCityId && !isDevRole && !isSuperRole && !isAgencyRole && !isCityRole);
+
+                        <tr class="user-row @rowCss"
+                            data-name="@(u.Name?.ToLower() ?? "")"
+                            data-email="@(u.Email?.ToLower() ?? "")"
+                            data-role="@(u.Role?.ToLower() ?? "")"
+                            data-phone="@(u.Phone?.ToLower() ?? "")"
+                            data-subcity="@u.SubCityId"
+                            data-subcityname="@(scName.ToLower())"
+                            data-active="@(u.IsActive ? "1" : "0")">
+                            
+                            <td class="text-muted small ps-3">@u.Id</td>
+                            
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold small flex-shrink-0"
+                                         style="width:34px;height:34px;">
+                                        @(string.IsNullOrWhiteSpace(u.Name) ? "?" : u.Name.Substring(0, 1).ToUpper())
+                                    </div>
+                                    <div class="text-truncate" style="max-width:180px;">
+                                        <span class="fw-bold d-block text-dark text-truncate" title="@u.Name">@u.Name</span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td>
+                                <code class="small text-primary text-break fw-semibold">@u.Email</code>
+                            </td>
+
+                            <td>
+                                <span class="badge badge-role shadow-sm" style="@GetRoleBadgeStyle(u.Role)">
+                                    @Label(u.Role ?? "")
+                                </span>
+                            </td>
+
+                            <td class="small">
+                                @if (!string.IsNullOrEmpty(scName))
+                                {
+                                    <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-geo-alt text-primary"></i>@scName
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small"><i class="bi bi-globe me-1 text-secondary"></i>City-Wide</span>
+                                }
+                            </td>
+
+                            <td class="small text-nowrap">
+                                @if (string.IsNullOrEmpty(u.Phone))
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                                else
+                                {
+                                    <a href="tel:@u.Phone" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-telephone text-muted"></i>@u.Phone
+                                    </a>
+                                }
+                            </td>
+
+                            <td>
+                                @if (canManage)
+                                {
+                                    <form method="post" action="/admin/users/toggle" style="display:inline">
+                                        <input type="hidden" name="UserId" value="@u.Id"/>
+                                        <button type="submit"
+                                                class="badge border-0 bg-@(u.IsActive ? "success" : "danger") bg-opacity-10 text-@(u.IsActive ? "success" : "danger") border border-@(u.IsActive ? "success" : "danger") px-2 py-1 rounded-pill"
+                                                style="cursor:pointer; font-weight:600;"
+                                                title="Click to toggle status">
+                                            <i class="bi bi-@(u.IsActive ? "check-circle-fill" : "x-circle-fill") me-1"></i>@(u.IsActive ? "Active" : "Inactive")
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-@(u.IsActive ? "success" : "secondary") bg-opacity-10 text-@(u.IsActive ? "success" : "secondary") border border-@(u.IsActive ? "success" : "secondary") px-2 py-1 rounded-pill">
+                                        <i class="bi bi-@(u.IsActive ? "check-circle-fill" : "dash-circle-fill") me-1"></i>@(u.IsActive ? "Active" : "Inactive")
+                                    </span>
+                                }
+                            </td>
+
+                            <td class="text-center">
+                                @if (u.IsMobile) {
+                                    <button type="button"
+                                            class="btn btn-sm btn-info border-0 rounded-pill px-2 py-0 mobile-toggle"
+                                            data-uid="@u.Id" title="Mobile access ON — click to revoke"
+                                            style="font-size:.78rem">
+                                        <i class="bi bi-phone-fill me-1"></i>ON
+                                    </button>
+                                } else {
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 mobile-toggle"
+                                            data-uid="@u.Id" title="Mobile access OFF — click to enable"
+                                            style="font-size:.78rem">
+                                        <i class="bi bi-phone me-1"></i>OFF
+                                    </button>
+                                }
+                            </td>
+
+                            <td class="text-center">
+                                @if (canManage)
+                                {
+                                    <div class="action-btn-group justify-content-center">
+                                        <!-- Edit -->
+                                        <button class="btn btn-sm btn-warning action-btn-sm"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalEdit"
+                                                onclick='fillEdit(
+                                                    @u.Id,
+                                                    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Name)),
+                                                    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Email)),
+                                                    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Role ?? "")),
+                                                    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Phone ?? "")),
+                                                    @(u.IsActive ? "true" : "false"),
+                                                    @u.SubCityId
+                                                )'
+                                                title="Edit User">
+                                            <i class="bi bi-pencil-fill"></i>
+                                        </button>
+                                        <!-- Reset Password -->
+                                        <button class="btn btn-sm btn-outline-secondary action-btn-sm"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalReset"
+                                                onclick='fillReset(
+                                                    @u.Id,
+                                                    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Name))
+                                                )'
+                                                title="Reset Password">
+                                            <i class="bi bi-key-fill"></i>
+                                        </button>
+                                        <!-- Delete -->
+                                        <button class="btn btn-sm btn-outline-danger action-btn-sm"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalDelete"
+                                                onclick='fillDelete(
+                                                    @u.Id,
+                                                    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Name))
+                                                )'
+                                                title="Delete User">
+                                            <i class="bi bi-trash3-fill"></i>
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-muted border py-1 px-2 rounded-3" style="font-size:.7rem" title="Protected account — requires Developer Admin to manage">
+                                        <i class="bi bi-shield-lock-fill me-1 text-secondary"></i>Protected
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-light text-muted small py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                Showing <span id="tableVisibleCount" class="fw-bold text-dark">@Model.UsersList.Count</span> of <strong>@Model.UsersList.Count</strong> user(s)
+                @if (!string.IsNullOrEmpty(Model.SearchQuery))   { <span> · Search: "<strong>@Model.SearchQuery</strong>"</span> }
+                @if (!string.IsNullOrEmpty(Model.RoleFilter))    { <span> · Role: "<strong>@Model.RoleFilter</strong>"</span> }
+                @if (!string.IsNullOrEmpty(Model.SubCityFilter)) { <span> · Sub-City: "<strong>@(Model.SubCityNames.TryGetValue(int.TryParse(Model.SubCityFilter, out var _sfid) ? _sfid : 0, out var _sfn) ? _sfn : Model.SubCityFilter)</strong>"</span> }
+            </div>
+            <div class="text-muted small">
+                <i class="bi bi-info-circle me-1"></i>Click table actions to edit or configure.
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<!-- ═════════════════════════════════════════════════════════════════════
+     ADD USER MODAL (Responsive, scrollable)
+═════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalAdd" tabindex="-1" aria-modal="true" aria-labelledby="addModalTitle">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <form class="modal-content border-0 shadow-lg" method="post" action="/admin/users/create" id="formAdd">
+            <!-- Header -->
+            <div class="modal-header bg-primary text-white flex-shrink-0 px-3 px-sm-4 py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center">
+                        <i class="bi bi-person-plus-fill fs-5"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title mb-0 fw-bold" id="addModalTitle">Create User from Employee</h5>
+                        <small class="opacity-75">Search employee to create an account</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body p-3 p-sm-4">
+                <!-- Employee live search -->
+                <div class="mb-3 p-3 bg-light rounded-3 border border-info border-opacity-50">
+                    <label class="form-label fw-semibold text-info-emphasis mb-1 d-flex align-items-center gap-1">
+                        <i class="bi bi-search"></i>Quick-fill from Employee Record
+                    </label>
+                    <div class="position-relative">
+                        <input type="text" class="form-control border-info" id="empSearchInput"
+                               placeholder="Type employee name or phone…" autocomplete="off"/>
+                        <div id="empSearchResults"
+                             class="list-group shadow-lg position-absolute start-0 w-100 z-3"
+                             style="display:none;max-height:220px;overflow-y:auto;top:100%;margin-top:4px;background:#fff;border:1px solid #0dcaf0;border-radius:8px;"></div>
+                    </div>
+                    <div class="form-text mt-1 text-muted small">
+                        Selecting an employee auto-fills name, phone and generates a username &amp; password.
+                    </div>
+                </div>
+
+                <!-- Employee preview banner -->
+                <div id="empPreviewRow" style="display:none" class="mb-3">
+                    <div class="alert alert-info py-2 mb-0 d-flex align-items-center gap-2 rounded-3">
+                        <i class="bi bi-person-check-fill fs-4 text-info flex-shrink-0"></i>
+                        <div class="flex-grow-1 text-truncate">
+                            <strong id="empPreviewName" class="d-block text-truncate"></strong>
+                            <span class="badge bg-secondary" id="empPreviewDept"></span>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-auto flex-shrink-0"
+                                onclick="clearEmployeeSelection()">
+                            <i class="bi bi-x"></i> Clear
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Already-has-account warning -->
+                <div id="empAlreadyHasAccountRow" style="display:none" class="mb-3">
+                    <div class="alert alert-danger py-2 mb-0 d-flex align-items-center gap-2 rounded-3">
+                        <i class="bi bi-exclamation-triangle-fill fs-5 text-danger flex-shrink-0"></i>
+                        <div>
+                            <strong>This employee already has an account.</strong><br>
+                            <span class="small" id="empExistingAccountInfo"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <input type="hidden" name="EmployeeId" id="addEmployeeId" value=""/>
+
+                <div class="row g-3">
+                    <!-- Employee Name -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-person me-1 text-primary"></i>Full Name *
+                        </label>
+                        <input type="text" class="form-control rounded-3" name="Name" id="addName"
+                               placeholder="Full Name" required oninput="onAddNameInput()"/>
+                    </div>
+
+                    <!-- Employee Phone -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-telephone me-1 text-primary"></i>Phone Number
+                        </label>
+                        <input type="text" class="form-control rounded-3" name="Phone" id="addPhone"
+                               placeholder="+251 9..."/>
+                    </div>
+
+                    <!-- Role -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-shield-lock me-1 text-primary"></i>Assign Role *
+                        </label>
+                        <select class="form-select rounded-3" name="Role" id="addRole" required
+                                onchange="onAddRoleChange()">
+                            <option value="">— Select Role —</option>
+                            @if (Model.IsDevAdmin)
+                            {
+                                <optgroup label="🌟 System Level">
+                                    <option value="devadmin">⚡ Developer / System Owner</option>
+                                </optgroup>
+                            }
+                            @if (Model.IsDevAdmin || Model.IsCityAdmin)
+                            {
+                                <optgroup label="🏛️ City Admin Branch (City Level)">
+                                    @if (Model.IsDevAdmin)
+                                    {
+                                        <option value="superadmin">🏛️ City Admin</option>
+                                    }
+                                    <option value="cityhr">👥 City HR</option>
+                                    <option value="citymanager">🏙️ City Manager</option>
+                                    <option value="citystaff">📋 City Staff</option>
+                                </optgroup>
+                            }
+                            <optgroup label="🏙️ Sub-City Branch (Sub-City Level)">
+                                @if (Model.IsDevAdmin || Model.IsCityAdmin)
+                                {
+                                    <option value="subcityadmin">🏢 Sub-City Admin</option>
+                                }
+                                <option value="manager">👔 Sub-City Manager</option>
+                                <option value="staff">🧹 Ordinary Staff</option>
+                                <option value="DispatchOfficer">🚚 Dispatcher</option>
+                                <option value="finance">💰 Sub-City Finance</option>
+                                <option value="driver">🚗 Driver</option>
+                                <option value="hr">👥 Sub-City HR</option>
+                                <option value="wereda_mahberat">🏘️ Wereda Mahberat</option>
+                                <option value="PrivateCompanyRep">🏢 Private Company Rep</option>
+                                <option value="outsource">🏢 Outsource Company</option>
+                                <option value="outsource_driver">🚗 Outsource Driver</option>
+                                <option value="cleaner">🧹 Outsource Staff / Cleaner</option>
+                            </optgroup>
+                            @if (Model.IsDevAdmin)
+                            {
+                                <optgroup label="🏢 Agency Branch">
+                                    <option value="agency_manager">💼 Agency Manager</option>
+                                    <option value="agency_hr">👥 Agency HR</option>
+                                    <option value="agency_staff">📄 Agency Staff</option>
+                                    <option value="agency_dispatcher">📦 Agency Dispatcher</option>
+                                    <option value="agency_finance">💳 Agency Finance</option>
+                                    <option value="agency_driver">🚚 Agency Driver</option>
+                                </optgroup>
+                            }
+                        </select>
+                        <div class="form-text text-muted small">
+                            Role determines system permissions and dashboard access.
+                        </div>
+                    </div>
+
+                    <!-- Sub-City -->
+                    @if (Model.IsSubCityAdmin)
+                    {
+                        <input type="hidden" name="SubCityId" id="addSubCity" value="@Model.SessionSubCityId" />
+                        <div class="col-12 col-sm-6" id="addSubCityRow" style="display:none">
+                            <label class="form-label fw-semibold">
+                                <i class="bi bi-geo-alt-fill me-1 text-primary"></i>Assigned Sub-City
+                            </label>
+                            <div class="p-2 bg-light rounded-3 border d-flex align-items-center justify-content-between" style="min-height: 38px;">
+                                <span class="badge bg-primary">🏙️ @(string.IsNullOrEmpty(Model.SessionSubCityName) ? "Your Sub-City" : Model.SessionSubCityName)</span>
+                                <span class="badge bg-success"><i class="bi bi-lock-fill me-1"></i>Locked</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <!-- Sub-City (shown only for scoped roles) -->
+                        <div class="col-12 col-sm-6" id="addSubCityRow" style="display:none">
+                            <label class="form-label fw-semibold">
+                                <i class="bi bi-geo-alt me-1 text-primary"></i>Sub-City *
+                            </label>
+                            <select class="form-select rounded-3" name="SubCityId" id="addSubCity" onchange="onAddSubCityChange()">
+                                <option value="" data-code="" data-name="">— Select Sub-City —</option>
+                                @foreach (var sc in Model.SubCities)
+                                {
+                                    <option value="@sc.id" data-code="@sc.code" data-name="@sc.name">@sc.name (@sc.code)</option>
+                                }
+                            </select>
+                            <div class="form-text text-muted small">
+                                Required for sub-city–scoped roles.
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Generated Username / Login Username -->
+                    <div class="col-12">
+                        <label class="form-label fw-semibold d-flex align-items-center justify-content-between flex-wrap gap-1">
+                            <span><i class="bi bi-person-badge me-1 text-primary"></i>Login Username *</span>
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" id="usernameSourceBadge">
+                                <i class="bi bi-magic me-1"></i>Auto-Generated
+                            </span>
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="bi bi-at text-muted"></i></span>
+                            <input type="text" class="form-control fw-bold" name="Email" id="addEmail"
+                                   placeholder="e.g. abebe@bole.et" required oninput="onUsernameManualInput()"/>
+                            <button type="button" class="btn btn-outline-secondary" onclick="regenerateUsername()"
+                                    title="Reset / Regenerate Username">
+                                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Reset</span>
+                            </button>
+                        </div>
+                        <div class="form-text text-muted d-flex align-items-center gap-1 mt-1 small">
+                            <i class="bi bi-info-circle text-primary flex-shrink-0"></i>
+                            <span id="usernameHelpText">This is the login username. Updates dynamically when you select an employee, role, or sub-city.</span>
+                        </div>
+                    </div>
+
+                    <!-- Password -->
+                    <div class="col-12 col-md-8">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-key me-1 text-primary"></i>Password *
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="bi bi-lock text-muted"></i></span>
+                            <input type="password" class="form-control" name="Password" id="addPassword"
+                                   value="Yeka@1234" required/>
+                            <button type="button" class="btn btn-outline-secondary px-2 px-sm-3" onclick="toggleAddPwd()"
+                                    title="Toggle password visibility">
+                                <i class="bi bi-eye" id="addPwdEyeIcon"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary px-2 px-sm-3" onclick="generateRandomPwd()"
+                                    title="Generate secure random password">
+                                <i class="bi bi-dice-5"></i>
+                            </button>
+                        </div>
+                        <div class="form-text text-muted small">Default password: <code>Yeka@1234</code></div>
+                    </div>
+
+                    <!-- Active Switch -->
+                    <div class="col-12 col-md-4 d-flex align-items-center pt-md-3">
+                        <div class="form-check form-switch mt-1">
+                            <input class="form-check-input" type="checkbox"
+                                   name="IsActive" value="true" checked id="addActive"
+                                   role="switch" style="width:2.4em;height:1.2em"/>
+                            <label class="form-check-label fw-semibold ms-2" for="addActive">
+                                Active Account
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-top bg-light flex-shrink-0 px-3 px-sm-4 py-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary rounded-3 px-3" data-bs-dismiss="modal">
+                    <i class="bi bi-x me-1"></i>Cancel
+                </button>
+                <button type="submit" class="btn btn-primary fw-semibold px-4 rounded-3"
+                        id="btnCreateUser" onclick="return validateAddForm()">
+                    <i class="bi bi-person-check-fill me-1"></i>Create User
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═════════════════════════════════════════════════════════════════════
+     REGISTER PRIVATE REP MODAL (Responsive, scrollable)
+═════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalPrivate" tabindex="-1" aria-modal="true" aria-labelledby="privateModalTitle">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <form class="modal-content border-0 shadow-lg" method="post" action="/admin/users/create-private">
+            <div class="modal-header bg-success text-white flex-shrink-0 px-3 px-sm-4 py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center">
+                        <i class="bi bi-building-add fs-5"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title mb-0 fw-bold" id="privateModalTitle">Register Private Company Rep</h5>
+                        <small class="opacity-75">Creates a mobile login + company profile in one step</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 p-sm-4">
+                <div class="alert alert-info small py-2 mb-3 rounded-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-info-circle fs-5 text-info flex-shrink-0"></i>
+                    <div>
+                        Creates a <strong>PrivateCompanyRep</strong> mobile account
+                        <em>and</em> links with their registered company.
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-person me-1 text-success"></i>Full Name *
+                        </label>
+                        <input class="form-control rounded-3" name="Name" id="privateName" required placeholder="Rep full name"/>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-person-badge me-1 text-success"></i>Username *
+                        </label>
+                        <input type="text" class="form-control rounded-3" name="Email" id="privateEmail" required placeholder="e.g. rep@yeka"/>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-lock me-1 text-success"></i>Password *
+                        </label>
+                        <input type="password" class="form-control rounded-3" name="Password"
+                               required minlength="6" placeholder="Min. 6 characters"/>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-telephone me-1 text-success"></i>Phone
+                        </label>
+                        <input type="tel" class="form-control rounded-3" name="Phone" id="privatePhone"
+                               placeholder="+251 9xx xxx xxx"/>
+                    </div>
+                    <div class="col-12"><hr class="my-1 text-muted"/></div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-building me-1 text-success"></i>Select Registered Company *
+                        </label>
+                        @if (Model.UnlinkedCompanies.Any())
+                        {
+                            <select class="form-select rounded-3" name="CompanyId" id="privateCompanySelect" required onchange="populatePrivateRep()">
+                                <option value="">— Select Company —</option>
+                                @foreach (var comp in Model.UnlinkedCompanies)
+                                {
+                                    <option value="@comp.id" 
+                                            data-contact="@comp.contact_person" 
+                                            data-email="@comp.email" 
+                                            data-phone="@comp.phone">@comp.company_name</option>
+                                }
+                            </select>
+                            <div class="form-text text-muted small">
+                                Only companies without an assigned representative are shown here.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-warning py-2 mb-0 rounded-3 small">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                No available unassigned companies found. Please register the company from the Manager dashboard first.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top bg-light flex-shrink-0 px-3 px-sm-4 py-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary rounded-3 px-3" data-bs-dismiss="modal">
+                    <i class="bi bi-x me-1"></i>Cancel
+                </button>
+                <button type="submit" class="btn btn-success fw-semibold px-4 rounded-3">
+                    <i class="bi bi-person-check-fill me-1"></i>Register
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═════════════════════════════════════════════════════════════════════
+     EDIT USER MODAL (Responsive, scrollable)
+═════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalEdit" tabindex="-1" aria-modal="true" aria-labelledby="editModalLabel">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <form class="modal-content border-0 shadow-lg" method="post" action="/admin/users/update" id="formEdit">
+            <input type="hidden" name="UserId" id="eId"/>
+
+            <!-- Header -->
+            <div class="modal-header text-dark flex-shrink-0 px-3 px-sm-4 py-3"
+                 style="background:linear-gradient(135deg,#ffe082,#ffc107)">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle bg-white d-flex align-items-center justify-content-center shadow-sm"
+                         style="width:40px;height:40px;min-width:40px">
+                        <i class="bi bi-pencil-fill text-warning fs-5"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title mb-0 fw-bold" id="editModalLabel">
+                            Edit User
+                        </h5>
+                        <small class="opacity-75" id="eSubtitle">Loading…</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <!-- Body -->
+            <div class="modal-body p-3 p-sm-4">
+                <div class="row g-3">
+
+                    <!-- Name -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-person me-1 text-warning"></i>Full Name *
+                        </label>
+                        <input class="form-control rounded-3" name="Name" id="eName" required
+                               placeholder="Full name"/>
+                    </div>
+
+                    <!-- Username -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-person-badge me-1 text-warning"></i>Username *
+                        </label>
+                        <input type="text" class="form-control rounded-3" name="Email"
+                               id="eEmail" required placeholder="username (e.g. user@yeka)"/>
+                    </div>
+
+                    <!-- Role -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-shield-lock me-1 text-warning"></i>Role *
+                        </label>
+                        <select class="form-select rounded-3" name="Role" id="eRole" required
+                                onchange="onEditRoleChange()">
+                            <option value="">— Select Role —</option>
+                            @if (Model.IsDevAdmin)
+                            {
+                                <optgroup label="🌟 System Level">
+                                    <option value="devadmin">⚡ Developer / System Owner</option>
+                                </optgroup>
+                            }
+                            @if (Model.IsDevAdmin || Model.IsCityAdmin)
+                            {
+                                <optgroup label="🏛️ City Admin Branch (City Level)">
+                                    @if (Model.IsDevAdmin)
+                                    {
+                                        <option value="superadmin">🏛️ City Admin</option>
+                                    }
+                                    <option value="cityhr">👥 City HR</option>
+                                    <option value="citymanager">🏙️ City Manager</option>
+                                    <option value="citystaff">📋 City Staff</option>
+                                </optgroup>
+                            }
+                            <optgroup label="🏙️ Sub-City Branch (Sub-City Level)">
+                                @if (Model.IsDevAdmin || Model.IsCityAdmin)
+                                {
+                                    <option value="subcityadmin">🏢 Sub-City Admin</option>
+                                }
+                                <option value="manager">👔 Sub-City Manager</option>
+                                <option value="staff">🧹 Ordinary Staff</option>
+                                <option value="DispatchOfficer">🚚 Dispatcher</option>
+                                <option value="finance">💰 Sub-City Finance</option>
+                                <option value="driver">🚗 Driver</option>
+                                <option value="hr">👥 Sub-City HR</option>
+                                <option value="wereda_mahberat">🏘️ Wereda Mahberat</option>
+                                <option value="PrivateCompanyRep">🏢 Private Company Rep</option>
+                                <option value="outsource">🏢 Outsource Company</option>
+                                <option value="outsource_driver">🚗 Outsource Driver</option>
+                                <option value="cleaner">🧹 Outsource Staff / Cleaner</option>
+                            </optgroup>
+                            @if (Model.IsDevAdmin)
+                            {
+                                <optgroup label="🏢 Agency Branch">
+                                    <option value="agency_manager">💼 Agency Manager</option>
+                                    <option value="agency_hr">👥 Agency HR</option>
+                                    <option value="agency_staff">📄 Agency Staff</option>
+                                    <option value="agency_dispatcher">📦 Agency Dispatcher</option>
+                                    <option value="agency_finance">💳 Agency Finance</option>
+                                    <option value="agency_driver">🚚 Agency Driver</option>
+                                </optgroup>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Sub-City -->
+                    @if (Model.IsSubCityAdmin)
+                    {
+                        <input type="hidden" name="SubCityId" id="eSubCity" value="@Model.SessionSubCityId" />
+                        <div class="col-12 col-sm-6" id="editSubCityRow">
+                            <label class="form-label fw-semibold">
+                                <i class="bi bi-geo-alt-fill me-1 text-warning"></i>Sub-City
+                            </label>
+                            <div class="p-2 bg-light rounded-3 border d-flex align-items-center justify-content-between" style="min-height:38px;">
+                                <span class="badge bg-warning text-dark"><i class="bi bi-building me-1"></i>@(string.IsNullOrEmpty(Model.SessionSubCityName) ? "Your Sub-City" : Model.SessionSubCityName)</span>
+                                <span class="badge bg-secondary"><i class="bi bi-lock-fill me-1"></i>Locked</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <!-- Sub-City for City Admin & Dev Admin -->
+                        <div class="col-12 col-sm-6" id="editSubCityRow">
+                            <label class="form-label fw-semibold">
+                                <i class="bi bi-geo-alt me-1 text-warning"></i>Sub-City
+                            </label>
+                            <select class="form-select rounded-3" name="SubCityId" id="eSubCity">
+                                <option value="0">— City-Wide —</option>
+                                @foreach (var sc in Model.SubCities)
+                                {
+                                    <option value="@sc.id">@sc.name (@sc.code)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+
+                    <!-- Phone -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-telephone me-1 text-warning"></i>Phone
+                        </label>
+                        <input type="tel" class="form-control rounded-3" name="Phone" id="ePhone"
+                               placeholder="+251 9xx xxx xxx"/>
+                    </div>
+
+                    <!-- New Password -->
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-key me-1 text-warning"></i>New Password
+                            <small class="text-muted fw-normal">(blank to keep)</small>
+                        </label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" name="Password"
+                                   id="ePassword" minlength="6"
+                                   placeholder="Leave blank to keep password"/>
+                            <button type="button" class="btn btn-outline-secondary"
+                                    onclick="toggleEditPwd()" title="Show / hide">
+                                <i class="bi bi-eye" id="ePwdEyeIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Status -->
+                    <div class="col-12">
+                        <div class="form-check form-switch pt-2">
+                            <input class="form-check-input" type="checkbox"
+                                   name="IsActive" id="eActive" value="true"
+                                   role="switch" style="width:2.5em;height:1.3em"/>
+                            <label class="form-check-label fw-semibold ms-2" for="eActive">
+                                Active — user can log in to system
+                            </label>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="modal-footer border-top bg-light flex-shrink-0 px-3 px-sm-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-danger rounded-3"
+                        onclick="confirmDeleteUser()" title="Delete this user permanently">
+                    <i class="bi bi-trash3-fill me-1"></i>Delete User
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-secondary rounded-3 px-3" data-bs-dismiss="modal">
+                        <i class="bi bi-x me-1"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-warning fw-semibold px-4 rounded-3 shadow-sm">
+                        <i class="bi bi-floppy-fill me-1"></i>Save Changes
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═════════════════════════════════════════════════════════════════════
+     RESET PASSWORD MODAL (Responsive)
+═════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalReset" tabindex="-1" aria-modal="true" aria-labelledby="resetModalLabel">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <form method="post" action="/admin/users/reset-password">
+                <input type="hidden" name="UserId" id="rId"/>
+                <div class="modal-header bg-secondary text-white py-2 px-3">
+                    <h6 class="modal-title mb-0" id="resetModalLabel">
+                        <i class="bi bi-key-fill me-1"></i>Reset Password
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <p class="small text-muted mb-3">
+                        <i class="bi bi-person-fill me-1"></i>
+                        User: <strong id="rName" class="text-dark"></strong>
+                    </p>
+                    <label class="form-label fw-semibold small">New Password *</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control" name="Password"
+                               id="rPassword" required minlength="6"
+                               placeholder="Min. 6 characters"/>
+                        <button type="button" class="btn btn-outline-secondary"
+                                onclick="toggleResetPwd()" title="Show/hide">
+                            <i class="bi bi-eye" id="rPwdEyeIcon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2 px-3 justify-content-end gap-2">
+                    <button type="button" class="btn btn-sm btn-secondary rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-warning fw-semibold px-3 rounded-3">
+                        <i class="bi bi-key me-1"></i>Reset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ═════════════════════════════════════════════════════════════════════
+     DELETE CONFIRM MODAL (Responsive)
+═════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalDelete" tabindex="-1" aria-modal="true" aria-labelledby="deleteModalLabel">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <form method="post" action="/admin/users/delete">
+                <input type="hidden" name="UserId" id="dId"/>
+                <div class="modal-header bg-danger text-white py-2 px-3">
+                    <h6 class="modal-title mb-0" id="deleteModalLabel">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Delete User
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center p-4">
+                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+                         style="width:54px;height:54px;">
+                        <i class="bi bi-person-dash-fill fs-3"></i>
+                    </div>
+                    <p class="mb-1 fw-bold text-dark">Permanently delete user?</p>
+                    <strong id="dName" class="text-danger fs-6 d-block mb-2"></strong>
+                    <p class="small text-muted mb-0">
+                        <i class="bi bi-exclamation-circle me-1"></i>This action cannot be undone.
+                    </p>
+                </div>
+                <div class="modal-footer bg-light py-2 px-3 justify-content-center gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm px-3 rounded-3"
+                            data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm fw-semibold px-4 rounded-3 shadow-sm">
+                        <i class="bi bi-trash3-fill me-1"></i>Yes, Delete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+// ── Sidebar Toggle ──────────────────────────────────────────────────
+function toggleSidebar() {
+    var menu = document.getElementById('sidebarMenu');
+    var drop = document.getElementById('sidebarBackdrop');
+    if (menu) menu.classList.toggle('show');
+    if (drop) drop.classList.toggle('show');
+}
+
+// ── Live Client-Side Table Filter ──────────────────────────────────
+function initLiveTableFilter() {
+    var searchInput = document.getElementById('tableLiveSearch');
+    var roleSelect  = document.getElementById('tableRoleFilter');
+    var scSelect    = document.getElementById('tableSubCityFilter');
+    var tbody       = document.getElementById('usersTableBody');
+    var visibleSpan = document.getElementById('tableVisibleCount');
+    var liveBadge   = document.getElementById('liveFilterBadge');
+    var liveCount   = document.getElementById('liveMatchCount');
+    if (!tbody) return;
+
+    var rows = Array.from(tbody.querySelectorAll('.user-row'));
+    var totalRows = rows.length;
+
+    function applyFilter() {
+        var query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        var selectedRole = (roleSelect ? roleSelect.value : '').trim().toLowerCase();
+        var selectedSc = (scSelect ? scSelect.value : '').trim().toLowerCase();
+
+        var matchCount = 0;
+
+        rows.forEach(function (row) {
+            var name = row.getAttribute('data-name') || '';
+            var email = row.getAttribute('data-email') || '';
+            var phone = row.getAttribute('data-phone') || '';
+            var role = row.getAttribute('data-role') || '';
+            var scId = row.getAttribute('data-subcity') || '';
+            var scName = row.getAttribute('data-subcityname') || '';
+
+            var matchesQuery = !query ||
+                name.indexOf(query) !== -1 ||
+                email.indexOf(query) !== -1 ||
+                phone.indexOf(query) !== -1 ||
+                role.indexOf(query) !== -1 ||
+                scName.indexOf(query) !== -1;
+
+            var matchesRole = !selectedRole || role === selectedRole;
+            var matchesSc = !selectedSc || scId === selectedSc;
+
+            if (matchesQuery && matchesRole && matchesSc) {
+                row.style.display = '';
+                matchCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        if (visibleSpan) visibleSpan.textContent = matchCount;
+        if (liveCount) liveCount.textContent = matchCount;
+
+        if (query || selectedRole || selectedSc) {
+            if (liveBadge) liveBadge.style.display = 'inline-flex';
+        } else {
+            if (liveBadge) liveBadge.style.display = 'none';
+        }
+
+        // Show/hide empty state placeholder
+        var emptyRow = document.getElementById('emptyTableRow');
+        if (matchCount === 0 && totalRows > 0) {
+            if (!emptyRow) {
+                emptyRow = document.createElement('tr');
+                emptyRow.id = 'emptyTableRow';
+                emptyRow.innerHTML = '<td colspan="9" class="text-center py-5 text-muted">' +
+                    '<i class="bi bi-search fs-1 d-block mb-2 text-secondary opacity-50"></i>' +
+                    '<span class="fw-semibold">No matching users found</span>' +
+                    '<p class="small text-muted mb-0">Try different search keywords or filter options.</p>' +
+                    '</td>';
+                tbody.appendChild(emptyRow);
+            }
+            emptyRow.style.display = '';
+        } else if (emptyRow) {
+            emptyRow.style.display = 'none';
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilter);
+    }
+    if (roleSelect) {
+        roleSelect.addEventListener('change', applyFilter);
+    }
+    if (scSelect) {
+        scSelect.addEventListener('change', applyFilter);
+    }
+}
+
+// ── Add modal: validate before submit ────────────────────────────────
+function validateAddForm() {
+    var name  = (document.getElementById('addName').value || '').trim();
+    var email = (document.getElementById('addEmail').value || '').trim();
+    var pwd   = (document.getElementById('addPassword').value || '').trim();
+    var role  = (document.getElementById('addRole').value || '').trim();
+    var empId = document.getElementById('addEmployeeId').value;
+
+    if (!empId && !name) {
+        showToast('Please search and select an employee or enter a name.', 'danger');
+        document.getElementById('addName').focus();
+        return false;
+    }
+    if (!name) {
+        showToast('Employee name is missing.', 'danger');
+        document.getElementById('addName').focus();
+        return false;
+    }
+    if (!email) {
+        showToast('Login username is required.', 'danger');
+        document.getElementById('addEmail').focus();
+        return false;
+    }
+    if (!pwd) {
+        showToast('Password is required.', 'danger');
+        document.getElementById('addPassword').focus();
+        return false;
+    }
+    if (!role) {
+        showToast('Please select a Role.', 'danger');
+        document.getElementById('addRole').focus();
+        return false;
+    }
+
+    if (!_isSubCityAdminUser && isScopedRole(role)) {
+        var scEl = document.getElementById('addSubCity');
+        if (scEl && scEl.tagName === 'SELECT' && !scEl.value) {
+            showToast('Please select a Sub-City for this scoped role.', 'danger');
+            scEl.focus();
+            return false;
+        }
+    }
+
+    if (_selectedEmployee && _selectedEmployee.hasAccount) {
+        showToast('This employee already has an account. Cannot create duplicate account.', 'danger');
+        return false;
+    }
+
+    return true;
+}
+
+// ── Password Show / Hide Toggles ────────────────────────────────────
+function toggleAddPwd() {
+    togglePwdField('addPassword', 'addPwdEyeIcon');
+}
+
+function toggleEditPwd() {
+    togglePwdField('ePassword', 'ePwdEyeIcon');
+}
+
+function toggleResetPwd() {
+    togglePwdField('rPassword', 'rPwdEyeIcon');
+}
+
+function togglePwdField(inputId, iconId) {
+    var inp  = document.getElementById(inputId);
+    var icon = document.getElementById(iconId);
+    if (!inp) return;
+    if (inp.type === 'password') {
+        inp.type = 'text';
+        if (icon) icon.className = 'bi bi-eye-slash';
+    } else {
+        inp.type = 'password';
+        if (icon) icon.className = 'bi bi-eye';
+    }
+}
+
+// ── Toast notifications ─────────────────────────────────────────────
+function showToast(msg, type) {
+    var t = document.createElement('div');
+    t.className = 'position-fixed bottom-0 end-0 p-3';
+    t.style.zIndex = '9999';
+    t.innerHTML = '<div class="toast show align-items-center text-white bg-' + type + ' border-0 shadow-lg rounded-3">' +
+        '<div class="d-flex"><div class="toast-body fw-semibold">' + msg + '</div>' +
+        '<button type="button" class="btn-close btn-close-white me-2 m-auto" ' +
+        'onclick="this.closest(\'.position-fixed\').remove()"></button></div></div>';
+    document.body.appendChild(t);
+    setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 4000);
+}
+
+// ── Employee Live Search ────────────────────────────────────────────
+var _empTimer = null;
+
+function initEmployeeSearch() {
+    var input   = document.getElementById('empSearchInput');
+    var results = document.getElementById('empSearchResults');
+    if (!input || !results) return;
+
+    function doSearch(q) {
+        clearTimeout(_empTimer);
+        q = (q || '').trim();
+        if (!q) { results.style.display = 'none'; return; }
+        
+        results.innerHTML = '<div class="list-group-item text-muted small py-2 d-flex align-items-center gap-2">' +
+                            '<div class="spinner-border spinner-border-sm text-info" role="status" style="width:1rem;height:1rem;"></div>' +
+                            '<span>Searching employees for "<strong>' + escHtml(q) + '</strong>"…</span></div>';
+        results.style.display = 'block';
+
+        _empTimer = setTimeout(function () {
+            fetch('/admin/users/search-employees?q=' + encodeURIComponent(q), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (data) { renderEmpResults(data); })
+            .catch(function(err) {
+                console.warn('Employee search error:', err);
+                results.style.display = 'none';
+            });
+        }, 200);
+    }
+
+    input.addEventListener('input', function () {
+        doSearch(input.value);
+    });
+
+    input.addEventListener('focus', function () {
+        if (input.value.trim().length > 0) {
+            doSearch(input.value);
+        }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!input.contains(e.target) && !results.contains(e.target))
+            results.style.display = 'none';
+    });
+
+    var modalAdd = document.getElementById('modalAdd');
+    if (modalAdd) {
+        modalAdd.addEventListener('hidden.bs.modal', function () {
+            clearEmployeeSelection();
+            document.getElementById('formAdd').reset();
+            results.style.display = 'none';
+            document.getElementById('addPassword').type = 'password';
+            var icon = document.getElementById('addPwdEyeIcon');
+            if (icon) icon.className = 'bi bi-eye';
+        });
+    }
+
+    // Attach reactive input/change listeners for modalAdd
+    var scEl = document.getElementById('addSubCity');
+    if (scEl) {
+        scEl.addEventListener('change', function() { updateGeneratedUsername(false); });
+    }
+    var roleEl = document.getElementById('addRole');
+    if (roleEl) {
+        roleEl.addEventListener('change', function() { onAddRoleChange(); });
+    }
+    var nameEl = document.getElementById('addName');
+    if (nameEl) {
+        nameEl.addEventListener('input', function() { onAddNameInput(); });
+    }
+    var emailEl = document.getElementById('addEmail');
+    if (emailEl) {
+        emailEl.addEventListener('input', function() { onUsernameManualInput(); });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    initEmployeeSearch();
+    initLiveTableFilter();
+});
+
+var _selectedEmployee = null;
+var _userManuallyEditedUsername = false;
+var _isSubCityAdminUser = @(Model.IsSubCityAdmin ? "true" : "false");
+var _defaultSubCityName = '@(Model.IsSubCityAdmin && !string.IsNullOrEmpty(Model.SessionSubCityName) ? Model.SessionSubCityName.ToLower().Replace(" ", "") : "yeka")';
+
+// City-wide roles don't need a sub-city selection
+var _cityWideRoles = ['citymanager','agency','devadmin','superadmin','cityhr','citystaff','agency_manager','agency_hr','agency_staff','agency_dispatcher','agency_finance','agency_driver'];
+
+function isScopedRole(role) {
+    return _cityWideRoles.indexOf((role||'').toLowerCase()) === -1;
+}
+
+function getSelectedSubCityCode() {
+    if (_isSubCityAdminUser) {
+        return _defaultSubCityName;
+    }
+    var scEl = document.getElementById('addSubCity');
+    if (!scEl || scEl.tagName !== 'SELECT' || scEl.selectedIndex < 0) {
+        return '';
+    }
+    var opt = scEl.options[scEl.selectedIndex];
+    if (!opt || !opt.value) return '';
+    var scName = (opt.getAttribute('data-name') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    var scCode = (opt.getAttribute('data-code') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return scName || scCode;
+}
+
+function getSelectedSubCityDisplayName() {
+    if (_isSubCityAdminUser) {
+        return '@Model.SessionSubCityName';
+    }
+    var scEl = document.getElementById('addSubCity');
+    if (!scEl || scEl.tagName !== 'SELECT' || scEl.selectedIndex < 0) return '';
+    var opt = scEl.options[scEl.selectedIndex];
+    return opt && opt.value ? opt.getAttribute('data-name') || opt.text : '';
+}
+
+function computeGeneratedUsername() {
+    var baseName = '';
+    if (_selectedEmployee) {
+        baseName = (_selectedEmployee.firstName || (_selectedEmployee.fullName || '').split(' ')[0] || '').trim();
+    } else {
+        var nameInput = document.getElementById('addName');
+        if (nameInput) {
+            baseName = (nameInput.value || '').trim().split(' ')[0] || '';
+        }
+    }
+    baseName = baseName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!baseName) baseName = 'user';
+
+    var role = (document.getElementById('addRole')?.value || '').toLowerCase();
+    var suffix = '';
+
+    if (role.startsWith('agency')) {
+        suffix = '@@agency.et';
+    } else if (role && !isScopedRole(role)) {
+        // City-wide roles
+        suffix = '@@addisababa.et';
+    } else {
+        // Sub-city scoped roles
+        var scCode = getSelectedSubCityCode();
+        if (scCode) {
+            suffix = '@@' + scCode + '.et';
+        } else if (_isSubCityAdminUser && _defaultSubCityName) {
+            suffix = '@@' + _defaultSubCityName + '.et';
+        } else {
+            // No sub-city selected yet
+            suffix = '@@subcity.et';
+        }
+    }
+
+    return baseName + suffix;
+}
+
+function updateGeneratedUsername(force) {
+    var emailInp = document.getElementById('addEmail');
+    if (!emailInp) return;
+    if (!_userManuallyEditedUsername || force) {
+        var generated = computeGeneratedUsername();
+        emailInp.value = generated;
+
+        var badge = document.getElementById('usernameSourceBadge');
+        var help = document.getElementById('usernameHelpText');
+        var role = (document.getElementById('addRole')?.value || '').toLowerCase();
+        var scCode = getSelectedSubCityCode();
+        var scName = getSelectedSubCityDisplayName();
+
+        if (role && !isScopedRole(role)) {
+            if (badge) {
+                badge.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle';
+                badge.innerHTML = '<i class="bi bi-building me-1"></i>City-Wide Scope';
+            }
+            if (help) {
+                help.innerHTML = '<span class="text-success"><i class="bi bi-check-circle me-1"></i>City-wide account login: <strong>' + escHtml(generated) + '</strong></span>';
+            }
+        } else if (scCode) {
+            if (badge) {
+                badge.className = 'badge bg-primary-subtle text-primary-emphasis border border-primary-subtle';
+                badge.innerHTML = '<i class="bi bi-geo-alt-fill me-1"></i>' + escHtml(scName || scCode) + ' Sub-City';
+            }
+            if (help) {
+                help.innerHTML = '<span class="text-primary"><i class="bi bi-check-circle me-1"></i>Configured for ' + escHtml(scName || scCode) + ' Sub-City: <strong>' + escHtml(generated) + '</strong></span>';
+            }
+        } else if (isScopedRole(role) && !_isSubCityAdminUser) {
+            if (badge) {
+                badge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                badge.innerHTML = '<i class="bi bi-exclamation-circle me-1"></i>Select Sub-City';
+            }
+            if (help) {
+                help.innerHTML = '<span class="text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>Select a Sub-City above to auto-configure suffix (e.g. <code>@@bole.et</code>, <code>@@arada.et</code>)</span>';
+            }
+        } else {
+            if (badge) {
+                badge.className = 'badge bg-info-subtle text-info-emphasis border border-info-subtle';
+                badge.innerHTML = '<i class="bi bi-magic me-1"></i>Auto-Generated';
+            }
+            if (help) {
+                help.innerHTML = '<span>Auto-generated login username: <strong>' + escHtml(generated) + '</strong></span>';
+            }
+        }
+    }
+}
+
+function onUsernameManualInput() {
+    _userManuallyEditedUsername = true;
+    var badge = document.getElementById('usernameSourceBadge');
+    if (badge) {
+        badge.className = 'badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle';
+        badge.innerHTML = '<i class="bi bi-pencil me-1"></i>Custom';
+    }
+    var help = document.getElementById('usernameHelpText');
+    if (help) {
+        help.textContent = 'Custom login username entered.';
+    }
+}
+
+function regenerateUsername() {
+    _userManuallyEditedUsername = false;
+    updateGeneratedUsername(true);
+    showToast('Username regenerated from employee & sub-city/role', 'info');
+}
+
+function onAddNameInput() {
+    if (!_selectedEmployee) {
+        updateGeneratedUsername(false);
+    }
+}
+
+function onAddRoleChange() {
+    var role = document.getElementById('addRole').value;
+    var row  = document.getElementById('addSubCityRow');
+    if (row) {
+        if (_isSubCityAdminUser) {
+            row.style.display = role !== '' ? '' : 'none';
+        } else {
+            row.style.display = isScopedRole(role) && role !== '' ? '' : 'none';
+        }
+    }
+    updateGeneratedUsername(false);
+}
+
+function onAddSubCityChange() {
+    updateGeneratedUsername(false);
+}
+
+function generateRandomPwd() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@@#$%';
+    var pwd = '';
+    for (var i = 0; i < 10; i++) {
+        pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    pwd += '@@1';
+    var inp = document.getElementById('addPassword');
+    if (inp) {
+        inp.value = pwd;
+        inp.type = 'text';
+    }
+    var icon = document.getElementById('addPwdEyeIcon');
+    if (icon) icon.className = 'bi bi-eye-slash';
+    showToast('Generated secure password: ' + pwd, 'info');
+}
+
+function renderEmpResults(data) {
+    var results = document.getElementById('empSearchResults');
+    results.innerHTML = '';
+    if (!data || data.length === 0) {
+        results.innerHTML = '<div class="list-group-item text-muted small py-2">' +
+                            '<i class="bi bi-info-circle me-1"></i>No employees found.</div>';
+        results.style.display = 'block';
+        return;
+    }
+    data.forEach(function (emp) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'list-group-item list-group-item-action py-2 px-3' +
+                        (emp.hasAccount ? ' list-group-item-warning' : '');
+        var badge = emp.hasAccount
+            ? '<span class="badge bg-danger ms-2">Has Account</span>'
+            : '<span class="badge bg-success ms-2">No Account</span>';
+        btn.innerHTML =
+            '<div class="d-flex justify-content-between align-items-center">' +
+            '  <span class="fw-semibold">' + escHtml(emp.fullName) + '</span>' +
+            '  <div>' +
+            '    <span class="badge bg-secondary">' + escHtml(emp.department||'—') + '</span>' +
+            '    ' + badge +
+            '  </div>' +
+            '</div>' +
+            '<small class="text-muted">' + escHtml(emp.phone||'') + ' · ' + escHtml(emp.email||'') + '</small>';
+        btn.addEventListener('click', function () { selectEmployee(emp); });
+        results.appendChild(btn);
+    });
+    results.style.display = 'block';
+}
+
+function selectEmployee(emp) {
+    _selectedEmployee = emp;
+    _userManuallyEditedUsername = false;
+
+    document.getElementById('addName').value        = emp.fullName   || '';
+    document.getElementById('addPhone').value       = emp.phone      || '';
+    document.getElementById('addEmployeeId').value  = emp.id         || '';
+
+    // Auto password: Yeka@1234
+    document.getElementById('addPassword').value = 'Yeka@1234';
+
+    // Update username dynamically
+    updateGeneratedUsername(true);
+
+    document.getElementById('empPreviewName').textContent = emp.fullName   || '';
+    document.getElementById('empPreviewDept').textContent = emp.department || '';
+    document.getElementById('empPreviewRow').style.display = '';
+
+    var alreadyRow = document.getElementById('empAlreadyHasAccountRow');
+    var createBtn  = document.getElementById('btnCreateUser');
+    if (emp.hasAccount) {
+        var info = emp.existingUserName || '';
+        if (emp.existingUserEmail) info += ' (' + emp.existingUserEmail + ')';
+        document.getElementById('empExistingAccountInfo').textContent = 'Existing: ' + (info || 'linked');
+        alreadyRow.style.display = '';
+        createBtn.disabled = true;
+        createBtn.title = 'Cannot create — employee already has an account';
+    } else {
+        alreadyRow.style.display = 'none';
+        createBtn.disabled = false;
+        createBtn.title = '';
+    }
+    document.getElementById('empSearchInput').value = '';
+    document.getElementById('empSearchResults').style.display = 'none';
+}
+
+function clearEmployeeSelection() {
+    _selectedEmployee = null;
+    _userManuallyEditedUsername = false;
+
+    ['addName','addEmail','addPhone','addPassword','addEmployeeId']
+        .forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+    document.getElementById('empPreviewRow').style.display           = 'none';
+    document.getElementById('empAlreadyHasAccountRow').style.display = 'none';
+    document.getElementById('empSearchInput').value = '';
+    document.getElementById('empSearchResults').style.display = 'none';
+    var btn = document.getElementById('btnCreateUser');
+    btn.disabled = false;
+    btn.title = '';
+    updateGeneratedUsername(true);
+}
+
+function escHtml(str) {
+    return String(str)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function onEditRoleChange() {
+}
+
+var _editUserId = 0;
+var _editUserName = '';
+
+function fillEdit(id, name, email, role, phone, isActive, subCityId) {
+    _editUserId   = id;
+    _editUserName = name;
+
+    document.getElementById('eId').value       = id;
+    document.getElementById('eName').value     = name;
+    document.getElementById('eEmail').value    = email;
+    document.getElementById('ePhone').value    = phone;
+
+    document.getElementById('ePassword').value = '';
+    document.getElementById('ePassword').type  = 'password';
+    document.getElementById('ePwdEyeIcon').className = 'bi bi-eye';
+    document.getElementById('eActive').checked = (isActive === true || isActive === 'true');
+    document.getElementById('eSubtitle').textContent = 'ID #' + id + ' · ' + email;
+
+    // Set role
+    var sel = document.getElementById('eRole');
+    var matched = false;
+    for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value.toLowerCase() === (role || '').toLowerCase()) {
+            sel.selectedIndex = i; matched = true; break;
+        }
+    }
+    if (!matched) sel.selectedIndex = 0;
+
+    // Set sub-city if dropdown is present
+    var scSel = document.getElementById('eSubCity');
+    if (scSel && scSel.tagName === 'SELECT') {
+        var scMatched = false;
+        var scVal = (subCityId || 0).toString();
+        for (var j = 0; j < scSel.options.length; j++) {
+            if (scSel.options[j].value === scVal) {
+                scSel.selectedIndex = j; scMatched = true; break;
+            }
+        }
+        if (!scMatched) scSel.selectedIndex = 0;
+    }
+}
+
+// ── Confirm delete from Edit modal ──────────────────────────────────
+function confirmDeleteUser() {
+    var id   = document.getElementById('eId').value;
+    var name = _editUserName;
+    bootstrap.Modal.getInstance(document.getElementById('modalEdit')).hide();
+    document.getElementById('dId').value         = id;
+    document.getElementById('dName').textContent = name;
+    setTimeout(function () {
+        new bootstrap.Modal(document.getElementById('modalDelete')).show();
+    }, 350);
+}
+
+// ── Delete direct from table row ────────────────────────────────────
+function fillDelete(id, name) {
+    document.getElementById('dId').value         = id;
+    document.getElementById('dName').textContent = name;
+}
+
+// ── Reset password modal ────────────────────────────────────────────
+function fillReset(id, name) {
+    document.getElementById('rId').value          = id;
+    document.getElementById('rName').textContent  = name;
+    document.getElementById('rPassword').value    = '';
+    document.getElementById('rPassword').type     = 'password';
+    document.getElementById('rPwdEyeIcon').className = 'bi bi-eye';
+}
+
+// ── Mobile access toggle ─────────────────────────────────────────────
+document.addEventListener('click', function(e) {
+    var btn = e.target.closest('.mobile-toggle');
+    if (!btn) return;
+    var uid = btn.getAttribute('data-uid');
+    if (!uid) return;
+    btn.disabled = true;
+
+    var fd = new FormData();
+    fd.append('userId', uid);
+    fd.append('__RequestVerificationToken',
+        document.querySelector('input[name="__RequestVerificationToken"]')?.value || '');
+
+    fetch('?handler=ToggleMobile', { method: 'POST', body: fd })
+        .then(function(r){ return r.json(); })
+        .then(function(data){
+            if (data.ok) {
+                if (data.isMobile) {
+                    btn.className = 'btn btn-sm btn-info border-0 rounded-pill px-2 py-0 mobile-toggle';
+                    btn.title     = 'Mobile access ON — click to revoke';
+                    btn.innerHTML = '<i class="bi bi-phone-fill me-1"></i>ON';
+                } else {
+                    btn.className = 'btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 mobile-toggle';
+                    btn.title     = 'Mobile access OFF — click to enable';
+                    btn.innerHTML = '<i class="bi bi-phone me-1"></i>OFF';
+                }
+            } else {
+                showToast('Error: ' + (data.message || 'Unknown error'), 'danger');
+            }
+            btn.disabled = false;
+        })
+        .catch(function(){ btn.disabled = false; });
+});
+</script>
+
+@await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+</body>
+</html>

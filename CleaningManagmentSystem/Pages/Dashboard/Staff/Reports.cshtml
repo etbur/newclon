@@ -1,0 +1,1697 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Staff.ReportsModel
+@{
+    Layout = "/Pages/Dashboard/Staff/_StaffLayout.cshtml";
+    ViewData["Title"] = "Finance & Activity Reports";
+    string tab   = Model.ActiveTab ?? "overview";
+    string fStart= Model.FilterStartDate ?? DateTime.Today.AddMonths(-1).ToString("yyyy-MM-dd");
+    string fEnd  = Model.FilterEndDate   ?? DateTime.Today.ToString("yyyy-MM-dd");
+    string fType = Model.FilterType  ?? "All";
+    string fStat = Model.FilterStatus ?? "";
+
+    string Lnk(string t) => $"/Dashboard/Staff/Reports?ActiveTab={t}&FilterStartDate={fStart}&FilterEndDate={fEnd}";
+    string NavCls(string t) => tab==t ? "nav-link active fw-semibold" : "nav-link";
+    string Bs(string s) => s switch {
+        "Approved" or "Billed" or "Completed" or "StaffApproved" or "Active" or "Available" => "bg-success",
+        "Paid"           => "bg-primary",
+        "Pending" or "Registered" => "bg-warning text-dark",
+        "Rejected" or "MahberatRejected" or "Cancelled" or "Maintenance" => "bg-danger",
+        "Assigned"       => "bg-info text-dark",
+        "Inactive"       => "bg-secondary",
+        _                => "bg-secondary"
+    };
+}
+@section Styles {
+<style>
+.stat-card{border-radius:14px;border:none}
+.chart-wrap{position:relative;height:200px}
+.tbl-sm td,.tbl-sm th{font-size:.81rem;padding:6px 10px!important;vertical-align:middle}
+.nav-tabs .nav-link{font-size:.82rem;padding:6px 10px}
+.mah-sheet-card{background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:20px 22px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.mah-sheet-title{font-size:1.12rem;font-weight:800;color:#0f172a;text-align:center;letter-spacing:.2px;margin-bottom:4px}
+.mah-sheet-sub{font-size:.78rem;color:#64748b;text-align:center;margin-bottom:14px}
+.mah-pay-table{width:100%;border-collapse:collapse;font-size:.79rem;background:#fff}
+.mah-pay-table th,.mah-pay-table td{border:1px solid #94a3b8;padding:7px 8px;vertical-align:middle}
+.mah-pay-table thead th{background:#f1f5f9;color:#0f172a;font-weight:700;text-align:center;font-size:.74rem;line-height:1.35}
+.mah-pay-table tbody tr:hover{background:#f8fafc}
+.mah-pay-table tfoot td{background:#e2e8f0;color:#0f172a;font-weight:800;border-top:2px solid #475569}
+.mah-ton-sub{display:block;font-size:.72rem;font-weight:700;color:#334155;border-top:1px solid #94a3b8;margin-top:3px;padding-top:2px}
+.trip-sheet-table{width:100%;border-collapse:collapse;font-size:.8rem;background:#fff}
+.trip-sheet-table th,.trip-sheet-table td{border:1px solid #94a3b8;padding:4px 8px;vertical-align:middle}
+.trip-sheet-table thead th{background:#cbd5e1;color:#0f172a;font-weight:700;font-size:.78rem;white-space:nowrap}
+.trip-sheet-table tbody tr:nth-child(even){background:#f8fafc}
+.trip-sheet-table tbody tr:hover{background:#eff6ff}
+.trip-sheet-table tfoot td{background:#e2e8f0;color:#0f172a;font-weight:800;border-top:2px solid #475569}
+@@media print{
+    @@page{size:landscape;margin:10mm}
+    .no-print{display:none!important}
+    .sidebar,.dashboard-navbar{display:none!important}
+    .main-content{margin:0!important;padding:0!important}
+    .nav-tabs{display:none!important}
+    .mah-sheet-card{border:none!important;box-shadow:none!important;padding:0!important}
+    .mah-pay-table th,.mah-pay-table td,.trip-sheet-table th,.trip-sheet-table td{font-size:10px;padding:3px 5px}
+}
+</style>
+}
+
+<div class="container-fluid px-3 py-4">
+
+<!-- HEADER -->
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 no-print">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-file-earmark-bar-graph text-primary me-2"></i>Finance &amp; Activity Reports</h4>
+        <p class="text-muted small mb-0">Yeka Cleaning &amp; Finance — Comprehensive records across receipts, transport &amp; operations</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+        @if(tab=="overview"){
+        <form method="post" asp-page-handler="ExportOverviewCsv" class="m-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="FilterStartDate" value="@fStart"/><input type="hidden" name="FilterEndDate" value="@fEnd"/>
+            <input type="hidden" name="UseDateFilter" value="@(Model.UseDateFilter ? "true" : "false")"/>
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-download me-1"></i>Export CSV</button>
+        </form>}
+        @if(tab=="receipts"){
+        <form method="post" asp-page-handler="ExportCsv" class="m-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="FilterType" value="@fType"/><input type="hidden" name="FilterStatus" value="@fStat"/>
+            <input type="hidden" name="FilterStartDate" value="@fStart"/><input type="hidden" name="FilterEndDate" value="@fEnd"/>
+            <input type="hidden" name="UseDateFilter" value="@(Model.UseDateFilter ? "true" : "false")"/>
+            <input type="hidden" name="SearchQuery" value="@(Model.SearchQuery ?? "")"/>
+            <input type="hidden" name="FilterWeredaId" value="@(Model.FilterWeredaId??0)"/><input type="hidden" name="FilterMahberatId" value="@(Model.FilterMahberatId??0)"/>
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-download me-1"></i>Export CSV</button>
+        </form>}
+        @if(tab=="transport"){
+        <form method="post" asp-page-handler="ExportTransportCsv" class="m-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="FilterStartDate" value="@fStart"/><input type="hidden" name="FilterEndDate" value="@fEnd"/>
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-download me-1"></i>Export CSV</button>
+        </form>}
+        @if(tab=="outsource"){
+        <form method="post" asp-page-handler="ExportOutsourceTripsCsv" class="m-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="FilterStartDate" value="@fStart"/><input type="hidden" name="FilterEndDate" value="@fEnd"/>
+            <input type="hidden" name="UseDateFilter" value="@(Model.UseDateFilter ? "true" : "false")"/>
+            <input type="hidden" name="FilterWeredaId" value="@(Model.FilterWeredaId??0)"/>
+            <input type="hidden" name="FilterOutsourceCompany" value="@(Model.FilterOutsourceCompany ?? "")"/>
+            <input type="hidden" name="SearchQuery" value="@(Model.SearchQuery ?? "")"/>
+            <button type="submit" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Export Trip Sheet CSV</button>
+        </form>}
+        @if(tab=="mahberats" || tab=="outsource" || tab=="weredas" || tab=="private"){
+        string csvHandler = tab switch { "outsource" => "ExportOutsourceCsv", "weredas" => "ExportWeredasCsv", "private" => "ExportPrivateCsv", _ => "ExportMahberatsCsv" };
+        <form method="post" asp-page-handler="@csvHandler" class="m-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="FilterStartDate" value="@fStart"/><input type="hidden" name="FilterEndDate" value="@fEnd"/>
+            <input type="hidden" name="UseDateFilter" value="@(Model.UseDateFilter ? "true" : "false")"/>
+            <input type="hidden" name="OnlyWithReceipts" value="@(Model.OnlyWithReceipts ? "true" : "false")"/>
+            <input type="hidden" name="FilterWeredaId" value="@(Model.FilterWeredaId??0)"/>
+            <input type="hidden" name="FilterOutsourceCompany" value="@(Model.FilterOutsourceCompany ?? "")"/>
+            <input type="hidden" name="SearchQuery" value="@(Model.SearchQuery ?? "")"/>
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-download me-1"></i>Export CSV</button>
+        </form>}
+        @if(tab=="drivers"){
+        <form method="post" asp-page-handler="ExportDriversCsv" class="m-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="FilterStartDate" value="@fStart"/><input type="hidden" name="FilterEndDate" value="@fEnd"/>
+            <input type="hidden" name="UseDateFilter" value="@(Model.UseDateFilter ? "true" : "false")"/>
+            <input type="hidden" name="OnlyWithReceipts" value="@(Model.OnlyWithReceipts ? "true" : "false")"/>
+            <input type="hidden" name="FilterDriverCategory" value="@(Model.FilterDriverCategory ?? "")"/>
+            <input type="hidden" name="FilterSubCityId" value="@(Model.FilterSubCityId ?? 0)"/>
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-download me-1"></i>Export CSV</button>
+        </form>}
+        @if(tab=="vehicles"){
+        <form method="post" asp-page-handler="ExportVehiclesCsv" class="m-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="FilterStartDate" value="@fStart"/><input type="hidden" name="FilterEndDate" value="@fEnd"/>
+            <input type="hidden" name="UseDateFilter" value="@(Model.UseDateFilter ? "true" : "false")"/>
+            <input type="hidden" name="OnlyWithReceipts" value="@(Model.OnlyWithReceipts ? "true" : "false")"/>
+            <input type="hidden" name="FilterVehicleCategory" value="@(Model.FilterVehicleCategory ?? "")"/>
+            <input type="hidden" name="FilterStatus" value="@fStat"/>
+            <input type="hidden" name="FilterSubCityId" value="@(Model.FilterSubCityId ?? 0)"/>
+            <input type="hidden" name="SearchQuery" value="@(Model.SearchQuery ?? "")"/>
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-download me-1"></i>Export CSV</button>
+        </form>}
+    </div>
+</div>
+@if(!string.IsNullOrEmpty(Model.SuccessMessage)){
+<div class="alert alert-success alert-dismissible fade show py-2 small no-print"><i class="bi bi-check-circle-fill me-1"></i>@Model.SuccessMessage<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>}
+@if(!string.IsNullOrEmpty(Model.ErrorMessage)){
+<div class="alert alert-warning py-2 small no-print"><i class="bi bi-exclamation-triangle me-1"></i>@Model.ErrorMessage</div>}
+
+<!-- DATE FILTER BAR -->
+<div class="card border-0 shadow-sm rounded-4 mb-3 no-print">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-end">
+            <input type="hidden" name="ActiveTab" value="@tab"/>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">From</label>
+                <input type="date" name="FilterStartDate" class="form-control form-control-sm" value="@fStart"/></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">To</label>
+                <input type="date" name="FilterEndDate" class="form-control form-control-sm" value="@fEnd"/></div>
+            @if(tab=="receipts"){
+            <div class="col-4 col-md-1"><label class="form-label small fw-semibold mb-1">Type</label>
+                <select name="FilterType" class="form-select form-select-sm">
+                @foreach(var t in new[]{"All","Mahberat","Outsource","Private"})
+                {<option value="@t" selected="@(fType==t)">@t</option>}
+                </select></div>
+            <div class="col-4 col-md-2"><label class="form-label small fw-semibold mb-1">Status</label>
+                <select name="FilterStatus" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    @foreach(var s in new[]{"Pending","Registered","Approved","Billed","Paid","Rejected"})
+                    {<option value="@s" selected="@(fStat==s)">@s</option>}
+                </select></div>
+            <div class="col-4 col-md-2"><label class="form-label small fw-semibold mb-1">Wereda</label>
+                <select name="FilterWeredaId" class="form-select form-select-sm"><option value="">All Weredas</option>
+                @foreach(var w in Model.WeredasDrop){<option value="@((int)w.id)" selected="@(Model.FilterWeredaId==(int)w.id)">@w.name</option>}
+                </select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Search</label>
+                <input type="text" name="SearchQuery" class="form-control form-control-sm" value="@(Model.SearchQuery ?? "")" placeholder="Receipt#, Entity, Driver..." /></div>
+            <div class="col-6 col-md-2 d-flex align-items-end pb-1">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="rcpUseDateFilterChk" name="UseDateFilter" value="true" checked="@Model.UseDateFilter" />
+                    <label class="form-check-label small fw-semibold" for="rcpUseDateFilterChk">Filter by Date</label>
+                </div>
+            </div>
+            }
+            @if(tab=="overview"){
+            <div class="col-6 col-md-3 d-flex align-items-end gap-2 pb-1">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="ovUseDateFilterChk" name="UseDateFilter" value="true" checked="@Model.UseDateFilter" />
+                    <label class="form-check-label small fw-semibold" for="ovUseDateFilterChk">Filter by Date</label>
+                </div>
+            </div>
+            }
+            @if(tab=="mahberats" || tab=="outsource" || tab=="weredas" || tab=="private"){
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Wereda</label>
+                <select name="FilterWeredaId" class="form-select form-select-sm"><option value="">All Weredas</option>
+                @foreach(var w in Model.WeredasDrop){<option value="@((int)w.id)" selected="@(Model.FilterWeredaId==(int)w.id)">@w.name</option>}
+                </select></div>
+            @if(tab=="outsource"){
+            <input type="hidden" name="OutsourceView" value="@(Model.OutsourceView ?? "both")" />
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Company</label>
+                <select name="FilterOutsourceCompany" class="form-select form-select-sm">
+                    <option value="">All Companies</option>
+                    @foreach(var cn in Model.OutsourceCompanyNames){<option value="@cn" selected="@(string.Equals(Model.FilterOutsourceCompany, cn, StringComparison.OrdinalIgnoreCase))">@cn</option>}
+                </select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Search</label>
+                <input type="text" name="SearchQuery" class="form-control form-control-sm" value="@(Model.SearchQuery ?? "")" placeholder="Plate, Driver, Recipt No..." /></div>
+            }
+            <div class="col-6 col-md-3 d-flex align-items-end gap-3 pb-1 flex-wrap">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="useDateFilterChk" name="UseDateFilter" value="true" checked="@Model.UseDateFilter" />
+                    <label class="form-check-label small fw-semibold" for="useDateFilterChk">Filter by Date</label>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="onlyReceiptsChk" name="OnlyWithReceipts" value="true" checked="@Model.OnlyWithReceipts" />
+                    <label class="form-check-label small fw-semibold" for="onlyReceiptsChk">With Receipts Only</label>
+                </div>
+            </div>
+            }
+            @if(tab=="vehicles"){
+            string fVCat = Model.FilterVehicleCategory ?? "All";
+            <div class="col-6 col-md-1"><label class="form-label small fw-semibold mb-1">Category</label>
+                <select name="FilterVehicleCategory" class="form-select form-select-sm">
+                    <option value="All" selected="@(fVCat=="All")">All</option>
+                    <option value="Government" selected="@(fVCat=="Government")">Government</option>
+                    <option value="Wereda Mahaber" selected="@(fVCat=="Wereda Mahaber")">Wereda Mahaber</option>
+                    <option value="Outsource" selected="@(fVCat=="Outsource")">Outsource</option>
+                    <option value="Private" selected="@(fVCat=="Private")">Private</option>
+                </select></div>
+            <div class="col-6 col-md-1"><label class="form-label small fw-semibold mb-1">Status</label>
+                <select name="FilterStatus" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    @foreach(var s in new[]{"Available","Assigned","Maintenance"}){<option value="@s" selected="@(fStat==s)">@s</option>}
+                </select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Sub-City</label>
+                <select name="FilterSubCityId" class="form-select form-select-sm">
+                    <option value="">All Sub-Cities</option>
+                    <option value="-1" selected="@(Model.FilterSubCityId == -1)">City-Wide / Unassigned</option>
+                    @foreach(var sc in Model.SubCitiesDrop){
+                        int scid = (int)sc.id;
+                        <option value="@scid" selected="@(Model.FilterSubCityId == scid)">@sc.name</option>
+                    }
+                </select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Search</label>
+                <input type="text" name="SearchQuery" class="form-control form-control-sm" value="@(Model.SearchQuery ?? "")" placeholder="Plate, Driver, Model..." /></div>
+            <div class="col-12 col-md-2 d-flex align-items-end gap-2 pb-1 flex-wrap">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="vehUseDateFilterChk" name="UseDateFilter" value="true" checked="@Model.UseDateFilter" />
+                    <label class="form-check-label small fw-semibold" for="vehUseDateFilterChk">By Date</label>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="vehOnlyTripsChk" name="OnlyWithReceipts" value="true" checked="@Model.OnlyWithReceipts" />
+                    <label class="form-check-label small fw-semibold" for="vehOnlyTripsChk">With Trips</label>
+                </div>
+            </div>
+            }
+            @if(tab=="drivers"){
+            string fCat = Model.FilterDriverCategory ?? "All";
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Role / Category</label>
+                <select name="FilterDriverCategory" class="form-select form-select-sm">
+                    <option value="All" selected="@(fCat=="All")">All Categories</option>
+                    <option value="Government" selected="@(fCat=="Government")">Government</option>
+                    <option value="Mahberate" selected="@(fCat=="Mahberate")">Wereda Mahberat</option>
+                    <option value="Outsource" selected="@(fCat=="Outsource")">Outsource</option>
+                    <option value="Private" selected="@(fCat=="Private")">Private</option>
+                    <option value="Other" selected="@(fCat=="Other")">Other (Agency / Legacy)</option>
+                </select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Sub-City</label>
+                <select name="FilterSubCityId" class="form-select form-select-sm">
+                    <option value="">All Sub-Cities</option>
+                    <option value="-1" selected="@(Model.FilterSubCityId == -1)">City-Wide / Unassigned</option>
+                    @foreach(var sc in Model.SubCitiesDrop){
+                        int scid = (int)sc.id;
+                        <option value="@scid" selected="@(Model.FilterSubCityId == scid)">@sc.name</option>
+                    }
+                </select></div>
+            <div class="col-12 col-md-3 d-flex align-items-end gap-3 pb-1 flex-wrap">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="useDateFilterChk" name="UseDateFilter" value="true" checked="@Model.UseDateFilter" />
+                    <label class="form-check-label small fw-semibold" for="useDateFilterChk">Filter by Date</label>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="onlyReceiptsChk" name="OnlyWithReceipts" value="true" checked="@Model.OnlyWithReceipts" />
+                    <label class="form-check-label small fw-semibold" for="onlyReceiptsChk">With Receipts Only</label>
+                </div>
+            </div>
+            }
+            @if(tab=="transport" || tab=="tasks"){
+            <div class="col-4 col-md-2"><label class="form-label small fw-semibold mb-1">Status</label>
+                <select name="FilterStatus" class="form-select form-select-sm">
+                    <option value="">All Statuses</option>
+                    @if(tab=="tasks"){
+                    @foreach(var s in new[]{"Pending","In Progress","Completed"}){<option value="@s" selected="@(fStat==s)">@s</option>}
+                    }else{
+                    @foreach(var s in new[]{"PendingDispatcher","AssignedDriver","StaffApproved","Paid","Rejected"}){<option value="@s" selected="@(fStat==s)">@s</option>}
+                    }
+                </select></div>
+            }
+            <div class="col-6 col-md-1 d-flex gap-1 align-items-end">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-funnel"></i></button>
+                <a href="@Lnk(tab)" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- TABS NAV -->
+<form method="get" id="tabForm">
+    <input type="hidden" name="FilterStartDate" value="@fStart" />
+    <input type="hidden" name="FilterEndDate"   value="@fEnd" />
+    <input type="hidden" name="ActiveTab" id="tabInput" value="@tab" />
+</form>
+<ul class="nav nav-tabs mb-0 flex-wrap no-print" role="tablist">
+@foreach(var(tid,ic,lb) in new[]{
+    ("overview","bi-speedometer2","Overview"),
+    ("receipts","bi-receipt","Receipts"),
+    ("transport","bi-truck","Transport"),
+    ("weredas","bi-geo-alt","Weredas"),
+    ("mahberats","bi-people","Mahberats"),
+    ("vehicles","bi-car-front","Vehicles"),
+    ("drivers","bi-person-badge","Drivers"),
+    ("outsource","bi-building","Outsource Co."),
+    ("private","bi-briefcase","Private Co."),
+    ("employees","bi-people-fill","Employees"),
+    ("tasks","bi-clipboard-check","Tasks"),
+    ("weredasum","bi-pie-chart","Wereda Summary"),
+    ("staffact","bi-person-check","Staff Activity")
+}){
+    <li class="nav-item">
+        <button type="button" onclick="switchTab('@tid')"
+                class="@NavCls(tid)" style="background:none;border:none;border-bottom:@(tab==tid?"2px solid #0d6efd":"none")">
+            <i class="bi @ic me-1"></i>@lb
+        </button>
+    </li>
+}
+</ul>
+<div class="pt-4">
+
+@* ═══ OVERVIEW ═══════════════════════════════════════════════════════════════ *@
+@if(tab=="overview"){
+string ovRateText = Model.OvRatePerKg.ToString("0.###");
+decimal ovSrcKgTotal = Model.OvSourceBreakdown.Sum(s => s.TotalKg);
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge @(Model.UseDateFilter ? "bg-primary" : "bg-dark") px-3 py-2 rounded-pill">
+            <i class="bi @(Model.UseDateFilter ? "bi-calendar-range" : "bi-infinity") me-1"></i>
+            @(Model.UseDateFilter ? $"Filtered Period: {fStart} → {fEnd}" : "Executive Summary: All Dates")
+        </span>
+        <span class="badge bg-light text-dark border px-3 py-2 rounded-pill">
+            Rate: <strong>@ovRateText ETB/kg</strong> &nbsp;|&nbsp; Landfill: <strong>0.02 ETB/kg</strong>
+        </span>
+    </div>
+    @if(Model.UseDateFilter && Model.OvReceiptTotal == 0){
+    <a href="/Dashboard/Staff/Reports?ActiveTab=overview&FilterStartDate=@fStart&FilterEndDate=@fEnd&UseDateFilter=false"
+       class="btn btn-sm btn-outline-primary rounded-pill no-print">
+        <i class="bi bi-arrow-counterclockwise me-1"></i>Show All Dates
+    </a>}
+</div>
+
+<!-- 1. EXECUTIVE KPI STRIP -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card stat-card bg-primary text-white shadow-sm h-100 py-3 px-3">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="small opacity-75">Valid Receipts</div>
+                <i class="bi bi-receipt-cutoff opacity-75"></i>
+            </div>
+            <div class="fs-3 fw-bold mt-1">@Model.OvReceiptTotal.ToString("N0")</div>
+            <div class="small opacity-75 mt-1">Across 3 channels</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card stat-card bg-info text-dark shadow-sm h-100 py-3 px-3">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="small opacity-75">Waste Collected</div>
+                <i class="bi bi-recycle opacity-75"></i>
+            </div>
+            <div class="fs-4 fw-bold mt-1">@Model.OvTotalKg.ToString("N0") kg</div>
+            <div class="small fw-semibold opacity-75 mt-1">@Model.OvTotalTons.ToString("N2") Tons</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card stat-card bg-warning text-dark shadow-sm h-100 py-3 px-3">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="small opacity-75">Gross Payable</div>
+                <i class="bi bi-calculator opacity-75"></i>
+            </div>
+            <div class="fs-5 fw-bold mt-1">@Model.OvGrossPayment.ToString("N2")</div>
+            <div class="small opacity-75 mt-1">@ovRateText ETB/kg</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card stat-card bg-success text-white shadow-sm h-100 py-3 px-3">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="small opacity-75">Net Payable</div>
+                <i class="bi bi-cash-coin opacity-75"></i>
+            </div>
+            <div class="fs-5 fw-bold mt-1">@Model.OvNetPayment.ToString("N2")</div>
+            <div class="small opacity-75 mt-1">Landfill: @Model.OvLandfillFee.ToString("N2") ETB</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card stat-card bg-secondary text-white shadow-sm h-100 py-3 px-3">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="small opacity-75">Active Partners</div>
+                <i class="bi bi-buildings opacity-75"></i>
+            </div>
+            <div class="fs-4 fw-bold mt-1">@((Model.OvMahCount + Model.OvOutCount + Model.OvPriCount).ToString("N0"))</div>
+            <div class="small opacity-75 mt-1">@Model.OvWerCount Weredas · @Model.OvMahCount Mah · @Model.OvOutCount Out · @Model.OvPriCount Pri</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card stat-card text-white shadow-sm h-100 py-3 px-3" style="background:#6f42c1">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="small opacity-75">Fleet &amp; Ops</div>
+                <i class="bi bi-truck opacity-75"></i>
+            </div>
+            <div class="fs-4 fw-bold mt-1">@Model.OvDrvTotal Drivers</div>
+            <div class="small opacity-75 mt-1">@Model.OvVehTotal Vehicles · @Model.OvTransTotal Transport</div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. COLLECTION & PAYMENT SUMMARY BY SOURCE + CHART & WORKFLOW STATUS -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-3 pb-2">
+                <span class="fw-bold small"><i class="bi bi-layers me-1 text-primary"></i>Collection &amp; Payment Breakdown by Source</span>
+                <span class="text-muted small">Click a row to open full sheet</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 tbl-sm">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Source / Channel</th>
+                            <th class="text-center">Trips</th>
+                            <th class="text-end">Waste (KG)</th>
+                            <th class="text-end">Tons</th>
+                            <th class="text-end">Gross (@ovRateText)</th>
+                            <th class="text-end">Landfill (0.02)</th>
+                            <th class="text-end">Net Payable (ETB)</th>
+                            <th style="min-width:85px">Share</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach(var s in Model.OvSourceBreakdown){
+                        decimal share = ovSrcKgTotal > 0 ? Math.Round(s.TotalKg / ovSrcKgTotal * 100m, 1) : 0m;
+                        string srcBadge = s.SourceKey switch {
+                            "Mahberat" => "bg-primary",
+                            "Private"  => "bg-info text-dark",
+                            _          => ""
+                        };
+                        string barColor = s.SourceKey switch {
+                            "Mahberat" => "bg-primary",
+                            "Private"  => "bg-info",
+                            _          => "bg-purple"
+                        };
+                        <tr>
+                            <td>
+                                <a href="/Dashboard/Staff/Reports?ActiveTab=@s.TabTarget&FilterStartDate=@fStart&FilterEndDate=@fEnd&UseDateFilter=@(Model.UseDateFilter ? "true" : "false")"
+                                   class="text-decoration-none d-inline-flex align-items-center gap-2">
+                                    <span class="badge @srcBadge" @(s.SourceKey=="Outsource"?"style=\"background:#6f42c1!important;color:#fff\"":"")>@s.SourceKey</span>
+                                    <span class="fw-semibold text-dark">@s.SourceLabel</span>
+                                </a>
+                                <div class="text-muted" style="font-size:.7rem">@s.SourceLabelAm</div>
+                            </td>
+                            <td class="text-center fw-semibold">@s.Trips.ToString("N0")</td>
+                            <td class="text-end fw-semibold">@s.TotalKg.ToString("N0")</td>
+                            <td class="text-end text-muted">@s.TotalTons.ToString("N2")</td>
+                            <td class="text-end">@s.GrossPayment.ToString("N2")</td>
+                            <td class="text-end text-danger">@s.LandfillFee.ToString("N2")</td>
+                            <td class="text-end fw-bold text-success">@s.NetPayment.ToString("N2")</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-1">
+                                    <div class="progress flex-fill" style="height:6px">
+                                        <div class="progress-bar @barColor" style="width:@share%;@(s.SourceKey=="Outsource"?"background:#6f42c1!important":"")"></div>
+                                    </div>
+                                    <small class="text-muted">@share%</small>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td>Total</td>
+                            <td class="text-center">@Model.OvReceiptTotal.ToString("N0")</td>
+                            <td class="text-end">@Model.OvTotalKg.ToString("N0")</td>
+                            <td class="text-end">@Model.OvTotalTons.ToString("N2")</td>
+                            <td class="text-end">@Model.OvGrossPayment.ToString("N2")</td>
+                            <td class="text-end text-danger">@Model.OvLandfillFee.ToString("N2")</td>
+                            <td class="text-end text-success">@Model.OvNetPayment.ToString("N2")</td>
+                            <td>100%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-0 pt-3 pb-1 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small"><i class="bi bi-pie-chart-fill me-1 text-info"></i>Waste Share &amp; Receipt Statuses</span>
+                <a href="@Lnk("receipts")" class="small text-decoration-none">All Receipts →</a>
+            </div>
+            <div class="card-body pt-1">
+                <div class="row align-items-center g-2">
+                    <div class="col-sm-6">
+                        <div style="position:relative;height:165px">
+                            @if(ovSrcKgTotal > 0){
+                            <canvas id="cSrcKg"></canvas>
+                            } else {
+                            <div class="d-flex align-items-center justify-content-center h-100 text-muted small">No receipts in selected range</div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="small fw-semibold text-muted mb-2">Receipt Workflow Status</div>
+                        @if(!Model.OvReceiptStatuses.Any()){
+                        <div class="small text-muted">No receipt records found.</div>
+                        } else {
+                        <div class="d-flex flex-column gap-1">
+                            @foreach(var st in Model.OvReceiptStatuses){
+                            <div class="d-flex align-items-center justify-content-between bg-light rounded-3 px-2 py-1">
+                                <span class="badge @Bs(st.Status)">@st.Status</span>
+                                <span class="small fw-semibold">@st.Count <span class="text-muted fw-normal">(@st.TotalKg.ToString("N0") kg)</span></span>
+                            </div>
+                            }
+                        </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. MONTHLY TREND CHARTS -->
+<div class="row g-3 mb-4 no-print">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-0 pt-3 pb-0 d-flex justify-content-between">
+                <span class="small fw-bold"><i class="bi bi-bar-chart-line me-1 text-info"></i>Monthly Collected Waste (KG)</span>
+                <small class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "Last 12 Months")</small>
+            </div>
+            <div class="card-body">
+                @if(Model.MonthlyKgChart.Any()){
+                <div class="chart-wrap"><canvas id="cMonKg"></canvas></div>
+                } else {
+                <div class="text-center text-muted small py-5">No monthly receipt data in this window.</div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-0 pt-3 pb-0 d-flex justify-content-between">
+                <span class="small fw-bold"><i class="bi bi-cash-stack me-1 text-success"></i>Monthly Gross Payable (ETB @@ @ovRateText)</span>
+                <small class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "Last 12 Months")</small>
+            </div>
+            <div class="card-body">
+                @if(Model.MonthlyAmtChart.Any()){
+                <div class="chart-wrap"><canvas id="cMonAmt"></canvas></div>
+                } else {
+                <div class="text-center text-muted small py-5">No monthly financial data in this window.</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. TOP WEREDAS, TOP DRIVERS & OPERATIONAL HEALTH -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-0 pt-3 pb-1 d-flex justify-content-between align-items-center">
+                <span class="small fw-bold"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Top Weredas</span>
+                <a href="/Dashboard/Staff/Reports?ActiveTab=weredas&FilterStartDate=@fStart&FilterEndDate=@fEnd&UseDateFilter=@(Model.UseDateFilter ? "true" : "false")" class="small text-decoration-none">View All →</a>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm tbl-sm mb-0">
+                    <thead class="table-light"><tr><th>#</th><th>Wereda</th><th class="text-center">Trips</th><th class="text-end">KG</th></tr></thead>
+                    <tbody>
+                    @if(!Model.TopWeredas.Any()){<tr><td colspan="4" class="text-center text-muted py-4">No receipts found</td></tr>}
+                    @{int j=0;}@foreach(var w in Model.TopWeredas){j++;
+                    decimal wkg = Convert.ToDecimal(w.totalKg ?? 0m);
+                    <tr>
+                        <td class="text-muted">@j</td>
+                        <td class="fw-semibold">@w.wereda_name</td>
+                        <td class="text-center"><span class="badge bg-secondary">@w.receipts</span></td>
+                        <td class="text-end fw-bold text-primary">@wkg.ToString("N1")</td>
+                    </tr>}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-0 pt-3 pb-1 d-flex justify-content-between align-items-center">
+                <span class="small fw-bold"><i class="bi bi-person-badge-fill text-primary me-1"></i>Top Drivers</span>
+                <a href="/Dashboard/Staff/Reports?ActiveTab=drivers&FilterStartDate=@fStart&FilterEndDate=@fEnd&UseDateFilter=@(Model.UseDateFilter ? "true" : "false")" class="small text-decoration-none">View All →</a>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm tbl-sm mb-0">
+                    <thead class="table-light"><tr><th>#</th><th>Driver</th><th class="text-center">Trips</th><th class="text-end">KG</th></tr></thead>
+                    <tbody>
+                    @if(!Model.TopDrivers.Any()){<tr><td colspan="4" class="text-center text-muted py-4">No receipts found</td></tr>}
+                    @{int i=0;}@foreach(var d in Model.TopDrivers){i++;
+                    decimal dkg = Convert.ToDecimal(d.totalKg ?? 0m);
+                    <tr>
+                        <td class="text-muted">@i</td>
+                        <td class="fw-semibold">@d.driver_name</td>
+                        <td class="text-center"><span class="badge bg-info text-dark">@d.trips</span></td>
+                        <td class="text-end fw-bold text-success">@dkg.ToString("N1")</td>
+                    </tr>}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-0 pt-3 pb-1 d-flex justify-content-between align-items-center">
+                <span class="small fw-bold"><i class="bi bi-activity text-success me-1"></i>Fleet, Drivers, Transport &amp; HR</span>
+            </div>
+            <div class="card-body pt-2">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>Drivers by Role (@Model.OvDrvActive/@Model.OvDrvTotal Active)</span>
+                        <a href="@Lnk("drivers")" class="text-decoration-none">Details</a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                    @foreach(var dc in Model.OvDriverCats){
+                        string cat = Convert.ToString(dc.cat) ?? "Other";
+                        string lbl = cat == "Mahberate" ? "Wereda Mahberat" : cat;
+                        <span class="badge bg-light text-dark border">@lbl: <strong>@dc.cnt</strong></span>
+                    }
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>Vehicles (@Model.OvVehTotal Total)</span>
+                        <a href="@Lnk("vehicles")" class="text-decoration-none">Fleet</a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <span class="badge bg-success">Available: @Model.OvVehAvail</span>
+                        <span class="badge bg-warning text-dark">Assigned: @Model.OvVehAssigned</span>
+                        <span class="badge bg-danger">Maintenance: @Model.OvVehMaint</span>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>Transport Requests (@Model.OvTransTotal Total · @Model.OvTransCost.ToString("N0") ETB)</span>
+                        <a href="@Lnk("transport")" class="text-decoration-none">Requests</a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <span class="badge bg-warning text-dark">Pending/Assigned: @Model.OvTransPending</span>
+                        <span class="badge bg-info text-dark">Approved: @Model.OvTransApproved</span>
+                        <span class="badge bg-primary">Paid: @Model.OvTransPaid</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>Workforce &amp; Tasks</span>
+                        <a href="@Lnk("employees")" class="text-decoration-none">HR</a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <span class="badge text-white" style="background:#6f42c1">Employees: @Model.OvEmpTotal</span>
+                        <span class="badge bg-warning text-dark">Pending Leaves: @Model.OvEmpLeavePending</span>
+                        <span class="badge bg-danger">Tasks Pending: @Model.OvTaskPending/@Model.OvTaskTotal</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 5. RECENT RECEIPTS -->
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+    <div class="card-header bg-white border-0 pt-3 pb-2 d-flex justify-content-between align-items-center">
+        <span class="small fw-bold"><i class="bi bi-clock-history text-primary me-1"></i>Recent Receipts Across All Channels</span>
+        <a href="@Lnk("receipts")" class="small text-decoration-none">Open Full Receipts Report →</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 tbl-sm">
+            <thead class="table-dark">
+                <tr>
+                    <th>Type</th>
+                    <th>Receipt #</th>
+                    <th>Wereda</th>
+                    <th>Entity</th>
+                    <th>Driver</th>
+                    <th>Date</th>
+                    <th class="text-end">KG</th>
+                    <th class="text-end">Amount (ETB)</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if(!Model.OvRecentReceipts.Any()){
+                <tr><td colspan="9" class="text-center text-muted py-4">No receipts found in this period.</td></tr>
+            }
+            @foreach(dynamic r in Model.OvRecentReceipts){
+                string rt = Convert.ToString(r.receiptType) ?? "";
+                string rs = Convert.ToString(r.status) ?? "";
+                decimal rkg = Convert.ToDecimal(r.kilogram ?? 0m);
+                decimal ramt = Convert.ToDecimal(r.amt ?? 0m);
+                <tr>
+                    <td><span class="badge @(rt=="Mahberat"?"bg-primary":rt=="Private"?"bg-info text-dark":"")" @(rt=="Outsource"?"style=\"background:#6f42c1!important;color:#fff\"":"")>@rt</span></td>
+                    <td class="small"><code>@(string.IsNullOrWhiteSpace(Convert.ToString(r.receiptNumber))?"—":(object)r.receiptNumber)</code></td>
+                    <td>@(string.IsNullOrWhiteSpace(Convert.ToString(r.weredaName))?"—":(object)r.weredaName)</td>
+                    <td class="fw-semibold">@(string.IsNullOrWhiteSpace(Convert.ToString(r.entityName))?"—":(object)r.entityName)</td>
+                    <td>@(string.IsNullOrWhiteSpace(Convert.ToString(r.driverName))?"—":(object)r.driverName)</td>
+                    <td class="small">@r.receiptDate</td>
+                    <td class="text-end fw-semibold">@rkg.ToString("N1")</td>
+                    <td class="text-end fw-bold text-success">@ramt.ToString("N2")</td>
+                    <td><span class="badge @Bs(rs)">@rs</span></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 6. QUICK TAB SHORTCUTS -->
+<div class="d-flex gap-2 flex-wrap no-print mb-4">
+@foreach(var(t2,ic,lb,cl) in new[]{
+    ("weredas","bi-geo-alt","Weredas Summary","btn-outline-primary"),
+    ("mahberats","bi-people","Mahberats Summary","btn-outline-primary"),
+    ("outsource","bi-building","Outsource Summary","btn-outline-dark"),
+    ("private","bi-briefcase","Private Co. Summary","btn-outline-dark"),
+    ("drivers","bi-person-badge","Drivers","btn-outline-info"),
+    ("vehicles","bi-car-front","Vehicles","btn-outline-secondary"),
+    ("receipts","bi-receipt","Receipts","btn-outline-primary"),
+    ("transport","bi-truck","Transport","btn-outline-warning"),
+    ("employees","bi-people-fill","Employees","btn-outline-success"),
+    ("tasks","bi-clipboard-check","Tasks","btn-outline-danger"),
+    ("weredasum","bi-pie-chart","Wereda Analytics","btn-outline-danger"),
+    ("staffact","bi-person-check","Staff Activity","btn-outline-success")
+}){<button type="button" onclick="switchTab('@t2')" class="btn btn-sm @cl"><i class="bi @ic me-1"></i>@lb</button>}
+</div>}
+
+@* ═══ RECEIPTS ════════════════════════════════════════════════════════════════ *@
+@if(tab=="receipts"){
+var rcols=new[]{"#","Type","Receipt#","Wereda","Entity","Driver","Plate","Date","Time","KG","Rate","Total (ETB)","Registered By","Status","Img"};
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge @(Model.UseDateFilter ? "bg-primary" : "bg-dark") px-3 py-2 rounded-pill">
+            <i class="bi @(Model.UseDateFilter ? "bi-calendar-range" : "bi-infinity") me-1"></i>
+            @(Model.UseDateFilter ? $"Filtered Period: {fStart} → {fEnd}" : "Showing: All Dates")
+        </span>
+        @if(!string.IsNullOrEmpty(fType) && fType != "All"){<span class="badge bg-info text-dark rounded-pill px-2 py-1">Type: @fType</span>}
+        @if(!string.IsNullOrEmpty(fStat)){<span class="badge bg-warning text-dark rounded-pill px-2 py-1">Status: @fStat</span>}
+        @if(!string.IsNullOrWhiteSpace(Model.SearchQuery)){<span class="badge bg-secondary rounded-pill px-2 py-1">Query: "@Model.SearchQuery"</span>}
+    </div>
+    @if(Model.UseDateFilter && !Model.Receipts.Any()){
+    <a href="/Dashboard/Staff/Reports?ActiveTab=receipts&FilterStartDate=@fStart&FilterEndDate=@fEnd&UseDateFilter=false"
+       class="btn btn-sm btn-outline-primary rounded-pill no-print">
+        <i class="bi bi-arrow-counterclockwise me-1"></i>Show All Dates
+    </a>}
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-primary text-white shadow-sm h-100 py-3 px-3">
+        <div class="small opacity-75">Total Receipts</div>
+        <div class="fs-3 fw-bold mt-1">@Model.TotalCount.ToString("N0")</div>
+        <div class="small opacity-75">Filtered records</div>
+    </div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-info text-dark shadow-sm h-100 py-3 px-3">
+        <div class="small opacity-75">Waste Collected</div>
+        <div class="fs-4 fw-bold mt-1">@Model.TotalKg.ToString("N0") kg</div>
+        <div class="small fw-semibold opacity-75">@Model.TotalTons.ToString("N2") Tons</div>
+    </div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-warning text-dark shadow-sm h-100 py-3 px-3">
+        <div class="small opacity-75">Gross Amount</div>
+        <div class="fs-5 fw-bold mt-1">@Model.TotalAmount.ToString("N2")</div>
+        <div class="small opacity-75">ETB total</div>
+    </div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-success text-white shadow-sm h-100 py-3 px-3">
+        <div class="small opacity-75">Net After Landfill</div>
+        <div class="fs-5 fw-bold mt-1">@Model.TotalNetAmount.ToString("N2")</div>
+        <div class="small opacity-75">Landfill (0.02): @Model.TotalLandfillFee.ToString("N2")</div>
+    </div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card text-white shadow-sm h-100 py-3 px-3" style="background:#198754;opacity:.92">
+        <div class="small opacity-75">Approved / Billed / Paid</div>
+        <div class="fs-3 fw-bold mt-1">@((Model.TotalApproved + Model.TotalPaid).ToString("N0"))</div>
+        <div class="small opacity-75">@Model.TotalPaid Paid · @Model.TotalApproved Billed/App</div>
+    </div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-danger text-white shadow-sm h-100 py-3 px-3">
+        <div class="small opacity-75">Pending / Rejected</div>
+        <div class="fs-3 fw-bold mt-1">@((Model.TotalPending + Model.TotalRejected).ToString("N0"))</div>
+        <div class="small opacity-75">@Model.TotalPending Pending · @Model.TotalRejected Rejected</div>
+    </div></div>
+</div>
+
+@if(Model.DailyKgChart.Any()){
+<div class="row g-3 mb-4 no-print">
+    <div class="col-md-6"><div class="card border-0 shadow-sm rounded-4"><div class="card-header bg-white border-0 pt-3 pb-0 d-flex justify-content-between small fw-semibold"><span><i class="bi bi-bar-chart-line me-1 text-info"></i>Daily Collected Waste (KG)</span><span class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "Active Dates")</span></div><div class="card-body"><div class="chart-wrap"><canvas id="cDayKg"></canvas></div></div></div></div>
+    <div class="col-md-6"><div class="card border-0 shadow-sm rounded-4"><div class="card-header bg-white border-0 pt-3 pb-0 d-flex justify-content-between small fw-semibold"><span><i class="bi bi-cash-stack me-1 text-success"></i>Daily Receipt Amount (ETB)</span><span class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "Active Dates")</span></div><div class="card-body"><div class="chart-wrap"><canvas id="cDayAmt"></canvas></div></div></div></div>
+</div>}
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-3 pb-2">
+        <span class="fw-semibold small"><i class="bi bi-table me-1 text-primary"></i>All Receipts <span class="badge bg-secondary ms-1">@Model.TotalCount</span></span>
+        <small class="text-muted no-print">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</small>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark"><tr>@foreach(var h in rcols){<th>@h</th>}</tr></thead>
+        <tbody>
+        @if(!Model.Receipts.Any()){<tr><td colspan="15" class="text-center py-5 text-muted"><i class="bi bi-inbox display-5 d-block mb-2"></i>No receipts found for the selected filters.</td></tr>}
+        @{int rn=0;}@foreach(dynamic r in Model.Receipts){rn++;
+        string rt=Convert.ToString(r.receiptType)??""; string rs=Convert.ToString(r.status)??"";
+        decimal rkg=(decimal)(r.kilogram??0m),rpr=(decimal)(r.price??0m),rtot=(decimal)(r.total??0m);
+        string img=Convert.ToString(r.imageUrl)??"";
+        string rnum=Convert.ToString(r.receiptNumber)??"";
+        string regBy=Convert.ToString(r.registeredBy)??"";
+        string safeImg = img.Replace("'", "\\'");
+        string safeLbl = $"{rt} {(string.IsNullOrEmpty(rnum) ? $"#{r.id}" : rnum)}".Replace("'", "\\'");
+        <tr>
+            <td class="text-muted">@rn</td>
+            <td><span class="badge @(rt=="Mahberat"?"bg-primary":rt=="Private"?"bg-info text-dark":"") " @(rt=="Outsource"?"style=\"background:#6f42c1!important;color:#fff\"":"")>@rt</span></td>
+            <td class="small"><code>@(string.IsNullOrEmpty(rnum)?"—":rnum)</code></td>
+            <td>@(string.IsNullOrEmpty(Convert.ToString(r.weredaName))?"—":(object)r.weredaName)</td>
+            <td class="fw-semibold">@(string.IsNullOrEmpty(Convert.ToString(r.entityName))?"—":(object)r.entityName)</td>
+            <td>@(string.IsNullOrEmpty(Convert.ToString(r.driverName))?"—":(object)r.driverName)</td>
+            <td><code>@(string.IsNullOrEmpty(Convert.ToString(r.plateName))?"—":(object)r.plateName)</code></td>
+            <td class="small text-nowrap">@r.receiptDate</td><td class="text-muted small">@r.receiptTime</td>
+            <td class="text-end fw-semibold">@rkg.ToString("N1")</td>
+            <td class="text-end text-muted">@rpr.ToString("N3")</td>
+            <td class="text-end fw-bold text-success">@rtot.ToString("N2")</td>
+            <td class="small text-muted">@(string.IsNullOrWhiteSpace(regBy)?"—":regBy)</td>
+            <td><span class="badge @Bs(rs)">@rs</span></td>
+            <td class="no-print text-center">@if(!string.IsNullOrEmpty(img)){<button type="button" onclick="openReceiptImageModal('@safeImg', '@safeLbl')" class="btn btn-sm btn-outline-primary py-0 px-2" title="Preview Receipt Photo"><i class="bi bi-image"></i></button>}else{<span class="text-muted">—</span>}</td>
+        </tr>}
+        </tbody>
+        @if(Model.Receipts.Any()){<tfoot class="table-light fw-bold"><tr><td colspan="9" class="text-end">Grand Total (@Model.TotalCount receipts):</td><td class="text-end">@Model.TotalKg.ToString("N1") kg<div class="small text-muted fw-normal">@Model.TotalTons.ToString("N2") t</div></td><td></td><td class="text-end text-success">@Model.TotalAmount.ToString("N2")</td><td colspan="3"></td></tr></tfoot>}
+    </table></div>
+</div>
+
+@if(Model.Receipts.Any()){
+<div class="row g-3 mb-5">
+    <div class="col-md-4"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-header bg-white border-0 pt-3 pb-0 small fw-semibold"><i class="bi bi-pie-chart me-1 text-primary"></i>By Channel / Type</div><div class="card-body p-0"><table class="table table-sm tbl-sm mb-0"><thead class="table-light"><tr><th>Type</th><th class="text-center">Count</th><th class="text-end">KG</th><th class="text-end">ETB</th></tr></thead><tbody>
+    @foreach(var g in Model.Receipts.GroupBy(r=>Convert.ToString(r.receiptType)??"").Select(g=>new{T=g.Key,N=g.Count(),K=g.Sum(r=>(decimal)(r.kilogram??0m)),A=g.Sum(r=>(decimal)(r.total??0m))}).OrderByDescending(g=>g.A))
+    {<tr><td><span class="badge @(g.T=="Mahberat"?"bg-primary":g.T=="Private"?"bg-info text-dark":"") " @(g.T=="Outsource"?"style=\"background:#6f42c1!important;color:#fff\"":"")>@g.T</span></td><td class="text-center">@g.N</td><td class="text-end">@g.K.ToString("N1")</td><td class="text-end fw-semibold">@g.A.ToString("N2")</td></tr>}
+    </tbody></table></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-header bg-white border-0 pt-3 pb-0 small fw-semibold"><i class="bi bi-bar-chart me-1 text-warning"></i>By Status</div><div class="card-body p-0"><table class="table table-sm tbl-sm mb-0"><thead class="table-light"><tr><th>Status</th><th class="text-center">Count</th><th class="text-end">KG</th><th class="text-end">ETB</th></tr></thead><tbody>
+    @foreach(var g in Model.Receipts.GroupBy(r=>Convert.ToString(r.status)??"").Select(g=>new{S=g.Key,N=g.Count(),K=g.Sum(r=>(decimal)(r.kilogram??0m)),A=g.Sum(r=>(decimal)(r.total??0m))}).OrderByDescending(g=>g.N))
+    {<tr><td><span class="badge @Bs(g.S)">@g.S</span></td><td class="text-center">@g.N</td><td class="text-end">@g.K.ToString("N1")</td><td class="text-end fw-semibold">@g.A.ToString("N2")</td></tr>}
+    </tbody></table></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-header bg-white border-0 pt-3 pb-0 small fw-semibold"><i class="bi bi-geo-alt me-1 text-danger"></i>By Wereda</div><div class="card-body p-0"><table class="table table-sm tbl-sm mb-0"><thead class="table-light"><tr><th>Wereda</th><th class="text-center">Count</th><th class="text-end">KG</th><th class="text-end">ETB</th></tr></thead><tbody>
+    @foreach(var g in Model.Receipts.GroupBy(r=>{string wn=Convert.ToString(r.weredaName)??"";return string.IsNullOrWhiteSpace(wn)?"Unassigned":wn;}).Select(g=>new{W=g.Key,N=g.Count(),K=g.Sum(r=>(decimal)(r.kilogram??0m)),A=g.Sum(r=>(decimal)(r.total??0m))}).OrderByDescending(g=>g.K))
+    {<tr><td class="fw-semibold">@g.W</td><td class="text-center">@g.N</td><td class="text-end">@g.K.ToString("N1")</td><td class="text-end fw-semibold">@g.A.ToString("N2")</td></tr>}
+    </tbody></table></div></div></div>
+</div>}
+
+<!-- Receipt Image Preview Modal -->
+<div class="modal fade no-print" id="receiptImageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-1">
+                <h6 class="modal-title fw-bold" id="receiptImageTitle">Receipt Photo</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center bg-light rounded-bottom-4 p-3">
+                <img id="receiptImagePreview" src="" alt="Receipt Photo" class="img-fluid rounded-3 shadow-sm" style="max-height:70vh" />
+                <div class="mt-2">
+                    <a id="receiptImageOpenTab" href="" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-box-arrow-up-right me-1"></i>Open Original</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+@* ═══ TRANSPORT ═══════════════════════════════════════════════════════════════ *@
+@if(tab=="transport"){
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat-card bg-primary text-white shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.TrTotal</div><div class="small opacity-75">Total Requests</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-warning text-dark shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.TrPending</div><div class="small opacity-75">Pending</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-success text-white shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.TrComplete</div><div class="small opacity-75">Completed/Paid</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-info text-dark shadow-sm text-center py-3"><div class="fs-4 fw-bold">@Model.TrTotalCost.ToString("N0") ETB</div><div class="small opacity-75">Total Cost</div></div></div>
+</div>
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+    <div class="card-header bg-white border-0 d-flex justify-content-between pt-3 pb-0"><span class="fw-semibold small"><i class="bi bi-truck me-1"></i>Transport Requests <span class="badge bg-secondary ms-1">@Model.TrTotal</span></span><small class="text-muted no-print">@fStart → @fEnd</small></div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark"><tr><th>#</th><th>Request#</th><th>Requester</th><th>Driver</th><th>Vehicle</th><th>Pickup</th><th>Destination</th><th>Date</th><th>Time</th><th class="text-end">Cost (ETB)</th><th>Status</th></tr></thead>
+        <tbody>
+        @if(!Model.TransportRequests.Any()){<tr><td colspan="11" class="text-center py-5 text-muted"><i class="bi bi-inbox display-5 d-block mb-2"></i>No transport requests found.</td></tr>}
+        @{int tn=0;}@foreach(dynamic t2 in Model.TransportRequests){tn++;
+        string ts=Convert.ToString(t2.status)??""; decimal tc=(decimal)(t2.transport_cost??0m);
+        <tr><td class="text-muted">@tn</td><td><code class="small">@t2.request_number</code></td>
+        <td>@(string.IsNullOrEmpty(Convert.ToString(t2.mahberat_user_name))?"—":(object)t2.mahberat_user_name)</td>
+        <td>@(string.IsNullOrEmpty(Convert.ToString(t2.driver_name))?"—":(object)t2.driver_name)</td>
+        <td><code>@(string.IsNullOrEmpty(Convert.ToString(t2.vehicle_plate))?"—":(object)t2.vehicle_plate)</code></td>
+        <td class="small" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@t2.pickup_location</td>
+        <td class="small" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@t2.destination</td>
+        <td class="small">@t2.requested_date</td><td class="small text-muted">@t2.requested_time</td>
+        <td class="text-end fw-semibold">@(tc>0?tc.ToString("N2"):"—")</td>
+        <td><span class="badge @Bs(ts)" style="font-size:.7rem">@ts</span></td></tr>}
+        </tbody>
+        @if(Model.TransportRequests.Any()){<tfoot class="table-light fw-bold"><tr><td colspan="9" class="text-end">Total Cost:</td><td class="text-end text-success">@Model.TrTotalCost.ToString("N2")</td><td></td></tr></tfoot>}
+    </table></div>
+</div>}
+
+@* ═══ OUTSOURCE DETAILED TRIP LOG SHEET (PHOTO FORMAT) ══════════════════════ *@
+@if(tab=="outsource"){
+string oview = (Model.OutsourceView ?? "both").ToLowerInvariant();
+string OutViewLnk(string v) => $"/Dashboard/Staff/Reports?ActiveTab=outsource&FilterStartDate={fStart}&FilterEndDate={fEnd}&UseDateFilter={(Model.UseDateFilter ? "true" : "false")}&OnlyWithReceipts={(Model.OnlyWithReceipts ? "true" : "false")}&FilterWeredaId={(Model.FilterWeredaId ?? 0)}&FilterOutsourceCompany={Uri.EscapeDataString(Model.FilterOutsourceCompany ?? "")}&SearchQuery={Uri.EscapeDataString(Model.SearchQuery ?? "")}&OutsourceView={v}";
+decimal outTripsKgTotal = Model.OutsourceTrips.Sum(x => x.Kilogram);
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 no-print">
+    <div class="btn-group btn-group-sm" role="group">
+        <a href="@OutViewLnk("both")"    class="btn @(oview=="both"?"btn-dark":"btn-outline-secondary")"><i class="bi bi-layout-split me-1"></i>Both Views</a>
+        <a href="@OutViewLnk("trips")"   class="btn @(oview=="trips"?"btn-primary":"btn-outline-primary")"><i class="bi bi-table me-1"></i>Trip Log Sheet (@Model.OutsourceTrips.Count)</a>
+        <a href="@OutViewLnk("summary")" class="btn @(oview=="summary"?"btn-success":"btn-outline-success")"><i class="bi bi-calculator me-1"></i>Payment Summary (@Model.OutTotal)</a>
+    </div>
+    <span class="badge @(Model.UseDateFilter ? "bg-primary" : "bg-dark") px-3 py-2 rounded-pill">
+        <i class="bi @(Model.UseDateFilter ? "bi-calendar-range" : "bi-infinity") me-1"></i>
+        @(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")
+    </span>
+</div>
+
+@if(oview != "summary"){
+<div class="mah-sheet-card mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <div>
+            <span class="fw-bold text-dark"><i class="bi bi-truck me-1 text-primary"></i>Outsource Collection Trip Sheet</span>
+            <span class="text-muted small ms-2">@Model.OutsourceTrips.Count trips · @outTripsKgTotal.ToString("N0") kg (@((outTripsKgTotal / 1000m).ToString("N2")) t)</span>
+        </div>
+        <small class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</small>
+    </div>
+    <div class="table-responsive">
+        <table class="trip-sheet-table">
+            <thead>
+                <tr>
+                    <th style="width:72px;text-align:center;">Wereda</th>
+                    <th>Company / Mahabar Name</th>
+                    <th style="width:110px;">Plate No</th>
+                    <th style="min-width:140px;">Driver Name</th>
+                    <th style="width:72px;text-align:center;">Time</th>
+                    <th style="width:100px;text-align:center;">Date</th>
+                    <th style="width:95px;text-align:right;">Kilogram</th>
+                    <th style="width:130px;text-align:right;">Recipt No</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if(!Model.OutsourceTrips.Any()){
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">No outsource trips found for the selected filters.</td>
+                </tr>
+                } else {
+                    foreach(var tr in Model.OutsourceTrips){
+                    <tr>
+                        <td style="text-align:center;font-weight:600;">@tr.WeredaShort</td>
+                        <td>@tr.CompanyName</td>
+                        <td>@(string.IsNullOrWhiteSpace(tr.PlateNo) ? "—" : tr.PlateNo)</td>
+                        <td>@(string.IsNullOrWhiteSpace(tr.DriverName) ? "—" : tr.DriverName)</td>
+                        <td style="text-align:center;">@(string.IsNullOrWhiteSpace(tr.TimeText) ? "—" : tr.TimeText)</td>
+                        <td style="text-align:center;">@(string.IsNullOrWhiteSpace(tr.DateText) ? "—" : tr.DateText)</td>
+                        <td style="text-align:right;font-weight:600;">@tr.Kilogram.ToString("0.##")</td>
+                        <td style="text-align:right;font-family:monospace;">@tr.ReceiptNo</td>
+                    </tr>
+                    }
+                }
+            </tbody>
+            @if(Model.OutsourceTrips.Any()){
+            <tfoot>
+                <tr>
+                    <td colspan="6" style="text-align:right;">Total (@Model.OutsourceTrips.Count Trips):</td>
+                    <td style="text-align:right;">@outTripsKgTotal.ToString("N0")</td>
+                    <td style="text-align:right;">@((outTripsKgTotal / 1000m).ToString("N2")) t</td>
+                </tr>
+            </tfoot>
+            }
+        </table>
+    </div>
+</div>
+}
+}
+
+@* ═══ WEREDAS, MAHBERATS, OUTSOURCE & PRIVATE PAYMENT SUMMARY ══════════════ *@
+@if(tab=="mahberats" || (tab=="outsource" && !string.Equals(Model.OutsourceView, "trips", StringComparison.OrdinalIgnoreCase)) || tab=="weredas" || tab=="private"){
+var summaryRows = tab switch {
+    "outsource" => Model.OutsourceList,
+    "weredas"   => Model.WeredasList,
+    "private"   => Model.PrivateList,
+    _           => Model.MahberatsList
+};
+int sumCount = tab switch {
+    "outsource" => Model.OutTotal,
+    "weredas"   => Model.WerTotal,
+    "private"   => Model.PriTotal,
+    _           => Model.MahTotal
+};
+int sumTrips = tab switch {
+    "outsource" => Model.OutTotalTrips,
+    "weredas"   => Model.WerTotalTrips,
+    "private"   => Model.PriTotalTrips,
+    _           => Model.MahTotalTrips
+};
+decimal sumKg = tab switch {
+    "outsource" => Model.OutTotalKg,
+    "weredas"   => Model.WerTotalKg,
+    "private"   => Model.PriTotalKg,
+    _           => Model.MahTotalKg
+};
+decimal sumGross = tab switch {
+    "outsource" => Model.OutTotalGross,
+    "weredas"   => Model.WerTotalGross,
+    "private"   => Model.PriTotalGross,
+    _           => Model.MahTotalGross
+};
+decimal sumPenalty = tab switch {
+    "outsource" => Model.OutTotalPenalty,
+    "weredas"   => Model.WerTotalPenalty,
+    "private"   => Model.PriTotalPenalty,
+    _           => Model.MahTotalPenalty
+};
+decimal sumLandfill = tab switch {
+    "outsource" => Model.OutTotalLandfill,
+    "weredas"   => Model.WerTotalLandfill,
+    "private"   => Model.PriTotalLandfill,
+    _           => Model.MahTotalLandfill
+};
+decimal sumNet = tab switch {
+    "outsource" => Model.OutTotalNet,
+    "weredas"   => Model.WerTotalNet,
+    "private"   => Model.PriTotalNet,
+    _           => Model.MahTotalNet
+};
+int sumMembers = tab switch {
+    "outsource" => Model.OutTotalMembers,
+    "weredas"   => Model.WerTotalMembers,
+    "private"   => Model.PriTotalMembers,
+    _           => Model.MahTotalMembers
+};
+decimal sumRate = tab switch {
+    "outsource" => Model.OutRatePerKg,
+    "weredas"   => Model.WerRatePerKg,
+    "private"   => Model.PriRatePerKg,
+    _           => Model.MahRatePerKg
+};
+string rateText = sumRate.ToString("0.###");
+string sheetTitleAm = tab switch {
+    "outsource" => "የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት",
+    "weredas"   => "የየካ ክ/ከተማ የወረዳዎች ክፍያ ማጠቃለያ ፎርማት",
+    "private"   => "የየካ ክ/ከተማ የግል ጽዳት ድርጅቶች ክፍያ ማጠቃለያ ፎርማት",
+    _           => "የየካ ክ/ከተማ የሽርክና የማህበራት ክፍያ ማጠቃለያ ፎርማት"
+};
+string sheetSubEn = tab switch {
+    "outsource" => "Yeka Sub-City Outsource Companies Payment Summary",
+    "weredas"   => "Yeka Sub-City Weredas Payment Summary",
+    "private"   => "Yeka Sub-City Private Cleaning Companies Payment Summary",
+    _           => "Yeka Sub-City Mahberats Payment Summary"
+};
+string entityLabelAm = tab switch {
+    "outsource" => "የአውትሶርስ ድርጅቱ ስም",
+    "weredas"   => "ክ/ከተማ እና ማህበራት",
+    "private"   => "የግል ጽዳት ድርጅቱ ስም",
+    _           => "የጽዳት ህብረት ሽርክና ማህበሩ ስም"
+};
+string countLabelAm = tab switch {
+    "outsource" => "ድርጅቶች / Companies",
+    "weredas"   => "ወረዳዎች / Weredas",
+    "private"   => "ድርጅቶች / Private Co.",
+    _           => "ማህበራት / Mahberats"
+};
+
+<div class="row g-3 mb-3 no-print">
+    <div class="col-6 col-md-2"><div class="card stat-card bg-primary text-white shadow-sm text-center py-3"><div class="fs-4 fw-bold">@sumCount</div><div class="small opacity-75">@countLabelAm</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-info text-dark shadow-sm text-center py-3"><div class="fs-4 fw-bold">@sumTrips.ToString("N0")</div><div class="small opacity-75">ምልልስ / Trips</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-secondary text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumKg.ToString("N0")</div><div class="small opacity-75">KG (@((sumKg / 1000m).ToString("N2")) t)</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-warning text-dark shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumGross.ToString("N2")</div><div class="small opacity-75">ያልተጣራ / Gross</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-danger text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumLandfill.ToString("N2")</div><div class="small opacity-75">ላንድፊል / Landfill (0.02)</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-success text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@sumNet.ToString("N2")</div><div class="small opacity-75">የተጣራ / Net Payable</div></div></div>
+</div>
+
+<div class="mah-sheet-card mb-5">
+    <div class="mah-sheet-title">@sheetTitleAm</div>
+    <div class="mah-sheet-sub">
+        @sheetSubEn &nbsp;|&nbsp;
+        <strong>@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</strong> &nbsp;|&nbsp;
+        Rate: <strong>@rateText ETB/kg</strong> &nbsp;|&nbsp;
+        Landfill Fee: <strong>0.02 ETB/kg</strong>
+    </div>
+
+    <div class="table-responsive">
+        <table class="mah-pay-table">
+            <thead>
+                <tr>
+                    <th style="width:42px">ተ.ቁ</th>
+                    <th style="min-width:70px">ወረዳ</th>
+                    <th style="min-width:170px">@entityLabelAm</th>
+                    <th style="width:72px">የአባላት ብዛት</th>
+                    <th style="min-width:105px">ሳይት ስም</th>
+                    <th style="min-width:110px">የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ</th>
+                    <th style="width:65px">ምልልስ</th>
+                    <th style="min-width:125px">ያልተጣራ ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * @rateText ብር)</th>
+                    <th style="min-width:125px">በመደበኛ ጽዳት ችግር ምክንያት 15% የተቀረጠ ገንዘብ በብር (የቅጣት ካለ)</th>
+                    <th style="min-width:120px">የላንድፊል አገልግሎት ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * 0.02)</th>
+                    <th style="min-width:130px">የተጣራ ክፍያ<br/>(ያልተጣራ ክፍያ - የላንድፊል አገልግሎት ክፍያ + የጽዳት ቅጣት)</th>
+                    <th style="min-width:95px">ምርመራ</th>
+                    <th class="no-print" style="width:58px">Edit</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if(!summaryRows.Any()){
+                <tr>
+                    <td colspan="13" class="text-center py-4 text-muted">No records found.</td>
+                </tr>
+                } else {
+                    int sn = 0;
+                    foreach(var m in summaryRows){
+                        sn++;
+                        string jsName = (m.Name ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
+                        string jsSite = (m.SiteName ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
+                        string jsRem  = (m.Remarks ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
+                        <tr>
+                            <td class="text-center fw-semibold">@sn</td>
+                            <td class="text-center">@(string.IsNullOrWhiteSpace(m.WeredaName) ? "—" : m.WeredaName)</td>
+                            <td class="fw-semibold">@m.Name</td>
+                            <td class="text-center">@(m.MemberCount > 0 ? m.MemberCount.ToString("N0") : "0")</td>
+                            <td class="text-center">@(string.IsNullOrWhiteSpace(m.SiteName) ? "—" : m.SiteName)</td>
+                            <td class="text-end fw-semibold">@m.TotalKg.ToString("N0")</td>
+                            <td class="text-center">@m.Trips.ToString("N0")</td>
+                            <td class="text-end fw-semibold">@m.GrossPayment.ToString("N2")</td>
+                            <td class="text-end @(m.PenaltyAmount > 0 ? "text-danger fw-bold" : "")">@(m.PenaltyAmount > 0 ? m.PenaltyAmount.ToString("N2") : "0")</td>
+                            <td class="text-end">@(m.LandfillFee > 0 ? m.LandfillFee.ToString("N2") : "0")</td>
+                            <td class="text-end fw-bold text-success">@m.NetPayment.ToString("N2")</td>
+                            <td class="small">@m.Remarks</td>
+                            <td class="text-center no-print">
+                                @if(m.Id > 0){
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                                        title="Edit Members, Site, 15% Penalty &amp; Remarks"
+                                        onclick="openEditSummaryMeta('@tab', @m.Id, '@jsName', @m.MemberCount, '@jsSite', @m.PenaltyPct.ToString(System.Globalization.CultureInfo.InvariantCulture), '@jsRem')">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                } else {
+                                <span class="text-muted small" title="Unlinked receipts">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+            @if(summaryRows.Any()){
+            <tfoot>
+                <tr>
+                    <td colspan="3" class="text-center">አጠቃላይ ድምር</td>
+                    <td class="text-center">@(sumMembers > 0 ? sumMembers.ToString("N0") : "")</td>
+                    <td></td>
+                    <td class="text-end">
+                        @sumKg.ToString("N0")
+                        <span class="mah-ton-sub">@((sumKg / 1000m).ToString("N2"))</span>
+                    </td>
+                    <td class="text-center">@sumTrips.ToString("N0")</td>
+                    <td class="text-end">@sumGross.ToString("N2")</td>
+                    <td class="text-end">@(sumPenalty > 0 ? sumPenalty.ToString("N2") : "0")</td>
+                    <td class="text-end">@sumLandfill.ToString("N2")</td>
+                    <td class="text-end">@sumNet.ToString("N2")</td>
+                    <td></td>
+                    <td class="no-print"></td>
+                </tr>
+            </tfoot>
+            }
+        </table>
+    </div>
+</div>
+
+<!-- Edit Summary Details Modal -->
+<div class="modal fade no-print" id="editSummaryMetaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-0 px-4 pt-4">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-pencil-square text-primary me-2"></i>Edit Payment Summary Details
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-page-handler="SaveSummaryMeta">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="entityType" id="metaEntityType" value="@tab" />
+                <input type="hidden" name="entityId" id="metaEntityId" />
+                <input type="hidden" name="filterStartDate" value="@fStart" />
+                <input type="hidden" name="filterEndDate" value="@fEnd" />
+                <input type="hidden" name="useDateFilter" value="@(Model.UseDateFilter ? "true" : "false")" />
+                <input type="hidden" name="onlyWithReceipts" value="@(Model.OnlyWithReceipts ? "true" : "false")" />
+                <div class="modal-body px-4 py-3">
+                    <div class="fw-bold text-primary mb-3" id="metaEntityName"></div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold" for="metaMemberCount">የአባላት ብዛት (Members)</label>
+                            <input type="number" min="0" class="form-control form-control-sm" id="metaMemberCount" name="memberCount" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold" for="metaPenaltyPct">የጽዳት ቅጣት (Cleaning Penalty %)</label>
+                            <select class="form-select form-select-sm" id="metaPenaltyPct" name="cleaningPenaltyPct">
+                                <option value="0">0% (No Penalty)</option>
+                                <option value="15">15% (Cleaning Issue)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="metaSiteName">ሳይት ስም (Site Name)</label>
+                        <input type="text" class="form-control form-control-sm" id="metaSiteName" name="siteName" placeholder="e.g. አቢሲኒያ / Bole..." />
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold" for="metaRemarks">ምርመራ (Remarks)</label>
+                        <textarea class="form-control form-control-sm" id="metaRemarks" name="remarks" rows="2" placeholder="Optional notes..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4">
+                        <i class="bi bi-check2 me-1"></i>Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+}
+
+@* ═══ VEHICLES ═══════════════════════════════════════════════════════════════ *@
+@if(tab=="vehicles"){
+string activeVCat = Model.FilterVehicleCategory ?? "All";
+string VehCatLnk(string c) => $"/Dashboard/Staff/Reports?ActiveTab=vehicles&FilterStartDate={fStart}&FilterEndDate={fEnd}&UseDateFilter={(Model.UseDateFilter ? "true" : "false")}&OnlyWithReceipts={(Model.OnlyWithReceipts ? "true" : "false")}&FilterStatus={Uri.EscapeDataString(fStat)}&FilterSubCityId={(Model.FilterSubCityId ?? 0)}&SearchQuery={Uri.EscapeDataString(Model.SearchQuery ?? "")}&FilterVehicleCategory={Uri.EscapeDataString(c)}";
+int allVehCatTotal = Model.VehGovCount + Model.VehMahCount + Model.VehOutCount + Model.VehPriCount + Model.VehOtherCount;
+decimal sumVMahKg = Model.VehicleList.Sum(x => x.MahKg);
+decimal sumVOutKg = Model.VehicleList.Sum(x => x.OutKg);
+decimal sumVPriKg = Model.VehicleList.Sum(x => x.PriKg);
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge @(Model.UseDateFilter ? "bg-primary" : "bg-dark") px-3 py-2 rounded-pill">
+            <i class="bi @(Model.UseDateFilter ? "bi-calendar-range" : "bi-infinity") me-1"></i>
+            @(Model.UseDateFilter ? $"Trip Period: {fStart} → {fEnd}" : "Showing Trips: All Dates")
+        </span>
+        <span class="badge bg-light text-dark border px-3 py-2 rounded-pill">
+            Rate: <strong>@Model.VehRatePerKg.ToString("0.###") ETB/kg</strong>
+        </span>
+    </div>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-secondary text-white shadow-sm h-100 py-3 px-3"><div class="small opacity-75">Vehicles Shown</div><div class="fs-3 fw-bold mt-1">@Model.VehTotal</div><div class="small opacity-75">Fleet total</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-success text-white shadow-sm h-100 py-3 px-3"><div class="small opacity-75">Available</div><div class="fs-3 fw-bold mt-1">@Model.VehAvail</div><div class="small opacity-75">Ready for dispatch</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-warning text-dark shadow-sm h-100 py-3 px-3"><div class="small opacity-75">Assigned</div><div class="fs-3 fw-bold mt-1">@Model.VehAssigned</div><div class="small opacity-75">Active driver linked</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-danger text-white shadow-sm h-100 py-3 px-3"><div class="small opacity-75">Maintenance</div><div class="fs-3 fw-bold mt-1">@Model.VehMaint</div><div class="small opacity-75">Out of service</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-info text-dark shadow-sm h-100 py-3 px-3"><div class="small opacity-75">Waste Hauled</div><div class="fs-4 fw-bold mt-1">@Model.VehTotalKg.ToString("N0") kg</div><div class="small fw-semibold opacity-75">@Model.VehTotalTons.ToString("N2") Tons · @Model.VehTotalTrips Trips</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card bg-primary text-white shadow-sm h-100 py-3 px-3"><div class="small opacity-75">Est. Gross Value</div><div class="fs-5 fw-bold mt-1">@Model.VehTotalAmt.ToString("N2")</div><div class="small opacity-75">ETB @@ @Model.VehRatePerKg.ToString("0.###")</div></div></div>
+</div>
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 no-print">
+    <div class="d-flex flex-wrap gap-1">
+        <a href="@VehCatLnk("All")"            class="btn btn-sm @(activeVCat.Equals("All",StringComparison.OrdinalIgnoreCase)?"btn-dark":"btn-outline-secondary")">All <span class="badge bg-light text-dark ms-1">@allVehCatTotal</span></a>
+        <a href="@VehCatLnk("Government")"     class="btn btn-sm @(activeVCat.Equals("Government",StringComparison.OrdinalIgnoreCase)?"btn-primary":"btn-outline-primary")">Government <span class="badge bg-light text-dark ms-1">@Model.VehGovCount</span></a>
+        <a href="@VehCatLnk("Wereda Mahaber")" class="btn btn-sm @(activeVCat.Equals("Wereda Mahaber",StringComparison.OrdinalIgnoreCase)?"btn-info":"btn-outline-info")">Wereda Mahaber <span class="badge bg-light text-dark ms-1">@Model.VehMahCount</span></a>
+        <a href="@VehCatLnk("Outsource")"      class="btn btn-sm @(activeVCat.Equals("Outsource",StringComparison.OrdinalIgnoreCase)?"btn-danger":"btn-outline-danger")">Outsource <span class="badge bg-light text-dark ms-1">@Model.VehOutCount</span></a>
+        <a href="@VehCatLnk("Private")"        class="btn btn-sm @(activeVCat.Equals("Private",StringComparison.OrdinalIgnoreCase)?"btn-success":"btn-outline-success")">Private <span class="badge bg-light text-dark ms-1">@Model.VehPriCount</span></a>
+        @if(Model.VehOtherCount > 0){
+        <a href="@VehCatLnk("Other")"          class="btn btn-sm @(activeVCat.Equals("Other",StringComparison.OrdinalIgnoreCase)?"btn-warning":"btn-outline-warning")">Other <span class="badge bg-light text-dark ms-1">@Model.VehOtherCount</span></a>}
+    </div>
+    <small class="text-muted">Matched by <code>vehicle_id</code> &amp; <code>plate_number</code></small>
+</div>
+
+@if(Model.VehicleList.Any(v => v.TotalKg > 0)){
+<div class="card border-0 shadow-sm rounded-4 mb-4 no-print">
+    <div class="card-header bg-white border-0 pt-3 pb-0 d-flex justify-content-between">
+        <span class="small fw-bold"><i class="bi bi-bar-chart-fill me-1 text-success"></i>Top Active Vehicles by Waste Hauled (KG)</span>
+        <small class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</small>
+    </div>
+    <div class="card-body"><div class="chart-wrap"><canvas id="cVehKg"></canvas></div></div>
+</div>}
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+    <div class="card-header bg-white border-0 pt-3 pb-2 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold small"><i class="bi bi-car-front me-1 text-secondary"></i>Fleet Utilization &amp; Waste Report <span class="badge bg-secondary ms-1">@Model.VehTotal</span></span>
+        <small class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</small>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th>
+                <th>Plate</th>
+                <th>Type / Model</th>
+                <th>Category</th>
+                <th>Assigned Driver &amp; Sub-City</th>
+                <th class="text-end">Mahberat<br/><small class="fw-normal opacity-75">Trips · KG</small></th>
+                <th class="text-end">Outsource<br/><small class="fw-normal opacity-75">Trips · KG</small></th>
+                <th class="text-end">Private<br/><small class="fw-normal opacity-75">Trips · KG</small></th>
+                <th class="text-center">Trips</th>
+                <th class="text-end">Total KG / Tons</th>
+                <th class="text-end">Est. Gross (ETB)</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if(!Model.VehicleList.Any()){<tr><td colspan="12" class="text-center py-4 text-muted">No vehicles found matching the selected filters.</td></tr>}
+        @{int vn=0;}@foreach(var v in Model.VehicleList){vn++;
+        string vcatBadge = v.Category switch {
+            "Government"     => "background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe",
+            "Wereda Mahaber" => "background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd",
+            "Outsource"      => "background:#fce7f3;color:#9d174d;border:1px solid #fbcfe8",
+            "Private"        => "background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0",
+            _                => "background:#fef3c7;color:#92400e;border:1px solid #fde68a"
+        };
+        <tr>
+            <td class="text-muted">@vn</td>
+            <td>
+                <code class="fw-bold">@v.PlateNumber</code>
+                @if(!string.IsNullOrWhiteSpace(v.Color)){<div class="text-muted" style="font-size:.7rem">@v.Color</div>}
+            </td>
+            <td class="small">
+                <div class="fw-semibold">@(string.IsNullOrWhiteSpace(v.VehicleType)?"—":v.VehicleType)</div>
+                @if(!string.IsNullOrWhiteSpace(v.Model)){<div class="text-muted" style="font-size:.7rem">@v.Model</div>}
+            </td>
+            <td><span class="badge rounded-pill" style="@vcatBadge">@v.Category</span></td>
+            <td class="small">
+                <div class="fw-semibold">@(string.IsNullOrWhiteSpace(v.DriverName)?"Unassigned":v.DriverName)</div>
+                <div class="text-muted" style="font-size:.7rem">
+                    @if(!string.IsNullOrWhiteSpace(v.DriverRole)){<span>@v.DriverRole · </span>}
+                    <span>@v.SubCityName</span>
+                </div>
+            </td>
+            <td class="text-end small">
+                @if(v.MahTrips > 0){<span class="fw-semibold">@v.MahTrips</span> <span class="text-muted">· @v.MahKg.ToString("N0") kg</span>} else {<span class="text-muted">—</span>}
+            </td>
+            <td class="text-end small">
+                @if(v.OutTrips > 0){<span class="fw-semibold">@v.OutTrips</span> <span class="text-muted">· @v.OutKg.ToString("N0") kg</span>} else {<span class="text-muted">—</span>}
+            </td>
+            <td class="text-end small">
+                @if(v.PriTrips > 0){<span class="fw-semibold">@v.PriTrips</span> <span class="text-muted">· @v.PriKg.ToString("N0") kg</span>} else {<span class="text-muted">—</span>}
+            </td>
+            <td class="text-center fw-bold">@v.TotalTrips</td>
+            <td class="text-end fw-bold @(v.TotalKg>0?"text-success":"text-muted")">
+                @if(v.TotalKg > 0){
+                    <div>@v.TotalKg.ToString("N1") kg</div>
+                    <div class="text-muted fw-normal" style="font-size:.7rem">@v.TotalTons.ToString("N2") t</div>
+                } else {<span>—</span>}
+            </td>
+            <td class="text-end fw-bold @(v.TotalAmt>0?"text-primary":"text-muted")">@(v.TotalAmt>0?v.TotalAmt.ToString("N2"):"—")</td>
+            <td><span class="badge @Bs(v.Status)">@v.Status</span></td>
+        </tr>}
+        </tbody>
+        @if(Model.VehicleList.Any()){
+        <tfoot class="table-light fw-bold">
+            <tr>
+                <td colspan="5" class="text-end">Grand Total (@Model.VehTotal vehicles):</td>
+                <td class="text-end small">@Model.VehicleList.Sum(x => x.MahTrips) · @sumVMahKg.ToString("N0") kg</td>
+                <td class="text-end small">@Model.VehicleList.Sum(x => x.OutTrips) · @sumVOutKg.ToString("N0") kg</td>
+                <td class="text-end small">@Model.VehicleList.Sum(x => x.PriTrips) · @sumVPriKg.ToString("N0") kg</td>
+                <td class="text-center">@Model.VehTotalTrips</td>
+                <td class="text-end text-success">@Model.VehTotalKg.ToString("N1") kg<div class="small text-muted fw-normal">@Model.VehTotalTons.ToString("N2") t</div></td>
+                <td class="text-end text-primary">@Model.VehTotalAmt.ToString("N2")</td>
+                <td></td>
+            </tr>
+        </tfoot>}
+    </table></div>
+</div>}
+
+@* ═══ DRIVERS ════════════════════════════════════════════════════════════════ *@
+@if(tab=="drivers"){
+string activeCat = Model.FilterDriverCategory ?? "All";
+string DrvCatLnk(string c) => $"/Dashboard/Staff/Reports?ActiveTab=drivers&FilterStartDate={fStart}&FilterEndDate={fEnd}&UseDateFilter={(Model.UseDateFilter ? "true" : "false")}&OnlyWithReceipts={(Model.OnlyWithReceipts ? "true" : "false")}&FilterSubCityId={(Model.FilterSubCityId ?? 0)}&FilterDriverCategory={c}";
+int allCatTotal = Model.DrvGovCount + Model.DrvMahCount + Model.DrvOutCount + Model.DrvPriCount + Model.DrvOtherCount;
+decimal sumMahKg  = Model.DriverList.Sum(x => x.MahKg);
+decimal sumMahAmt = Model.DriverList.Sum(x => x.MahAmt);
+decimal sumOutKg  = Model.DriverList.Sum(x => x.OutKg);
+decimal sumOutAmt = Model.DriverList.Sum(x => x.OutAmt);
+decimal sumPriKg  = Model.DriverList.Sum(x => x.PriKg);
+decimal sumPriAmt = Model.DriverList.Sum(x => x.PriAmt);
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-2"><div class="card stat-card bg-primary text-white shadow-sm text-center py-3"><div class="fs-4 fw-bold">@Model.DrvTotal</div><div class="small opacity-75">Drivers Shown (@Model.DrvActive Active)</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card text-white shadow-sm text-center py-3" style="background:#6d28d9"><div class="fs-4 fw-bold">@Model.DrvGovCount</div><div class="small opacity-75">Government</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-info text-dark shadow-sm text-center py-3"><div class="fs-4 fw-bold">@Model.DrvMahCount</div><div class="small opacity-75">Wereda Mahberat</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card text-white shadow-sm text-center py-3" style="background:#db2777"><div class="fs-4 fw-bold">@Model.DrvOutCount</div><div class="small opacity-75">Outsource</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-secondary text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@Model.DrvTotalKg.ToString("N1") kg</div><div class="small opacity-75">@Model.DrvTotalTrips Trips</div></div></div>
+    <div class="col-6 col-md-2"><div class="card stat-card bg-success text-white shadow-sm text-center py-3"><div class="fs-5 fw-bold">@Model.DrvTotalAmt.ToString("N2")</div><div class="small opacity-75">Total Price (ETB)</div></div></div>
+</div>
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 no-print">
+    <div class="d-flex flex-wrap gap-1">
+        <a href="@DrvCatLnk("All")"        class="btn btn-sm @(activeCat.Equals("All",StringComparison.OrdinalIgnoreCase)?"btn-dark":"btn-outline-secondary")">All <span class="badge bg-light text-dark ms-1">@allCatTotal</span></a>
+        <a href="@DrvCatLnk("Government")" class="btn btn-sm @(activeCat.Equals("Government",StringComparison.OrdinalIgnoreCase)?"btn-primary":"btn-outline-primary")">Government <span class="badge bg-light text-dark ms-1">@Model.DrvGovCount</span></a>
+        <a href="@DrvCatLnk("Mahberate")"  class="btn btn-sm @(activeCat.Equals("Mahberate",StringComparison.OrdinalIgnoreCase)?"btn-info":"btn-outline-info")">Wereda Mahberat <span class="badge bg-light text-dark ms-1">@Model.DrvMahCount</span></a>
+        <a href="@DrvCatLnk("Outsource")"  class="btn btn-sm @(activeCat.Equals("Outsource",StringComparison.OrdinalIgnoreCase)?"btn-danger":"btn-outline-danger")">Outsource <span class="badge bg-light text-dark ms-1">@Model.DrvOutCount</span></a>
+        <a href="@DrvCatLnk("Private")"    class="btn btn-sm @(activeCat.Equals("Private",StringComparison.OrdinalIgnoreCase)?"btn-success":"btn-outline-success")">Private <span class="badge bg-light text-dark ms-1">@Model.DrvPriCount</span></a>
+        <a href="@DrvCatLnk("Other")"      class="btn btn-sm @(activeCat.Equals("Other",StringComparison.OrdinalIgnoreCase)?"btn-warning":"btn-outline-warning")">Other <span class="badge bg-light text-dark ms-1">@Model.DrvOtherCount</span></a>
+    </div>
+    <small class="text-muted">Period: <strong>@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</strong></small>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+    <div class="card-header bg-white border-0 d-flex justify-content-between pt-3 pb-0">
+        <span class="fw-semibold small"><i class="bi bi-person-badge me-1 text-primary"></i>Drivers Activity &amp; Earnings by Role and Sub-City <span class="badge bg-secondary ms-1">@Model.DrvTotal</span></span>
+        <small class="text-muted">@(Model.UseDateFilter ? $"{fStart} → {fEnd}" : "All Dates")</small>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th>
+                <th>Driver</th>
+                <th>Role &amp; Where (Category)</th>
+                <th>Sub-City</th>
+                <th>License</th>
+                <th class="text-end">Wereda Mahberat<br/><small class="fw-normal opacity-75">Trips · KG · ETB</small></th>
+                <th class="text-end">Outsource<br/><small class="fw-normal opacity-75">Trips · KG · ETB</small></th>
+                <th class="text-end">Private<br/><small class="fw-normal opacity-75">Trips · KG · ETB</small></th>
+                <th class="text-center">Trips</th>
+                <th class="text-end">Total KG</th>
+                <th class="text-end">Total Price (ETB)</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if(!Model.DriverList.Any()){<tr><td colspan="12" class="text-center py-4 text-muted">No drivers found matching the selected filters.</td></tr>}
+        @{int drn=0;}@foreach(var d in Model.DriverList){drn++;
+        string catBadgeStyle = d.Category switch {
+            "Government" => "background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe",
+            "Mahberate"  => "background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd",
+            "Outsource"  => "background:#fce7f3;color:#9d174d;border:1px solid #fbcfe8",
+            "Private"    => "background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0",
+            _            => "background:#fef3c7;color:#92400e;border:1px solid #fde68a"
+        };
+        <tr>
+            <td class="text-muted">@drn</td>
+            <td>
+                <div class="fw-semibold">@d.Name</div>
+                <div class="small text-muted">
+                    @if(!string.IsNullOrEmpty(d.Phone)){<span>@d.Phone</span>}
+                    @if(!string.IsNullOrEmpty(d.AssignedPlate)){<span class="ms-1 badge bg-light text-primary border">@d.AssignedPlate</span>}
+                </div>
+                @if(!string.IsNullOrEmpty(d.Email)){<div style="font-size:.7rem" class="text-muted">@d.Email</div>}
+            </td>
+            <td>
+                <span class="badge rounded-pill" style="@catBadgeStyle">@d.CategoryDisplay</span>
+                <div class="small text-dark fw-semibold mt-1">@d.RoleDisplay</div>
+                @if(!string.IsNullOrEmpty(d.LinkedName)){<div style="font-size:.72rem" class="text-muted">@d.LinkedName</div>}
+            </td>
+            <td class="small">
+                <span class="badge bg-light text-dark border">@d.SubCityName</span>
+            </td>
+            <td class="small">
+                @if(!string.IsNullOrEmpty(d.LicenseNumber)){
+                    <code>@d.LicenseNumber</code>
+                    @if(!string.IsNullOrEmpty(d.LicenseType)){<div class="text-muted" style="font-size:.7rem">@d.LicenseType @(!string.IsNullOrEmpty(d.LicenseExpiry) ? $"· Exp {d.LicenseExpiry}" : "")</div>}
+                } else {<span class="text-muted">—</span>}
+            </td>
+            <td class="text-end small">
+                @if(d.MahTrips > 0){
+                    <div class="fw-semibold">@d.MahTrips trip(s) · @d.MahKg.ToString("N1") kg</div>
+                    <div class="text-success fw-bold">@d.MahAmt.ToString("N2") ETB</div>
+                } else {<span class="text-muted">—</span>}
+            </td>
+            <td class="text-end small">
+                @if(d.OutTrips > 0){
+                    <div class="fw-semibold">@d.OutTrips trip(s) · @d.OutKg.ToString("N1") kg</div>
+                    <div class="text-success fw-bold">@d.OutAmt.ToString("N2") ETB</div>
+                } else {<span class="text-muted">—</span>}
+            </td>
+            <td class="text-end small">
+                @if(d.PriTrips > 0){
+                    <div class="fw-semibold">@d.PriTrips trip(s) · @d.PriKg.ToString("N1") kg</div>
+                    <div class="text-success fw-bold">@d.PriAmt.ToString("N2") ETB</div>
+                } else {<span class="text-muted">—</span>}
+            </td>
+            <td class="text-center fw-bold">@d.TotalTrips</td>
+            <td class="text-end fw-semibold">@d.TotalKg.ToString("N1")</td>
+            <td class="text-end fw-bold text-success">@d.TotalAmt.ToString("N2")</td>
+            <td><span class="badge @(d.IsActive?"bg-success":"bg-secondary")">@(d.IsActive?"Active":"Inactive")</span></td>
+        </tr>}
+        </tbody>
+        @if(Model.DriverList.Any()){
+        <tfoot class="table-light fw-bold">
+            <tr>
+                <td colspan="5" class="text-end">Grand Total:</td>
+                <td class="text-end small">@Model.DriverList.Sum(x => x.MahTrips) · @sumMahKg.ToString("N1") kg<br/><span class="text-success">@sumMahAmt.ToString("N2") ETB</span></td>
+                <td class="text-end small">@Model.DriverList.Sum(x => x.OutTrips) · @sumOutKg.ToString("N1") kg<br/><span class="text-success">@sumOutAmt.ToString("N2") ETB</span></td>
+                <td class="text-end small">@Model.DriverList.Sum(x => x.PriTrips) · @sumPriKg.ToString("N1") kg<br/><span class="text-success">@sumPriAmt.ToString("N2") ETB</span></td>
+                <td class="text-center">@Model.DrvTotalTrips</td>
+                <td class="text-end">@Model.DrvTotalKg.ToString("N1") kg</td>
+                <td class="text-end text-success">@Model.DrvTotalAmt.ToString("N2") ETB</td>
+                <td></td>
+            </tr>
+        </tfoot>}
+    </table></div>
+</div>}
+
+@* ═══ OUTSOURCE COMPANIES (rendered via shared Payment Summary block above) ═══ *@
+
+@* ═══ PRIVATE COMPANIES (rendered via shared Payment Summary block above) ═══ *@
+
+@* ═══ EMPLOYEES ══════════════════════════════════════════════════════════════ *@
+@if(tab=="employees"){
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat-card text-white shadow-sm text-center py-3" style="background:#6f42c1"><div class="fs-3 fw-bold">@Model.EmpTotal</div><div class="small opacity-75">Total Employees</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-success text-white shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.EmpActive</div><div class="small opacity-75">Active</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-warning text-dark shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.LeaveTotal</div><div class="small opacity-75">Leave Requests</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-danger text-white shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.LeavePend</div><div class="small opacity-75">Pending Leaves</div></div></div>
+</div>
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+    <div class="card-header bg-white border-0 pt-3 pb-0"><span class="fw-semibold small"><i class="bi bi-people-fill me-1" style="color:#6f42c1"></i>All Employees <span class="badge bg-secondary ms-1">@Model.EmpTotal</span></span></div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark"><tr><th>#</th><th>Name</th><th>Code</th><th>Department</th><th>Position</th><th>Type</th><th>Phone</th><th>Email</th><th class="text-end">Salary</th><th>Role</th><th>Status</th></tr></thead>
+        <tbody>
+        @if(!Model.EmployeeList.Any()){<tr><td colspan="11" class="text-center py-4 text-muted">No employees found.</td></tr>}
+        @{int en=0;}@foreach(dynamic e in Model.EmployeeList){en++;
+        string es=Convert.ToString(e.employment_status)??"";
+        <tr><td class="text-muted">@en</td><td class="fw-semibold">@e.full_name</td>
+        <td class="small"><code>@e.employee_code</code></td>
+        <td class="small">@e.department</td><td class="small">@e.position</td>
+        <td class="small">@e.employment_type</td>
+        <td class="small">@(string.IsNullOrEmpty(Convert.ToString(e.phone_number))?"—":(object)e.phone_number)</td>
+        <td class="small">@(string.IsNullOrEmpty(Convert.ToString(e.email_address))?"—":(object)e.email_address)</td>
+        <td class="text-end">@((decimal)(e.salary??0m)).ToString("N0")</td>
+        <td class="small"><span class="badge bg-info text-dark">@(string.IsNullOrEmpty(Convert.ToString(e.user_role))?"—":(object)e.user_role)</span></td>
+        <td><span class="badge @Bs(es)">@es</span></td></tr>}
+        </tbody>
+    </table></div>
+</div>
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+    <div class="card-header bg-white border-0 d-flex justify-content-between pt-3 pb-0">
+        <span class="fw-semibold small"><i class="bi bi-calendar2-x me-1 text-warning"></i>Leave Requests <span class="badge bg-secondary ms-1">@Model.LeaveTotal</span></span>
+        <small class="text-muted no-print">@fStart → @fEnd</small>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark"><tr><th>#</th><th>Employee</th><th>Dept</th><th>Leave Type</th><th>From</th><th>To</th><th class="text-center">Days</th><th>Reason</th><th>Status</th></tr></thead>
+        <tbody>
+        @if(!Model.LeaveRequests.Any()){<tr><td colspan="9" class="text-center py-3 text-muted">No leave requests in this period.</td></tr>}
+        @{int ln=0;}@foreach(dynamic l in Model.LeaveRequests){ln++;
+        string ls=Convert.ToString(l.approval_status)??"";
+        <tr><td class="text-muted">@ln</td><td class="fw-semibold">@l.employee_name</td><td class="small">@l.department</td>
+        <td><span class="badge bg-info text-dark">@l.leave_type</span></td>
+        <td class="small">@(l.start_date is DateTime sd?((DateTime)sd).ToString("yyyy-MM-dd"):Convert.ToString(l.start_date))</td>
+        <td class="small">@(l.end_date is DateTime ed?((DateTime)ed).ToString("yyyy-MM-dd"):Convert.ToString(l.end_date))</td>
+        <td class="text-center fw-bold">@l.number_of_days</td>
+        <td class="small text-muted" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@l.reason</td>
+        <td><span class="badge @Bs(ls)">@ls</span></td></tr>}
+        </tbody>
+    </table></div>
+</div>}
+
+@* ═══ TASKS ══════════════════════════════════════════════════════════════════ *@
+@if(tab=="tasks"){
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat-card bg-primary text-white shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.TaskTotal</div><div class="small opacity-75">Total Tasks</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-warning text-dark shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.TaskPending</div><div class="small opacity-75">Pending</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card bg-success text-white shadow-sm text-center py-3"><div class="fs-3 fw-bold">@Model.TaskDone</div><div class="small opacity-75">Completed</div></div></div>
+</div>
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+    <div class="card-header bg-white border-0 d-flex justify-content-between pt-3 pb-0">
+        <span class="fw-semibold small"><i class="bi bi-clipboard-check me-1 text-danger"></i>Delivery Tasks <span class="badge bg-secondary ms-1">@Model.TaskTotal</span></span>
+        <small class="text-muted no-print">@fStart → @fEnd</small>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark"><tr><th>#</th><th>Task #</th><th>Description</th><th>Priority</th><th>Task Date</th><th>Status</th><th>Created</th></tr></thead>
+        <tbody>
+        @if(!Model.TasksList.Any()){<tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-inbox display-5 d-block mb-2"></i>No tasks found in this period.</td></tr>}
+        @{int tkn=0;}@foreach(dynamic t3 in Model.TasksList){tkn++;
+        string tks=Convert.ToString(t3.status)??""; string tkp=Convert.ToString(t3.priority)??"";
+        string pkCls=tkp switch{"High"=>"bg-danger","Normal" or "Medium"=>"bg-warning text-dark",_=>"bg-secondary"};
+        <tr><td class="text-muted">@tkn</td><td><code class="small">@t3.task_number</code></td>
+        <td>@t3.description</td>
+        <td><span class="badge @pkCls">@tkp</span></td>
+        <td class="small">@t3.task_date</td>
+        <td><span class="badge @Bs(tks)">@tks</span></td>
+        <td class="small text-muted">@(t3.created_at is DateTime tc?((DateTime)tc).ToString("yyyy-MM-dd"):Convert.ToString(t3.created_at))</td></tr>}
+        </tbody>
+    </table></div>
+</div>}
+
+@* ═══ WEREDA SUMMARY ══════════════════════════════════════════════════════════ *@
+@if(tab=="weredasum"){
+decimal grandKg=Model.WeredaSummary.Sum(w=>(decimal)((dynamic)w).total_kg);
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+    <div class="card-header bg-white border-0 d-flex justify-content-between pt-3 pb-0">
+        <span class="fw-semibold small"><i class="bi bi-pie-chart me-1 text-danger"></i>Wereda Receipt Summary <span class="badge bg-secondary ms-1">@Model.WeredaSummary.Count</span></span>
+        <small class="text-muted no-print">@fStart → @fEnd</small>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark"><tr><th>#</th><th>Wereda</th><th class="text-center">Total</th><th class="text-center">Mah</th><th class="text-center">Out</th><th class="text-center">Pri</th><th class="text-end">Total KG</th><th class="text-end">Total ETB</th><th>KG Share</th></tr></thead>
+        <tbody>
+        @if(!Model.WeredaSummary.Any()){<tr><td colspan="9" class="text-center py-5 text-muted"><i class="bi bi-inbox display-5 d-block mb-2"></i>No data found.</td></tr>}
+        @{int wsn=0;}@foreach(dynamic ws in Model.WeredaSummary){wsn++;
+        decimal wskg=(decimal)(ws.total_kg??0m),wsamt=(decimal)(ws.total_amt??0m);
+        decimal pct=grandKg>0?Math.Round(wskg/grandKg*100,1):0;
+        <tr><td class="text-muted">@wsn</td><td class="fw-semibold">@ws.wereda_name</td>
+        <td class="text-center"><span class="badge bg-primary">@ws.total_receipts</span></td>
+        <td class="text-center">@ws.mah</td><td class="text-center">@ws.out_c</td><td class="text-center">@ws.pri</td>
+        <td class="text-end fw-bold">@wskg.ToString("N1")</td>
+        <td class="text-end fw-bold text-success">@wsamt.ToString("N2")</td>
+        <td style="min-width:90px"><div class="d-flex align-items-center gap-1">
+            <div class="progress flex-fill" style="height:6px"><div class="progress-bar bg-info" style="width:@pct%"></div></div>
+            <small class="text-muted">@pct%</small></div></td></tr>}
+        </tbody>
+        @if(Model.WeredaSummary.Any()){<tfoot class="table-light fw-bold"><tr>
+            <td colspan="4" class="text-end">Grand Total:</td>
+            <td class="text-center">@Model.WeredaSummary.Sum(w=>(int)((dynamic)w).out_c)</td>
+            <td class="text-center">@Model.WeredaSummary.Sum(w=>(int)((dynamic)w).pri)</td>
+            <td class="text-end">@grandKg.ToString("N1") kg</td>
+            <td class="text-end text-success">@Model.WeredaSummary.Sum(w=>(decimal)((dynamic)w).total_amt).ToString("N2")</td>
+            <td></td></tr></tfoot>}
+    </table></div>
+</div>}
+
+@* ═══ STAFF ACTIVITY ══════════════════════════════════════════════════════════ *@
+@if(tab=="staffact"){
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+    <div class="card-header bg-white border-0 d-flex justify-content-between pt-3 pb-0">
+        <span class="fw-semibold small"><i class="bi bi-person-check me-1 text-success"></i>Receipt Registrations by Staff <span class="badge bg-secondary ms-1">@Model.StaffActivity.Count</span></span>
+        <small class="text-muted no-print">@fStart → @fEnd</small>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0 tbl-sm">
+        <thead class="table-dark"><tr><th>#</th><th>Staff</th><th class="text-center">Total</th><th class="text-center">Mahberat</th><th class="text-center">Outsource</th><th class="text-center">Private</th><th class="text-end">Total KG</th><th class="text-end">Total ETB</th></tr></thead>
+        <tbody>
+        @if(!Model.StaffActivity.Any()){<tr><td colspan="8" class="text-center py-4 text-muted">No staff activity in this period.</td></tr>}
+        @{int san=0;}@foreach(dynamic sa in Model.StaffActivity){san++;
+        <tr><td class="text-muted">@san</td>
+        <td class="fw-semibold">@(string.IsNullOrEmpty(Convert.ToString(sa.registered_by))?"Unknown":(object)sa.registered_by)</td>
+        <td class="text-center"><span class="badge bg-primary">@sa.total</span></td>
+        <td class="text-center">@sa.mah</td><td class="text-center">@sa.out_c</td><td class="text-center">@sa.pri</td>
+        <td class="text-end">@((decimal)(sa.total_kg??0m)).ToString("N1") kg</td>
+        <td class="text-end fw-bold text-success">@((decimal)(sa.total_amt??0m)).ToString("N2")</td></tr>}
+        </tbody>
+    </table></div>
+</div>}
+
+</div><!-- end tab-content -->
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+function switchTab(t){
+    document.getElementById('tabInput').value=t;
+    document.getElementById('tabForm').submit();
+}
+function openEditSummaryMeta(entityType, id, name, members, site, penaltyPct, remarks){
+    document.getElementById('metaEntityType').value = entityType;
+    document.getElementById('metaEntityId').value = id;
+    document.getElementById('metaEntityName').textContent = name;
+    document.getElementById('metaMemberCount').value = members || 0;
+    document.getElementById('metaSiteName').value = site || '';
+    document.getElementById('metaPenaltyPct').value = (Number(penaltyPct) === 15) ? '15' : '0';
+    document.getElementById('metaRemarks').value = remarks || '';
+    new bootstrap.Modal(document.getElementById('editSummaryMetaModal')).show();
+}
+function openReceiptImageModal(url, title){
+    var rawFirst = (url || '').split(',')[0].trim();
+    var upIdx = rawFirst.toLowerCase().indexOf('/uploads/');
+    var normUrl = upIdx >= 0 ? rawFirst.substring(upIdx) : rawFirst;
+    document.getElementById('receiptImageTitle').textContent = title || 'Receipt Photo';
+    document.getElementById('receiptImagePreview').src = normUrl;
+    document.getElementById('receiptImageOpenTab').href = normUrl;
+    new bootstrap.Modal(document.getElementById('receiptImageModal')).show();
+}
+function bar(id,labels,data,color,lbl){
+    var c=document.getElementById(id); if(!c||!data||!data.length)return;
+    new Chart(c,{type:'bar',data:{labels:labels,datasets:[{label:lbl,data:data,backgroundColor:color+'88',borderColor:color,borderWidth:1.5,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxRotation:50,font:{size:9}}},y:{beginAtZero:true,ticks:{font:{size:9}}}}}});
+}
+@if(tab=="overview" && Model.OvSourceBreakdown.Any(s => s.TotalKg > 0)){
+    var sl = System.Text.Json.JsonSerializer.Serialize(Model.OvSourceBreakdown.Select(s => s.SourceKey).ToList());
+    var sk = System.Text.Json.JsonSerializer.Serialize(Model.OvSourceBreakdown.Select(s => s.TotalKg).ToList());
+    <text>
+    (function(){
+        var el = document.getElementById('cSrcKg');
+        if(!el) return;
+        new Chart(el, {
+            type: 'doughnut',
+            data: {
+                labels: @Html.Raw(sl),
+                datasets: [{
+                    data: @Html.Raw(sk),
+                    backgroundColor: ['#0d6efd', '#6f42c1', '#0dcaf0'],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                }
+            }
+        });
+    })();
+    </text>
+}
+@if(tab=="overview" && Model.MonthlyKgChart.Any()){
+    var ml=System.Text.Json.JsonSerializer.Serialize(Model.MonthlyKgChart.Select(p=>p.Label).ToList());
+    var mk=System.Text.Json.JsonSerializer.Serialize(Model.MonthlyKgChart.Select(p=>p.Value).ToList());
+    var ma=System.Text.Json.JsonSerializer.Serialize(Model.MonthlyAmtChart.Select(p=>p.Value).ToList());
+    <text>bar('cMonKg',@Html.Raw(ml),@Html.Raw(mk),'#0dcaf0','Monthly KG');bar('cMonAmt',@Html.Raw(ml),@Html.Raw(ma),'#198754','Monthly ETB');</text>
+}
+@if(tab=="receipts" && Model.DailyKgChart.Any()){
+    var dl=System.Text.Json.JsonSerializer.Serialize(Model.DailyKgChart.Select(p=>p.Label).ToList());
+    var dk=System.Text.Json.JsonSerializer.Serialize(Model.DailyKgChart.Select(p=>p.Value).ToList());
+    var da=System.Text.Json.JsonSerializer.Serialize(Model.DailyAmountChart.Select(p=>p.Value).ToList());
+    <text>bar('cDayKg',@Html.Raw(dl),@Html.Raw(dk),'#0dcaf0','Daily KG');bar('cDayAmt',@Html.Raw(dl),@Html.Raw(da),'#198754','Daily ETB');</text>
+}
+@if(tab=="vehicles" && Model.VehicleList.Any(v => v.TotalKg > 0)){
+    var activeVehs = Model.VehicleList.Where(v => v.TotalKg > 0).Take(10).ToList();
+    var vl = System.Text.Json.JsonSerializer.Serialize(activeVehs.Select(v => v.PlateNumber).ToList());
+    var vk = System.Text.Json.JsonSerializer.Serialize(activeVehs.Select(v => v.TotalKg).ToList());
+    <text>bar('cVehKg',@Html.Raw(vl),@Html.Raw(vk),'#198754','Total KG');</text>
+}
+</script>}

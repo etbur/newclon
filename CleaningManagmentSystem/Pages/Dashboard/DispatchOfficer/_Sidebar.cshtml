@@ -1,0 +1,100 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@using Dapper
+@{
+    var currentPath = Context.Request.Path.Value ?? "";
+    bool IsActive(string path, bool exact = false)
+    {
+        if (exact) return currentPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+        return currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    int pendingRequestsCount = 0;
+    try
+    {
+        var cs = Configuration.GetConnectionString("DefaultConnection");
+        if (!string.IsNullOrEmpty(cs))
+        {
+            using var db = new MySqlConnector.MySqlConnection(cs);
+            var subCityId = HttpContextAccessor.HttpContext?.Session.GetInt32("SubCityId") ?? 0;
+            if (subCityId > 0)
+            {
+                pendingRequestsCount = db.ExecuteScalar<int>(
+                    "SELECT COUNT(*) FROM transport_requests WHERE status = 'PendingDispatcher' AND (sub_city_id = @SubCityId OR sub_city_id IS NULL OR sub_city_id = 0)",
+                    new { SubCityId = subCityId });
+            }
+            else
+            {
+                pendingRequestsCount = db.ExecuteScalar<int>(
+                    "SELECT COUNT(*) FROM transport_requests WHERE status = 'PendingDispatcher'");
+            }
+        }
+    }
+    catch { }
+}
+<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Expand / Collapse">
+    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+</button>
+<div class="sidebar-scroll pt-3" style="height:100%">
+    <div class="sidebar-logo-area pb-3 mb-3 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:54px">
+        <img src="/images/logo.png" alt="Logo" class="flex-shrink-0"
+             style="width:28px;height:28px;border-radius:50%;background:#fff;padding:2px;object-fit:contain" />
+        <div class="sidebar-brand-text">
+            <div class="text-white fw-bold" style="font-size:.95rem;line-height:1.2">Yeka Cleaning</div>
+            <div class="text-white-50" style="font-size:.68rem">Dispatch Officer</div>
+        </div>
+    </div>
+    <ul class="nav flex-column">
+        <li class="nav-item"><a class="nav-link @(IsActive("/Dashboard/DispatchOfficer",true)?"active":"")" href="/Dashboard/DispatchOfficer/Index" title="Home"><i class="bi bi-house flex-shrink-0"></i><span class="nav-label ms-2">Home</span></a></li>
+
+        <li class="nav-item">
+            <a class="nav-link d-flex align-items-center justify-content-between @(IsActive("/Dashboard/DispatchOfficer/TransportRequests")?"active":"")" href="/Dashboard/DispatchOfficer/TransportRequests" title="Transport Requests">
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-truck flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Transport Requests</span>
+                </div>
+                <span id="dispatchNavReqBadge" class="badge rounded-pill bg-danger" style="font-size:.72rem;padding:.25em .6em;margin-left:auto;@(pendingRequestsCount > 0 ? "" : "display:none;")">
+                    @pendingRequestsCount
+                </span>
+            </a>
+        </li>
+        <li class="nav-item"><a class="nav-link @(IsActive("/Dashboard/DispatchOfficer/Vehicles")?"active":"")" href="/Dashboard/DispatchOfficer/Vehicles" title="Vehicles"><i class="bi bi-truck-front flex-shrink-0"></i><span class="nav-label ms-2">Vehicles</span></a></li>
+        <li class="nav-item"><a class="nav-link @(IsActive("/Dashboard/DispatchOfficer/Drivers")?"active":"")" href="/Dashboard/DispatchOfficer/Drivers" title="Drivers"><i class="bi bi-person-badge flex-shrink-0"></i><span class="nav-label ms-2">Drivers</span></a></li>
+        <li class="nav-item"><a class="nav-link @(IsActive("/Dashboard/DispatchOfficer/VehicleDriverReport")?"active":"")" href="/Dashboard/DispatchOfficer/VehicleDriverReport" title="Vehicle & Driver Report"><i class="bi bi-file-earmark-bar-graph flex-shrink-0"></i><span class="nav-label ms-2">Vehicle & Driver Report</span></a></li>
+        <li class="nav-item border-top mt-2 pt-2"><a class="nav-link @(IsActive("/Dashboard/Profile")?"active":"")" href="/Dashboard/Profile" title="My Profile"><i class="bi bi-person-circle flex-shrink-0"></i><span class="nav-label ms-2">My Profile</span></a></li>
+        <li class="nav-item mt-3"><a class="nav-link text-warning fw-semibold" href="/Login?logout=1" title="Logout"><i class="bi bi-box-arrow-left flex-shrink-0"></i><span class="nav-label ms-2">Logout</span></a></li>
+    </ul>
+</div>
+<script>
+(function(){
+    var collapsed = localStorage.getItem('sidebarCollapsed')==='1';
+    if(collapsed) _applyCollapse(true);
+    function _applyCollapse(c){
+        var b=document.body, ic=document.getElementById('sidebarToggleIcon');
+        c ? b.classList.add('sidebar-collapsed') : b.classList.remove('sidebar-collapsed');
+        if(ic){ ic.className = c ? 'bi bi-chevron-right' : 'bi bi-chevron-left'; }
+    }
+    window.toggleSidebarCollapse=function(){
+        var c=!document.body.classList.contains('sidebar-collapsed');
+        _applyCollapse(c); localStorage.setItem('sidebarCollapsed',c?'1':'0');
+    };
+
+    function refreshDispatchBadge() {
+        fetch('/api/transport/requests?status=PendingDispatcher')
+            .then(function(r){ return r.json(); })
+            .then(function(data){
+                var badge = document.getElementById('dispatchNavReqBadge');
+                if (!badge) return;
+                var count = Array.isArray(data) ? data.length : 0;
+                if (count > 0) {
+                    badge.textContent = count;
+                    badge.style.display = 'inline-block';
+                } else {
+                    badge.style.display = 'none';
+                }
+            })
+            .catch(function(){});
+    }
+    setInterval(refreshDispatchBadge, 10000);
+})();
+</script>

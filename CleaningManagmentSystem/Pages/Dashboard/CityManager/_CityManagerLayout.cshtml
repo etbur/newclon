@@ -1,0 +1,97 @@
+﻿@{
+    Layout = "/Pages/Shared/_RootLayout.cshtml";
+}
+
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Desktop Navbar -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/CityManager/Index">
+            <i class="bi bi-building-fill-gear"></i> Addis Ababa City
+        </a>
+        <div class="nav-user">
+            <div class="gt-nav-wrap me-2"><div id="google_translate_element"></div></div>
+            @{ var _cmPhoto = Context.Session.GetString("UserPhoto") ?? ""; }
+            @{ var _cmUser  = Context.Session.GetString("UserName")  ?? "City Manager"; }
+            @{ var _cmInit  = (_cmUser.Length > 0 ? _cmUser[0].ToString().ToUpper() : "C"); }
+            <div class="dropdown">
+                <button class="profile-btn" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="p-wrap">
+                        @if (!string.IsNullOrEmpty(_cmPhoto))
+                        {
+                            <img src="@_cmPhoto" class="p-avatar" alt="@_cmUser"
+                                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+                            <span class="p-initial" style="display:none">@_cmInit</span>
+                        }
+                        else { <span class="p-initial">@_cmInit</span> }
+                        <span class="p-dot"></span>
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end profile-dropdown">
+                    <li>
+                        <div class="pd-header">
+                            <div class="pd-big-wrap">
+                                @if (!string.IsNullOrEmpty(_cmPhoto))
+                                {
+                                    <img src="@_cmPhoto" class="pd-big-avatar" alt="@_cmUser"
+                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+                                    <span class="pd-big-initial" style="display:none">@_cmInit</span>
+                                }
+                                else { <span class="pd-big-initial">@_cmInit</span> }
+                                <span class="pd-online-dot"></span>
+                            </div>
+                            <div class="pd-info">
+                                <div class="pd-name">@_cmUser</div>
+                                <div class="pd-role"><span class="pd-role-badge">@CleaningManagmentSystem.Models.RoleHelper.GetRoleDisplayName(Context.Session.GetString("UserRole") ?? "citymanager")</span></div>
+                                <div class="pd-status">Online</div>
+                            </div>
+                        </div>
+                    </li>
+                    <li><div class="pd-section-label">Account</div></li>
+                    <li><a class="dropdown-item" href="/Dashboard/Profile">
+                        <span class="pd-icon" style="background:#eff6ff;color:#2563eb"><i class="bi bi-person-circle"></i></span>
+                        <span class="pd-item-label">My Profile</span>
+                        <i class="bi bi-chevron-right pd-arrow"></i>
+                    </a></li>
+                    <li><hr class="dropdown-divider"/></li>
+                    <li><a class="dropdown-item pd-danger" href="/Login?logout=1">
+                        <span class="pd-icon"><i class="bi bi-box-arrow-right"></i></span>
+                        <span class="pd-item-label">Sign Out</span>
+                    </a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- Mobile Sidebar -->
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("/Pages/Dashboard/CityManager/_Sidebar.cshtml")
+</nav>
+
+<!-- Desktop Sidebar -->
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("/Pages/Dashboard/CityManager/_Sidebar.cshtml")
+</nav>
+
+<!-- Main Content -->
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+    @RenderBody()
+</main>
+
+<script>
+    function toggleSidebar() {
+        document.getElementById('sidebarMenu').classList.toggle('show');
+        document.getElementById('sidebarBackdrop').classList.toggle('show');
+    }
+    document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(link) {
+        link.addEventListener('click', function() {
+            if (window.innerWidth < 992) toggleSidebar();
+        });
+    });
+</script>
+
+@await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+@await RenderSectionAsync("Styles",   required: false)
+@await RenderSectionAsync("Scripts",  required: false)

@@ -1,0 +1,1700 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat.TransportRequestsModel
+@{
+    var userName = HttpContext.Session.GetString("UserName");
+    var userId   = HttpContext.Session.GetInt32("UserId") ?? 0;
+    if (userName == null) { Response.Redirect("/Login"); return; }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Transport Requests — Yeka Cleaning</title>
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+<link rel="stylesheet" href="~/css/dashboard.css"/>
+<style>
+/* ── base & responsive containment ── */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+body { background:#f4f6fb !important; }
+
+main {
+  max-width: 100%;
+  overflow-x: hidden;
+  width: 100%;
+}
+@@media (max-width: 767.98px) {
+  main {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    padding-top: 14px !important;
+  }
+}
+
+/* ── page header ── */
+.pg-top {
+  display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:10px;
+  padding:14px 0 14px; border-bottom:2px solid #e2e8f0;
+  margin-bottom:18px;
+}
+.pg-top-left { display:flex; align-items:center; gap:10px; min-width:0; }
+.pg-top-icon {
+  width:38px; height:38px; border-radius:10px;
+  background:linear-gradient(135deg,#1d4ed8,#0891b2);
+  display:flex; align-items:center; justify-content:center;
+  color:#fff; font-size:1.1rem; flex-shrink:0;
+}
+.pg-top h1 { font-size:1.1rem; font-weight:800; color:#1e293b; margin:0; }
+.pg-top small { font-size:.73rem; color:#64748b; display:block; margin-top:1px; }
+.btn-new {
+  background:linear-gradient(135deg,#1d4ed8,#0891b2);
+  color:#fff; border:none; padding:8px 18px;
+  border-radius:10px; font-weight:700; font-size:.82rem; cursor:pointer;
+  display:inline-flex; align-items:center; gap:6px; transition:all .2s;
+  white-space:nowrap;
+}
+@@media (max-width: 575.98px) {
+  .pg-top {
+    gap: 12px;
+  }
+  .btn-new {
+    width: 100%;
+    justify-content: center;
+    padding: 10px;
+  }
+}
+
+/* ── stats ── */
+.stats-row {
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:10px;
+  margin-bottom:20px;
+}
+@@media(max-width: 991.98px) {
+  .stats-row { grid-template-columns:repeat(3,1fr); gap:8px; }
+}
+@@media(max-width: 575.98px) {
+  .stats-row {
+    grid-template-columns:repeat(2,1fr);
+    gap:8px;
+    margin-bottom:16px;
+  }
+  .stats-row > :last-child {
+    grid-column: span 2;
+  }
+  .stat-box {
+    padding: 10px 8px !important;
+    border-radius: 12px !important;
+  }
+  .stat-box .sv {
+    font-size: 1.45rem !important;
+  }
+  .stat-box .sl {
+    font-size: .65rem !important;
+  }
+}
+.stat-box {
+  background:#fff; border-radius:14px; padding:14px 10px; text-align:center;
+  box-shadow:0 1px 4px rgba(0,0,0,.06); border-top:3px solid var(--c,#1d4ed8);
+}
+.stat-box .sv { font-size:1.8rem; font-weight:900; color:var(--c,#1d4ed8); line-height:1; }
+.stat-box .sl { font-size:.68rem; color:#6b7280; margin-top:2px; }
+
+/* ── action alert ── */
+.act-alert {
+  background:linear-gradient(135deg,#fef3c7,#fde68a);
+  border:1px solid #fbbf24; border-radius:14px; padding:14px 18px; margin-bottom:16px;
+}
+.act-row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:9px 0; border-bottom:1px dashed #fcd34d; gap:10px; flex-wrap:wrap;
+}
+.act-row:last-child { border:none; padding-bottom:0; }
+@@media (max-width: 575.98px) {
+  .act-alert { padding: 12px 14px; }
+  .act-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .act-row-btns {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .act-row-btns .btn-act {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* ── toolbar ── */
+.tp-toolbar {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  padding: .6rem .85rem;
+}
+.tp-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex: 1;
+  min-width: 180px;
+  max-width: 280px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: .35rem .7rem;
+  transition: border-color .15s;
+}
+.tp-filter-row {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.tp-filter-wrap {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: .35rem .7rem;
+}
+.tp-toolbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+@@media (max-width: 575.98px) {
+  .tp-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .55rem;
+    padding: .65rem;
+  }
+  .tp-search-wrap {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .tp-filter-row {
+    width: 100%;
+  }
+  .tp-filter-wrap {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+  }
+  .tp-filter-wrap select {
+    width: 100%;
+  }
+  .tp-toolbar-right {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* ── main tables & containers ── */
+.req-table-wrap,
+.bill-table-wrap,
+.rej-table-wrap,
+.bill-list-wrap {
+  background:#fff;
+  border-radius:14px;
+  box-shadow:0 1px 4px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.04);
+  overflow-x:auto !important;
+  -webkit-overflow-scrolling:touch;
+  max-width:100%;
+  width:100%;
+  margin-bottom:24px;
+}
+.req-table {
+  min-width: 860px;
+  margin-bottom: 0;
+}
+.rej-table-wrap table {
+  min-width: 560px;
+  margin-bottom: 0;
+}
+.req-table-head { background:linear-gradient(135deg,#1d4ed8,#0891b2); }
+.req-table-head th {
+  color:#fff; font-weight:700; font-size:.76rem; padding:11px 14px;
+  white-space:nowrap; letter-spacing:.3px;
+}
+.req-table tbody tr { transition:background .15s; }
+.req-table tbody tr:hover td { background:#eff6ff; }
+.req-table td { font-size:.81rem; padding:11px 14px; vertical-align:middle; border-top:1px solid #f1f5f9; }
+.req-table tbody tr:nth-child(even) td { background:#f8fafc; }
+.req-table tbody tr:nth-child(even):hover td { background:#eff6ff; }
+
+/* ── path steps inline ── */
+.path-row {
+  display:flex; align-items:center; gap:0; font-size:.62rem;
+  white-space:nowrap; overflow-x:auto;
+}
+.ps { display:flex; align-items:center; gap:0; }
+.ps-dot {
+  width:20px; height:20px; border-radius:50%; display:inline-flex;
+  align-items:center; justify-content:center; font-size:9px; font-weight:800;
+  border:2px solid #e2e8f0; background:#fff; color:#94a3b8; flex-shrink:0;
+}
+.ps-dot.done  { background:#1d4ed8; border-color:#1d4ed8; color:#fff; }
+.ps-dot.active{ background:#fff; border-color:#1d4ed8; color:#1d4ed8;
+  box-shadow:0 0 0 3px rgba(29,78,216,.15); }
+.ps-dot.rej   { background:#ef4444; border-color:#ef4444; color:#fff; }
+.ps-dot.paid  { background:#059669; border-color:#059669; color:#fff; }
+.ps-line { width:14px; height:2px; background:#e2e8f0; flex-shrink:0; }
+.ps-line.done { background:#1d4ed8; }
+.ps-lbl { font-size:.58rem; color:#94a3b8; margin-top:2px; text-align:center; max-width:44px; line-height:1.2; }
+.ps-lbl.done,.ps-lbl.active { color:#1d4ed8; font-weight:700; }
+.ps-lbl.paid { color:#059669; font-weight:700; }
+.ps-lbl.rej  { color:#ef4444; font-weight:700; }
+.ps-col { display:flex; flex-direction:column; align-items:center; }
+
+/* ── status badge ── */
+.sb { display:inline-flex; align-items:center; gap:3px; padding:3px 9px;
+  border-radius:20px; font-size:.68rem; font-weight:700; white-space:nowrap; }
+.sb-blue  { background:#dbeafe; color:#1e40af; }
+.sb-green { background:#d1fae5; color:#065f46; }
+.sb-amber { background:#fef3c7; color:#92400e; }
+.sb-purple{ background:#ede9fe; color:#4c1d95; }
+.sb-teal  { background:#ccfbf1; color:#0f4c3a; }
+.sb-pay   { background:#059669; color:#fff; }
+.sb-red   { background:#fee2e2; color:#7f1d1d; }
+.sb-gray  { background:#f1f5f9; color:#475569; }
+
+/* ── action buttons ── */
+.btn-act {
+  padding:5px 12px; border-radius:8px; border:none; font-size:.74rem;
+  font-weight:600; cursor:pointer; display:inline-flex; align-items:center;
+  gap:4px; transition:all .15s; white-space:nowrap;
+}
+.btn-act-primary { background:#1d4ed8; color:#fff; }
+.btn-act-primary:hover { background:#1e40af; }
+.btn-act-success { background:#059669; color:#fff; }
+.btn-act-success:hover { background:#047857; }
+.btn-act-outline {
+  background:#fff; color:#64748b; border:1.5px solid #e2e8f0;
+}
+.btn-act-outline:hover { border-color:#1d4ed8; color:#1d4ed8; }
+.btn-act-amber { background:#f59e0b; color:#fff; }
+.btn-act-amber:hover { background:#d97706; }
+
+/* ── section title ── */
+.sec-title {
+  display:flex; align-items:center; gap:8px;
+  font-weight:800; font-size:.9rem; color:#1e293b; margin-bottom:8px;
+  flex-wrap:wrap;
+}
+.sec-badge {
+  padding:2px 8px; border-radius:12px; font-size:.68rem; font-weight:700;
+}
+
+/* ── completed bills list ── */
+.bill-list-wrap {
+  border:1px solid #d1fae5 !important;
+  box-shadow:0 1px 4px rgba(0,0,0,.06);
+}
+.bill-row {
+  display:flex; align-items:center; gap:10px;
+  padding:8px 14px; font-size:.8rem;
+  transition:background .12s;
+  border-bottom:1px solid #f0fdf4;
+}
+.bill-row:last-child { border-bottom:none; }
+.bill-row:hover { background:#f0fdf4; }
+.bill-idx { color:#94a3b8; font-weight:600; width:20px; flex-shrink:0; text-align:right; }
+.bill-no { font-family:monospace; font-weight:800; color:#059669; font-size:.76rem; flex-shrink:0; min-width:140px; }
+.bill-date { color:#64748b; flex-shrink:0; font-size:.75rem; }
+.bill-route { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#0f172a; font-weight:600; }
+.bill-driver { font-weight:700; color:#1e293b; flex-shrink:0; min-width:90px; }
+.bill-kg { color:#0891b2; font-weight:700; flex-shrink:0; min-width:50px; text-align:right; }
+.bill-cost { color:#059669; font-weight:800; flex-shrink:0; min-width:90px; text-align:right; }
+.bill-badge { flex-shrink:0; }
+.bill-actions { flex-shrink:0; }
+
+@@media (max-width: 767.98px) {
+  .bill-row {
+    flex-direction:column;
+    align-items:stretch;
+    padding:10px 12px;
+    gap:6px;
+  }
+  .bill-row-top {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    gap:8px;
+  }
+  .bill-row-top-left {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+  }
+  .bill-no {
+    min-width:0;
+    font-size:.8rem;
+  }
+  .bill-route {
+    white-space:normal;
+    font-size:.78rem;
+    line-height:1.35;
+    padding:2px 0;
+    word-break:break-word;
+  }
+  .bill-row-bottom {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    border-top:1px dashed #e2e8f0;
+    padding-top:6px;
+    margin-top:2px;
+    gap:8px;
+  }
+  .bill-driver {
+    min-width:0;
+    font-size:.75rem;
+  }
+  .bill-metrics {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-left:auto;
+  }
+  .bill-kg {
+    min-width:0;
+    font-size:.75rem;
+  }
+  .bill-cost {
+    min-width:0;
+    font-size:.8rem;
+  }
+}
+
+/* ── notice box ── */
+.notice-box {
+  background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px;
+  padding:11px 16px; margin-bottom:16px; display:flex;
+  align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+}
+.notice-box a.view-btn {
+  background:#1d4ed8; color:#fff; padding:5px 14px; border-radius:8px;
+  font-size:.76rem; font-weight:600; text-decoration:none;
+  display:inline-flex; align-items:center; gap:4px;
+}
+@@media (max-width: 575.98px) {
+  .notice-box {
+    flex-direction:column;
+    align-items:stretch;
+    padding:10px 12px;
+  }
+  .notice-box a.view-btn {
+    width:100%;
+    justify-content:center;
+    text-align:center;
+    margin-top:4px;
+  }
+}
+
+/* ── empty ── */
+.empty-box {
+  text-align:center; padding:40px 20px; color:#94a3b8;
+}
+.empty-box .ei { font-size:3rem; opacity:.2; display:block; margin-bottom:8px; }
+
+/* ── toast ── */
+.tp-toast {
+  position:fixed; bottom:24px; right:24px; z-index:9999;
+  padding:12px 18px; border-radius:12px; font-size:.83rem; font-weight:600;
+  box-shadow:0 8px 24px rgba(0,0,0,.15); display:flex; align-items:center;
+  gap:8px; animation:slideUp .3s ease;
+}
+@@keyframes slideUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── modal polish ── */
+.modal-content { border:none; border-radius:18px; box-shadow:0 20px 60px rgba(0,0,0,.18); }
+.modal-header  { border:none; border-radius:18px 18px 0 0; }
+.modal-footer  { border:none; }
+@@media (max-width: 767.98px) {
+  .af-grid-cols {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><i class="bi bi-droplet-fill"></i> Yeka Cleaning</a>
+    <div class="nav-user">
+                      <!-- -- Google Translate: EN � AM � OM � TI � SO -- -->
+                <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div>
+                </div>
+                @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_NavProfileDropdown.cshtml")
+    </div>
+  </div>
+</nav>
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+  <div class="container-fluid">
+    <button class="navbar-toggler" type="button" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+    <a class="navbar-brand" href="/Dashboard/WeredaMahberat"><i class="bi bi-droplet-fill"></i> Yeka</a>
+    <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i></a>
+  </div>
+</nav>
+
+<!-- Sidebar -->
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+  @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+  @await Html.PartialAsync("~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml")
+</nav>
+
+<!-- Main -->
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
+
+  <!-- Compact Page Header -->
+  <div class="pg-top">
+    <div class="pg-top-left">
+      <div class="pg-top-icon"><i class="bi bi-truck"></i></div>
+      <div>
+        <h1>Transport Requests</h1>
+        <small>Track and manage your transport requests</small>
+      </div>
+    </div>
+    <button class="btn-new" data-bs-toggle="modal" data-bs-target="#newRequestModal">
+      <i class="bi bi-plus-circle-fill"></i> New Request
+    </button>
+  </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-box" style="--c:#f59e0b">
+        <i class="bi bi-hourglass-split" style="color:#f59e0b;font-size:1.1rem"></i>
+        <div class="sv" id="statPending">—</div><div class="sl">Pending</div>
+      </div>
+      <div class="stat-box" style="--c:#0891b2">
+        <i class="bi bi-truck" style="color:#0891b2;font-size:1.1rem"></i>
+        <div class="sv" id="statActive">—</div><div class="sl">Active</div>
+      </div>
+      <div class="stat-box" style="--c:#8b5cf6">
+        <i class="bi bi-receipt" style="color:#8b5cf6;font-size:1.1rem"></i>
+        <div class="sv" id="statReceipt">—</div><div class="sl">Receipt</div>
+      </div>
+      <div class="stat-box" style="--c:#059669">
+        <i class="bi bi-cash-coin" style="color:#059669;font-size:1.1rem"></i>
+        <div class="sv" id="statPaid">—</div><div class="sl">Paid</div>
+      </div>
+      <div class="stat-box" style="--c:#1d4ed8">
+        <i class="bi bi-list-ul" style="color:#1d4ed8;font-size:1.1rem"></i>
+        <div class="sv" id="statTotal">—</div><div class="sl">Total</div>
+      </div>
+    </div>
+
+    <!-- Action Required Banner -->
+    <div id="actionRequired"></div>
+
+    <!-- Toolbar: search + filter + refresh -->
+    <div class="tp-toolbar">
+      <div class="tp-search-wrap" onfocusin="this.style.borderColor='#1d4ed8'" onfocusout="this.style.borderColor='#e2e8f0'">
+        <i class="bi bi-search" style="color:#94a3b8;font-size:.82rem;flex-shrink:0"></i>
+        <input type="text" id="searchInput" placeholder="Search request, route…"
+               style="border:none;outline:none;background:transparent;font-size:.82rem;color:#0f172a;width:100%"
+               oninput="filterRequests(this.value)" />
+      </div>
+      <div class="tp-filter-row">
+        <div class="tp-filter-wrap" onfocusin="this.style.borderColor='#1d4ed8'" onfocusout="this.style.borderColor='#e2e8f0'">
+          <i class="bi bi-funnel" style="color:#94a3b8;font-size:.82rem"></i>
+          <select id="statusFilterSel" onchange="applyFilter()"
+                  style="border:none;outline:none;background:transparent;font-size:.82rem;color:#0f172a;font-weight:600;cursor:pointer">
+            <option value="">All Status</option>
+            <option value="PendingDispatcher">⏳ Pending</option>
+            <option value="DriverAssigned">🔵 Assigned</option>
+            <option value="DriverAccepted">✅ Accepted</option>
+            <option value="PickedUp">📦 Picked Up</option>
+            <option value="MahberatApprovedPickup">🔍 Pickup OK</option>
+            <option value="ReceiptSubmitted">🧾 Receipt</option>
+            <option value="MahberatVerified">✔ Verified</option>
+            <option value="StaffApproved">🏅 Approved</option>
+            <option value="Paid">💰 Paid</option>
+            <option value="DriverRejected">⚠️ Driver Rejected (Reassigning)</option>
+            <option value="DispatcherRejected">❌ Rejected</option>
+          </select>
+        </div>
+      </div>
+      <div class="tp-toolbar-right">
+        <span id="resultCount" style="font-size:.74rem;color:#64748b;align-self:center;font-weight:600"></span>
+        <button class="btn-act btn-act-outline" onclick="loadRequests();loadStats()">
+          <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Main content area -->
+    <div id="cardsContainer">
+      <div class="empty-box"><span class="ei"><i class="bi bi-hourglass-split"></i></span>Loading…</div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODALS
+══════════════════════════════════════════════════════════ -->
+
+<!-- New Request Modal -->
+<div class="modal fade" id="newRequestModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header text-white" style="background:linear-gradient(135deg,#1d4ed8,#0891b2)">
+        <h5 class="modal-title"><i class="bi bi-truck me-2"></i>New Transport Request</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Pickup Location <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="pickup" placeholder="Enter pickup address"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Destination <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="destination" placeholder="Enter destination"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Requested Date <span class="text-danger">*</span></label>
+            <input type="date" class="form-control" id="reqDate" min="@DateTime.Now.ToString("yyyy-MM-dd")"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Requested Time</label>
+            <input type="time" class="form-control" id="reqTime"/>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Passenger / Item Details</label>
+            <textarea class="form-control" id="details" rows="2" placeholder="Who or what is being transported?"></textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Special Instructions</label>
+            <textarea class="form-control" id="instructions" rows="2" placeholder="Any special requirements…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer px-4 pb-4">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary px-4" onclick="submitRequest()">
+          <i class="bi bi-send me-1"></i>Submit Request
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pickup Confirm Modal -->
+<div class="modal fade" id="pickupModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header text-white" style="background:linear-gradient(135deg,#0891b2,#0e7490)">
+        <h5 class="modal-title"><i class="bi bi-box-seam me-2"></i>Confirm Pickup</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <input type="hidden" id="pickupRequestId"/>
+        <div class="alert alert-info border-0 py-2">
+          <i class="bi bi-info-circle me-2"></i><span id="pickupDesc"></span>
+        </div>
+        <label class="form-label fw-semibold">Notes</label>
+        <textarea class="form-control" id="pickupNotes" rows="2" placeholder="Optional notes…"></textarea>
+      </div>
+      <div class="modal-footer px-4 pb-4">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-danger" onclick="pickupAction('Reject')"><i class="bi bi-x-circle me-1"></i>Reject</button>
+        <button class="btn btn-success px-4" onclick="pickupAction('Approve')"><i class="bi bi-check-circle me-1"></i>Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt Approve Modal -->
+<div class="modal fade" id="receiptModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">
+        <h5 class="modal-title"><i class="bi bi-receipt-cutoff me-2"></i>Approve Receipt — Mahberat Level 1</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <input type="hidden" id="receiptRequestId"/>
+        <div class="px-4 pt-3 pb-2 bg-light border-bottom">
+          <div class="row g-2" id="receiptTripInfo">
+            <div class="col-12 text-center text-muted py-2"><div class="spinner-border spinner-border-sm"></div> Loading…</div>
+          </div>
+        </div>
+        <div class="px-4 py-3">
+          <div class="row g-3 mb-3" id="receiptKgTotal"></div>
+          <div id="receiptPhotoContainer" class="mb-3"></div>
+          <div id="receiptDriverNotes" class="mb-3"></div>
+          <label class="form-label fw-semibold"><i class="bi bi-chat-left-text me-1 text-success"></i>Your Approval Notes</label>
+          <textarea class="form-control" id="receiptNotes" rows="2" placeholder="e.g. KG verified, service satisfactory…"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer px-4 pb-4 justify-content-between">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <div class="d-flex gap-2">
+          <button class="btn btn-warning" onclick="receiptAction('RequestCorrection')"><i class="bi bi-pencil me-1"></i>Request Correction</button>
+          <button class="btn btn-success px-4" onclick="receiptAction('Verify')"><i class="bi bi-check-circle me-1"></i>Approve & Forward to Staff</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Approval Form Modal -->
+<div class="modal fade" id="approvalFormModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content" style="border:none;border-radius:16px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.18)">
+
+      <!-- header -->
+      <div class="modal-header" style="background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);padding:1.1rem 1.5rem;border:none">
+        <div class="d-flex align-items-center gap-2">
+          <div style="width:34px;height:34px;border-radius:9px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center">
+            <i class="bi bi-file-earmark-check text-white" style="font-size:1rem"></i>
+          </div>
+          <div>
+            <div class="text-white fw-700" style="font-size:.92rem;font-weight:700">Transport Receipt — Approval Form</div>
+            <div style="font-size:.68rem;color:rgba(255,255,255,.45);margin-top:.1rem" id="afModalSubtitle">Loading…</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal"></button>
+      </div>
+
+      <!-- body -->
+      <div class="modal-body p-0" id="approvalFormBody" style="background:#f8fafc">
+        <div class="text-center py-5">
+          <div class="spinner-border text-primary"></div>
+          <div class="mt-2 text-muted small">Loading form…</div>
+        </div>
+      </div>
+
+      <!-- footer -->
+      <div class="modal-footer" style="background:#fff;border-top:1px solid #e2e8f0;padding:.85rem 1.25rem;justify-content:space-between">
+        <div id="approvalFormActions" class="d-flex gap-2 align-items-center"></div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm fw-semibold" id="afPrintBtn"
+                  style="background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;border-radius:8px;padding:.35rem .9rem;font-size:.78rem"
+                  onclick="printApprovalForm()">
+            <i class="bi bi-printer me-1"></i>Print
+          </button>
+          <button class="btn btn-sm fw-semibold" id="afPdfBtn"
+                  style="background:#6366f1;color:#fff;border:none;border-radius:8px;padding:.35rem .9rem;font-size:.78rem"
+                  onclick="exportApprovalPdf()">
+            <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+          </button>
+          <button class="btn btn-sm fw-semibold" data-bs-dismiss="modal"
+                  style="background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;border-radius:8px;padding:.35rem .9rem;font-size:.78rem">
+            Close
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Level 1 Approve Modal -->
+<div class="modal fade" id="level1ApproveModal" tabindex="-1" style="z-index:1060">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border:none;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.18)">
+      <div class="modal-header" style="background:linear-gradient(135deg,#10b981,#059669);border:none;padding:1.1rem 1.5rem">
+        <h5 class="modal-title text-white fw-bold" style="font-size:.92rem">
+          <i class="bi bi-shield-check me-2"></i>Level 1 Approval — Mahberat Review
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <input type="hidden" id="l1RequestId"/>
+        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:.85rem 1rem;margin-bottom:1rem;font-size:.82rem;color:#065f46">
+          <i class="bi bi-info-circle me-2"></i>Your approval <strong>forwards this request to Staff</strong> for cost setting and final payment.
+          A <strong>Finance Slip</strong> will be generated automatically after approval.
+        </div>
+        <label class="form-label fw-semibold" style="font-size:.78rem;text-transform:uppercase;letter-spacing:.4px;color:#475569">
+          Your Comments <span class="text-danger">*</span>
+        </label>
+        <textarea class="form-control" id="l1Comments" rows="3"
+                  style="border-radius:9px;border:1.5px solid #e2e8f0;font-size:.88rem"
+                  placeholder="e.g. Driver arrived on time, service was satisfactory…"></textarea>
+      </div>
+      <div class="modal-footer" style="border-top:1px solid #f1f5f9;padding:.85rem 1.25rem">
+        <button class="btn btn-sm fw-semibold" style="background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;border-radius:8px" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-sm fw-semibold" style="background:#10b981;color:#fff;border:none;border-radius:8px;padding:.4rem 1.2rem"
+                onclick="submitLevel1Approve()">
+          <i class="bi bi-check-circle me-1"></i>Approve &amp; Forward to Staff
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════════════════════════ -->
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+const API      = '/api/transport';
+const userId   = @userId;
+const userName = '@Html.Raw(userName?.Replace("'","\\'")??"")';
+
+// ── sidebar ──────────────────────────────────────────────
+function toggleSidebar() {
+  document.getElementById('sidebarMenu').classList.toggle('show');
+  document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+
+// ── status config ─────────────────────────────────────────
+const STATUS_CFG = {
+  PendingDispatcher :{ label:'Pending Dispatch', cls:'sb-amber',  icon:'hourglass-split'   },
+  DriverAssigned    :{ label:'Driver Assigned',  cls:'sb-blue',   icon:'person-check'      },
+  DriverAccepted    :{ label:'Driver Accepted',  cls:'sb-blue',   icon:'truck'             },
+  PickedUp          :{ label:'Picked Up',        cls:'sb-teal',   icon:'box-seam'          },
+  MahberatApprovedPickup:{ label:'Pickup OK',    cls:'sb-green',  icon:'check-circle'      },
+  ReceiptSubmitted  :{ label:'Receipt Submitted',cls:'sb-purple', icon:'receipt'           },
+  MahberatVerified  :{ label:'You Approved',     cls:'sb-green',  icon:'patch-check'       },
+  ReceiptVerified   :{ label:'Staff Verified',   cls:'sb-green',  icon:'shield-check'      },
+  StaffApproved     :{ label:'Staff Approved',   cls:'sb-green',  icon:'check2-circle'     },
+  Paid              :{ label:'Paid ✓',           cls:'sb-pay',    icon:'cash-coin'         },
+  DispatcherRejected:{ label:'Rejected',         cls:'sb-red',    icon:'x-circle'          },
+  DriverRejected    :{ label:'Driver Rejected (Reassigning)', cls:'sb-amber', icon:'exclamation-triangle' },
+  StaffRejected     :{ label:'Rejected',         cls:'sb-red',    icon:'x-circle'          },
+};
+function statusBadge(s) {
+  const c = STATUS_CFG[s] || { label: s.replace(/([A-Z])/g,' $1').trim(), cls:'sb-gray', icon:'circle' };
+  return `<span class="sb ${c.cls}"><i class="bi bi-${c.icon}"></i> ${c.label}</span>`;
+}
+
+// ── path steps ────────────────────────────────────────────
+const PATH_STEPS = [
+  { key:'PendingDispatcher',       short:'Submit'    },
+  { key:'DriverAssigned',          short:'Dispatch'  },
+  { key:'DriverAccepted',          short:'Accept'    },
+  { key:'PickedUp',                short:'Pickup'    },
+  { key:'MahberatApprovedPickup',  short:'OK Pickup' },
+  { key:'ReceiptSubmitted',        short:'Receipt'   },
+  { key:'MahberatVerified',        short:'Verified'  },
+  { key:'StaffApproved',           short:'Approved'  },
+  { key:'Paid',                    short:'Paid'      },
+];
+const REJECTED_S = ['DispatcherRejected','StaffRejected'];
+const PAID_S     = ['Paid','StaffApproved','ReceiptVerified'];
+
+function buildPath(status) {
+  if (status === 'DriverRejected')
+    return `<span style="color:#d97706;font-size:.72rem;font-weight:700"><i class="bi bi-arrow-repeat me-1"></i>Driver Rejected — Reassigning</span>`;
+  if (REJECTED_S.includes(status))
+    return `<span style="color:#ef4444;font-size:.72rem;font-weight:700"><i class="bi bi-x-circle me-1"></i>${status.replace('Rejected','').replace(/([A-Z])/g,' $1').trim()} Rejected</span>`;
+
+  const idx = PATH_STEPS.findIndex(s => s.key === status);
+  const isPaid = status === 'Paid';
+
+  return `<div class="path-row">` + PATH_STEPS.map((s, i) => {
+    let dotCls = '';
+    if (isPaid || i < idx)       dotCls = isPaid ? 'paid' : 'done';
+    else if (i === idx)          dotCls = 'active';
+    const lineCls = (i < idx || isPaid) ? 'done' : '';
+    const lblCls  = dotCls;
+    const icon    = (dotCls === 'done' || dotCls === 'paid') ? '✓' : (i + 1);
+    const line    = i < PATH_STEPS.length - 1 ? `<div class="ps-line ${lineCls}"></div>` : '';
+    return `<div class="ps-col">
+      <div class="ps-dot ${dotCls}">${icon}</div>
+      <div class="ps-lbl ${lblCls}">${s.short}</div>
+    </div>${line}`;
+  }).join('') + `</div>`;
+}
+
+// ── stats ─────────────────────────────────────────────────
+async function loadStats() {
+  const r = await fetch(`${API}/stats?userId=${userId}&role=WeredaMahberat`);
+  const s = await r.json();
+  document.getElementById('statPending').textContent  = s.pending ?? 0;
+  document.getElementById('statActive').textContent   = (s.assigned??0)+(s.accepted??0)+(s.pickedUp??0);
+  document.getElementById('statReceipt').textContent  = (s.receiptSubmitted??0)+(s.receiptVerified??0);
+  document.getElementById('statPaid').textContent     = s.paid ?? 0;
+  document.getElementById('statTotal').textContent    = s.total ?? 0;
+}
+
+// ── load & render ─────────────────────────────────────────
+let _allRequests = [];
+
+async function loadRequests() {
+  try {
+    const r    = await fetch(`${API}/requests?userId=${userId}&role=WeredaMahberat`);
+    const data = await r.json();
+    _allRequests = Array.isArray(data) ? data : [];
+    renderActionBanner(_allRequests);
+    applyFilter();
+  } catch(err) {
+    console.error('Error loading requests:', err);
+    const el = document.getElementById('cardsContainer');
+    if (el) el.innerHTML = `<div class="empty-box text-danger"><span class="ei"><i class="bi bi-exclamation-triangle"></i></span>Failed to load requests. Please try refreshing.</div>`;
+  }
+}
+
+function filterRequests(val) {
+  applyFilter();
+}
+
+function applyFilter() {
+  const query  = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  const status = document.getElementById('statusFilterSel')?.value || '';
+
+  let filtered = _allRequests;
+  if (status) {
+    filtered = filtered.filter(r => r.status === status);
+  }
+  if (query) {
+    filtered = filtered.filter(r => {
+      const num   = (r.request_number || '').toLowerCase();
+      const pick  = (r.pickup_location || '').toLowerCase();
+      const dest  = (r.destination || '').toLowerCase();
+      const drv   = (r.driver_name || '').toLowerCase();
+      const plate = (r.vehicle_plate || '').toLowerCase();
+      return num.includes(query) || pick.includes(query) || dest.includes(query) || drv.includes(query) || plate.includes(query);
+    });
+  }
+
+  const resultCount = document.getElementById('resultCount');
+  if (resultCount) {
+    resultCount.textContent = (query || status) ? `${filtered.length} found` : '';
+  }
+
+  renderAll(filtered);
+}
+
+function renderActionBanner(data) {
+  const div   = document.getElementById('actionRequired');
+  const items = data.filter(r => ['PickedUp','ReceiptSubmitted'].includes(r.status));
+  if (!items.length) { div.innerHTML = ''; return; }
+  div.innerHTML = `
+  <div class="act-alert mb-3">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+      <span style="font-weight:800;font-size:.88rem;color:#78350f">Action Required — ${items.length} item(s) need your attention</span>
+    </div>
+    ${items.map(r=>`
+    <div class="act-row">
+      <div style="min-width:0;flex:1">
+        <div style="font-weight:700;font-size:.84rem;font-family:monospace;color:#1e293b">${r.request_number}</div>
+        <div style="font-size:.76rem;color:#78716c;margin-top:2px;word-break:break-word">
+          <i class="bi bi-geo-alt text-primary"></i> ${r.pickup_location} &rarr; <i class="bi bi-flag text-warning"></i> ${r.destination}
+        </div>
+        <div style="margin-top:4px">${statusBadge(r.status)}</div>
+      </div>
+      <div class="act-row-btns" style="display:flex;gap:6px;flex-shrink:0">
+        ${r.status==='PickedUp'
+          ? `<button class="btn-act btn-act-teal" style="background:#0d9488;color:#fff" onclick="openPickup(${r.id},'${r.request_number}')"><i class="bi bi-box-seam"></i> Confirm Pickup</button>`:''}
+        ${r.status==='ReceiptSubmitted'
+          ? `<button class="btn-act btn-act-success" onclick="openReceipt(${r.id})"><i class="bi bi-receipt-cutoff"></i> Approve Receipt</button>`:''}
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function renderAll(data) {
+  const el         = document.getElementById('cardsContainer');
+  if (!data.length) {
+    el.innerHTML = `<div class="empty-box"><span class="ei"><i class="bi bi-inbox"></i></span>No requests matching criteria.<br><small>Click "New Request" to create one or adjust filters.</small></div>`;
+    return;
+  }
+
+  const activeItems = data.filter(r => !PAID_S.includes(r.status) && !REJECTED_S.includes(r.status));
+  const paidItems   = data.filter(r => PAID_S.includes(r.status));
+  const rejItems    = data.filter(r => REJECTED_S.includes(r.status));
+  let html = '';
+
+  // ── notice: paid items are in Monthly Receipt ─────────
+  if (paidItems.length) {
+    html += `<div class="notice-box">
+      <div style="display:flex;align-items:center;gap:8px">
+        <i class="bi bi-receipt-cutoff text-primary fs-5"></i>
+        <div>
+          <div style="font-weight:700;font-size:.85rem;color:#1e40af">${paidItems.length} completed bill(s) saved to Monthly Receipt</div>
+          <div style="font-size:.74rem;color:#3b82f6">Paid requests are archived in Monthly Receipt Management</div>
+        </div>
+      </div>
+      <a href="/Dashboard/WeredaMahberat/MonthlyReceipt" class="view-btn">
+        <i class="bi bi-arrow-right"></i> View Bills
+      </a>
+    </div>`;
+  }
+
+  // ── ACTIVE REQUESTS TABLE ─────────────────────────────
+  if (activeItems.length) {
+    html += `
+    <div class="sec-title">
+      <i class="bi bi-activity text-primary"></i> Active Requests
+      <span class="sec-badge" style="background:#dbeafe;color:#1e40af">${activeItems.length}</span>
+    </div>
+    <div class="req-table-wrap mb-4">
+      <div class="d-md-none text-muted px-3 pt-2 pb-1" style="font-size:.68rem">
+        <i class="bi bi-arrow-left-right me-1"></i>Scroll horizontally to see all columns &rarr;
+      </div>
+      <table class="req-table table mb-0">
+        <thead class="req-table-head">
+          <tr>
+            <th>#</th>
+            <th>Request No</th>
+            <th>Date</th>
+            <th>Route</th>
+            <th>Driver</th>
+            <th style="text-align:center">KG</th>
+            <th style="text-align:center">Cost</th>
+            <th>Status</th>
+            <th>Path Progress</th>
+            <th style="text-align:center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${activeItems.map((r, i) => {
+            const kg   = r.actual_kilogram ? parseFloat(r.actual_kilogram).toFixed(1) : '—';
+            const cost = r.transport_cost  ? 'ETB ' + parseFloat(r.transport_cost).toFixed(2) : '—';
+            const date = r.requested_date  ? r.requested_date.substring(0,10) : '—';
+            return `<tr>
+              <td style="color:#94a3b8;font-weight:600">${i+1}</td>
+              <td><span style="font-family:monospace;font-weight:800;color:#1d4ed8;font-size:.8rem">${r.request_number}</span></td>
+              <td style="color:#64748b">${date}</td>
+              <td style="max-width:140px">
+                <div style="font-weight:600;font-size:.8rem">${r.pickup_location??'—'}</div>
+                <div style="font-size:.72rem;color:#94a3b8">→ ${r.destination??'—'}</div>
+              </td>
+              <td>
+                ${r.status === 'DriverRejected'
+                  ? `<div style="font-weight:700;font-size:.78rem;color:#b45309"><i class="bi bi-person-x me-1"></i>Driver Rejected</div>
+                     <div style="font-size:.68rem;color:#d97706">${r.driver_notes ? 'Reason: ' + _esc(r.driver_notes) : 'Waiting for reassignment'}</div>`
+                  : `<div style="font-weight:800;font-size:.85rem;color:#1e293b">${r.driver_name && r.driver_name!=='—' ? r.driver_name : '<span style="color:#94a3b8;font-style:italic;font-weight:400">No driver yet</span>'}</div>
+                     <div style="font-size:.68rem;color:#94a3b8;margin-top:1px">${r.vehicle_plate??''}</div>`}
+              </td>
+              <td style="text-align:center;font-weight:700;color:#0891b2">${kg}</td>
+              <td style="text-align:center;font-weight:700;color:#059669;white-space:nowrap">${cost}</td>
+              <td>${statusBadge(r.status)}</td>
+              <td style="min-width:320px">${buildPath(r.status)}</td>
+              <td style="text-align:center">
+                <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap">
+                  <button class="btn-act btn-act-outline" onclick="openApprovalForm(${r.id})">
+                    <i class="bi bi-file-earmark-text"></i> Form
+                  </button>
+                  ${r.status==='PickedUp'
+                    ? `<button class="btn-act btn-act-success" onclick="openPickup(${r.id},'${r.request_number}')"><i class="bi bi-box-seam"></i> Pickup</button>` :''}
+                  ${r.status==='ReceiptSubmitted'
+                    ? `<button class="btn-act btn-act-success" onclick="openReceipt(${r.id})"><i class="bi bi-receipt-cutoff"></i> Approve Receipt</button>` :''}
+                  ${r.status==='MahberatApprovedPickup'
+                    ? `<button class="btn-act" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff" onclick="sendApproveRequest(${r.id},'${r.request_number}')"><i class="bi bi-send-check"></i> Send Approve</button>` :''}
+                  ${r.status==='MahberatVerified'
+                    ? `<span class="btn-act" style="background:#d1fae5;color:#065f46;cursor:default"><i class="bi bi-check-circle-fill"></i> Sent to Staff</span>` :''}
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  } else if (!paidItems.length && !rejItems.length) {
+    html += `<div class="empty-box"><span class="ei"><i class="bi bi-inbox"></i></span>No active requests.</div>`;
+  }
+
+  // ── COMPLETED BILLS (responsive card on mobile, compact line on desktop) ──
+  if (paidItems.length) {
+    const totalCost = paidItems.reduce((s,r) => s + (parseFloat(r.transport_cost??0)||0), 0);
+    html += `
+    <div class="sec-title mt-2" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <i class="bi bi-receipt-cutoff text-success"></i> Completed Bills
+        <span class="sec-badge" style="background:#d1fae5;color:#065f46">${paidItems.length}</span>
+        <span style="font-size:.74rem;color:#059669;font-weight:700">· ETB ${totalCost.toLocaleString('en',{minimumFractionDigits:2})}</span>
+      </div>
+      <a href="/Dashboard/WeredaMahberat/MonthlyReceipt" style="font-size:.74rem;color:#059669;font-weight:600;text-decoration:none;margin-left:auto;display:inline-flex;align-items:center;gap:3px">
+        <i class="bi bi-arrow-right"></i>Full Monthly View
+      </a>
+    </div>
+    <div class="bill-list-wrap">
+      ${paidItems.map((r,i)=>{
+        const kg   = r.actual_kilogram ? parseFloat(r.actual_kilogram).toFixed(1)+' kg' : '—';
+        const cost = r.transport_cost  ? 'ETB '+parseFloat(r.transport_cost).toFixed(2) : '—';
+        const date = r.requested_date  ? r.requested_date.substring(0,10) : '—';
+        const isPaid = r.status==='Paid';
+        const badge = isPaid
+          ? '<span class="sb sb-pay" style="font-size:.65rem;padding:2px 7px">✓ PAID</span>'
+          : '<span class="sb sb-green" style="font-size:.65rem;padding:2px 7px">✓ DONE</span>';
+        return `
+        <div class="bill-row">
+          <!-- Mobile header row -->
+          <div class="bill-row-top d-flex d-md-none">
+            <div class="bill-row-top-left">
+              <span class="bill-idx">#${i+1}</span>
+              <span class="bill-no">${r.request_number}</span>
+              <span class="bill-date text-muted" style="font-size:.7rem">${date}</span>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+              ${badge}
+              <button class="btn-act btn-act-outline" style="font-size:.68rem;padding:3px 8px" onclick="openApprovalForm(${r.id})" title="View Form"><i class="bi bi-receipt"></i></button>
+            </div>
+          </div>
+
+          <!-- Desktop row items -->
+          <span class="bill-idx d-none d-md-inline-block">${i+1}</span>
+          <span class="bill-no d-none d-md-inline-block">${r.request_number}</span>
+          <span class="bill-date d-none d-md-inline-block">${date}</span>
+
+          <span class="bill-route" title="${(r.pickup_location??'')+' → '+(r.destination??'')}">
+            <i class="bi bi-geo-alt-fill text-primary d-md-none me-1" style="font-size:.7rem"></i>${r.pickup_location??'—'} <span style="color:#94a3b8">→</span> ${r.destination??'—'}
+          </span>
+
+          <span class="bill-driver d-none d-md-inline-block">${r.driver_name??'—'}</span>
+          <span class="bill-kg d-none d-md-inline-block">${kg}</span>
+          <span class="bill-cost d-none d-md-inline-block">${cost}</span>
+          <span class="bill-badge d-none d-md-inline-block">${badge}</span>
+          <div class="bill-actions d-none d-md-inline-block">
+            <button class="btn-act btn-act-outline" style="font-size:.68rem;padding:3px 8px" onclick="openApprovalForm(${r.id})" title="View Form"><i class="bi bi-receipt"></i></button>
+          </div>
+
+          <!-- Mobile bottom details -->
+          <div class="bill-row-bottom d-flex d-md-none">
+            <span class="bill-driver"><i class="bi bi-person text-secondary me-1"></i>${r.driver_name && r.driver_name!=='—' ? r.driver_name : 'No driver'}</span>
+            <div class="bill-metrics">
+              <span class="bill-kg">${kg}</span>
+              <span class="bill-cost">${cost}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  // ── REJECTED ─────────────────────────────────────────
+  if (rejItems.length) {
+    html += `
+    <div class="sec-title mt-2">
+      <i class="bi bi-x-circle text-danger"></i> Rejected
+      <span class="sec-badge" style="background:#fee2e2;color:#7f1d1d">${rejItems.length}</span>
+    </div>
+    <div class="rej-table-wrap">
+      <div class="d-md-none text-muted px-3 pt-2 pb-1" style="font-size:.68rem">
+        <i class="bi bi-arrow-left-right me-1"></i>Scroll horizontally to see all columns &rarr;
+      </div>
+      <table class="table mb-0" style="font-size:.8rem">
+        <thead><tr style="background:#fee2e2">
+          <th style="padding:9px 12px;color:#7f1d1d">#</th>
+          <th style="padding:9px 12px;color:#7f1d1d">Request No</th>
+          <th style="padding:9px 12px;color:#7f1d1d">Date</th>
+          <th style="padding:9px 12px;color:#7f1d1d">Route</th>
+          <th style="padding:9px 12px;color:#7f1d1d">Reason</th>
+        </tr></thead>
+        <tbody>
+          ${rejItems.map((r,i)=>`
+          <tr style="border-top:1px solid #fecaca">
+            <td style="padding:9px 12px;color:#94a3b8;font-weight:600">${i+1}</td>
+            <td style="padding:9px 12px;font-family:monospace;color:#dc2626;font-weight:700;font-size:.77rem">${r.request_number}</td>
+            <td style="padding:9px 12px;color:#94a3b8">${r.requested_date?r.requested_date.substring(0,10):'—'}</td>
+            <td style="padding:9px 12px;font-size:.78rem">${r.pickup_location??'—'} → ${r.destination??'—'}</td>
+            <td style="padding:9px 12px">${statusBadge(r.status)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  }
+
+  el.innerHTML = html;
+}
+
+// ── submit new request ────────────────────────────────────
+async function submitRequest() {
+  const pickup = document.getElementById('pickup').value.trim();
+  const dest   = document.getElementById('destination').value.trim();
+  const date   = document.getElementById('reqDate').value;
+  if (!pickup||!dest||!date){ alert('Please fill in Pickup, Destination and Date.'); return; }
+  const r = await fetch(`${API}/requests`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      userId, userName,
+      pickupLocation: pickup, destination: dest,
+      passengerItemDetails: document.getElementById('details').value,
+      requestedDate: date, requestedTime: document.getElementById('reqTime').value,
+      specialInstructions: document.getElementById('instructions').value
+    })
+  });
+  const d = await r.json();
+  if (d.success) {
+    bootstrap.Modal.getInstance(document.getElementById('newRequestModal')).hide();
+    loadRequests(); loadStats();
+    showToast(`✓ Request ${d.requestNumber} submitted!`,'success');
+  } else alert(d.message||'Error submitting request');
+}
+
+// ── pickup ────────────────────────────────────────────────
+function openPickup(id, num) {
+  document.getElementById('pickupRequestId').value = id;
+  document.getElementById('pickupDesc').textContent = `Confirm driver has arrived and picked up for trip ${num}?`;
+  document.getElementById('pickupNotes').value = '';
+  new bootstrap.Modal(document.getElementById('pickupModal')).show();
+}
+async function pickupAction(action) {
+  const id = document.getElementById('pickupRequestId').value;
+  const r = await fetch(`${API}/requests/${id}/mahberat-pickup`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ userId, userName, action, notes: document.getElementById('pickupNotes').value })
+  });
+  const d = await r.json();
+  if (d.success) { bootstrap.Modal.getInstance(document.getElementById('pickupModal')).hide(); loadRequests(); loadStats(); showToast('Pickup updated','success'); }
+  else alert(d.message||'Error');
+}
+
+// ── receipt ───────────────────────────────────────────────
+async function openReceipt(id) {
+  document.getElementById('receiptRequestId').value = id;
+  document.getElementById('receiptNotes').value = '';
+  document.getElementById('receiptTripInfo').innerHTML = '<div class="col-12 text-center py-2"><div class="spinner-border spinner-border-sm"></div></div>';
+  document.getElementById('receiptKgTotal').innerHTML = '';
+  document.getElementById('receiptPhotoContainer').innerHTML = '';
+  document.getElementById('receiptDriverNotes').innerHTML = '';
+  new bootstrap.Modal(document.getElementById('receiptModal')).show();
+  try {
+    const r   = await fetch(`${API}/requests/${id}`);
+    const d   = await r.json();
+    const req = d.request ?? d;
+    // resolve best available mahberat name
+    const mahberatName = req.receipt_mahberat_name ?? req.mahberat_name ?? req.mahberat_user_name ?? '—';
+    const weredaName   = req.receipt_wereda_name   ?? '—';
+    document.getElementById('receiptTripInfo').innerHTML = `
+      <div class="col-md-6"><small class="text-muted d-block">Request #</small><strong>${req.request_number??'—'}</strong></div>
+      <div class="col-md-6"><small class="text-muted d-block">Driver</small><strong>${req.driver_name??'—'}</strong> ${req.vehicle_plate?`<span class="badge bg-secondary">${req.vehicle_plate}</span>`:''}</div>
+      <div class="col-md-6"><small class="text-muted d-block">Route</small>${req.pickup_location??'—'} → ${req.destination??'—'}</div>
+      <div class="col-md-6"><small class="text-muted d-block">Mahberat</small><strong class="text-success">${mahberatName}</strong></div>`;
+    const kg   = parseFloat(req.actual_kilogram??0);
+    const cost = parseFloat(req.transport_cost??0);
+    document.getElementById('receiptKgTotal').innerHTML = `
+      <div class="col-md-4"><div class="border rounded-3 p-3 text-center bg-white"><div class="text-muted small">Actual KG</div><div class="fs-3 fw-bold text-primary">${kg>0?kg.toFixed(1):'—'}</div></div></div>
+      <div class="col-md-4"><div class="border rounded-3 p-3 text-center bg-white"><div class="text-muted small">Mahberat Name</div><div class="fw-bold text-success">${mahberatName}</div><div class="text-muted" style="font-size:.7rem">${weredaName}</div></div></div>
+      <div class="col-md-4"><div class="border rounded-3 p-3 text-center" style="background:linear-gradient(135deg,#d1e7dd,#a3cfbb)"><div class="text-muted small">Transport Cost</div><div class="fs-4 fw-bold text-success">${cost>0?'ETB '+cost.toFixed(2):'Set by Staff'}</div></div></div>`;
+    if (req.receipt_photo_url) {
+      const photos = req.receipt_photo_url.split(',').map(p=>p.trim()).filter(p=>p);
+      document.getElementById('receiptPhotoContainer').innerHTML = `
+        <label class="form-label fw-semibold text-muted small text-uppercase">Receipt Photo(s)</label>
+        <div class="d-flex flex-wrap gap-2">${photos.map(p=>`<a href="${p}" target="_blank"><img src="${p}" class="rounded border shadow-sm" style="width:90px;height:90px;object-fit:cover" onerror="this.style.display='none'"/></a>`).join('')}</div>`;
+    } else {
+      document.getElementById('receiptPhotoContainer').innerHTML = '<div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle me-2"></i>No receipt photo uploaded.</div>';
+    }
+    if (req.receipt_notes) document.getElementById('receiptDriverNotes').innerHTML = `<div class="alert alert-light border py-2"><small class="text-muted d-block"><i class="bi bi-chat-left-quote me-1"></i>Driver Notes</small>${req.receipt_notes}</div>`;
+  } catch(err) {
+    document.getElementById('receiptTripInfo').innerHTML = `<div class="col-12"><div class="alert alert-danger">Error: ${err.message}</div></div>`;
+  }
+}
+async function receiptAction(action) {
+  const id    = document.getElementById('receiptRequestId').value;
+  const notes = document.getElementById('receiptNotes').value.trim();
+
+  if (!id) { alert('No request selected. Please close and reopen the modal.'); return; }
+  if (action === 'RequestCorrection' && !notes) { alert('Please provide correction notes.'); return; }
+
+  // Disable both action buttons to prevent double-submission
+  const btnVerify  = document.querySelector('#receiptModal .btn-success');
+  const btnCorrect = document.querySelector('#receiptModal .btn-warning');
+  const origVerify  = btnVerify  ? btnVerify.innerHTML  : '';
+  const origCorrect = btnCorrect ? btnCorrect.innerHTML : '';
+  if (btnVerify)  { btnVerify.disabled  = true; if (action==='Verify')            btnVerify.innerHTML  = '<span class="spinner-border spinner-border-sm me-1"></span>Approving…'; }
+  if (btnCorrect) { btnCorrect.disabled = true; if (action==='RequestCorrection') btnCorrect.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending…'; }
+
+  try {
+    const r = await fetch(`${API}/requests/${id}/mahberat-verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, userName, action, notes })
+    });
+
+    if (!r.ok) {
+      const errText = await r.text();
+      throw new Error(`Server returned ${r.status}: ${errText}`);
+    }
+
+    const d = await r.json();
+    if (d.success) {
+      bootstrap.Modal.getInstance(document.getElementById('receiptModal'))?.hide();
+      loadRequests();
+      loadStats();
+      showToast(
+        action === 'Verify'
+          ? '✓ Receipt approved — forwarded to Staff'
+          : '⚠ Correction requested — driver notified',
+        action === 'Verify' ? 'success' : 'warning'
+      );
+    } else {
+      alert('Action failed: ' + (d.message || 'Unknown error. Please try again.'));
+    }
+  } catch (err) {
+    alert('Network error: ' + err.message + '\nPlease check your connection and try again.');
+  } finally {
+    if (btnVerify)  { btnVerify.disabled  = false; btnVerify.innerHTML  = origVerify; }
+    if (btnCorrect) { btnCorrect.disabled = false; btnCorrect.innerHTML = origCorrect; }
+  }
+}
+
+// ── send approve (forward to next stage) ─────────────────
+async function sendApproveRequest(id, num) {
+  if (!confirm(`Send approval forward for request ${num}?\nThis will notify the next actor in the workflow.`)) return;
+  const r = await fetch(`${API}/requests/${id}/mahberat-verify`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ userId, userName, action:'Verify', notes:'Sent for approval by Mahberat.' })
+  });
+  const d = await r.json();
+  if (d.success) {
+    loadRequests(); loadStats();
+    showToast(`✓ Request ${num} sent for Staff approval`, 'success');
+  } else {
+    alert(d.message || 'Error sending approval');
+  }
+}
+
+// ── helpers ───────────────────────────────────────────────
+const _esc = s => s==null?'—':String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const _fmt = v => v ? new Date(v).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
+const _fmtDate = v => v ? new Date(v).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+const _etb = v => v ? 'ETB ' + parseFloat(v).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—';
+
+function _approvalChip(val) {
+  if (val === 'Approved') return `<span style="display:inline-flex;align-items:center;gap:.3rem;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;border-radius:999px;padding:.2rem .65rem;font-size:.72rem;font-weight:700"><i class="bi bi-check-circle-fill"></i>Approved</span>`;
+  if (val === 'Rejected') return `<span style="display:inline-flex;align-items:center;gap:.3rem;background:#fff1f2;color:#e11d48;border:1px solid #fecdd3;border-radius:999px;padding:.2rem .65rem;font-size:.72rem;font-weight:700"><i class="bi bi-x-circle-fill"></i>Rejected</span>`;
+  return `<span style="display:inline-flex;align-items:center;gap:.3rem;background:#fffbeb;color:#d97706;border:1px solid #fde68a;border-radius:999px;padding:.2rem .65rem;font-size:.72rem;font-weight:700"><i class="bi bi-hourglass-split"></i>Pending</span>`;
+}
+
+function _sectionHead(letter, title, color) {
+  return `<div style="display:flex;align-items:center;gap:.6rem;margin:1.25rem 0 .75rem">
+    <div style="width:26px;height:26px;border-radius:7px;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;flex-shrink:0">${letter}</div>
+    <div style="font-size:.78rem;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:.5px">${title}</div>
+    <div style="flex:1;height:1px;background:#e2e8f0"></div>
+  </div>`;
+}
+
+function _fieldRow(label, value) {
+  return `<div style="display:flex;gap:.5rem;padding:.45rem 0;border-bottom:1px solid #f1f5f9;font-size:.82rem">
+    <div style="width:38%;color:#64748b;font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.3px;padding-top:.05rem;flex-shrink:0">${label}</div>
+    <div style="color:#0f172a;font-weight:500;flex:1">${value}</div>
+  </div>`;
+}
+
+// ── stored request data for PDF/print ─────────────────────
+let _afReqData = null;
+
+// ── open approval form ─────────────────────────────────────
+async function openApprovalForm(id) {
+  const body = document.getElementById('approvalFormBody');
+  const acts = document.getElementById('approvalFormActions');
+  const sub  = document.getElementById('afModalSubtitle');
+  body.innerHTML = `<div class="text-center py-5"><div class="spinner-border text-primary" style="width:2rem;height:2rem"></div><div class="mt-2 text-muted" style="font-size:.8rem">Loading…</div></div>`;
+  acts.innerHTML = '';
+  if (sub) sub.textContent = 'Loading…';
+  new bootstrap.Modal(document.getElementById('approvalFormModal')).show();
+
+  try {
+    const res  = await fetch(`/api/transport/requests/${id}`);
+    const data = await res.json();
+    const req  = data.request ?? data;
+    const logs = data.logs   ?? [];
+    _afReqData = { req, logs };
+
+    if (sub) sub.textContent = `#${req.request_number} · ${_esc(req.mahberat_user_name)}`;
+
+    // ── DETERMINE APPROVAL STATUS FROM REAL COLUMNS ───────────
+    // level_1 = Mahberat verify (mahberat_verified_at is set when MahberatVerified)
+    // level_2 = Staff approve   (staff_action_at is set when StaffApproved)
+    const lvl1Done    = !!req.mahberat_verified_at;
+    const lvl2Done    = req.status === 'StaffApproved' || req.status === 'Paid';
+    const lvl1Status  = lvl1Done ? 'Approved' : 'Pending';
+    const lvl2Status  = lvl2Done ? 'Approved' : 'Pending';
+    const lvl1DateStr = lvl1Done ? _fmtDate(req.mahberat_verified_at) : '—';
+    const lvl2DateStr = lvl2Done ? _fmtDate(req.staff_action_at)      : '—';
+    const isApproved  = lvl1Done;
+    const isPaid      = req.status === 'Paid';
+    const cost        = req.transport_cost ? parseFloat(req.transport_cost) : null;
+
+    // Can the Mahberat approve Level 1 right now?
+    // Yes if: receipt is submitted (ReceiptSubmitted) OR already MahberatVerified but not yet sent to Staff
+    const canApproveL1 = !lvl1Done && (req.status === 'ReceiptSubmitted' || req.status === 'MahberatApprovedPickup');
+
+    // ── STATUS CHIP ──────────────────────────────────────────
+    const STATUS_CFG = {
+      PendingDispatcher:      ['#fffbeb','#d97706','#fde68a','hourglass-split',  'Pending'],
+      DriverAssigned:         ['#f5f3ff','#7c3aed','#ddd6fe','person-check',     'Assigned'],
+      DriverAccepted:         ['#ecfdf5','#059669','#a7f3d0','hand-thumbs-up',   'Accepted'],
+      PickedUp:               ['#eff6ff','#2563eb','#bfdbfe','box-seam',         'Picked Up'],
+      MahberatApprovedPickup: ['#eef2ff','#4f46e5','#c7d2fe','patch-check',      'Pickup OK'],
+      ReceiptVerified:        ['#ecfdf5','#059669','#6ee7b7','check-circle',     'Verified'],
+      StaffApproved:          ['#f0fdfa','#0d9488','#99f6e4','award',            'Approved'],
+      Paid:                   ['#10b981','#fff',   '#10b981','cash-coin',        'Paid ✓'],
+      DriverRejected:         ['#fff7ed','#c2410c','#fed7aa','exclamation-triangle','Driver Rejected (Reassigning)'],
+      DispatcherRejected:     ['#fff1f2','#e11d48','#fecdd3','x-circle',          'Rejected'],
+      StaffRejected:          ['#fff1f2','#e11d48','#fecdd3','x-circle',          'Staff Rejected'],
+    };
+    const sc = STATUS_CFG[req.status] || ['#f1f5f9','#64748b','#e2e8f0','circle','Unknown'];
+    const statusChip = `<span style="display:inline-flex;align-items:center;gap:.3rem;background:${sc[0]};color:${sc[1]};border:1px solid ${sc[2]};border-radius:999px;padding:.25rem .75rem;font-size:.72rem;font-weight:700"><i class="bi bi-${sc[3]}"></i>${sc[4]}</span>`;
+
+    // ── WORKFLOW TRACKER ─────────────────────────────────────
+    const WF = [
+      {k:'PendingDispatcher',     l:'Submitted',  a:'Mahberat'},
+      {k:'DriverAssigned',        l:'Assigned',   a:'Dispatch'},
+      {k:'DriverAccepted',        l:'Accepted',   a:'Driver'},
+      {k:'PickedUp',              l:'Pickup',     a:'Driver'},
+      {k:'MahberatApprovedPickup',l:'Pickup OK',  a:'Mahberat'},
+      {k:'ReceiptSubmitted',      l:'Receipt',    a:'Driver'},
+      {k:'ReceiptVerified',       l:'Verified',   a:'Staff'},
+      {k:'StaffApproved',         l:'Approved',   a:'Staff'},
+      {k:'Paid',                  l:'Paid',       a:'Finance'},
+    ];
+    const REJECTED_SET = new Set(['DispatcherRejected','StaffRejected']);
+    const curIdx = WF.findIndex(s => s.k === req.status);
+    const isRej  = REJECTED_SET.has(req.status);
+
+    let trackerHtml;
+    if (req.status === 'DriverRejected') {
+      trackerHtml = `<div style="background:#fffbeb;border-left:3px solid #f59e0b;border-radius:0 8px 8px 0;padding:.65rem 1rem;display:flex;align-items:center;gap:.75rem">
+        <i class="bi bi-exclamation-triangle-fill" style="color:#d97706;font-size:1.1rem;flex-shrink:0"></i>
+        <div style="font-size:.8rem"><strong style="color:#92400e">Driver Unable to Accept Trip</strong>
+        <span style="color:#b45309;display:block;font-size:.73rem">${req.driver_notes ? 'Reason: "' + _esc(req.driver_notes) + '" — ' : ''}Waiting for Dispatcher to reassign a driver.</span></div>
+      </div>`;
+    } else if (isRej) {
+      const who = req.status.replace('Rejected','').replace(/([A-Z])/g,' $1').trim();
+      trackerHtml = `<div style="background:#fff1f2;border-left:3px solid #f43f5e;border-radius:0 8px 8px 0;padding:.65rem 1rem;display:flex;align-items:center;gap:.75rem">
+        <i class="bi bi-slash-circle-fill" style="color:#f43f5e;font-size:1.1rem;flex-shrink:0"></i>
+        <div style="font-size:.8rem"><strong style="color:#9f1239">Rejected by ${who}</strong>
+        <span style="color:#e11d48;display:block;font-size:.73rem">This request is permanently closed.</span></div>
+      </div>`;
+    } else {
+      const steps = WF.map((s,i) => {
+        const done   = i < curIdx;
+        const active = i === curIdx;
+        const bg     = done ? '#10b981' : active ? '#6366f1' : '#fff';
+        const bc     = done ? '#10b981' : active ? '#6366f1' : '#e2e8f0';
+        const tc     = (done||active) ? '#fff' : '#94a3b8';
+        const inner  = done ? '<i class="bi bi-check-lg" style="font-size:.65rem"></i>' : (i+1);
+        const lc     = done ? '#059669' : active ? '#4f46e5' : '#94a3b8';
+        const fw     = active ? '800' : done ? '700' : '500';
+        const line   = i < WF.length-1
+          ? `<div style="position:absolute;top:13px;left:calc(50% + 14px);width:calc(100% - 28px);height:2px;background:${done?'#10b981':'#e2e8f0'}"></div>`
+          : '';
+        return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:60px;position:relative">
+          ${line}
+          <div style="width:26px;height:26px;border-radius:50%;background:${bg};border:2px solid ${bc};color:${tc};display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;z-index:1;position:relative${active?';box-shadow:0 0 0 4px rgba(99,102,241,.2)':''}">
+            ${active ? `<span style="animation:afPulse 1.8s ease-in-out infinite;display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%">${inner}</span>` : inner}
+          </div>
+          <div style="font-size:.58rem;font-weight:${fw};color:${lc};text-align:center;margin-top:.35rem;line-height:1.2;max-width:56px">${s.l}</div>
+          <div style="font-size:.54rem;color:#cbd5e1;text-align:center">${s.a}</div>
+        </div>`;
+      }).join('');
+      trackerHtml = `<div style="display:flex;overflow-x:auto;padding:.25rem 0">${steps}</div>`;
+    }
+
+    // ── FINANCE SLIP (shown when Approved or Paid) ────────────
+    const financeSlip = isApproved ? `
+      <div id="af-finance-slip" style="margin-top:1.25rem;border:2px dashed #10b981;border-radius:12px;overflow:hidden">
+        <div style="background:linear-gradient(135deg,#10b981,#059669);padding:.85rem 1.25rem;display:flex;align-items:center;justify-content:space-between">
+          <div style="color:#fff">
+            <div style="font-size:.82rem;font-weight:800;text-transform:uppercase;letter-spacing:.5px">
+              <i class="bi bi-receipt-cutoff me-2"></i>Finance Slip
+            </div>
+            <div style="font-size:.68rem;opacity:.8;margin-top:.15rem">Official transport payment slip — Yeka Cleaning</div>
+          </div>
+          <div style="background:rgba(255,255,255,.2);border-radius:8px;padding:.3rem .7rem;font-size:.7rem;color:#fff;font-weight:700">
+            ${isPaid ? '✓ PAID' : 'AWAITING PAYMENT'}
+          </div>
+        </div>
+        <div style="background:#f0fdf4;padding:1rem 1.25rem">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem 1.5rem">
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">Slip No.</span><strong style="color:#0f172a;font-family:'Courier New',monospace">${_esc(req.request_number)}-FIN</strong></div>
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">Issue Date</span><strong style="color:#0f172a">${_fmtDate(req.mahberat_verified_at || req.updated_at)}</strong></div>
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">Requestor</span><strong style="color:#0f172a">${_esc(req.mahberat_user_name)}</strong></div>
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">Driver</span><strong style="color:#0f172a">${_esc(req.driver_name)}</strong></div>
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">Vehicle</span><strong style="color:#0f172a">${_esc(req.vehicle_plate)}</strong></div>
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">KG Collected</span><strong style="color:#0f172a">${req.actual_kilogram ? req.actual_kilogram + ' kg' : '—'}</strong></div>
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">Route</span><strong style="color:#059669">${_esc(req.pickup_location)}</strong><span style="color:#94a3b8;font-size:.65rem"> → </span><strong style="color:#e11d48">${_esc(req.destination)}</strong></div>
+            <div style="font-size:.75rem"><span style="color:#64748b;display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px;margin-bottom:.15rem">Approved By</span><strong style="color:#0f172a">${_esc(req.dispatcher_name || userName)}</strong></div>
+          </div>
+          <div style="margin-top:1rem;padding-top:.85rem;border-top:1.5px dashed #6ee7b7;display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <div style="font-size:.68rem;color:#64748b;text-transform:uppercase;letter-spacing:.3px">Transport Cost</div>
+              <div style="font-size:1.6rem;font-weight:900;color:${cost?'#059669':'#94a3b8'}">${cost ? 'ETB ' + cost.toLocaleString('en',{minimumFractionDigits:2}) : 'Pending'}</div>
+              ${isPaid&&req.transaction_number?`<div style="font-size:.68rem;color:#94a3b8;margin-top:.1rem">Txn: ${_esc(req.transaction_number)}</div>`:''}
+            </div>
+            <div style="text-align:right">
+              <div style="width:70px;height:70px;border-radius:50%;border:3px solid ${isPaid?'#10b981':'#d1d5db'};display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.1rem">
+                <i class="bi bi-${isPaid?'check2-all':'clock'}" style="font-size:1.4rem;color:${isPaid?'#10b981':'#94a3b8'}"></i>
+                <div style="font-size:.55rem;font-weight:800;color:${isPaid?'#059669':'#94a3b8'};text-transform:uppercase">${isPaid?'PAID':'PENDING'}</div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:.75rem;font-size:.65rem;color:#94a3b8;text-align:center">
+            Yeka Cleaning Management System · Generated ${_fmtDate(new Date())}
+          </div>
+        </div>
+      </div>` : '';
+
+    // ── ACTIVITY LOG ─────────────────────────────────────────
+    const activityHtml = logs.length ? logs.map((l,i) => {
+      const good = ['Paid','StaffApproved','MahberatVerified','DriverAccepted'].includes(l.to_status);
+      const bad  = l.to_status?.includes('Rejected');
+      const db   = bad ? '#fff1f2' : good ? '#ecfdf5' : '#eff6ff';
+      const dc   = bad ? '#e11d48' : good ? '#059669' : '#3b82f6';
+      const di   = bad ? 'x-lg'   : good ? 'check-lg' : 'arrow-right';
+      return `<div style="display:flex;gap:.65rem;padding:.55rem 0;border-bottom:1px solid #f8fafc">
+        <div style="width:24px;height:24px;border-radius:50%;background:${db};color:${dc};display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;flex-shrink:0;margin-top:.1rem">
+          <i class="bi bi-${di}"></i>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:.78rem;font-weight:700;color:#0f172a">${_esc(l.actor_name)}
+            <span style="font-size:.64rem;font-weight:600;background:#f1f5f9;color:#64748b;padding:.1rem .35rem;border-radius:4px;margin-left:.25rem">${_esc(l.actor_role)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:.35rem;margin:.25rem 0;flex-wrap:wrap">
+            <span style="background:#f1f5f9;color:#475569;border-radius:5px;padding:.1rem .45rem;font-size:.65rem;font-weight:600">${_esc(l.from_status||'Start')}</span>
+            <i class="bi bi-arrow-right" style="font-size:.65rem;color:#94a3b8"></i>
+            <span style="background:#6366f1;color:#fff;border-radius:5px;padding:.1rem .45rem;font-size:.65rem;font-weight:600">${_esc(l.to_status)}</span>
+          </div>
+          ${l.notes ? `<div style="font-size:.73rem;color:#64748b;font-style:italic;background:#f8fafc;border-left:2px solid #6366f1;padding:.3rem .6rem;border-radius:0 6px 6px 0">"${_esc(l.notes)}"</div>` : ''}
+          <div style="font-size:.66rem;color:#cbd5e1;margin-top:.15rem">${_fmt(l.created_at)}</div>
+        </div>
+      </div>`;
+    }).join('') : `<p style="font-size:.78rem;color:#94a3b8;text-align:center;padding:1rem 0">No activity logged yet.</p>`;
+
+    // ── BUILD FULL FORM ──────────────────────────────────────
+    body.innerHTML = `
+    <style>
+      @@keyframes afPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+      #af-print-area .no-print{display:none!important}
+      @@media print{
+        body>*{display:none!important}
+        #af-print-area{display:block!important;position:fixed;top:0;left:0;width:100%;z-index:99999;background:#fff;padding:1.5rem}
+      }
+    </style>
+    <div id="af-print-area" style="padding:1.25rem">
+
+      <!-- Workflow tracker -->
+      <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:.85rem 1rem;margin-bottom:1rem">
+        <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:.65rem">Workflow Progress</div>
+        ${trackerHtml}
+      </div>
+
+      <div class="af-grid-cols" style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+
+        <!-- LEFT column -->
+        <div>
+          <!-- Section A: Request Info -->
+          <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:1rem;margin-bottom:1rem">
+            ${_sectionHead('A','Request Information','#6366f1')}
+            ${_fieldRow('Request #',`<span style="font-family:'Courier New',monospace;color:#6366f1;font-weight:700">${_esc(req.request_number)}</span>`)}
+            ${_fieldRow('Requestor', _esc(req.mahberat_user_name))}
+            ${_fieldRow('Date',      _fmt(req.created_at))}
+            ${_fieldRow('Status',    statusChip)}
+            ${_fieldRow('KG Collected', req.actual_kilogram ? req.actual_kilogram + ' kg' : '—')}
+            ${_fieldRow('Transport Cost', _etb(req.transport_cost))}
+          </div>
+
+          <!-- Section B: Route Details -->
+          <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:1rem;margin-bottom:1rem">
+            ${_sectionHead('B','Route Details','#0891b2')}
+            ${_fieldRow('Pickup',     `<span style="color:#059669;font-weight:600">${_esc(req.pickup_location)}</span>`)}
+            ${_fieldRow('Destination',`<span style="color:#e11d48;font-weight:600">${_esc(req.destination)}</span>`)}
+            ${_fieldRow('Driver',      _esc(req.driver_name))}
+            ${req.driver_notes ? _fieldRow('Driver Reason', `<span style="color:#dc2626;font-weight:700"><i class="bi bi-x-circle me-1"></i>${_esc(req.driver_notes)}</span>`) : ''}
+            ${_fieldRow('Vehicle',     _esc(req.vehicle_plate))}
+            ${_fieldRow('Cargo/Passenger', _esc(req.passenger_item_details))}
+            ${_fieldRow('Special Notes',   _esc(req.special_instructions))}
+          </div>
+
+          <!-- Section C: Approval Levels -->
+          <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:1rem">
+            ${_sectionHead('C','Approval Levels','#f59e0b')}
+            <div style="display:grid;grid-template-columns:auto 1fr auto auto;gap:.4rem .75rem;align-items:center;font-size:.78rem">
+              <div style="font-size:.65rem;font-weight:700;color:#64748b;text-transform:uppercase">Level</div>
+              <div style="font-size:.65rem;font-weight:700;color:#64748b;text-transform:uppercase">Role</div>
+              <div style="font-size:.65rem;font-weight:700;color:#64748b;text-transform:uppercase">Status</div>
+              <div style="font-size:.65rem;font-weight:700;color:#64748b;text-transform:uppercase">Date</div>
+
+              <div style="font-weight:700;color:#6366f1;font-size:.8rem">1</div>
+              <div style="color:#0f172a;font-weight:500">Mahberat <span style="color:#94a3b8;font-size:.7rem">(You)</span></div>
+              <div>${_approvalChip(lvl1Status)}</div>
+              <div style="color:#94a3b8;font-size:.7rem">${lvl1DateStr}</div>
+
+              <div style="font-weight:700;color:#6366f1;font-size:.8rem">2</div>
+              <div style="color:#0f172a;font-weight:500">Staff / Finance</div>
+              <div>${_approvalChip(lvl2Status)}</div>
+              <div style="color:#94a3b8;font-size:.7rem">${lvl2DateStr}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT column -->
+        <div>
+          <!-- Finance Slip -->
+          ${financeSlip || `<div style="background:#f8fafc;border:1.5px dashed #e2e8f0;border-radius:12px;padding:2rem 1rem;text-align:center;margin-bottom:1rem">
+            <i class="bi bi-receipt-cutoff" style="font-size:2rem;color:#cbd5e1;display:block;margin-bottom:.5rem"></i>
+            <div style="font-size:.8rem;color:#94a3b8;font-weight:600">Finance Slip</div>
+            <div style="font-size:.72rem;color:#cbd5e1;margin-top:.25rem">Available after Level 1 approval</div>
+          </div>`}
+
+          <!-- Section D: Activity Log -->
+          <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:1rem">
+            ${_sectionHead('D','Activity Log','#8b5cf6')}
+            <div style="max-height:280px;overflow-y:auto">
+              ${activityHtml}
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>`;
+
+    // ── footer actions ───────────────────────────────────────
+    if (canApproveL1) {
+      // Receipt is submitted and not yet verified — show the approve button
+      acts.innerHTML = `
+        <button onclick="openLevel1Approve(${id})"
+                style="display:inline-flex;align-items:center;gap:.4rem;background:#10b981;color:#fff;border:none;border-radius:8px;padding:.4rem 1rem;font-size:.8rem;font-weight:700;cursor:pointer;transition:background .15s"
+                onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'">
+          <i class="bi bi-check-circle-fill"></i> Approve Level 1 — Verify Receipt
+        </button>`;
+    } else if (!lvl1Done && req.status === 'MahberatVerified') {
+      // Already verified via receipt modal but level_1 date just set — refresh
+      acts.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:.4rem;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;border-radius:8px;padding:.4rem 1rem;font-size:.8rem;font-weight:700">
+          <i class="bi bi-check-circle-fill"></i> Level 1 Verified
+        </span>`;
+    } else if (lvl1Done && !lvl2Done) {
+      acts.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:.4rem;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;border-radius:8px;padding:.4rem 1rem;font-size:.8rem;font-weight:700">
+          <i class="bi bi-check-circle-fill"></i> Level 1 Approved — Awaiting Staff
+        </span>`;
+    } else if (lvl2Done) {
+      acts.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:.4rem;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;border-radius:8px;padding:.4rem 1rem;font-size:.8rem;font-weight:700">
+          <i class="bi bi-patch-check-fill"></i> Fully Approved
+        </span>`;
+    } else {
+      // Status not at a point where Mahberat can act (e.g. still with driver)
+      acts.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:.4rem;background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0;border-radius:8px;padding:.4rem 1rem;font-size:.8rem;font-weight:600">
+          <i class="bi bi-hourglass-split"></i> Waiting for: ${_esc(req.status)}
+        </span>`;
+    }
+
+  } catch(err) {
+    body.innerHTML = `<div style="padding:2rem;text-align:center">
+      <i class="bi bi-exclamation-triangle" style="font-size:2rem;color:#ef4444;display:block;margin-bottom:.5rem"></i>
+      <div style="font-size:.85rem;color:#64748b">Error loading form: ${_esc(err.message)}</div>
+      <button onclick="openApprovalForm(${id})" style="margin-top:.75rem;padding:.35rem .85rem;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;font-size:.78rem;cursor:pointer">
+        <i class="bi bi-arrow-clockwise me-1"></i>Retry
+      </button></div>`;
+  }
+}
+
+// ── open level-1 approve sub-modal ────────────────────────
+function openLevel1Approve(id) {
+  document.getElementById('l1RequestId').value = id;
+  document.getElementById('l1Comments').value  = '';
+  new bootstrap.Modal(document.getElementById('level1ApproveModal')).show();
+}
+
+// ── submit level-1 approval ───────────────────────────────
+async function submitLevel1Approve() {
+  const id  = document.getElementById('l1RequestId').value;
+  const cmt = document.getElementById('l1Comments').value.trim();
+  if (!cmt) { alert('Please enter your comments before approving.'); return; }
+
+  const btn = document.querySelector('#level1ApproveModal .modal-footer button:last-child');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Processing…'; }
+
+  try {
+    const res  = await fetch(`/api/transport/requests/${id}/mahberat-verify`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ userId, userName, action:'Verify', notes: cmt })
+    });
+    const data = await res.json();
+    if (data.success) {
+      bootstrap.Modal.getInstance(document.getElementById('level1ApproveModal'))?.hide();
+      loadRequests(); loadStats();
+      showToast('✓ Level 1 approved — forwarded to Staff for payment', 'success');
+      // Reopen the form to show the finance slip
+      setTimeout(() => openApprovalForm(id), 400);
+    } else {
+      alert(data.message || 'Error processing approval.');
+    }
+  } catch(e) {
+    alert('Network error. Please try again.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Approve &amp; Forward to Staff'; }
+  }
+}
+
+// ── print approval form ───────────────────────────────────
+function printApprovalForm() {
+  const el = document.getElementById('af-print-area');
+  if (!el) { window.print(); return; }
+  const w = window.open('','_blank','width=900,height=700');
+  w.document.write(`<!DOCTYPE html><html><head>
+    <title>Approval Form</title>
+    <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <style>body{font-family:'Segoe UI',system-ui,sans-serif;padding:1.5rem;background:#fff} @@keyframes afPulse{}</style>
+  </head><body>${el.innerHTML}<script>window.onload=()=>{window.print();window.close()}<\/script></body></html>`);
+  w.document.close();
+}
+
+// ── export PDF (browser print-to-PDF) ────────────────────
+function exportApprovalPdf() {
+  printApprovalForm();
+}
+
+// ── toast ─────────────────────────────────────────────────
+function showToast(msg, type='success') {
+  const bg = {success:'#059669',warning:'#f59e0b',danger:'#ef4444'}[type]||'#1d4ed8';
+  const t  = document.createElement('div');
+  t.className = 'tp-toast';
+  t.style.background = bg; t.style.color = '#fff';
+  t.innerHTML = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3200);
+}
+
+// ── path steps config ─────────────────────────────────────
+const STEPS = [
+  { key:'PendingDispatcher',       label:'Submit',    actor:'You'       },
+  { key:'DriverAssigned',          label:'Dispatch',  actor:'Dispatcher'},
+  { key:'DriverAccepted',          label:'Accept',    actor:'Driver'    },
+  { key:'PickedUp',                label:'Pickup',    actor:'Driver'    },
+  { key:'MahberatApprovedPickup',  label:'OK Pickup', actor:'You'       },
+  { key:'ReceiptSubmitted',        label:'Receipt',   actor:'Driver'    },
+  { key:'MahberatVerified',        label:'Verified',  actor:'You'       },
+  { key:'StaffApproved',           label:'Approved',  actor:'Staff'     },
+  { key:'Paid',                    label:'Paid',      actor:'Finance'   },
+];
+const REJECTED = ['DispatcherRejected','StaffRejected'];
+
+// ── init ──────────────────────────────────────────────────
+loadStats();
+loadRequests();
+setInterval(()=>{ loadStats(); loadRequests(); }, 30000);
+</script>
+</body>
+</html>

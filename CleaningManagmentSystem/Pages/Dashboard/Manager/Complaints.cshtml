@@ -1,0 +1,1210 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.ComplaintsModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Complaints & Grievances";
+}
+
+@section Styles {
+<style>
+/* ── Page Header ─────────────────────────── */
+.page-header { margin-bottom: 20px; }
+.page-header h4 { font-weight: 800; margin: 0; color: #1e293b; }
+
+/* ── KPI Cards ───────────────────────────── */
+.cmp-kpi-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 16px 18px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.cmp-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.06);
+    border-color: #cbd5e1;
+}
+.cmp-kpi-card.active {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 2px rgba(239,68,68,0.2);
+}
+.cmp-kpi-card .kpi-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+}
+.cmp-kpi-card .kpi-val {
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+.cmp-kpi-card .kpi-lbl {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+}
+
+/* ── Filter Toolbar ──────────────────────── */
+.filter-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.cmp-tab-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+}
+.cmp-tab-btn:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+    border-color: #cbd5e1;
+}
+.cmp-tab-btn.active {
+    background: #1e293b;
+    color: #fff;
+    border-color: #1e293b;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+.cmp-tab-btn .badge-cnt {
+    font-size: 0.7rem;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.08);
+}
+.cmp-tab-btn.active .badge-cnt {
+    background: rgba(255,255,255,0.25);
+    color: #fff;
+}
+
+/* ── Table Card ──────────────────────────── */
+.cmp-tbl-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+.cmp-tbl-card table th {
+    background: #f8fafc;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+    font-weight: 700;
+    padding: 12px 16px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+.cmp-tbl-card table td {
+    font-size: 0.84rem;
+    padding: 12px 16px !important;
+    border-color: #f1f5f9 !important;
+    vertical-align: middle;
+}
+.cmp-tbl-card table tr:hover td {
+    background-color: #f8fafc;
+}
+.cmp-tbl-card table tr:last-child td {
+    border-bottom: none !important;
+}
+
+/* ── Badges ──────────────────────────────── */
+.badge-prio-urgent { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+.badge-prio-high   { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+.badge-prio-medium { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.badge-prio-low    { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+.badge-stat-open        { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+.badge-stat-in_progress { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+.badge-stat-resolved    { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.badge-stat-rejected    { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+
+.citizen-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    font-size: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.dossier-paper {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 24px;
+}
+</style>
+}
+
+<!-- ════ ALERT NOTIFICATIONS ════════════════════════════════════════════════ -->
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 shadow-sm mb-3" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-check-circle-fill fs-5 text-success me-2"></i>
+            <div><strong>Success!</strong> @Model.SuccessMessage</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show border-0 rounded-4 shadow-sm mb-3" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill fs-5 text-danger me-2"></i>
+            <div><strong>Error!</strong> @Model.ErrorMessage</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ════ PAGE HEADER ════════════════════════════════════════════════════════ -->
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+        <h4 class="d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-octagon-fill text-danger"></i>
+            Public Complaints &amp; Grievances
+        </h4>
+        <p class="text-muted mb-0 small">Log citizen feedback, dispatch response teams, triage illegal dumping, and document resolutions.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="exportComplaintsToCSV()">
+            <i class="bi bi-download me-1"></i>Export CSV
+        </button>
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print Report
+        </button>
+        <button class="btn btn-danger btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#addComplaintModal">
+            <i class="bi bi-plus-lg me-1"></i>Log New Complaint
+        </button>
+    </div>
+</div>
+
+<!-- ════ GRIEVANCE KPI CARDS ════════════════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3 col-xl">
+        <div class="cmp-kpi-card active" onclick="filterByStatus('All')" id="kpi-all">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl">Total Logged</span>
+                <div class="kpi-icon bg-secondary bg-opacity-10 text-secondary">
+                    <i class="bi bi-collection"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-dark">@Model.TotalComplaints</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">All grievances</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="cmp-kpi-card" onclick="filterByStatus('open')" id="kpi-open" style="border-left: 4px solid #ef4444 !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-danger">Open / Pending</span>
+                <div class="kpi-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-bell-fill"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-danger">@Model.OpenComplaints</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">Requires action</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="cmp-kpi-card" onclick="filterByStatus('in_progress')" id="kpi-inprogress" style="border-left: 4px solid #0284c7 !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-info">In Progress</span>
+                <div class="kpi-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-tools"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-info">@Model.InProgressComplaints</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">Crew dispatched</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="cmp-kpi-card" onclick="filterByStatus('resolved')" id="kpi-resolved" style="border-left: 4px solid #15803d !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-success">Resolved</span>
+                <div class="kpi-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-success">@Model.ResolvedComplaints</div>
+            <div class="text-success small mt-1 fw-bold" style="font-size:.72rem;">@Model.ResolutionRate% resolution rate</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-3 col-xl">
+        <div class="cmp-kpi-card" onclick="filterByPriority('urgent')" id="kpi-urgent" style="border-left: 4px solid #b91c1c !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-lbl text-danger">Urgent / High</span>
+                <div class="kpi-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-fire"></i>
+                </div>
+            </div>
+            <div class="kpi-val text-danger">@Model.UrgentComplaints</div>
+            <div class="text-muted small mt-1" style="font-size:.72rem;">High risk / biohazard</div>
+        </div>
+    </div>
+</div>
+
+<!-- ════ FILTER TOOLBAR ════════════════════════════════════════════════════ -->
+<div class="filter-card">
+    <div class="row g-2 align-items-center justify-content-between">
+        <!-- Status Tabs -->
+        <div class="col-12 col-xl-auto">
+            <div class="d-flex align-items-center gap-1 flex-wrap" id="statusTabs">
+                <button type="button" class="cmp-tab-btn active" onclick="filterByStatus('All')">
+                    All <span class="badge-cnt">@Model.TotalComplaints</span>
+                </button>
+                <button type="button" class="cmp-tab-btn" onclick="filterByStatus('open')">
+                    <i class="bi bi-circle-fill text-danger" style="font-size:.45rem"></i>
+                    Open <span class="badge-cnt">@Model.OpenComplaints</span>
+                </button>
+                <button type="button" class="cmp-tab-btn" onclick="filterByStatus('in_progress')">
+                    <i class="bi bi-circle-fill text-primary" style="font-size:.45rem"></i>
+                    In Progress <span class="badge-cnt">@Model.InProgressComplaints</span>
+                </button>
+                <button type="button" class="cmp-tab-btn" onclick="filterByStatus('resolved')">
+                    <i class="bi bi-circle-fill text-success" style="font-size:.45rem"></i>
+                    Resolved <span class="badge-cnt">@Model.ResolvedComplaints</span>
+                </button>
+                <button type="button" class="cmp-tab-btn" onclick="filterByStatus('rejected')">
+                    <i class="bi bi-circle-fill text-secondary" style="font-size:.45rem"></i>
+                    Rejected <span class="badge-cnt">@Model.RejectedComplaints</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="col-12 col-xl-auto">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <!-- Search Input -->
+                <div class="input-group input-group-sm" style="width: 220px;">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="cmpSearchInput" class="form-control border-start-0" placeholder="Search ticket, citizen, street..." oninput="applyCmpFilters()" />
+                </div>
+
+                <!-- Priority Filter -->
+                <select id="cmpPriorityFilter" class="form-select form-select-sm" style="width: 125px;" onchange="applyCmpFilters()">
+                    <option value="">All Priorities</option>
+                    <option value="urgent">Urgent</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+
+                <!-- Category Filter -->
+                <select id="cmpCategoryFilter" class="form-select form-select-sm" style="width: 145px;" onchange="applyCmpFilters()">
+                    <option value="">All Categories</option>
+                    <option value="Missed Collection">Missed Collection</option>
+                    <option value="Overflowing Bin">Overflowing Bin</option>
+                    <option value="Illegal Dumping">Illegal Dumping</option>
+                    <option value="Hazardous / Bio Waste">Hazardous Waste</option>
+                    <option value="Equipment Damage">Equipment Damage</option>
+                    <option value="Staff Conduct">Staff Conduct</option>
+                    <option value="Noise & Odor">Noise &amp; Odor</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <!-- Reset -->
+                <button class="btn btn-outline-secondary btn-sm" onclick="resetCmpFilters()" title="Reset Filters">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════ DATA TABLE ═════════════════════════════════════════════════════════ -->
+<div class="cmp-tbl-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="complaintsTable">
+            <thead>
+                <tr>
+                    <th style="width: 40px;">#</th>
+                    <th>Ticket #</th>
+                    <th>Date</th>
+                    <th>Citizen Contact</th>
+                    <th>Incident Subject &amp; Location</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Assignee</th>
+                    <th class="text-end" style="width: 155px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="complaintsTableBody">
+                @if (!Model.Complaints.Any())
+                {
+                    <tr id="cmpNoDataRow">
+                        <td colspan="10" class="text-center py-5 text-muted">
+                            <i class="bi bi-chat-square-check fs-1 opacity-25 d-block mb-3"></i>
+                            <div class="fw-bold fs-6 mb-1">No active complaints</div>
+                            <p class="small text-muted mb-3">All public sanitation complaints have been resolved or no incidents reported.</p>
+                            <button class="btn btn-danger btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addComplaintModal">
+                                <i class="bi bi-plus-lg me-1"></i>Log Complaint
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @{ int idx = 0; }
+                @foreach (var c in Model.Complaints)
+                {
+                    idx++;
+                    string prioBadge = c.Priority?.ToLower() switch
+                    {
+                        "urgent" => "badge-prio-urgent",
+                        "high"   => "badge-prio-high",
+                        "low"    => "badge-prio-low",
+                        _        => "badge-prio-medium"
+                    };
+
+                    string statBadge = c.Status?.ToLower() switch
+                    {
+                        "resolved"    => "badge-stat-resolved",
+                        "in_progress" => "badge-stat-in_progress",
+                        "rejected"    => "badge-stat-rejected",
+                        _             => "badge-stat-open"
+                    };
+
+                    string avatarInitial = !string.IsNullOrEmpty(c.SubmittedBy)
+                        ? c.SubmittedBy.Substring(0, 1).ToUpper()
+                        : "C";
+
+                    <tr class="cmp-row"
+                        data-id="@c.Id"
+                        data-ticket="@c.TicketNumber"
+                        data-citizen="@c.SubmittedBy"
+                        data-phone="@c.ComplainantPhone"
+                        data-email="@c.ComplainantEmail"
+                        data-subject="@c.Subject"
+                        data-category="@c.Category"
+                        data-zone="@c.ZoneName"
+                        data-weredaid="@(c.WeredaId ?? 0)"
+                        data-weredaname="@c.WeredaName"
+                        data-location="@c.LocationAddress"
+                        data-description="@c.Description"
+                        data-priority="@c.Priority"
+                        data-status="@c.Status"
+                        data-assigneeid="@(c.AssignedToUserId ?? 0)"
+                        data-assigneename="@c.AssignedToName"
+                        data-resolution="@c.ResolutionNotes"
+                        data-resolvedat="@(c.ResolvedAt?.ToString("MMM dd, yyyy HH:mm") ?? "")"
+                        data-resolvedby="@c.ResolvedBy"
+                        data-date="@c.CreatedAt.ToString("MMM dd, yyyy")"
+                        data-createdat="@c.CreatedAt.ToString("MMM dd, yyyy HH:mm")">
+                        <td class="text-muted small">@idx</td>
+                        <td>
+                            <span class="fw-bold font-monospace text-danger small">@c.TicketNumber</span>
+                        </td>
+                        <td>
+                            <div class="small fw-semibold">@c.CreatedAt.ToString("MMM dd, yyyy")</div>
+                            <div class="text-muted" style="font-size:.7rem;">@c.CreatedAt.ToString("hh:mm tt")</div>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="citizen-avatar">@avatarInitial</div>
+                                <div>
+                                    <div class="fw-bold small text-dark">@c.SubmittedBy</div>
+                                    @if (!string.IsNullOrEmpty(c.ComplainantPhone))
+                                    {
+                                        <div class="text-muted" style="font-size:.7rem;"><i class="bi bi-telephone me-1"></i>@c.ComplainantPhone</div>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark text-truncate" style="max-width: 220px;" title="@c.Subject">@c.Subject</div>
+                            <div class="d-flex align-items-center gap-1 mt-1 flex-wrap">
+                                @if (!string.IsNullOrEmpty(c.WeredaName))
+                                {
+                                    <span class="badge bg-light text-muted border" style="font-size:.68rem">@c.WeredaName</span>
+                                }
+                                @if (!string.IsNullOrEmpty(c.LocationAddress))
+                                {
+                                    <span class="text-muted small" style="font-size:.7rem"><i class="bi bi-geo-alt text-danger me-1"></i>@c.LocationAddress</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border rounded-pill" style="font-size:.72rem;">@c.Category</span>
+                        </td>
+                        <td>
+                            <span class="badge @prioBadge rounded-pill text-uppercase" style="font-size:.7rem;">@c.Priority</span>
+                        </td>
+                        <td>
+                            <div class="dropdown d-inline-block">
+                                <button class="badge @statBadge rounded-pill border-0 dropdown-toggle px-2 py-1 text-uppercase" style="font-size:.7rem; cursor:pointer;" data-bs-toggle="dropdown">
+                                    @(c.Status == "in_progress" ? "In Progress" : c.Status)
+                                </button>
+                                <ul class="dropdown-menu shadow-sm border-0 rounded-3 py-1" style="font-size:.8rem;">
+                                    <li><h6 class="dropdown-header py-1" style="font-size:.7rem;">Update Triage</h6></li>
+                                    <li>
+                                        <form method="post" asp-page-handler="QuickStatus">
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <input type="hidden" name="newStatus" value="open" />
+                                            <button type="submit" class="dropdown-item py-1 @(c.Status == "open" ? "fw-bold" : "")">
+                                                <i class="bi bi-exclamation-circle text-danger me-2"></i>Open
+                                            </button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <form method="post" asp-page-handler="QuickStatus">
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <input type="hidden" name="newStatus" value="in_progress" />
+                                            <button type="submit" class="dropdown-item py-1 @(c.Status == "in_progress" ? "fw-bold" : "")">
+                                                <i class="bi bi-arrow-repeat text-primary me-2"></i>In Progress
+                                            </button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <button type="button" class="dropdown-item py-1 text-success @(c.Status == "resolved" ? "fw-bold" : "")" onclick="openResolveModal(this)">
+                                            <i class="bi bi-check2-circle text-success me-2"></i>Mark Resolved...
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <form method="post" asp-page-handler="QuickStatus">
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <input type="hidden" name="newStatus" value="rejected" />
+                                            <button type="submit" class="dropdown-item py-1 text-muted @(c.Status == "rejected" ? "fw-bold" : "")">
+                                                <i class="bi bi-x-circle text-secondary me-2"></i>Reject
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(c.AssignedToName))
+                            {
+                                <span class="badge bg-light text-primary border rounded-pill" style="font-size:.72rem;">
+                                    <i class="bi bi-person-badge me-1"></i>@c.AssignedToName
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-light text-muted border rounded-pill" style="font-size:.7rem;">Unassigned</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-light border btn-sm text-info" title="View Dossier" onclick="openCmpViewModal(this)">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                @if (c.Status != "resolved")
+                                {
+                                    <button type="button" class="btn btn-light border btn-sm text-success" title="Resolve Issue" onclick="openResolveModal(this)">
+                                        <i class="bi bi-check-circle"></i>
+                                    </button>
+                                }
+                                <button type="button" class="btn btn-light border btn-sm text-primary" title="Edit Complaint" onclick="openCmpEditModal(this)">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                <button type="button" class="btn btn-light border btn-sm text-danger" title="Delete Complaint" onclick="openCmpDeleteModal(this)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: LOG NEW COMPLAINT
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="addComplaintModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Create">
+                <div class="modal-header bg-danger text-white border-0 py-3">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Log Citizen Grievance / Complaint
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <!-- Ticket Number -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Ticket Number <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="text" class="form-control font-monospace" id="addTicketNumber" name="TicketNumber" required placeholder="CMP-20260925-001" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="generateTicketNumber('addTicketNumber')">
+                                    <i class="bi bi-magic me-1"></i>Auto
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Category -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Incident Category <span class="text-danger">*</span></label>
+                            <select class="form-select rounded-3" name="Category" required>
+                                <option value="Missed Collection" selected>Missed Waste Collection Schedule</option>
+                                <option value="Overflowing Bin">Overflowing Communal Bin / Skip</option>
+                                <option value="Illegal Dumping">Illegal Dumping &amp; Rubble</option>
+                                <option value="Hazardous / Bio Waste">Hazardous / Medical / Biohazard Waste</option>
+                                <option value="Drainage Blockage">Drainage Canal Waste Clogging</option>
+                                <option value="Equipment Damage">Damaged Municipal Bin / Handcart</option>
+                                <option value="Staff Conduct">Staff Conduct &amp; Service Fee Grievance</option>
+                                <option value="Noise & Odor">Noise, Odor &amp; Dust Complaint</option>
+                                <option value="Other">Other Sanitation Issue</option>
+                            </select>
+                        </div>
+
+                        <!-- Complainant Name -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Complainant / Citizen Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" name="SubmittedBy" required placeholder="e.g. Almaz Bekele" />
+                        </div>
+
+                        <!-- Complainant Phone -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Contact Phone Number</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-telephone"></i></span>
+                                <input type="text" class="form-control" name="ComplainantPhone" placeholder="+251 911 000000" />
+                            </div>
+                        </div>
+
+                        <!-- Subject -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Subject / Short Summary <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" name="Subject" required placeholder="e.g. Uncollected garbage accumulation outside Wereda 05 school" />
+                        </div>
+
+                        <!-- Wereda -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Wereda</label>
+                            <select class="form-select rounded-3" name="WeredaId">
+                                <option value="">-- Select Wereda --</option>
+                                @foreach (var w in Model.WeredaList)
+                                {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Zone -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Zone / Sector</label>
+                            <input type="text" class="form-control rounded-3" name="ZoneName" placeholder="e.g. Zone 2 - Commercial" />
+                        </div>
+
+                        <!-- Priority -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Priority Level</label>
+                            <select class="form-select rounded-3" name="Priority">
+                                <option value="low">Low (Standard)</option>
+                                <option value="medium" selected>Medium (Standard 24h)</option>
+                                <option value="high">High (Urgent Response)</option>
+                                <option value="urgent">Urgent (Immediate Biohazard)</option>
+                            </select>
+                        </div>
+
+                        <!-- Specific Location -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Specific Location / Street Address</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-danger"><i class="bi bi-geo-alt-fill"></i></span>
+                                <input type="text" class="form-control" name="LocationAddress" placeholder="e.g. Wereda 05, In front of General Hospital gate 2" />
+                            </div>
+                        </div>
+
+                        <!-- Assign Staff -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Assign Investigation Officer / Supervisor</label>
+                            <select class="form-select rounded-3" name="AssignedToUserId">
+                                <option value="">-- Unassigned (Triage Pool) --</option>
+                                @foreach (var s in Model.StaffList)
+                                {
+                                    <option value="@s.Id">@s.Name (@s.Role)</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Initial Status -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Initial Status</label>
+                            <select class="form-select rounded-3" name="Status">
+                                <option value="open" selected>Open (Awaiting Triage)</option>
+                                <option value="in_progress">In Progress (Crew Dispatched)</option>
+                                <option value="resolved">Resolved (Already Addressed)</option>
+                            </select>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Detailed Description <span class="text-danger">*</span></label>
+                            <textarea class="form-control rounded-3" name="Description" rows="3" required placeholder="Detailed information regarding the incident, timeline, health risks, and witnesses..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 shadow-sm">
+                        <i class="bi bi-check2-circle me-1"></i>Register Grievance
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: EDIT COMPLAINT
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="editComplaintModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Edit">
+                <input type="hidden" name="Id" id="editCmpId" />
+                <div class="modal-header bg-dark text-white border-0 py-3">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-pencil-square text-danger me-2"></i>Edit Grievance <span id="editCmpTicketHeader" class="font-monospace text-danger"></span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Ticket Number <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control font-monospace rounded-3" id="editCmpTicket" name="TicketNumber" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Category <span class="text-danger">*</span></label>
+                            <select class="form-select rounded-3" id="editCmpCategory" name="Category" required>
+                                <option value="Missed Collection">Missed Waste Collection Schedule</option>
+                                <option value="Overflowing Bin">Overflowing Communal Bin / Skip</option>
+                                <option value="Illegal Dumping">Illegal Dumping &amp; Rubble</option>
+                                <option value="Hazardous / Bio Waste">Hazardous / Medical / Biohazard Waste</option>
+                                <option value="Drainage Blockage">Drainage Canal Waste Clogging</option>
+                                <option value="Equipment Damage">Damaged Municipal Bin / Handcart</option>
+                                <option value="Staff Conduct">Staff Conduct &amp; Service Fee Grievance</option>
+                                <option value="Noise & Odor">Noise, Odor &amp; Dust Complaint</option>
+                                <option value="Other">Other Sanitation Issue</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Complainant / Citizen Name</label>
+                            <input type="text" class="form-control rounded-3" id="editCmpCitizen" name="SubmittedBy" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Phone Number</label>
+                            <input type="text" class="form-control rounded-3" id="editCmpPhone" name="ComplainantPhone" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Subject <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" id="editCmpSubject" name="Subject" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Wereda</label>
+                            <select class="form-select rounded-3" id="editCmpWereda" name="WeredaId">
+                                <option value="">-- Select Wereda --</option>
+                                @foreach (var w in Model.WeredaList)
+                                {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Zone</label>
+                            <input type="text" class="form-control rounded-3" id="editCmpZone" name="ZoneName" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">Priority</label>
+                            <select class="form-select rounded-3" id="editCmpPriority" name="Priority">
+                                <option value="low">Low</option>
+                                <option value="medium">Medium</option>
+                                <option value="high">High</option>
+                                <option value="urgent">Urgent</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Location Address</label>
+                            <input type="text" class="form-control rounded-3" id="editCmpLocation" name="LocationAddress" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Assigned Officer</label>
+                            <select class="form-select rounded-3" id="editCmpAssignee" name="AssignedToUserId">
+                                <option value="">-- Unassigned --</option>
+                                @foreach (var s in Model.StaffList)
+                                {
+                                    <option value="@s.Id">@s.Name (@s.Role)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Status</label>
+                            <select class="form-select rounded-3" id="editCmpStatus" name="Status">
+                                <option value="open">Open</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="resolved">Resolved</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Description</label>
+                            <textarea class="form-control rounded-3" id="editCmpDescription" name="Description" rows="3"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">Resolution / Corrective Action Notes</label>
+                            <textarea class="form-control rounded-3" id="editCmpResolution" name="ResolutionNotes" rows="2" placeholder="Record actions taken to solve the grievance..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                        <i class="bi bi-save me-1"></i>Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: RESOLVE COMPLAINT
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="resolveComplaintModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Resolve">
+                <input type="hidden" name="id" id="resolveCmpId" />
+                <div class="modal-header bg-success text-white border-0 py-3">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-check-circle-fill me-2"></i>Resolve Grievance
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="bg-light rounded-3 p-3 mb-3 small">
+                        <div class="fw-bold fs-6 text-dark mb-1" id="resolveSubjectText"></div>
+                        <div class="text-muted"><i class="bi bi-tag me-1"></i>Ticket: <strong id="resolveTicketText" class="text-danger font-monospace"></strong></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Resolution &amp; Corrective Action Taken <span class="text-danger">*</span></label>
+                        <textarea class="form-control rounded-3" name="resolutionNotes" rows="3" required placeholder="Detail the cleanup crew dispatch, bin repair, or notification sent to citizen..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm">
+                        <i class="bi bi-check2 me-1"></i>Mark Resolved
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: DELETE COMPLAINT
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="deleteComplaintModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form method="post" asp-page-handler="Delete">
+                <input type="hidden" name="id" id="deleteCmpId" />
+                <div class="modal-body text-center p-4 pt-5">
+                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:70px;height:70px;">
+                        <i class="bi bi-trash3-fill fs-2"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">Delete Grievance Record</h5>
+                    <p class="text-muted small mb-3">
+                        Are you sure you want to permanently remove ticket <strong id="deleteCmpTicketText" class="text-danger font-monospace"></strong>?
+                    </p>
+                    <div class="bg-light rounded-3 p-3 text-start small mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Subject:</span>
+                            <span id="deleteCmpSubjectText" class="fw-semibold text-truncate" style="max-width:200px;"></span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Citizen:</span>
+                            <span id="deleteCmpCitizenText" class="fw-semibold"></span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Status:</span>
+                            <span id="deleteCmpStatusText" class="fw-bold"></span>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger rounded-pill px-4 shadow-sm">
+                            <i class="bi bi-trash me-1"></i>Delete Permanently
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODAL: VIEW COMPLAINT DOSSIER
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="viewComplaintModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header bg-dark text-white border-0 py-3">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-clipboard-pulse text-danger me-2"></i>Incident Dossier: <span id="viewCmpTicketHeader" class="font-monospace text-danger"></span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="dossier-paper" id="dossierPrintArea">
+                    <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-1 text-dark" id="viewCmpSubject"></h5>
+                            <div class="text-muted small">Sanitation Incident &amp; Citizen Grievance Dossier</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="badge bg-danger font-monospace fs-6 px-3 py-1" id="viewCmpTicket"></div>
+                            <div class="text-muted small mt-1" id="viewCmpDate"></div>
+                        </div>
+                    </div>
+
+                    <!-- Meta Grid -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3 col-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Status</span>
+                                <span id="viewCmpStatusBadge" class="badge mt-1 text-uppercase"></span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Priority</span>
+                                <span id="viewCmpPriorityBadge" class="badge mt-1 text-uppercase"></span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Category</span>
+                                <strong id="viewCmpCategory" class="small text-dark d-block mt-1"></strong>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Assigned Officer</span>
+                                <strong id="viewCmpAssignee" class="small text-primary d-block mt-1"></strong>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Complainant / Citizen</span>
+                                <div id="viewCmpCitizen" class="fw-bold text-dark mt-1"></div>
+                                <div id="viewCmpPhone" class="text-muted small"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded-2 bg-white">
+                                <span class="text-muted small d-block">Location / Zone</span>
+                                <div id="viewCmpLocation" class="fw-bold text-dark mt-1"></div>
+                                <div id="viewCmpWereda" class="text-muted small"></div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="p-3 border rounded-2 bg-white">
+                                <span class="text-muted small fw-bold d-block mb-1">Incident Description</span>
+                                <div id="viewCmpDescription" class="small text-dark" style="white-space:pre-wrap;"></div>
+                            </div>
+                        </div>
+                        <div class="col-12" id="viewCmpResolutionContainer">
+                            <div class="p-3 border rounded-2 bg-success bg-opacity-10 border-success">
+                                <span class="text-success small fw-bold d-block mb-1"><i class="bi bi-check-circle-fill me-1"></i>Resolution &amp; Corrective Actions</span>
+                                <div id="viewCmpResolution" class="small text-dark" style="white-space:pre-wrap;"></div>
+                                <div class="text-muted small mt-2 pt-2 border-top" style="font-size:0.72rem;">
+                                    Resolved on: <strong id="viewCmpResolvedAt"></strong> by <strong id="viewCmpResolvedBy"></strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-3">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4 shadow-sm" onclick="printDossier()">
+                    <i class="bi bi-printer me-1"></i>Print Incident Dossier
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+let currentStatusFilter = 'All';
+
+function generateTicketNumber(inputId) {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const rand = Math.floor(100 + Math.random() * 900);
+    const num = `CMP-${yyyy}${mm}${dd}-${rand}`;
+    document.getElementById(inputId).value = num;
+}
+
+// ── Status Filter Tabs ───────────────────────────────────────────────────────
+function filterByStatus(status) {
+    currentStatusFilter = status;
+    
+    document.querySelectorAll('#statusTabs .cmp-tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.textContent.toLowerCase().includes(status.toLowerCase()) || (status === 'All' && btn.textContent.includes('All'))) {
+            btn.classList.add('active');
+        }
+    });
+
+    document.querySelectorAll('.cmp-kpi-card').forEach(c => c.classList.remove('active'));
+    if (status === 'All') document.getElementById('kpi-all')?.classList.add('active');
+    if (status === 'open') document.getElementById('kpi-open')?.classList.add('active');
+    if (status === 'in_progress') document.getElementById('kpi-inprogress')?.classList.add('active');
+    if (status === 'resolved') document.getElementById('kpi-resolved')?.classList.add('active');
+
+    applyCmpFilters();
+}
+
+function filterByPriority(prio) {
+    document.getElementById('cmpPriorityFilter').value = prio;
+    applyCmpFilters();
+}
+
+function resetCmpFilters() {
+    document.getElementById('cmpSearchInput').value = '';
+    document.getElementById('cmpPriorityFilter').value = '';
+    document.getElementById('cmpCategoryFilter').value = '';
+    filterByStatus('All');
+}
+
+function applyCmpFilters() {
+    const search = document.getElementById('cmpSearchInput').value.toLowerCase().trim();
+    const prio   = document.getElementById('cmpPriorityFilter').value.toLowerCase();
+    const cat    = document.getElementById('cmpCategoryFilter').value.toLowerCase();
+    const rows   = document.querySelectorAll('.cmp-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const ticket  = (row.dataset.ticket || '').toLowerCase();
+        const citizen = (row.dataset.citizen || '').toLowerCase();
+        const subject = (row.dataset.subject || '').toLowerCase();
+        const loc     = (row.dataset.location || '').toLowerCase();
+        const rowPrio = (row.dataset.priority || '').toLowerCase();
+        const rowCat  = (row.dataset.category || '').toLowerCase();
+        const rowStat = (row.dataset.status || '').toLowerCase();
+
+        const matchSearch = !search || ticket.includes(search) || citizen.includes(search) || subject.includes(search) || loc.includes(search);
+        const matchStatus = currentStatusFilter === 'All' || rowStat === currentStatusFilter.toLowerCase();
+        const matchPrio   = !prio || rowPrio === prio;
+        const matchCat    = !cat || rowCat.includes(cat);
+
+        if (matchSearch && matchStatus && matchPrio && matchCat) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    const noDataRow = document.getElementById('cmpNoDataRow');
+    if (noDataRow) {
+        noDataRow.style.display = visibleCount === 0 ? '' : 'none';
+    }
+}
+
+// ── Populate Edit Modal ──────────────────────────────────────────────────────
+function openCmpEditModal(btn) {
+    const row = btn.closest('.cmp-row');
+    if (!row) return;
+
+    document.getElementById('editCmpId').value = row.dataset.id || '';
+    document.getElementById('editCmpTicketHeader').textContent = row.dataset.ticket || '';
+    document.getElementById('editCmpTicket').value = row.dataset.ticket || '';
+    document.getElementById('editCmpCitizen').value = row.dataset.citizen || '';
+    document.getElementById('editCmpPhone').value = row.dataset.phone || '';
+    document.getElementById('editCmpSubject').value = row.dataset.subject || '';
+    document.getElementById('editCmpCategory').value = row.dataset.category || 'Missed Collection';
+    document.getElementById('editCmpWereda').value = row.dataset.weredaid !== '0' ? row.dataset.weredaid : '';
+    document.getElementById('editCmpZone').value = row.dataset.zone || '';
+    document.getElementById('editCmpPriority').value = (row.dataset.priority || 'medium').toLowerCase();
+    document.getElementById('editCmpLocation').value = row.dataset.location || '';
+    document.getElementById('editCmpAssignee').value = row.dataset.assigneeid !== '0' ? row.dataset.assigneeid : '';
+    document.getElementById('editCmpStatus').value = (row.dataset.status || 'open').toLowerCase();
+    document.getElementById('editCmpDescription').value = row.dataset.description || '';
+    document.getElementById('editCmpResolution').value = row.dataset.resolution || '';
+
+    const modal = new bootstrap.Modal(document.getElementById('editComplaintModal'));
+    modal.show();
+}
+
+// ── Populate Resolve Modal ───────────────────────────────────────────────────
+function openResolveModal(btn) {
+    const row = btn.closest('.cmp-row');
+    if (!row) return;
+
+    document.getElementById('resolveCmpId').value = row.dataset.id || '';
+    document.getElementById('resolveTicketText').textContent = row.dataset.ticket || '';
+    document.getElementById('resolveSubjectText').textContent = row.dataset.subject || '';
+
+    const modal = new bootstrap.Modal(document.getElementById('resolveComplaintModal'));
+    modal.show();
+}
+
+// ── Populate Delete Modal ────────────────────────────────────────────────────
+function openCmpDeleteModal(btn) {
+    const row = btn.closest('.cmp-row');
+    if (!row) return;
+
+    document.getElementById('deleteCmpId').value = row.dataset.id || '';
+    document.getElementById('deleteCmpTicketText').textContent = row.dataset.ticket || `#${row.dataset.id}`;
+    document.getElementById('deleteCmpSubjectText').textContent = row.dataset.subject || '—';
+    document.getElementById('deleteCmpCitizenText').textContent = row.dataset.citizen || 'Anonymous';
+    document.getElementById('deleteCmpStatusText').textContent = row.dataset.status || 'open';
+
+    const modal = new bootstrap.Modal(document.getElementById('deleteComplaintModal'));
+    modal.show();
+}
+
+// ── Populate View Dossier Modal ──────────────────────────────────────────────
+function openCmpViewModal(btn) {
+    const row = btn.closest('.cmp-row');
+    if (!row) return;
+
+    document.getElementById('viewCmpTicketHeader').textContent = row.dataset.ticket || '';
+    document.getElementById('viewCmpTicket').textContent = row.dataset.ticket || '';
+    document.getElementById('viewCmpSubject').textContent = row.dataset.subject || '—';
+    document.getElementById('viewCmpDate').textContent = 'Logged: ' + (row.dataset.createdat || '—');
+
+    const statBadge = document.getElementById('viewCmpStatusBadge');
+    statBadge.textContent = row.dataset.status || 'open';
+    statBadge.className = 'badge ' + (row.dataset.status === 'resolved' ? 'bg-success' : row.dataset.status === 'in_progress' ? 'bg-primary' : 'bg-danger');
+
+    const prioBadge = document.getElementById('viewCmpPriorityBadge');
+    prioBadge.textContent = row.dataset.priority || 'medium';
+    prioBadge.className = 'badge ' + (row.dataset.priority === 'urgent' ? 'bg-danger' : row.dataset.priority === 'high' ? 'bg-warning text-dark' : 'bg-secondary');
+
+    document.getElementById('viewCmpCategory').textContent = row.dataset.category || 'Missed Collection';
+    document.getElementById('viewCmpAssignee').textContent = row.dataset.assigneename || 'Unassigned (Triage Pool)';
+    document.getElementById('viewCmpCitizen').textContent = row.dataset.citizen || 'Anonymous Citizen';
+    document.getElementById('viewCmpPhone').textContent = row.dataset.phone ? 'Phone: ' + row.dataset.phone : 'No phone provided';
+    document.getElementById('viewCmpLocation').textContent = row.dataset.location || 'Location unspecified';
+    document.getElementById('viewCmpWereda').textContent = (row.dataset.weredaname ? row.dataset.weredaname + ' · ' : '') + (row.dataset.zone || '');
+    document.getElementById('viewCmpDescription').textContent = row.dataset.description || 'No detailed description provided.';
+
+    const resContainer = document.getElementById('viewCmpResolutionContainer');
+    const resolution = row.dataset.resolution || '';
+    if (resolution.trim() || row.dataset.status === 'resolved') {
+        resContainer.style.display = '';
+        document.getElementById('viewCmpResolution').textContent = resolution || 'Marked as resolved by Operations Manager.';
+        document.getElementById('viewCmpResolvedAt').textContent = row.dataset.resolvedat || 'Recently';
+        document.getElementById('viewCmpResolvedBy').textContent = row.dataset.resolvedby || 'Operations Manager';
+    } else {
+        resContainer.style.display = 'none';
+    }
+
+    const modal = new bootstrap.Modal(document.getElementById('viewComplaintModal'));
+    modal.show();
+}
+
+function printDossier() {
+    const content = document.getElementById('dossierPrintArea').innerHTML;
+    const printWindow = window.open('', '_blank', 'width=800,height=700');
+    printWindow.document.write(`
+        <html>
+            <head>
+                <title>Incident Dossier</title>
+                <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
+                <style>
+                    body { padding: 40px; font-family: 'Segoe UI', Tahoma, sans-serif; }
+                    .dossier-paper { border: 2px solid #334155; padding: 25px; border-radius: 8px; }
+                </style>
+            </head>
+            <body onload="window.print(); window.close();">
+                ${content}
+            </body>
+        </html>
+    `);
+    printWindow.document.close();
+}
+
+// ── Export CSV ───────────────────────────────────────────────────────────────
+function exportComplaintsToCSV() {
+    const rows = document.querySelectorAll('.cmp-row');
+    if (!rows.length) {
+        alert('No complaints to export.');
+        return;
+    }
+
+    let csvContent = 'data:text/csv;charset=utf-8,';
+    csvContent += 'Ticket,Date,Citizen,Phone,Subject,Category,Wereda,Location,Priority,Status,Assignee,Resolution\r\n';
+
+    rows.forEach(r => {
+        if (r.style.display !== 'none') {
+            const rowData = [
+                `"${r.dataset.ticket || ''}"`,
+                `"${r.dataset.date || ''}"`,
+                `"${r.dataset.citizen || ''}"`,
+                `"${r.dataset.phone || ''}"`,
+                `"${(r.dataset.subject || '').replace(/"/g, '""')}"`,
+                `"${r.dataset.category || ''}"`,
+                `"${r.dataset.weredaname || ''}"`,
+                `"${(r.dataset.location || '').replace(/"/g, '""')}"`,
+                `"${r.dataset.priority || ''}"`,
+                `"${r.dataset.status || ''}"`,
+                `"${r.dataset.assigneename || ''}"`,
+                `"${(r.dataset.resolution || '').replace(/"/g, '""')}"`
+            ];
+            csvContent += rowData.join(',') + '\r\n';
+        }
+    });
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `complaints_report_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Auto-generate ticket on modal open if blank
+document.getElementById('addComplaintModal')?.addEventListener('show.bs.modal', function () {
+    const tInput = document.getElementById('addTicketNumber');
+    if (tInput && !tInput.value.trim()) {
+        generateTicketNumber('addTicketNumber');
+    }
+});
+</script>
+}

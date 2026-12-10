@@ -1,0 +1,458 @@
+@{
+    var currentPath   = Context.Request.Path.Value ?? "";
+    bool IsActive(string path, bool exact = false)
+    {
+        if (exact) return currentPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+        return currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ── Read session ────────────────────────────────────────────────────
+    var navUser        = Context.Session.GetString("UserName")  ?? "";
+    var navRole        = Context.Session.GetString("UserRole")  ?? "";
+    var navSubCityId   = Context.Session.GetInt32("SubCityId")  ?? 0;
+    var navSubCityName = Context.Session.GetString("SubCityName") ?? "";
+
+    // ── Tier flags ──────────────────────────────────────────────────────
+    bool isDevAdmin     = CleaningManagmentSystem.Models.RoleHelper.IsDevAdmin(navRole);
+    bool isSubCityAdmin = CleaningManagmentSystem.Models.RoleHelper.IsSubCityAdmin(navRole, navSubCityId) || Context.Session.GetString("IsSubCityAdmin") == "1";
+    bool isGlobalAdmin  = !isDevAdmin && !isSubCityAdmin;
+
+    // ── Accent colours per tier ─────────────────────────────────────────
+    // devadmin   → purple  #a78bfa
+    // globalAdmin→ sky     #38bdf8
+    // subAdmin   → teal    #34d399
+    var accentColor  = isDevAdmin    ? "#a78bfa"
+                     : isSubCityAdmin? "#34d399"
+                     :                 "#38bdf8";
+    var accentBg     = isDevAdmin    ? "rgba(167,139,250,.18)"
+                     : isSubCityAdmin? "rgba(52,211,153,.18)"
+                     :                 "rgba(56,189,248,.18)";
+    var tierLabel    = isDevAdmin    ? "Developer Admin"
+                     : isSubCityAdmin? "Sub-City Admin"
+                     :                 "City Admin";
+
+    // ── DevAdmin → home is /DevAdmin/Index; others → /SuperAdmin ───────
+    var homeHref     = isDevAdmin ? "/Dashboard/DevAdmin/Index" : "/Dashboard/SuperAdmin";
+    bool homeActive  = isDevAdmin
+        ? IsActive("/Dashboard/DevAdmin/Index", true)
+        : IsActive("/Dashboard/SuperAdmin", true);
+}
+
+<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn"
+        onclick="toggleSidebarCollapse()" title="Expand / Collapse">
+    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+</button>
+
+<div style="height:100%;overflow-y:auto;overflow-x:hidden;padding-top:.5rem" class="sidebar-scroll">
+
+    <!-- ══ LOGO ═══════════════════════════════════════════════════════════ -->
+    <div class="sidebar-logo-area pb-2 mb-1 border-bottom d-flex align-items-center gap-2 px-3"
+         style="min-height:52px">
+        @if (isDevAdmin)
+        {
+            <i class="bi bi-terminal-fill flex-shrink-0"
+               style="color:@accentColor;font-size:1.25rem"></i>
+        }
+        else
+        {
+            <img src="/images/logo.png" alt="Logo" class="flex-shrink-0"
+                 style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain" />
+        }
+        <div class="sidebar-brand-text" style="min-width:0">
+            <div class="text-white fw-bold" style="font-size:.88rem;line-height:1.2">
+                Yeka Cleaning
+            </div>
+            <div style="font-size:.59rem;letter-spacing:.05em;text-transform:uppercase;
+                        line-height:1.5;display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                <span style="color:rgba(255,255,255,.38)">@tierLabel</span>
+                @if (isSubCityAdmin && !string.IsNullOrEmpty(navSubCityName))
+                {
+                    <span style="background:@accentColor;color:#fff;border-radius:4px;
+                                 padding:1px 6px;font-size:.57rem;white-space:nowrap">
+                        &#x1F3D9; @navSubCityName
+                    </span>
+                }
+                @if (isDevAdmin)
+                {
+                    <span style="color:@accentColor">&#x25CF;</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ NAV ════════════════════════════════════════════════════════════ -->
+    <ul class="nav flex-column px-2 pb-4" style="margin-top:.4rem">
+
+        <!-- ── MAIN / SYSTEM (all tiers) ─────────────────────────────── -->
+        <li class="nav-item">
+            <span class="sb-lbl">@(isDevAdmin ? "System" : "Main")</span>
+        </li>
+
+        <li class="nav-item">
+            <a class="nav-link @(homeActive ? "active" : "")" href="@homeHref"
+               title="@(isDevAdmin ? "System Overview" : "Dashboard Home")">
+                <i class="bi @(isDevAdmin ? "bi-cpu" : "bi-speedometer2") flex-shrink-0"></i>
+                <span class="nav-label ms-2">
+                    @(isDevAdmin ? "System Overview" : "Dashboard Home")
+                </span>
+            </a>
+        </li>
+
+        @if (isDevAdmin)
+        {
+            <!-- DevAdmin-only: Sub-Cities system view -->
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/DevAdmin/SubCities")?"active":"")"
+                   href="/Dashboard/DevAdmin/SubCities" title="Sub-Cities">
+                    <i class="bi bi-diagram-3 flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Sub-Cities</span>
+                </a>
+            </li>
+        }
+
+        <!-- Users (label differs by tier) -->
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/Users")?"active":"")"
+               href="/Dashboard/SuperAdmin/Users"
+               title="@(isDevAdmin?"All Users":isSubCityAdmin?"Sub-City Users":"Users")">
+                <i class="bi bi-people flex-shrink-0"></i>
+                <span class="nav-label ms-2">
+                    @(isDevAdmin ? "All Users" : isSubCityAdmin ? "Sub-City Users" : "Users")
+                </span>
+            </a>
+        </li>
+
+        @if (!isSubCityAdmin)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/RoleUsage")?"active":"")"
+                   href="/Dashboard/SuperAdmin/RoleUsage" title="Role Usage">
+                    <i class="bi bi-shield-lock flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Role Usage</span>
+                </a>
+            </li>
+        }
+
+        <!-- ── COMPANIES (global superadmin + devadmin only) ─────────── -->
+        @if (!isSubCityAdmin)
+        {
+            <li class="nav-item" style="margin-top:.7rem">
+                <span class="sb-lbl">Companies</span>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/OutsourceCompany")?"active":"")"
+                   href="/Dashboard/SuperAdmin/OutsourceCompany" title="Outsource Companies">
+                    <i class="bi bi-building flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Outsource Companies</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/PrivateCleaningCompany")?"active":"")"
+                   href="/Dashboard/SuperAdmin/PrivateCleaningCompany" title="Private Companies">
+                    <i class="bi bi-briefcase flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Private Companies</span>
+                </a>
+            </li>
+        }
+
+        <!-- ── OPERATIONS (all tiers, different sets) ────────────────── -->
+        <li class="nav-item" style="margin-top:.7rem">
+            <span class="sb-lbl">Operations</span>
+        </li>
+
+        @if (isDevAdmin)
+        {
+            <!-- DevAdmin sees full city-wide views -->
+            <li class="nav-item">
+                <a class="nav-link" href="/Dashboard/CityManager/Index" title="City-Wide Report">
+                    <i class="bi bi-binoculars flex-shrink-0"></i>
+                    <span class="nav-label ms-2">City-Wide Report</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/Dashboard/CityManager/TransportOverview"
+                   title="Transport Overview">
+                    <i class="bi bi-truck flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Transport Overview</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/Dashboard/CityManager/ReceiptOverview"
+                   title="Receipt Overview">
+                    <i class="bi bi-receipt flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Receipt Overview</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/TransportAdmin")?"active":"")"
+                   href="/Dashboard/SuperAdmin/TransportAdmin" title="Transport Admin">
+                    <i class="bi bi-truck-flatbed flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Transport Admin</span>
+                </a>
+            </li>
+        }
+        else if (isGlobalAdmin)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/TransportAdmin")?"active":"")"
+                   href="/Dashboard/SuperAdmin/TransportAdmin" title="Transport">
+                    <i class="bi bi-truck flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Transport</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/RegisterReceipt")?"active":"")"
+                   href="/Dashboard/SuperAdmin/RegisterReceipt" title="Receipts">
+                    <i class="bi bi-receipt flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Receipts</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/Post")?"active":"")"
+                   href="/Dashboard/SuperAdmin/Post" title="Posts">
+                    <i class="bi bi-megaphone flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Posts &amp; Announcements</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/HeroSlides")?"active":"")"
+                   href="/Dashboard/SuperAdmin/HeroSlides" title="Hero Slides">
+                    <i class="bi bi-images flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Hero Slides</span>
+                </a>
+            </li>
+        }
+        else
+        {
+            <!-- Sub-city admin: scoped operations only -->
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/TransportAdmin")?"active":"")"
+                   href="/Dashboard/SuperAdmin/TransportAdmin" title="Transport">
+                    <i class="bi bi-truck flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Transport</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/RegisterReceipt")?"active":"")"
+                   href="/Dashboard/SuperAdmin/RegisterReceipt" title="Receipts">
+                    <i class="bi bi-receipt flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Receipts</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/Post")?"active":"")"
+                   href="/Dashboard/SuperAdmin/Post" title="Posts">
+                    <i class="bi bi-megaphone flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Posts</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/HeroSlides")?"active":"")"
+                   href="/Dashboard/SuperAdmin/HeroSlides" title="Hero Slides">
+                    <i class="bi bi-images flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Hero Slides</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/MissionVision")?"active":"")"
+                   href="/Dashboard/SuperAdmin/MissionVision" title="Mission & Vision">
+                    <i class="bi bi-compass flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Mission &amp; Vision</span>
+                </a>
+            </li>
+        }
+
+        <!-- ── CITY SCOPE (global + devadmin only) ────────────────────── -->
+        @if (!isSubCityAdmin)
+        {
+            <li class="nav-item" style="margin-top:.7rem">
+                <span class="sb-lbl">City Scope</span>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/SubCities")?"active":"")"
+                   href="/Dashboard/SuperAdmin/SubCities" title="Sub-Cities">
+                    <i class="bi bi-geo-alt flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Sub-Cities</span>
+                </a>
+            </li>
+            @if (!isDevAdmin)
+            {
+                <li class="nav-item">
+                    <a class="nav-link" href="/Dashboard/CityManager/Index"
+                       title="City-Wide Report">
+                        <i class="bi bi-binoculars flex-shrink-0"></i>
+                        <span class="nav-label ms-2">City-Wide Report</span>
+                    </a>
+                </li>
+            }
+        }
+
+        <!-- ── HR & FINANCE (global + devadmin only) ──────────────────── -->
+        @if (!isSubCityAdmin)
+        {
+            <li class="nav-item" style="margin-top:.7rem">
+                <span class="sb-lbl">HR &amp; Finance</span>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/Cleaners")?"active":"")"
+                   href="/Dashboard/SuperAdmin/Cleaners" title="Employees">
+                    <i class="bi bi-person-badge flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Employees</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/ReceiptPayroll")?"active":"")"
+                   href="/Dashboard/SuperAdmin/ReceiptPayroll" title="Payroll">
+                    <i class="bi bi-cash-stack flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Payroll</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/Capital")?"active":"")"
+                   href="/Dashboard/SuperAdmin/Capital" title="Capital">
+                    <i class="bi bi-graph-up-arrow flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Capital</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/Training")?"active":"")"
+                   href="/Dashboard/SuperAdmin/Training" title="Training">
+                    <i class="bi bi-mortarboard flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Training</span>
+                </a>
+            </li>
+        }
+
+        <!-- ── CONFIGURATION (all tiers) ─────────────────────────────── -->
+        <li class="nav-item" style="margin-top:.7rem">
+            <span class="sb-lbl">Configuration</span>
+        </li>
+        @if (!isSubCityAdmin)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(IsActive("/Dashboard/SuperAdmin/Settings")?"active":"")"
+                   href="/Dashboard/SuperAdmin/Settings" title="Settings">
+                    <i class="bi bi-gear-wide-connected flex-shrink-0"></i>
+                    <span class="nav-label ms-2">Settings &amp; Config</span>
+                </a>
+            </li>
+        }
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Profile")?"active":"")"
+               href="/Dashboard/Profile" title="My Profile">
+                <i class="bi bi-person-circle flex-shrink-0"></i>
+                <span class="nav-label ms-2">My Profile</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/ChangePassword")?"active":"")"
+               href="/ChangePassword" title="Change Password">
+                <i class="bi bi-key flex-shrink-0"></i>
+                <span class="nav-label ms-2">Change Password</span>
+            </a>
+        </li>
+
+        <!-- ── BOTTOM IDENTITY ────────────────────────────────────────── -->
+        <li class="nav-item border-top mt-3 pt-2">
+            <div class="d-flex align-items-center gap-2 px-2 py-1"
+                 style="font-size:.69rem;color:rgba(255,255,255,.38)">
+                <span class="sb-dot"
+                      style="background:@accentColor;box-shadow:0 0 0 2px @accentBg"></span>
+                <span class="nav-label text-truncate">
+                    @navUser &nbsp;&middot;&nbsp;
+                    <span style="color:@accentColor">@tierLabel</span>
+                    @if (isSubCityAdmin && !string.IsNullOrEmpty(navSubCityName))
+                    {
+                        <span style="background:@accentColor;color:#fff;border-radius:3px;
+                                     padding:0 4px;font-size:.58rem;margin-left:3px">
+                            @navSubCityName
+                        </span>
+                    }
+                </span>
+            </div>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link sb-logout" href="/Login?logout=1" title="Logout">
+                <i class="bi bi-box-arrow-left flex-shrink-0"></i>
+                <span class="nav-label ms-2">Logout</span>
+            </a>
+        </li>
+
+    </ul>
+</div>
+
+<style>
+/* ── Sidebar nav styles ───────────────────────────────────────────── */
+.sb-lbl {
+    display:block; font-size:.56rem; font-weight:700; letter-spacing:.14em;
+    text-transform:uppercase; color:rgba(255,255,255,.25);
+    padding:.05rem .5rem .2rem; white-space:nowrap; overflow:hidden;
+}
+.sidebar-collapsed .sb-lbl { visibility:hidden; height:0; margin:0; padding:0 !important; }
+
+.sidebar .nav-link {
+    border-radius:7px; padding:.43rem .65rem; font-size:.81rem;
+    color:rgba(255,255,255,.78); display:flex; align-items:center;
+    transition:background .13s, color .13s;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+}
+.sidebar .nav-link i { font-size:.98rem; flex-shrink:0; }
+.sidebar .nav-link.active {
+    background:var(--sb-accent-bg, rgba(56,189,248,.18)) !important;
+    color:var(--sb-accent, #38bdf8) !important;
+}
+.sidebar .nav-link:hover:not(.active) {
+    background:rgba(255,255,255,.09) !important;
+    color:#fff;
+}
+
+.sb-dot {
+    width:8px; height:8px; border-radius:50%; flex-shrink:0;
+    animation:sbPulse 2.5s infinite;
+}
+@@keyframes sbPulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.sb-logout { color:#fca5a5 !important; }
+.sb-logout:hover { background:rgba(220,38,38,.15) !important; color:#fca5a5 !important; }
+
+/* Collapsed state */
+.sidebar-collapsed .sidebar .nav-label       { display:none !important; }
+.sidebar-collapsed .sidebar .sidebar-brand-text { display:none !important; }
+.sidebar-collapsed .sidebar .sidebar-logo-area  { justify-content:center !important; }
+.sidebar-collapsed .sidebar .nav-link           { justify-content:center; padding:.43rem 0; }
+.sidebar-collapsed .sidebar .nav-link i         { font-size:1.2rem; margin:0 !important; }
+.sidebar-collapsed .sb-logout                   { justify-content:center; }
+
+/* Tooltip on collapsed hover */
+.sidebar-collapsed .sidebar .nav-link { position:relative; }
+.sidebar-collapsed .sidebar .nav-link:hover::after {
+    content:attr(title); position:absolute; left:62px; top:50%;
+    transform:translateY(-50%);
+    background:rgba(15,23,42,.94); color:#fff;
+    padding:4px 10px; border-radius:6px; font-size:.73rem;
+    white-space:nowrap; z-index:999; pointer-events:none;
+    box-shadow:0 4px 12px rgba(0,0,0,.25);
+}
+</style>
+
+<script>
+(function(){
+    var c = localStorage.getItem('sidebarCollapsed') === '1';
+    if (c) _apply(true);
+
+    function _apply(collapsed) {
+        var b  = document.body;
+        var ic = document.getElementById('sidebarToggleIcon');
+        collapsed
+            ? b.classList.add('sidebar-collapsed')
+            : b.classList.remove('sidebar-collapsed');
+        if (ic) ic.className = collapsed ? 'bi bi-chevron-right' : 'bi bi-chevron-left';
+    }
+
+    window.toggleSidebarCollapse = function() {
+        var now = !document.body.classList.contains('sidebar-collapsed');
+        _apply(now);
+        localStorage.setItem('sidebarCollapsed', now ? '1' : '0');
+    };
+})();
+</script>

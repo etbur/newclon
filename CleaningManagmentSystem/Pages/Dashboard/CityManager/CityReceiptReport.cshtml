@@ -1,0 +1,519 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityManager.CityReceiptReportModel
+@{
+    Layout = "/Pages/Dashboard/CityManager/_CityManagerLayout.cshtml";
+    ViewData["Title"] = "Receipts Report";
+
+    // Chart data — sub-city breakdown (Mahberat)
+    var scLabels  = Model.SubCityRows.Select(s => (string)(s.sub_city_name ?? "")).ToList();
+    var scTotal   = Model.SubCityRows.Select(s => (int)(s.total     ?? 0)).ToList();
+    var scPaid    = Model.SubCityRows.Select(s => (int)(s.paid      ?? 0)).ToList();
+    var scKg      = Model.SubCityRows.Select(s => (decimal)(s.total_kg ?? 0m)).ToList();
+
+    // Type doughnut
+    var typeLabels  = new List<string>();
+    var typeCounts  = new List<int>();
+    var typeAmounts = new List<decimal>();
+    if (Model.MahberatCount  > 0) { typeLabels.Add("Mahberat");  typeCounts.Add(Model.MahberatCount);  typeAmounts.Add(Model.MahberatAmount);  }
+    if (Model.OutsourceCount > 0) { typeLabels.Add("Outsource"); typeCounts.Add(Model.OutsourceCount); typeAmounts.Add(Model.OutsourceAmount); }
+    if (Model.PrivateCount   > 0) { typeLabels.Add("Private");   typeCounts.Add(Model.PrivateCount);   typeAmounts.Add(Model.PrivateAmount);   }
+
+    string JsArr(IEnumerable<string>  v) => "[" + string.Join(",", v.Select(x => $"\"{x}\"")) + "]";
+    string JsNum(IEnumerable<int>     v) => "[" + string.Join(",", v) + "]";
+    string JsDec(IEnumerable<decimal> v) => "[" + string.Join(",", v.Select(x => x.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))) + "]";
+}
+
+@section Styles {
+<style>
+    .kpi{border-radius:14px;border:none;transition:transform .15s,box-shadow .15s;}
+    .kpi:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.1)!important;}
+    .kpi-icon{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;
+              justify-content:center;font-size:1.25rem;flex-shrink:0;}
+    .type-card{border-radius:14px;border:1px solid #eaecf0;background:#fff;padding:16px 20px;
+               transition:transform .15s,box-shadow .15s;}
+    .type-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.08);}
+    .chart-card{background:#fff;border:1px solid #eaecf0;border-radius:14px;padding:18px;}
+    .chart-wrap{position:relative;height:230px;}
+    .sec-lbl{font-size:.65rem;font-weight:700;text-transform:uppercase;
+             letter-spacing:.12em;color:#94a3b8;margin-bottom:.75rem;}
+    .sc-row:hover{background:#f8faff;}
+    .prog-mini{height:5px;border-radius:3px;}
+</style>
+}
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+<!-- ── HEADER ────────────────────────────────────────────────────────────── -->
+<div class="d-flex justify-content-between align-items-start pt-2 pb-3 mb-4 border-bottom flex-wrap gap-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0">
+            <i class="bi bi-receipt-cutoff me-2 text-primary"></i>Receipts Report
+        </h1>
+        <small class="text-muted">
+            All sub-cities · <strong>@Model.DateFrom</strong> → <strong>@Model.DateTo</strong>
+        </small>
+    </div>
+    <!-- Filter form -->
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+        <select name="SubCityId" class="form-select form-select-sm rounded-3" style="width:160px">
+            <option value="">— All Sub-Cities —</option>
+            @foreach (var sc in Model.SubCities)
+            {
+                @if (Model.SubCityId == (int)sc.id) {
+                    <option value="@sc.id" selected>@sc.name</option>
+                } else {
+                    <option value="@sc.id">@sc.name</option>
+                }
+            }
+        </select>
+        <select name="Type" class="form-select form-select-sm rounded-3" style="width:130px">
+            <option value="">— All Types —</option>
+            @foreach (var t in new[]{ "Mahberat", "Outsource", "Private" })
+            {
+                @if (Model.Type == t) { <option value="@t" selected>@t</option> }
+                else                  { <option value="@t">@t</option> }
+            }
+        </select>
+        <input type="date" name="DateFrom" value="@Model.DateFrom"
+               class="form-control form-control-sm rounded-3" style="width:145px"/>
+        <input type="date" name="DateTo" value="@Model.DateTo"
+               class="form-control form-control-sm rounded-3" style="width:145px"/>
+        <button type="submit" class="btn btn-primary btn-sm rounded-3 px-3">
+            <i class="bi bi-search me-1"></i>Filter
+        </button>
+        <a href="/Dashboard/CityManager/CityReceiptReport"
+           class="btn btn-outline-secondary btn-sm rounded-3">Reset</a>
+    </form>
+</div>
+
+<!-- ── TOP KPI CARDS ─────────────────────────────────────────────────────── -->
+<div class="sec-lbl"><i class="bi bi-receipt me-1"></i>Summary</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#eff6ff;color:#2563eb">
+                    <i class="bi bi-receipt"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold text-primary">@Model.TotalReceipts</div>
+                    <div class="small text-muted">Total Receipts</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#dcfce7;color:#15803d">
+                    <i class="bi bi-truck"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold text-success">@(Model.TotalKg.ToString("N0"))</div>
+                    <div class="small text-muted">Total KG</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fef9c3;color:#b45309">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+                <div>
+                    <div class="fw-bold" style="font-size:.85rem;color:#b45309">
+                        @(Model.TotalAmount.ToString("N2"))
+                    </div>
+                    <div class="small text-muted">Total (ETB)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#dcfce7;color:#15803d">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold text-success">@Model.TotalApproved</div>
+                    <div class="small text-muted">Approved</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#eff6ff;color:#2563eb">
+                    <i class="bi bi-coin"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold text-primary">@Model.TotalPaid</div>
+                    <div class="small text-muted">Paid</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card kpi shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="kpi-icon" style="background:#fee2e2;color:#b91c1c">
+                    <i class="bi bi-x-circle"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold text-danger">@Model.TotalRejected</div>
+                    <div class="small text-muted">Rejected</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── TYPE BREAKDOWN CARDS ───────────────────────────────────────────────── -->
+@if (string.IsNullOrEmpty(Model.Type))
+{
+<div class="sec-lbl"><i class="bi bi-layers me-1"></i>By Type</div>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="type-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="badge bg-primary">Mahberat</span>
+                <span class="fw-bold text-primary fs-5">@Model.MahberatCount</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+                <span><i class="bi bi-truck me-1"></i>@(Model.MahberatKg.ToString("N0")) KG</span>
+                <span class="fw-semibold" style="color:#15803d">@(Model.MahberatAmount.ToString("N2")) ETB</span>
+            </div>
+            @{
+                int mPct = Model.TotalReceipts > 0 ? (int)(Model.MahberatCount * 100.0 / Model.TotalReceipts) : 0;
+            }
+            <div class="progress prog-mini mt-2">
+                <div class="progress-bar bg-primary" style="width:@mPct%"></div>
+            </div>
+            <div class="text-end" style="font-size:.68rem;color:#94a3b8;margin-top:2px">@mPct% of total</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="type-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="badge bg-warning text-dark">Outsource</span>
+                <span class="fw-bold text-warning fs-5">@Model.OutsourceCount</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+                <span><i class="bi bi-truck me-1"></i>@(Model.OutsourceKg.ToString("N0")) KG</span>
+                <span class="fw-semibold" style="color:#15803d">@(Model.OutsourceAmount.ToString("N2")) ETB</span>
+            </div>
+            @{
+                int oPct = Model.TotalReceipts > 0 ? (int)(Model.OutsourceCount * 100.0 / Model.TotalReceipts) : 0;
+            }
+            <div class="progress prog-mini mt-2">
+                <div class="progress-bar bg-warning" style="width:@oPct%"></div>
+            </div>
+            <div class="text-end" style="font-size:.68rem;color:#94a3b8;margin-top:2px">@oPct% of total</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="type-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="badge bg-success">Private</span>
+                <span class="fw-bold text-success fs-5">@Model.PrivateCount</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+                <span><i class="bi bi-truck me-1"></i>@(Model.PrivateKg.ToString("N0")) KG</span>
+                <span class="fw-semibold" style="color:#15803d">@(Model.PrivateAmount.ToString("N2")) ETB</span>
+            </div>
+            @{
+                int prPct = Model.TotalReceipts > 0 ? (int)(Model.PrivateCount * 100.0 / Model.TotalReceipts) : 0;
+            }
+            <div class="progress prog-mini mt-2">
+                <div class="progress-bar bg-success" style="width:@prPct%"></div>
+            </div>
+            <div class="text-end" style="font-size:.68rem;color:#94a3b8;margin-top:2px">@prPct% of total</div>
+        </div>
+    </div>
+</div>
+}
+
+<!-- ── CHARTS ─────────────────────────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="chart-card h-100">
+            <div class="sec-lbl mb-2">
+                <i class="bi bi-bar-chart me-1"></i>KG Collected by Sub-City (Mahberat)
+            </div>
+            <div class="chart-wrap">
+                <canvas id="barChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="chart-card h-100">
+            <div class="sec-lbl mb-2">
+                <i class="bi bi-pie-chart me-1"></i>Receipts by Type
+            </div>
+            <div class="chart-wrap">
+                <canvas id="typeDonut"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── SUB-CITY BREAKDOWN TABLE ───────────────────────────────────────────── -->
+<div class="sec-lbl"><i class="bi bi-diagram-3 me-1"></i>Sub-City Breakdown (Mahberat Receipts)</div>
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body px-0 pb-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.82rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Sub-City</th>
+                        <th class="text-center">Total</th>
+                        <th class="text-center">Registered</th>
+                        <th class="text-center">Approved</th>
+                        <th class="text-center">Paid</th>
+                        <th class="text-center">Rejected</th>
+                        <th class="text-end">KG</th>
+                        <th class="text-end pe-4">Amount (ETB)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.SubCityRows.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>No data for this period.
+                    </td></tr>
+                }
+                @foreach (var sc in Model.SubCityRows)
+                {
+                    int tot  = (int)(sc.total      ?? 0);
+                    int reg  = (int)(sc.registered ?? 0);
+                    int appr = (int)(sc.approved   ?? 0);
+                    int paid = (int)(sc.paid        ?? 0);
+                    int rej  = (int)(sc.rejected    ?? 0);
+                    int paidPct = tot > 0 ? (int)(paid * 100.0 / tot) : 0;
+                    <tr class="sc-row">
+                        <td class="ps-4 fw-semibold">
+                            <span class="badge bg-primary me-1" style="font-size:.58rem;border-radius:4px">@sc.code</span>
+                            @sc.sub_city_name
+                        </td>
+                        <td class="text-center fw-semibold">@tot</td>
+                        <td class="text-center">
+                            @if (reg > 0) { <span class="badge bg-secondary">@reg</span> }
+                            else          { <span class="text-muted">0</span> }
+                        </td>
+                        <td class="text-center">
+                            @if (appr > 0) { <span class="badge bg-success">@appr</span> }
+                            else           { <span class="text-muted">0</span> }
+                        </td>
+                        <td class="text-center">
+                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                <span>@paid</span>
+                                @if (tot > 0)
+                                {
+                                    <div class="progress prog-mini flex-grow-1" style="max-width:44px">
+                                        <div class="progress-bar bg-primary" style="width:@paidPct%"></div>
+                                    </div>
+                                }
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            @if (rej > 0) { <span class="badge bg-danger">@rej</span> }
+                            else          { <span class="text-muted">0</span> }
+                        </td>
+                        <td class="text-end fw-semibold" style="color:#15803d">
+                            @(((decimal)(sc.total_kg ?? 0m)).ToString("N0"))
+                        </td>
+                        <td class="text-end pe-4 fw-semibold" style="color:#15803d">
+                            @(((decimal)(sc.total_amount ?? 0m)).ToString("N2"))
+                        </td>
+                    </tr>
+                }
+                </tbody>
+                @if (Model.SubCityRows.Any(sc => (int)(sc.total ?? 0) > 0))
+                {
+                    var sumKg  = Model.SubCityRows.Sum(sc => (decimal)(sc.total_kg     ?? 0m));
+                    var sumAmt = Model.SubCityRows.Sum(sc => (decimal)(sc.total_amount ?? 0m));
+                    var sumTot = Model.SubCityRows.Sum(sc => (int)(sc.total    ?? 0));
+                    var sumPd  = Model.SubCityRows.Sum(sc => (int)(sc.paid     ?? 0));
+                    var sumAp  = Model.SubCityRows.Sum(sc => (int)(sc.approved ?? 0));
+                    var sumRj  = Model.SubCityRows.Sum(sc => (int)(sc.rejected ?? 0));
+                    var sumRg  = Model.SubCityRows.Sum(sc => (int)(sc.registered ?? 0));
+                    <tr style="background:#f0fdf4;font-weight:700;font-size:.82rem">
+                        <td class="ps-4" style="color:#15803d">Grand Total</td>
+                        <td class="text-center" style="color:#15803d">@sumTot</td>
+                        <td class="text-center text-muted">@sumRg</td>
+                        <td class="text-center" style="color:#15803d">@sumAp</td>
+                        <td class="text-center" style="color:#15803d">@sumPd</td>
+                        <td class="text-center text-danger">@sumRj</td>
+                        <td class="text-end" style="color:#15803d">@(sumKg.ToString("N0"))</td>
+                        <td class="text-end pe-4" style="color:#15803d">@(sumAmt.ToString("N2"))</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ── TWO-COLUMN: TOP WEREDAS + TOP DRIVERS ─────────────────────────────── -->
+<div class="row g-3 mb-4">
+    <!-- Top weredas -->
+    <div class="col-lg-6">
+        <div class="sec-lbl"><i class="bi bi-geo-alt me-1 text-danger"></i>Top Weredas by KG</div>
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body px-0 pb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size:.81rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">#</th>
+                                <th>Wereda</th>
+                                <th>Sub-City</th>
+                                <th class="text-center">Receipts</th>
+                                <th class="text-end pe-4">KG</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (!Model.TopWeredas.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">No wereda data.</td></tr>
+                        }
+                        @{ int wn = 1; }
+                        @foreach (var w in Model.TopWeredas)
+                        {
+                            <tr>
+                                <td class="ps-4 text-muted fw-semibold">@wn</td>
+                                <td class="fw-semibold">@(string.IsNullOrEmpty((string?)w.wereda_name) ? "—" : (object)w.wereda_name)</td>
+                                <td class="small text-muted">@w.sub_city_name</td>
+                                <td class="text-center">
+                                    <span class="badge bg-secondary">@w.receipts</span>
+                                </td>
+                                <td class="text-end pe-4 fw-semibold" style="color:#15803d">
+                                    @(((decimal)(w.total_kg ?? 0m)).ToString("N0"))
+                                </td>
+                            </tr>
+                            wn++;
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top drivers -->
+    <div class="col-lg-6">
+        <div class="sec-lbl"><i class="bi bi-trophy me-1 text-warning"></i>Top Drivers by KG</div>
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body px-0 pb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size:.81rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">#</th>
+                                <th>Driver</th>
+                                <th class="text-center">Receipts</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end pe-4">Amount (ETB)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (!Model.TopDrivers.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">No driver data.</td></tr>
+                        }
+                        @{ int dn = 1; }
+                        @foreach (var d in Model.TopDrivers)
+                        {
+                            string medal = dn switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => $"#{dn}" };
+                            <tr>
+                                <td class="ps-4 fw-bold" style="color:#f59e0b">@medal</td>
+                                <td class="fw-semibold">@(string.IsNullOrEmpty((string?)d.driver_name) ? "—" : (object)d.driver_name)</td>
+                                <td class="text-center">
+                                    <span class="badge bg-info text-dark">@d.receipts</span>
+                                </td>
+                                <td class="text-end fw-semibold" style="color:#15803d">
+                                    @(((decimal)(d.total_kg ?? 0m)).ToString("N0"))
+                                </td>
+                                <td class="text-end pe-4 fw-semibold" style="color:#15803d">
+                                    @(((decimal)(d.total_amount ?? 0m)).ToString("N2"))
+                                </td>
+                            </tr>
+                            dn++;
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</div><!-- /container -->
+</div><!-- /main-content -->
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const C = ['#2563eb','#f59e0b','#16a34a','#7c3aed','#ef4444',
+           '#0891b2','#db2777','#65a30d','#ea580c','#0284c7'];
+
+// Bar: KG by sub-city
+(function(){
+    const labels = @Html.Raw(JsArr(scLabels));
+    const kg     = @Html.Raw(JsDec(scKg));
+    const paid   = @Html.Raw(JsNum(scPaid));
+    if (!labels.length) return;
+    new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label:'KG Collected', data: kg,
+                  backgroundColor:'rgba(22,163,74,.3)', borderColor:'#16a34a',
+                  borderWidth:2, borderRadius:4, yAxisID:'y' },
+                { label:'Paid Receipts', data: paid,
+                  backgroundColor:'rgba(37,99,235,.25)', borderColor:'#2563eb',
+                  borderWidth:2, borderRadius:4, yAxisID:'y2', type:'bar' }
+            ]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{ position:'top', labels:{ font:{size:11} } } },
+            scales:{
+                y:  { beginAtZero:true, position:'left',  grid:{color:'#f1f5f9'},
+                      title:{display:true,text:'KG',font:{size:10}} },
+                y2: { beginAtZero:true, position:'right', grid:{display:false},
+                      title:{display:true,text:'Paid',font:{size:10}} },
+                x:  { grid:{display:false}, ticks:{font:{size:10}} }
+            }
+        }
+    });
+})();
+
+// Doughnut: by type
+(function(){
+    const labels = @Html.Raw(JsArr(typeLabels));
+    const data   = @Html.Raw(JsNum(typeCounts));
+    if (!labels.length) return;
+    new Chart(document.getElementById('typeDonut'), {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets:[{ data,
+                backgroundColor:['#2563eb','#f59e0b','#16a34a'],
+                borderWidth:2, borderColor:'#fff' }]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:false,
+            plugins:{
+                legend:{ position:'bottom', labels:{ font:{size:11}, boxWidth:14, padding:10 } }
+            },
+            cutout:'60%'
+        }
+    });
+})();
+</script>
+}

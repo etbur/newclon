@@ -1,0 +1,798 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.VehiclesModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Vehicles";
+}
+
+@functions {
+    public static string NormalizeCat(string? raw)
+    {
+        var s = (raw ?? "").Trim().ToLowerInvariant();
+        if (s.Contains("gov") || s.Contains("gev")) return "government";
+        if (s.Contains("outsource")) return "outsource";
+        if (s.Contains("private")) return "private";
+        if (s.Contains("mahber") || s.Contains("mahberat") || s.Contains("woreda")) return "mahberate";
+        return "other";
+    }
+
+    public static string GetCatDisplay(string? raw)
+    {
+        var n = NormalizeCat(raw);
+        return n switch {
+            "government" => "Government",
+            "outsource"  => "Outsource",
+            "private"    => "Private",
+            "mahberate"  => "Mahberate",
+            _            => string.IsNullOrWhiteSpace(raw) ? "—" : raw
+        };
+    }
+}
+
+@{
+    int totalCount = Model.Vehicles.Count;
+    int govCount   = Model.Vehicles.Count(v => NormalizeCat(v.VehicleCategory) == "government");
+    int outCount   = Model.Vehicles.Count(v => NormalizeCat(v.VehicleCategory) == "outsource");
+    int privCount  = Model.Vehicles.Count(v => NormalizeCat(v.VehicleCategory) == "private");
+    int mahbCount  = Model.Vehicles.Count(v => NormalizeCat(v.VehicleCategory) == "mahberate");
+
+    int availCount = Model.Vehicles.Count(v => v.Status == "Available");
+    int assignCount = Model.Vehicles.Count(v => v.Status == "Assigned");
+    int maintCount  = Model.Vehicles.Count(v => v.Status == "Maintenance");
+}
+
+@section Styles {
+<style>
+    /* ── Page header ─────────────────────────── */
+    .page-header { margin-bottom: 18px; }
+    .page-header h4 { font-weight: 800; margin: 0; }
+
+    /* ── Stat chips ──────────────────────────── */
+    .stat-chip {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-size: .72rem; font-weight: 600;
+        padding: 4px 10px; border-radius: 20px;
+        background: #f1f5f9; color: #475569;
+    }
+    .chip-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+    /* ── Category tabs toolbar ───────────────── */
+    .cat-nav-wrapper {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 10px 14px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .cat-tabs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .cat-tab-btn {
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        padding: 7px 14px;
+        border-radius: 10px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
+    .cat-tab-btn:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+        border-color: #cbd5e1;
+    }
+    .cat-tab-btn.active {
+        background: #1e293b;
+        color: #fff;
+        border-color: #1e293b;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .cat-tab-btn.active .cat-badge {
+        background: rgba(255, 255, 255, 0.25);
+        color: #fff;
+    }
+
+    .cat-tab-btn.tab-gov.active {
+        background: #7c3aed;
+        border-color: #7c3aed;
+        color: #fff;
+    }
+    .cat-tab-btn.tab-outsource.active {
+        background: #db2777;
+        border-color: #db2777;
+        color: #fff;
+    }
+    .cat-tab-btn.tab-private.active {
+        background: #059669;
+        border-color: #059669;
+        color: #fff;
+    }
+    .cat-tab-btn.tab-mahberate.active {
+        background: #0284c7;
+        border-color: #0284c7;
+        color: #fff;
+    }
+
+    .cat-badge {
+        font-size: 0.7rem;
+        padding: 2px 7px;
+        border-radius: 12px;
+        background: #e2e8f0;
+        color: #475569;
+        font-weight: 700;
+        transition: all 0.15s ease;
+    }
+
+    /* ── Table card ──────────────────────────── */
+    .tbl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
+    .tbl-card table th {
+        background:#f8fafc; font-size:.7rem; text-transform:uppercase;
+        letter-spacing:.4px; color:#64748b; font-weight:700; padding:11px 14px !important;
+        white-space: nowrap;
+    }
+    .tbl-card table td { font-size:.83rem; padding:10px 14px !important; border-color:#f1f5f9 !important; vertical-align:middle; }
+    .tbl-card table tr:last-child td { border-bottom:none !important; }
+
+    /* ── Plate ───────────────────────────────── */
+    .plate-tag { font-family:monospace; font-weight:800; color:#1d4ed8; font-size:.88rem; }
+
+    /* ── Category pill ───────────────────────── */
+    .cat-pill {
+        display:inline-flex; align-items:center; gap:5px;
+        font-size:.7rem; font-weight:700; padding:3px 10px;
+        border-radius:20px; white-space:nowrap;
+    }
+    .cat-government { background:#ede9fe; color:#6d28d9; border:1px solid #ddd6fe; }
+    .cat-outsource   { background:#fce7f3; color:#9d174d; border:1px solid #fbcfe8; }
+    .cat-woreda      { background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; }
+    .cat-private     { background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+    .cat-default     { background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; }
+
+    /* ── Status badge ────────────────────────── */
+    .sbadge { display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.7rem;font-weight:700; }
+    .sbadge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;}
+    .s-available { background:#d1fae5;color:#065f46; }
+    .s-assigned  { background:#dbeafe;color:#1e40af; }
+    .s-maint     { background:#fef3c7;color:#92400e; }
+
+    /* ── Validation ──────────────────────────── */
+    .form-control.is-invalid, .form-select.is-invalid {
+        border-color:#ef4444 !important;
+        box-shadow:0 0 0 3px rgba(239,68,68,.12);
+    }
+    .invalid-msg { display:none; font-size:.75rem; color:#ef4444; margin-top:4px; }
+    .form-control.is-invalid ~ .invalid-msg,
+    .form-select.is-invalid  ~ .invalid-msg { display:block; }
+
+    /* ── Responsive ──────────────────────────── */
+    @@media (max-width:767px) {
+        .hide-sm { display:none !important; }
+    }
+</style>
+}
+
+<!-- ── Page header ──────────────────────────────────────────────────── -->
+<div class="page-header d-flex align-items-start justify-content-between flex-wrap gap-2">
+    <div>
+        <h4><i class="bi bi-truck text-primary me-2"></i>Vehicles</h4>
+        <div class="d-flex flex-wrap gap-2 mt-1">
+            <span class="stat-chip">@totalCount Total</span>
+            <span class="stat-chip"><span class="chip-dot" style="background:#16a34a"></span>@availCount Available</span>
+            <span class="stat-chip"><span class="chip-dot" style="background:#2563eb"></span>@assignCount Assigned</span>
+            <span class="stat-chip"><span class="chip-dot" style="background:#d97706"></span>@maintCount Maintenance</span>
+        </div>
+    </div>
+    <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="bi bi-plus-lg me-1"></i>Add Vehicle
+    </button>
+</div>
+
+<!-- Alerts -->
+@if (!string.IsNullOrEmpty(Model.ErrorMessage)) {
+    <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-3">
+        <i class="bi bi-exclamation-circle me-2"></i>@Model.ErrorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
+    <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-3">
+        <i class="bi bi-check-circle me-2"></i>@Model.SuccessMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ── Category Filter Bar & Live Search (Top of Table) ─────────────── -->
+<div class="cat-nav-wrapper d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="cat-tabs" role="tablist" id="categoryTabs">
+        <button type="button" class="cat-tab-btn active" data-cat="all" onclick="setCategoryFilter('all')">
+            <i class="bi bi-grid-fill"></i> All
+            <span class="cat-badge">@totalCount</span>
+        </button>
+        <button type="button" class="cat-tab-btn tab-gov" data-cat="government" onclick="setCategoryFilter('government')">
+            <i class="bi bi-bank"></i> Government
+            <span class="cat-badge">@govCount</span>
+        </button>
+        <button type="button" class="cat-tab-btn tab-outsource" data-cat="outsource" onclick="setCategoryFilter('outsource')">
+            <i class="bi bi-briefcase-fill"></i> Outsource
+            <span class="cat-badge">@outCount</span>
+        </button>
+        <button type="button" class="cat-tab-btn tab-private" data-cat="private" onclick="setCategoryFilter('private')">
+            <i class="bi bi-person-fill"></i> Private
+            <span class="cat-badge">@privCount</span>
+        </button>
+        <button type="button" class="cat-tab-btn tab-mahberate" data-cat="mahberate" onclick="setCategoryFilter('mahberate')">
+            <i class="bi bi-people-fill"></i> Mahberate
+            <span class="cat-badge">@mahbCount</span>
+        </button>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0" style="min-width: 240px; max-width: 300px;">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+            <input type="text" id="vehicleSearchInput" class="form-control border-start-0 ps-0" placeholder="Search plate, driver, model..." oninput="applyFilters()" />
+            <button class="btn btn-outline-secondary border-start-0 d-none" id="clearSearchBtn" type="button" onclick="clearSearch()" title="Clear search">
+                <i class="bi bi-x"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Table ─────────────────────────────────────────────────────────── -->
+<div class="tbl-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="vehicleMainTable">
+            <thead>
+                <tr>
+                    <th style="width:40px;">#</th>
+                    <th>Plate</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th class="hide-sm">Model</th>
+                    <th class="hide-sm">Color</th>
+                    <th>Driver</th>
+                    <th class="hide-sm">Reg. Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Vehicles.Any()) {
+                    <tr id="emptyTotalRow">
+                        <td colspan="10" class="text-center py-5 text-muted">
+                            <i class="bi bi-truck fs-2 opacity-25 d-block mb-2"></i>No vehicles found
+                        </td>
+                    </tr>
+                }
+                @{ int n = 0; }
+                @foreach (var v in Model.Vehicles) { n++;
+                    string catNorm = NormalizeCat(v.VehicleCategory);
+                    string sCls  = v.Status switch { "Available"=>"s-available","Assigned"=>"s-assigned",_=>"s-maint" };
+                    string cCls  = catNorm switch {
+                        "government" => "cat-government",
+                        "outsource"  => "cat-outsource",
+                        "mahberate"  => "cat-woreda",
+                        "private"    => "cat-private",
+                        _            => "cat-default"
+                    };
+                    string catIcon = catNorm switch {
+                        "government" => "bi-bank",
+                        "outsource"  => "bi-briefcase-fill",
+                        "mahberate"  => "bi-people-fill",
+                        "private"    => "bi-person-fill",
+                        _            => "bi-tag"
+                    };
+                    string catDisplay = GetCatDisplay(v.VehicleCategory);
+
+                    <tr class="vehicle-row"
+                        data-category="@catNorm"
+                        data-search="@($"{v.PlateNumber} {v.VehicleType} {catDisplay} {v.VehicleCategory} {v.Model} {v.Color} {v.DriverName} {v.Status}".ToLower())">
+                        <td class="row-num text-muted">@n</td>
+                        <td><span class="plate-tag">@v.PlateNumber</span></td>
+                        <td class="text-muted" style="font-size:.78rem">@(string.IsNullOrEmpty(v.VehicleType)?"—":v.VehicleType)</td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(v.VehicleCategory)) {
+                                <span class="cat-pill @cCls">
+                                    <i class="bi @catIcon"></i>@catDisplay
+                                </span>
+                            } else {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td class="text-muted hide-sm">@(string.IsNullOrEmpty(v.Model)?"—":v.Model)</td>
+                        <td class="text-muted hide-sm">@(string.IsNullOrEmpty(v.Color)?"—":v.Color)</td>
+                        <td style="font-size:.78rem">
+                            @if (!string.IsNullOrEmpty(v.DriverName)) {
+                                <div style="font-weight:700;color:#1e293b">@v.DriverName</div>
+                                @if (v.DriverUserId.HasValue) {
+                                    <div style="font-size:.65rem;color:#059669"><i class="bi bi-phone-fill me-1"></i>App Driver</div>
+                                }
+                            } else {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td class="hide-sm" style="font-size:.78rem;color:#475569">
+                            @(v.RegistrationDate.HasValue ? v.RegistrationDate.Value.ToString("dd MMM yyyy") : "—")
+                        </td>
+                        <td><span class="sbadge @sCls">@v.Status</span></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-primary rounded-pill"
+                                        title="Edit"
+                                        data-bs-toggle="modal" data-bs-target="#editModal"
+                                        data-id="@v.Id"
+                                        data-platenumber="@v.PlateNumber"
+                                        data-vehicletype="@v.VehicleType"
+                                        data-vehiclecategory="@v.VehicleCategory"
+                                        data-model="@v.Model"
+                                        data-color="@v.Color"
+                                        data-driveuserid="@(v.DriverUserId?.ToString() ?? "")"
+                                        data-regdate="@(v.RegistrationDate.HasValue ? v.RegistrationDate.Value.ToString("yyyy-MM-dd") : "")"
+                                        data-status="@v.Status">
+                                    <i class="bi bi-pencil"></i>
+                                    <span class="d-none d-lg-inline ms-1">Edit</span>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger rounded-pill"
+                                        title="Delete"
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal"
+                                        data-id="@v.Id" data-platenumber="@v.PlateNumber">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                <tr id="noResultsRow" style="display:none;">
+                    <td colspan="10" class="text-center py-5 text-muted">
+                        <i class="bi bi-search fs-2 opacity-25 d-block mb-2"></i>
+                        <span>No vehicles found matching the selected category/search criteria.</span>
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="resetAllFilters()">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Filters
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══ ADD MODAL ════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addModalLabel" aria-modal="true" role="dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form id="addForm" method="post" asp-page-handler="Add" novalidate>
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="addModalLabel">
+                        <i class="bi bi-plus-circle text-primary me-2"></i>Add Vehicle
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body pt-2">
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aPlate">
+                                Plate Number <span class="text-danger">*</span>
+                            </label>
+                            <input id="aPlate" type="text" class="form-control rounded-3"
+                                   name="PlateNumber" autocomplete="off" placeholder="e.g. AA-12345"/>
+                            <div class="invalid-msg">Plate number is required.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aType">
+                                Type <span class="text-danger">*</span>
+                            </label>
+                            <select id="aType" class="form-select rounded-3" name="VehicleType">
+                                <option value="">— Select Type —</option>
+                                <option>Ivecco</option>
+                                <option>Compactors</option>
+                                <option>Super Machinery</option>
+                                <option>Pickup</option>
+                                <option>Genda Mansha</option>
+                                <option>Other</option>
+                            </select>
+                            <div class="invalid-msg">Please select a type.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aCategory">
+                                Category <span class="text-danger">*</span>
+                            </label>
+                            <select id="aCategory" class="form-select rounded-3" name="VehicleCategory">
+                                <option value="">— Select Category —</option>
+                                <option value="Government">Government</option>
+                                <option value="Outsource">Outsource</option>
+                                <option value="Private">Private</option>
+                                <option value="Mahberate">Mahberate</option>
+                            </select>
+                            <div class="invalid-msg">Please select a category.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aModel">Model</label>
+                            <input id="aModel" type="text" class="form-control rounded-3" name="Model" placeholder="e.g. Hilux, FSR…"/>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aColor">Color</label>
+                            <input id="aColor" type="text" class="form-control rounded-3" name="Color" placeholder="e.g. White, Blue…"/>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aDriver">Assign Driver</label>
+                            <select id="aDriver" class="form-select rounded-3" name="DriverUserId">
+                                <option value="">— No Driver —</option>
+                                @foreach (var d in Model.AppDrivers) {
+                                    string roleRaw = ((string)(d.role ?? "")).ToLower();
+                                    string roleTag = roleRaw switch {
+                                        "outsource_driver"  => "[Outsource]",
+                                        "private_driver"    => "[Private Driver]",
+                                        "privatecompanyrep" => "[Private Driver]",
+                                        "agency_driver"     => "[Agency Driver]",
+                                        _                   => "[Driver]"
+                                    };
+                                    string drvLabel = $"{roleTag} {(string)d.name}";
+                                    if (!string.IsNullOrEmpty((string?)d.assignedPlate))
+                                        drvLabel += $" (Vehicle: {d.assignedPlate})";
+                                    <option value="@d.id">@drvLabel</option>
+                                }
+                            </select>
+                            <div class="form-text text-muted" style="font-size:.7rem">
+                                <i class="bi bi-phone me-1"></i>Only app-registered drivers shown
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aRegDate">
+                                Registration Date <span class="text-danger">*</span>
+                            </label>
+                            <input id="aRegDate" type="date" class="form-control rounded-3"
+                                   name="RegistrationDate" />
+                            <div class="invalid-msg">Registration date is required.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="aStatus">Status</label>
+                            <select id="aStatus" class="form-select rounded-3" name="Status">
+                                <option value="Available">Available</option>
+                                <option value="Assigned">Assigned</option>
+                                <option value="Maintenance">Maintenance</option>
+                            </select>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer border-0 gap-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">
+                        <i class="bi bi-save me-1"></i>Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══ EDIT MODAL ═══════════════════════════════════════════════════════ -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-modal="true" role="dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form id="editForm" method="post" asp-page-handler="Update" novalidate>
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="editModalLabel">
+                        <i class="bi bi-pencil-square text-primary me-2"></i>Edit Vehicle
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body pt-2">
+                    <input type="hidden" name="Id" id="eId"/>
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="ePlate">
+                                Plate Number <span class="text-danger">*</span>
+                            </label>
+                            <input id="ePlate" type="text" class="form-control rounded-3"
+                                   name="PlateNumber" autocomplete="off"/>
+                            <div class="invalid-msg">Plate number is required.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="eType">Type</label>
+                            <select id="eType" class="form-select rounded-3" name="VehicleType">
+                                <option value="">— Select Type —</option>
+                                <option>Ivecco</option>
+                                <option>Compactors</option>
+                                <option>Super Machinery</option>
+                                <option>Pickup</option>
+                                <option>Genda Mansha</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="eCategory">
+                                Category <span class="text-danger">*</span>
+                            </label>
+                            <select id="eCategory" class="form-select rounded-3" name="VehicleCategory">
+                                <option value="">— Select Category —</option>
+                                <option value="Government">Government</option>
+                                <option value="Outsource">Outsource</option>
+                                <option value="Private">Private</option>
+                                <option value="Mahberate">Mahberate</option>
+                            </select>
+                            <div class="invalid-msg">Please select a category.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="eModel">Model</label>
+                            <input id="eModel" type="text" class="form-control rounded-3" name="Model"/>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="eColor">Color</label>
+                            <input id="eColor" type="text" class="form-control rounded-3" name="Color"/>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="eDriverId">Assign Driver</label>
+                            <select id="eDriverId" class="form-select rounded-3" name="DriverUserId">
+                                <option value="">— No Driver —</option>
+                                @foreach (var d in Model.AppDrivers) {
+                                    string roleRaw = ((string)(d.role ?? "")).ToLower();
+                                    string roleTag = roleRaw switch {
+                                        "outsource_driver"  => "[Outsource]",
+                                        "private_driver"    => "[Private Driver]",
+                                        "privatecompanyrep" => "[Private Driver]",
+                                        "agency_driver"     => "[Agency Driver]",
+                                        _                   => "[Driver]"
+                                    };
+                                    string drvLabel = $"{roleTag} {(string)d.name}";
+                                    if (!string.IsNullOrEmpty((string?)d.assignedPlate))
+                                        drvLabel += $" (Vehicle: {d.assignedPlate})";
+                                    <option value="@d.id">@drvLabel</option>
+                                }
+                            </select>
+                            <div class="form-text text-muted" style="font-size:.7rem">
+                                <i class="bi bi-phone me-1"></i>Only app-registered drivers shown
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="eRegDate">
+                                Registration Date <span class="text-danger">*</span>
+                            </label>
+                            <input id="eRegDate" type="date" class="form-control rounded-3"
+                                   name="RegistrationDate" />
+                            <div class="invalid-msg">Registration date is required.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="eStatus">Status</label>
+                            <select id="eStatus" class="form-select rounded-3" name="Status">
+                                <option value="Available">Available</option>
+                                <option value="Assigned">Assigned</option>
+                                <option value="Maintenance">Maintenance</option>
+                            </select>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer border-0 gap-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">
+                        <i class="bi bi-save me-1"></i>Update
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══ DELETE MODAL ═════════════════════════════════════════════════════ -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-modal="true" role="dialog">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form method="post" asp-page-handler="Delete">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold text-danger">
+                        <i class="bi bi-trash me-2"></i>Delete Vehicle
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="dId"/>
+                    <p class="mb-0">Delete vehicle <strong id="dPlate"></strong>? This cannot be undone.</p>
+                </div>
+                <div class="modal-footer border-0 gap-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+/* ── Category Filter & Search Logic ──────────────────────────────── */
+var currentCategory = 'all';
+
+function setCategoryFilter(cat) {
+    currentCategory = (cat || 'all').toLowerCase();
+    
+    // Update active tab buttons
+    document.querySelectorAll('.cat-tab-btn').forEach(function(btn) {
+        if (btn.getAttribute('data-cat') === currentCategory) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+
+    applyFilters();
+}
+
+function applyFilters() {
+    var searchInput = document.getElementById('vehicleSearchInput');
+    var query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    var clearBtn = document.getElementById('clearSearchBtn');
+    if (clearBtn) {
+        if (query) {
+            clearBtn.classList.remove('d-none');
+        } else {
+            clearBtn.classList.add('d-none');
+        }
+    }
+
+    var rows = document.querySelectorAll('.vehicle-row');
+    var visibleCount = 0;
+
+    rows.forEach(function(row) {
+        var rowCat = (row.getAttribute('data-category') || '').toLowerCase();
+        var rowSearch = (row.getAttribute('data-search') || '').toLowerCase();
+
+        var catMatch = (currentCategory === 'all' || rowCat === currentCategory);
+        var searchMatch = (!query || rowSearch.indexOf(query) !== -1);
+
+        if (catMatch && searchMatch) {
+            row.style.display = '';
+            visibleCount++;
+            var numCell = row.querySelector('.row-num');
+            if (numCell) numCell.textContent = visibleCount;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    var noResRow = document.getElementById('noResultsRow');
+    if (noResRow) {
+        noResRow.style.display = (visibleCount === 0 && rows.length > 0) ? '' : 'none';
+    }
+}
+
+function clearSearch() {
+    var input = document.getElementById('vehicleSearchInput');
+    if (input) {
+        input.value = '';
+        applyFilters();
+        input.focus();
+    }
+}
+
+function resetAllFilters() {
+    var input = document.getElementById('vehicleSearchInput');
+    if (input) input.value = '';
+    setCategoryFilter('all');
+}
+
+/* ── Validation helpers ───────────────────────────────────────────── */
+function validateForm(formId) {
+    var form = document.getElementById(formId);
+    var valid = true;
+    form.querySelectorAll('[data-required]').forEach(function(el) {
+        if (!el.value.trim()) {
+            el.classList.add('is-invalid');
+            valid = false;
+        } else {
+            el.classList.remove('is-invalid');
+        }
+    });
+    return valid;
+}
+
+function clearValidation(formId) {
+    document.getElementById(formId)
+        .querySelectorAll('.is-invalid')
+        .forEach(function(el) { el.classList.remove('is-invalid'); });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+
+    /* Required fields */
+    ['aPlate','aType','aCategory','aRegDate'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.setAttribute('data-required','1');
+    });
+    ['ePlate','eCategory','eRegDate'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.setAttribute('data-required','1');
+    });
+
+    /* Live clear on input */
+    document.querySelectorAll('[data-required]').forEach(function(el) {
+        el.addEventListener('input',  function() { this.classList.remove('is-invalid'); });
+        el.addEventListener('change', function() { this.classList.remove('is-invalid'); });
+    });
+
+    /* Add form */
+    document.getElementById('addForm').addEventListener('submit', function(e) {
+        if (!validateForm('addForm')) e.preventDefault();
+    });
+    document.getElementById('addModal').addEventListener('hidden.bs.modal', function() {
+        document.getElementById('addForm').reset();
+        clearValidation('addForm');
+    });
+
+    /* Edit form */
+    document.getElementById('editForm').addEventListener('submit', function(e) {
+        if (!validateForm('editForm')) e.preventDefault();
+    });
+    document.getElementById('editModal').addEventListener('show.bs.modal', function(e) {
+        var b = e.relatedTarget;
+        document.getElementById('eId').value         = b.dataset.id;
+        document.getElementById('ePlate').value      = b.dataset.platenumber;
+        document.getElementById('eType').value       = b.dataset.vehicletype       || '';
+        
+        var rawCat = (b.dataset.vehiclecategory || '').trim();
+        var lowerCat = rawCat.toLowerCase();
+        var catSelect = document.getElementById('eCategory');
+        var matched = false;
+        
+        for (var i = 0; i < catSelect.options.length; i++) {
+            var optVal = catSelect.options[i].value.toLowerCase();
+            if (optVal && (
+                optVal === lowerCat ||
+                (lowerCat.includes('gov') && optVal === 'government') ||
+                (lowerCat.includes('gev') && optVal === 'government') ||
+                (lowerCat.includes('outsource') && optVal === 'outsource') ||
+                (lowerCat.includes('private') && optVal === 'private') ||
+                ((lowerCat.includes('mahber') || lowerCat.includes('woreda')) && optVal === 'mahberate')
+            )) {
+                catSelect.selectedIndex = i;
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            catSelect.value = rawCat;
+        }
+
+        document.getElementById('eModel').value      = b.dataset.model             || '';
+        document.getElementById('eColor').value      = b.dataset.color             || '';
+        document.getElementById('eDriverId').value   = b.dataset.driveuserid       || '';
+        document.getElementById('eRegDate').value    = b.dataset.regdate           || '';
+        document.getElementById('eStatus').value     = b.dataset.status            || 'Available';
+        clearValidation('editForm');
+    });
+
+    /* Delete modal */
+    document.getElementById('deleteModal').addEventListener('show.bs.modal', function(e) {
+        var b = e.relatedTarget;
+        document.getElementById('dId').value             = b.dataset.id;
+        document.getElementById('dPlate').textContent    = b.dataset.platenumber;
+    });
+});
+</script>
+}

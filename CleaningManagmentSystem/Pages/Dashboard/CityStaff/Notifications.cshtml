@@ -1,0 +1,71 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityStaff.NotificationsModel
+@{
+    Layout = "_CityStaffLayout";
+    ViewData["Title"] = "Staff Notifications Center";
+}
+
+<div class="content-wrapper px-3 py-4">
+    <!-- Breadcrumb Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 text-muted" style="font-size:.85rem">
+                    <li class="breadcrumb-item"><a href="/Dashboard/CityStaff/Index" class="text-decoration-none">City Staff</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Notifications</li>
+                </ol>
+            </nav>
+            <h1 class="h3 fw-bold text-dark mb-0">🔔 Notifications & Activity Alerts</h1>
+            <p class="text-muted small mb-0">Real-time alerts on fleet operations, complaints triage, and municipal announcements.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <form method="post" asp-page-handler="MarkAllRead">
+                <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm">
+                    <i class="bi bi-check2-all me-1"></i> Mark All as Read
+                </button>
+            </form>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert alert-@(Model.IsSuccess ? "success" : "danger") alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-@(Model.IsSuccess ? "check-circle-fill" : "exclamation-triangle-fill") me-2"></i>
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0 text-dark">Inbox Activity Feed</h5>
+            <span class="badge bg-danger-subtle text-danger px-3 py-2 rounded-pill">
+                @Model.NotificationItems.Count(x => !x.is_read) Unread
+            </span>
+        </div>
+        <div class="list-group list-group-flush">
+            @foreach (var n in Model.NotificationItems)
+            {
+                <div class="list-group-item p-4 d-flex align-items-start justify-content-between @(!n.is_read ? "bg-primary bg-opacity-10 border-start border-primary border-4" : "")">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="rounded-3 bg-@n.color bg-opacity-25 text-@n.color p-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px;height:48px">
+                            <i class="bi bi-@n.icon fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge bg-light text-secondary border">@n.category</span>
+                                <h6 class="fw-bold mb-0 text-dark">@n.title</h6>
+                                @if (!n.is_read)
+                                {
+                                    <span class="badge bg-primary rounded-pill" style="font-size:.65rem">NEW</span>
+                                }
+                            </div>
+                            <p class="text-muted small mb-0">@n.desc</p>
+                        </div>
+                    </div>
+                    <small class="text-muted text-nowrap ms-3"><i class="bi bi-clock me-1"></i> @n.time</small>
+                </div>
+            }
+        </div>
+    </div>
+</div>

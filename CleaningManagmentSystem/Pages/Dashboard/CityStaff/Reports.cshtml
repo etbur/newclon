@@ -1,0 +1,195 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityStaff.ReportsModel
+@{
+    Layout = "_CityStaffLayout";
+    ViewData["Title"] = "Municipal Operational Reports";
+}
+
+<div class="content-wrapper px-3 py-4">
+    <!-- Breadcrumb Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 text-muted" style="font-size:.85rem">
+                    <li class="breadcrumb-item"><a href="/Dashboard/CityStaff/Index" class="text-decoration-none">City Staff</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Operational Reports</li>
+                </ol>
+            </nav>
+            <h1 class="h3 fw-bold text-dark mb-0">📊 City Operations & Performance Reports</h1>
+            <p class="text-muted small mb-0">Municipal waste collection tonnage, corridor audit statistics, and service KPI evaluations.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> Print Report
+            </button>
+            <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" onclick="alert('Exporting official PDF report...')">
+                <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+            </button>
+        </div>
+    </div>
+
+    <!-- Period Filter Pills -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-2">
+            <ul class="nav nav-pills nav-fill gap-2">
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 @(Model.Period == "Daily" ? "active bg-primary text-white fw-bold shadow-sm" : "text-muted")"
+                       href="/Dashboard/CityStaff/Reports?period=Daily">
+                        <i class="bi bi-calendar2-day me-2"></i> Daily Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 @(Model.Period == "Weekly" ? "active bg-primary text-white fw-bold shadow-sm" : "text-muted")"
+                       href="/Dashboard/CityStaff/Reports?period=Weekly">
+                        <i class="bi bi-calendar2-week me-2"></i> Weekly Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 @(Model.Period == "Monthly" ? "active bg-primary text-white fw-bold shadow-sm" : "text-muted")"
+                       href="/Dashboard/CityStaff/Reports?period=Monthly">
+                        <i class="bi bi-calendar2-month me-2"></i> Monthly Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 @(Model.Period == "Performance" ? "active bg-primary text-white fw-bold shadow-sm" : "text-muted")"
+                       href="/Dashboard/CityStaff/Reports?period=Performance">
+                        <i class="bi bi-trophy me-2"></i> Performance KPIs
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 4 KPI Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-primary bg-opacity-10 border-start border-primary border-4">
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted small fw-semibold">Waste Collected</span>
+                    <i class="bi bi-trash3-fill text-primary"></i>
+                </div>
+                <div class="fs-4 fw-bold text-primary mt-1">@Model.TotalWasteKg.ToString("N0") <small class="fs-6 fw-normal">KG</small></div>
+                <small class="text-muted">@(Model.Period) Intake Total</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-success bg-opacity-10 border-start border-success border-4">
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted small fw-semibold">Tasks Completed</span>
+                    <i class="bi bi-check2-circle text-success"></i>
+                </div>
+                <div class="fs-4 fw-bold text-success mt-1">@Model.CompletedTasks</div>
+                <small class="text-muted">100% Verified in Field</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-info bg-opacity-10 border-start border-info border-4">
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted small fw-semibold">Requests Resolved</span>
+                    <i class="bi bi-card-checklist text-info"></i>
+                </div>
+                <div class="fs-4 fw-bold text-info mt-1">@Model.ServiceRequestsResolved</div>
+                <small class="text-muted">Citizen & Ward Requests</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-warning bg-opacity-10 border-start border-warning border-4">
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted small fw-semibold">SLA Performance</span>
+                    <i class="bi bi-speedometer text-warning"></i>
+                </div>
+                <div class="fs-4 fw-bold text-warning mt-1">@Model.OnTimePerformancePercent%</div>
+                <small class="text-success fw-bold"><i class="bi bi-arrow-up"></i> +2.1% above target</small>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Period == "Performance")
+    {
+        <!-- Performance KPI Table -->
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+            <div class="card-header bg-white py-3 border-0">
+                <h5 class="fw-bold mb-0 text-dark">🏆 Key Performance Indicator (KPI) Matrix</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light text-muted small text-uppercase">
+                        <tr>
+                            <th>Operational Service Category</th>
+                            <th>Target Standard</th>
+                            <th>Achieved Score</th>
+                            <th>Outcome</th>
+                            <th>Variance / Trend</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var pm in Model.PerformanceMetrics)
+                        {
+                            <tr>
+                                <td class="fw-bold text-dark">@pm.category</td>
+                                <td><span class="badge bg-light text-dark border">@pm.target</span></td>
+                                <td class="fw-bold text-primary">@pm.achieved</td>
+                                <td>
+                                    <span class="badge bg-success-subtle text-success px-2 py-1"><i class="bi bi-check-circle me-1"></i> @pm.status</span>
+                                </td>
+                                <td class="text-success fw-semibold">
+                                    <i class="bi bi-graph-up-arrow me-1"></i> @pm.trend
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Subcity Operations Table -->
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0 text-dark">🏙️ Subcity Sanitation & Waste Intake Breakdown (@Model.Period)</h5>
+                <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">6 Monitored Municipal Zones</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light text-muted small text-uppercase">
+                        <tr>
+                            <th>Subcity Zone</th>
+                            <th>Total Waste Cleared (KG)</th>
+                            <th>Corridor Coverage</th>
+                            <th>Active Trucks</th>
+                            <th>Operational Efficiency</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model.SubcitySummaries)
+                        {
+                            <tr>
+                                <td class="fw-bold text-dark">
+                                    <i class="bi bi-geo-alt-fill text-danger me-1"></i> @s.name
+                                </td>
+                                <td class="fw-bold text-primary">
+                                    @((s.waste_kg).ToString("N0")) KG
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height:6px;max-width:100px">
+                                            <div class="progress-bar bg-info" style="width: @s.coverage"></div>
+                                        </div>
+                                        <small class="fw-bold">@s.coverage</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border">@s.trucks Vehicles</span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-success-subtle text-success px-2 py-1">@s.efficiency</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

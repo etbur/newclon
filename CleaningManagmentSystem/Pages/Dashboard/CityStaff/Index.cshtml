@@ -1,0 +1,315 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.CityStaff.IndexModel
+@{
+    ViewData["Title"] = "City Staff Dashboard";
+    Layout = "_CityStaffLayout";
+}
+
+<!-- Welcome Banner -->
+<div class="card border-0 shadow-sm mb-4" style="border-radius:18px;background:linear-gradient(135deg, #1c3f5e 0%, #2E86AB 50%, #A23B72 100%);color:#fff">
+    <div class="card-body p-4 p-md-5">
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-info bg-opacity-20 border border-info border-opacity-30 mb-3" style="font-size:.78rem;font-weight:600;color:#7dd3fc">
+                    <span class="spinner-grow spinner-grow-sm text-info" style="width:.5rem;height:.5rem" role="status"></span>
+                    <span>ADDIS ABABA CITY ADMINISTRATION · CITY STAFF OPERATIONS</span>
+                </div>
+                <h2 class="fw-bold mb-2 text-white" style="letter-spacing:-0.02em">
+                    Welcome back, @Model.StaffName 👋
+                </h2>
+                <p class="text-white-50 mb-4" style="font-size:.95rem;max-width:620px;line-height:1.6">
+                    Manage your daily tasks, process municipal service requests, coordinate field visits, oversee dispatches, and log citizen interactions across all sub-city corridors.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/Dashboard/CityStaff/Tasks" class="btn btn-info fw-semibold px-3 py-2 text-dark shadow-sm" style="border-radius:10px;font-size:.88rem">
+                        <i class="bi bi-clipboard-check me-1"></i> View My Tasks
+                    </a>
+                    <a href="/Dashboard/CityStaff/FieldWork?tab=Today" class="btn btn-outline-light px-3 py-2" style="border-radius:10px;font-size:.88rem">
+                        <i class="bi bi-geo-alt me-1"></i> Today's Field Work
+                    </a>
+                    <a href="/Dashboard/CityStaff/ServiceRequests" class="btn btn-outline-light px-3 py-2" style="border-radius:10px;font-size:.88rem">
+                        <i class="bi bi-card-checklist me-1"></i> Service Requests
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-4 d-none d-lg-block text-end">
+                <div class="p-3 rounded-4 bg-white bg-opacity-10 backdrop-blur border border-white border-opacity-10 d-inline-block text-start" style="min-width:260px">
+                    <div class="text-white-50 small mb-1">Assigned Scope</div>
+                    <div class="text-white fw-bold fs-5 mb-2">@Model.SubCityName</div>
+                    <div class="d-flex justify-content-between text-white-50 small border-top border-white border-opacity-10 pt-2">
+                        <span>Today</span>
+                        <span class="text-white fw-semibold">@DateTime.Today.ToString("dddd, dd MMMM yyyy")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Primary Stats Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:4px solid #3b82f6!important">
+            <div class="card-body p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold text-uppercase tracking-wider">Total My Tasks</div>
+                        <h3 class="fw-bold text-dark mt-2 mb-1">@Model.TotalTasks</h3>
+                        <div class="small text-primary fw-medium"><i class="bi bi-arrow-up-right me-1"></i>@Model.AssignedTasks assigned & pending</div>
+                    </div>
+                    <div class="rounded-3 p-3 bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-clipboard-check fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:4px solid #10b981!important">
+            <div class="card-body p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold text-uppercase tracking-wider">Service Requests</div>
+                        <h3 class="fw-bold text-dark mt-2 mb-1">@Model.ServiceRequestsCount</h3>
+                        <div class="small text-success fw-medium"><i class="bi bi-check-circle me-1"></i>Active municipal queue</div>
+                    </div>
+                    <div class="rounded-3 p-3 bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-card-checklist fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:4px solid #f59e0b!important">
+            <div class="card-body p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold text-uppercase tracking-wider">Field Visits Today</div>
+                        <h3 class="fw-bold text-dark mt-2 mb-1">@Model.FieldVisitsCount</h3>
+                        <div class="small text-warning fw-medium"><i class="bi bi-geo-alt me-1"></i>Locations scheduled</div>
+                    </div>
+                    <div class="rounded-3 p-3 bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-geo-alt-fill fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:4px solid #8b5cf6!important">
+            <div class="card-body p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold text-uppercase tracking-wider">Active Dispatches</div>
+                        <h3 class="fw-bold text-dark mt-2 mb-1">@Model.ActiveDispatchesCount</h3>
+                        <div class="small text-purple fw-medium" style="color:#8b5cf6"><i class="bi bi-truck me-1"></i>In transit / clearance</div>
+                    </div>
+                    <div class="rounded-3 p-3 bg-purple bg-opacity-10" style="background:rgba(139,92,246,0.1);color:#8b5cf6">
+                        <i class="bi bi-truck fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Task Status Workflow Tabs Quick Jump -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <a href="/Dashboard/CityStaff/Tasks?status=Assigned" class="text-decoration-none">
+            <div class="card border-0 shadow-sm text-center p-3 h-100 hover-card" style="border-radius:14px;background:#fff">
+                <div class="badge bg-primary bg-opacity-10 text-primary mb-2 mx-auto" style="width:fit-content;font-size:.8rem">Assigned</div>
+                <div class="fw-bold fs-4 text-dark">@Model.AssignedTasks</div>
+                <div class="text-muted small">Assigned to Me</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="/Dashboard/CityStaff/Tasks?status=InProgress" class="text-decoration-none">
+            <div class="card border-0 shadow-sm text-center p-3 h-100 hover-card" style="border-radius:14px;background:#fff">
+                <div class="badge bg-info bg-opacity-10 text-info mb-2 mx-auto" style="width:fit-content;font-size:.8rem">In Progress</div>
+                <div class="fw-bold fs-4 text-dark">@Model.InProgressTasks</div>
+                <div class="text-muted small">Being Worked On</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="/Dashboard/CityStaff/Tasks?status=Completed" class="text-decoration-none">
+            <div class="card border-0 shadow-sm text-center p-3 h-100 hover-card" style="border-radius:14px;background:#fff">
+                <div class="badge bg-success bg-opacity-10 text-success mb-2 mx-auto" style="width:fit-content;font-size:.8rem">Completed</div>
+                <div class="fw-bold fs-4 text-dark">@Model.CompletedTasks</div>
+                <div class="text-muted small">Successfully Closed</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="/Dashboard/CityStaff/Tasks?status=Pending" class="text-decoration-none">
+            <div class="card border-0 shadow-sm text-center p-3 h-100 hover-card" style="border-radius:14px;background:#fff">
+                <div class="badge bg-warning bg-opacity-10 text-warning mb-2 mx-auto" style="width:fit-content;font-size:.8rem">Pending</div>
+                <div class="fw-bold fs-4 text-dark">@Model.PendingTasks</div>
+                <div class="text-muted small">Awaiting Review</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Main Section: Recent Tasks & Quick Actions -->
+<div class="row g-4">
+    <!-- Left Column: Recent Tasks -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bold mb-1 text-dark">Active Work & Tasks</h5>
+                    <div class="text-muted small">Recent operational assignments across municipal sectors</div>
+                </div>
+                <a href="/Dashboard/CityStaff/Tasks" class="btn btn-sm btn-outline-primary" style="border-radius:8px">
+                    View All <i class="bi bi-chevron-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <div class="table-responsive">
+                    <table class="table align-middle table-hover mb-0">
+                        <thead class="text-muted small" style="background:#f8fafc">
+                            <tr>
+                                <th class="border-0 py-3">Task Title</th>
+                                <th class="border-0 py-3">Priority</th>
+                                <th class="border-0 py-3">Status</th>
+                                <th class="border-0 py-3">Due Date</th>
+                                <th class="border-0 py-3 text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var task in Model.RecentTasks)
+                            {
+                                <tr>
+                                    <td class="py-3">
+                                        <div class="fw-semibold text-dark">@task.title</div>
+                                        <div class="text-muted small" style="max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                                            @task.description
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (task.priority == "High")
+                                        {
+                                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">High</span>
+                                        }
+                                        else if (task.priority == "Medium")
+                                        {
+                                            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">Medium</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2 py-1">Normal</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (task.status == "Completed")
+                                        {
+                                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"><i class="bi bi-check-circle me-1"></i>Completed</span>
+                                        }
+                                        else if (task.status == "In Progress")
+                                        {
+                                            <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1"><i class="bi bi-arrow-repeat me-1"></i>In Progress</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">@task.status</span>
+                                        }
+                                    </td>
+                                    <td class="text-muted small">
+                                        @(((DateTime)task.due_date).ToString("MMM dd, yyyy"))
+                                    </td>
+                                    <td class="text-end">
+                                        <a href="/Dashboard/CityStaff/Tasks" class="btn btn-sm btn-light border" style="border-radius:8px">
+                                            Manage
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Quick Navigation & Announcements -->
+    <div class="col-lg-4">
+        <!-- Quick Operations Grid -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius:16px;background:#fff">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+                <h5 class="fw-bold mb-1 text-dark">Quick Operations</h5>
+                <div class="text-muted small">Direct actions for field & city duties</div>
+            </div>
+            <div class="card-body p-3">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <a href="/Dashboard/CityStaff/FieldWork?tab=GpsCheckin" class="btn btn-light w-100 p-3 text-start border d-flex flex-column gap-1 h-100" style="border-radius:12px">
+                            <i class="bi bi-geo-alt-fill text-danger fs-4"></i>
+                            <span class="fw-bold text-dark" style="font-size:.85rem">GPS Check-in</span>
+                            <span class="text-muted" style="font-size:.72rem">Log field location</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/Dashboard/CityStaff/ServiceRequests?status=New" class="btn btn-light w-100 p-3 text-start border d-flex flex-column gap-1 h-100" style="border-radius:12px">
+                            <i class="bi bi-file-earmark-plus text-success fs-4"></i>
+                            <span class="fw-bold text-dark" style="font-size:.85rem">New Request</span>
+                            <span class="text-muted" style="font-size:.72rem">Citizen requests</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/Dashboard/CityStaff/Dispatch?tab=Assignments" class="btn btn-light w-100 p-3 text-start border d-flex flex-column gap-1 h-100" style="border-radius:12px">
+                            <i class="bi bi-truck text-warning fs-4"></i>
+                            <span class="fw-bold text-dark" style="font-size:.85rem">Dispatch</span>
+                            <span class="text-muted" style="font-size:.72rem">Truck clearance</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/Dashboard/CityStaff/Reports?period=Daily" class="btn btn-light w-100 p-3 text-start border d-flex flex-column gap-1 h-100" style="border-radius:12px">
+                            <i class="bi bi-bar-chart-line-fill text-primary fs-4"></i>
+                            <span class="fw-bold text-dark" style="font-size:.85rem">Daily Report</span>
+                            <span class="text-muted" style="font-size:.72rem">Submit metrics</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- City Announcements Widget -->
+        <div class="card border-0 shadow-sm" style="border-radius:16px;background:#fff">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-megaphone-fill text-warning me-2"></i>Announcements</h5>
+                <a href="/Dashboard/CityStaff/Communication?tab=Announcements" class="small text-primary text-decoration-none">All</a>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var post in Model.Announcements)
+                    {
+                        <div class="p-3 rounded-3 bg-light border border-secondary border-opacity-10">
+                            <div class="fw-bold text-dark small mb-1">@post.title</div>
+                            <div class="text-muted" style="font-size:.8rem;line-height:1.4">@post.content</div>
+                            <div class="text-muted mt-2" style="font-size:.7rem">
+                                <i class="bi bi-clock me-1"></i>@(((DateTime)post.created_at).ToString("MMM dd, yyyy"))
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .hover-card {
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .hover-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 24px rgba(0,0,0,0.08)!important;
+    }
+</style>

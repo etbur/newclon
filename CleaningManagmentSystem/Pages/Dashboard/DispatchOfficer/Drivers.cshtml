@@ -1,0 +1,838 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.DispatchOfficer.DriversModel
+@{
+    Layout = "_DispatchLayout";
+    ViewData["Title"] = "Drivers";
+
+    // Serialize vehicles for the JS assign modal
+    var vehiclesJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.Vehicles.Select(v => new {
+            id              = (int)v.id,
+            plate           = (string)(v.plate           ?? ""),
+            vehicleType     = (string)(v.vehicleType     ?? ""),
+            vehicleCategory = (string)(v.vehicleCategory ?? ""),
+            model           = (string)(v.model           ?? ""),
+            status          = (string)(v.status          ?? ""),
+            driverUserId    = v.driverUserId != null ? (int?)v.driverUserId : null,
+            driverName      = (string)(v.driverName      ?? "")
+        })
+    );
+    var outsourceJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.OutsourceCompanies.Select(c => new { id = (int)c.id, name = (string)(c.name ?? "") }));
+    var privateJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.PrivateCompanies.Select(c => new { id = (int)c.id, name = (string)(c.name ?? "") }));
+    var mahberatJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.Mahberats.Select(m => new { id = (int)m.id, name = (string)(m.name ?? "") }));
+}
+
+@functions {
+    public static string NormalizeCat(string? raw) =>
+        CleaningManagmentSystem.Models.RoleHelper.NormalizeDriverCategory(raw);
+
+    public static string GetCatDisplay(string? raw) =>
+        CleaningManagmentSystem.Models.RoleHelper.GetDriverCategoryDisplay(raw);
+}
+
+@{
+    int totalCount = Model.Drivers.Count;
+    int govCount   = Model.Drivers.Count(d => NormalizeCat((string?)d.category) == "government");
+    int outCount   = Model.Drivers.Count(d => NormalizeCat((string?)d.category) == "outsource");
+    int privCount  = Model.Drivers.Count(d => NormalizeCat((string?)d.category) == "private");
+    int mahbCount  = Model.Drivers.Count(d => NormalizeCat((string?)d.category) == "mahberate");
+    int otherCount = Model.Drivers.Count(d => NormalizeCat((string?)d.category) == "other");
+
+    int total    = Model.Drivers.Count;
+    int active   = Model.Drivers.Count(d => (bool)d.isActive);
+    int withVeh  = Model.Drivers.Count(d => d.assignedPlate != null);
+    int noHr     = Model.Drivers.Count(d => d.empId == null);
+}
+
+@section Styles {
+<style>
+    body { background: #f4f6fb !important; }
+    .page-wrap { padding: 0 4px; }
+
+    /* ── top bar ── */
+    .top-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+    .top-bar h5 { margin:0; font-weight:700; font-size:1.05rem; color:#1e293b; }
+
+    /* ── stat badges ── */
+    .stat-badge { display:inline-flex; align-items:center; gap:5px; font-size:.73rem; font-weight:600; padding:4px 10px; border-radius:20px; background:#f1f5f9; color:#475569; }
+    .stat-badge .dot { width:7px; height:7px; border-radius:50%; display:inline-block; }
+
+    /* ── Category tabs toolbar ───────────────── */
+    .cat-nav-wrapper {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 10px 14px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .cat-tabs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .cat-tab-btn {
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        padding: 7px 14px;
+        border-radius: 10px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
+    .cat-tab-btn:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+        border-color: #cbd5e1;
+    }
+    .cat-tab-btn.active {
+        background: #1e293b;
+        color: #fff;
+        border-color: #1e293b;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .cat-tab-btn.active .cat-badge {
+        background: rgba(255, 255, 255, 0.25);
+        color: #fff;
+    }
+
+    .cat-tab-btn.tab-gov.active {
+        background: #7c3aed;
+        border-color: #7c3aed;
+        color: #fff;
+    }
+    .cat-tab-btn.tab-outsource.active {
+        background: #db2777;
+        border-color: #db2777;
+        color: #fff;
+    }
+    .cat-tab-btn.tab-private.active {
+        background: #059669;
+        border-color: #059669;
+        color: #fff;
+    }
+    .cat-tab-btn.tab-mahberate.active {
+        background: #0284c7;
+        border-color: #0284c7;
+        color: #fff;
+    }
+    .cat-tab-btn.tab-other.active {
+        background: #d97706;
+        border-color: #d97706;
+        color: #fff;
+    }
+
+    .cat-badge {
+        font-size: 0.7rem;
+        padding: 2px 7px;
+        border-radius: 12px;
+        background: #e2e8f0;
+        color: #475569;
+        font-weight: 700;
+        transition: all 0.15s ease;
+    }
+
+    /* ── search bar ── */
+    .search-bar { max-width:280px; }
+    .search-bar .input-group-text { background:#fff; border-right:none; border-color:#e2e8f0; color:#94a3b8; }
+    .search-bar .form-control { border-left:none; border-color:#e2e8f0; font-size:.84rem; }
+    .search-bar .form-control:focus { box-shadow:none; border-color:#93c5fd; }
+
+    /* ── table ── */
+    .v-table-wrap { background:#fff; border-radius:14px; box-shadow:0 1px 6px rgba(0,0,0,.07); overflow:hidden; }
+    .v-table { width:100%; border-collapse:collapse; font-size:.84rem; }
+    .v-table thead th { background:#f8fafc; color:#64748b; font-weight:600; font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; padding:11px 14px; border-bottom:1px solid #e2e8f0; white-space:nowrap; }
+    .v-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .12s; }
+    .v-table tbody tr:last-child { border-bottom:none; }
+    .v-table tbody tr:hover { background:#f8fafc; }
+    .v-table td { padding:10px 14px; color:#334155; vertical-align:middle; }
+
+    /* ── driver avatar ── */
+    .drv-avatar { width:34px; height:34px; border-radius:50%; flex-shrink:0; background:linear-gradient(135deg,#1d4ed8,#0891b2); display:inline-flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:.82rem; text-transform:uppercase; }
+
+    /* ── plate tag ── */
+    .plate-tag { font-family:monospace; font-weight:800; font-size:.85rem; color:#1d4ed8; letter-spacing:.4px; }
+
+    /* ── category pill ── */
+    .cat-pill { display:inline-flex; align-items:center; gap:4px; font-size:.68rem; font-weight:700; padding:2px 9px; border-radius:20px; white-space:nowrap; }
+    .cat-government  { background:#ede9fe; color:#6d28d9; border:1px solid #ddd6fe; }
+    .cat-outsource   { background:#fce7f3; color:#9d174d; border:1px solid #fbcfe8; }
+    .cat-woreda      { background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; }
+    .cat-private     { background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+    .cat-other       { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+    .cat-default     { background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; }
+
+    /* ── pills ── */
+    .s-pill { display:inline-flex; align-items:center; gap:4px; font-size:.7rem; font-weight:600; padding:2px 9px; border-radius:20px; }
+    .s-active   { background:#dcfce7; color:#16a34a; }
+    .s-inactive { background:#f1f5f9; color:#94a3b8; }
+    .lic-chip   { display:inline-flex; align-items:center; gap:3px; font-size:.67rem; font-weight:700; padding:1px 7px; border-radius:12px; background:#eff6ff; color:#2563eb; }
+
+    /* ── action buttons ── */
+    .act-btn { display:inline-flex; align-items:center; gap:3px; padding:3px 9px; font-size:.72rem; font-weight:500; border-radius:6px; border:1px solid transparent; cursor:pointer; transition:opacity .12s; white-space:nowrap; background:none; }
+    .act-btn:hover { opacity:.75; }
+    .ab-assign { background:#f5f3ff; color:#7c3aed; border-color:#ddd6fe; }
+    .ab-unassign { background:#fff7ed; color:#ea580c; border-color:#fed7aa; }
+
+    /* ── empty ── */
+    .empty-cell { text-align:center; padding:52px 16px !important; color:#94a3b8; }
+
+    /* ── assign modal ── */
+    .drv-card { background:linear-gradient(135deg,#eff6ff,#f0fdf4); border:1px solid #bfdbfe; border-radius:12px; padding:12px 16px; margin-bottom:16px; display:flex; align-items:center; gap:12px; }
+    .drv-card-avatar { width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#1d4ed8,#0891b2); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:.9rem; flex-shrink:0; }
+    .drv-card-name { font-weight:700; color:#1e293b; font-size:.9rem; }
+    .drv-card-sub  { font-size:.72rem; color:#64748b; }
+    .veh-hint { font-size:.72rem; margin-top:4px; padding:6px 10px; border-radius:8px; }
+    .veh-hint.info { background:#eff6ff; color:#1d4ed8; }
+    .veh-hint.warn { background:#fff7ed; color:#ea580c; }
+
+    @@media (max-width:767px) {
+        .hide-sm { display:none !important; }
+        .v-table td, .v-table thead th { padding:9px 8px; font-size:.77rem; }
+        .top-bar { flex-direction:column; align-items:flex-start; }
+        .search-bar { max-width:100%; width:100%; }
+    }
+</style>
+}
+
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+<div class="page-wrap">
+
+    <!-- Top bar -->
+    <div class="top-bar">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-person-badge text-primary"></i>
+                <h5>Drivers &amp; Representatives</h5>
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+                <span class="stat-badge">@total Total</span>
+                <span class="stat-badge"><span class="dot" style="background:#16a34a"></span>@active Active</span>
+                <span class="stat-badge"><span class="dot" style="background:#2563eb"></span>@withVeh Assigned to Vehicle</span>
+                @if (noHr > 0) {
+                <span class="stat-badge" style="background:#fff1f2;color:#e11d48">
+                    <span class="dot" style="background:#e11d48"></span>@noHr No HR Record
+                </span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerts -->
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
+    <div class="alert alert-success alert-dismissible fade show rounded-3 py-2 mb-3" style="font-size:.85rem">
+        <i class="bi bi-check-circle-fill me-2"></i>@Model.SuccessMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage)) {
+    <div class="alert alert-danger alert-dismissible fade show rounded-3 py-2 mb-3" style="font-size:.85rem">
+        <i class="bi bi-exclamation-circle-fill me-2"></i>@Model.ErrorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    }
+
+    <!-- ── Category Filter Bar & Live Search (Top of Table) ─────────────── -->
+    <div class="cat-nav-wrapper d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="cat-tabs" role="tablist" id="categoryTabs">
+            <button type="button" class="cat-tab-btn active" data-cat="all" onclick="setCategoryFilter('all')">
+                <i class="bi bi-grid-fill"></i> All
+                <span class="cat-badge">@totalCount</span>
+            </button>
+            <button type="button" class="cat-tab-btn tab-gov" data-cat="government" onclick="setCategoryFilter('government')">
+                <i class="bi bi-bank"></i> Government
+                <span class="cat-badge">@govCount</span>
+            </button>
+            <button type="button" class="cat-tab-btn tab-outsource" data-cat="outsource" onclick="setCategoryFilter('outsource')">
+                <i class="bi bi-briefcase-fill"></i> Outsource
+                <span class="cat-badge">@outCount</span>
+            </button>
+            <button type="button" class="cat-tab-btn tab-private" data-cat="private" onclick="setCategoryFilter('private')">
+                <i class="bi bi-shield-lock-fill"></i> Private
+                <span class="cat-badge">@privCount</span>
+            </button>
+            <button type="button" class="cat-tab-btn tab-mahberate" data-cat="mahberate" onclick="setCategoryFilter('mahberate')">
+                <i class="bi bi-people-fill"></i> Mahberate
+                <span class="cat-badge">@mahbCount</span>
+            </button>
+            <button type="button" class="cat-tab-btn tab-other" data-cat="other" onclick="setCategoryFilter('other')">
+                <i class="bi bi-tag-fill"></i> Other
+                <span class="cat-badge">@otherCount</span>
+            </button>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0" style="min-width: 260px; max-width: 320px;">
+            <div class="input-group input-group-sm w-100">
+                <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" id="searchBox" class="form-control border-start-0 ps-0"
+                       placeholder="Search name, email, phone, plate, company…" oninput="filterRows()"/>
+                <button class="btn btn-outline-secondary border-start-0 d-none" id="clearSearchBtn" type="button" onclick="clearSearch()" title="Clear search">
+                    <i class="bi bi-x-lg" style="font-size:.75rem"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="v-table-wrap">
+        <div class="table-responsive">
+        <table class="v-table" id="driverTable">
+            <thead>
+                <tr>
+                    <th style="width:36px">#</th>
+                    <th>Driver / Rep</th>
+                    <th>Category</th>
+                    <th class="hide-sm">Phone</th>
+                    <th class="hide-sm">License</th>
+                    <th>Assigned Vehicle</th>
+                    <th class="hide-sm">Company / Mahberat</th>
+                    <th>Status</th>
+                    <th style="text-align:right">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Drivers.Any()) {
+                <tr class="empty-row">
+                    <td colspan="9" class="empty-cell">
+                        <i class="bi bi-person-badge fs-2 d-block mb-2 opacity-25"></i>
+                        No driver accounts found.<br/>
+                        <span style="font-size:.78rem">Ask your Admin to create driver accounts via the <strong>Users</strong> page.</span>
+                    </td>
+                </tr>
+                } else {
+                    int row = 1;
+                    @foreach (var d in Model.Drivers) {
+                        bool isActive = (bool)d.isActive;
+                        string initials = string.Concat(((string)(d.name ?? "")).Split(' ')
+                                            .Take(2).Select(w => w.Length > 0 ? w[0].ToString() : ""));
+                        string licExpStr = "";
+                        bool expiring = false;
+                        if (d.licenseExpiry != null) {
+                            var exp = (DateTime)d.licenseExpiry;
+                            licExpStr = exp.ToString("dd MMM yyyy");
+                            expiring  = exp <= DateTime.Now.AddDays(30) && exp >= DateTime.Now;
+                        }
+
+                        string jsName  = ((string)(d.name  ?? "")).Replace("'", "\\'");
+                        string jsEmail = ((string)(d.email ?? "")).Replace("'", "\\'");
+                        string jsPhone = ((string)(d.phone ?? "")).Replace("'", "\\'");
+                        int    curVehId = d.vehicleId != null ? (int)d.vehicleId : 0;
+
+                        // Category normalization
+                        string catNorm = NormalizeCat((string?)d.category);
+                        string catDisplay = GetCatDisplay((string?)d.category);
+                        string catCls = catNorm switch {
+                            "government" => "cat-government",
+                            "outsource"  => "cat-outsource",
+                            "mahberate"  => "cat-woreda",
+                            "private"    => "cat-private",
+                            "other"      => "cat-other",
+                            _            => "cat-default"
+                        };
+                        string catIcon = catNorm switch {
+                            "government" => "bi-bank",
+                            "outsource"  => "bi-briefcase-fill",
+                            "mahberate"  => "bi-people-fill",
+                            "private"    => "bi-shield-lock-fill",
+                            "other"      => "bi-tag-fill",
+                            _            => "bi-tag"
+                        };
+
+                        // Role display
+                        string roleRaw   = ((string)(d.role ?? "")).ToLower();
+                        string roleLabel = roleRaw switch {
+                            "outsource_driver"  => "Outsource Driver",
+                            "private_driver"    => "Private Driver",
+                            "privatecompanyrep" => "Private Driver",
+                            "agency_driver"     => "Agency Driver",
+                            "driver"            => "Driver",
+                            _                   => (string)(d.role ?? "")
+                        };
+                        string roleColor = roleRaw switch {
+                            "outsource_driver"  => "background:#fce7f3;color:#9d174d",
+                            "private_driver" or "privatecompanyrep" => "background:#ecfdf5;color:#065f46",
+                            "agency_driver"     => "background:#fef3c7;color:#92400e",
+                            _                   => "background:#e0f2fe;color:#0369a1"
+                        };
+                        bool hasHr = d.empId != null;
+
+                        string linkedName = "";
+                        int linkedId = 0;
+
+                        if (roleRaw == "outsource_driver" || roleRaw == "outsource" || roleRaw == "cleaner") {
+                            linkedName = (string?)d.outsourceCompanyName ?? "";
+                            linkedId   = (int)d.outsourceCompanyId;
+                        } else if (roleRaw == "private_driver" || roleRaw == "privatecompanyrep") {
+                            linkedName = (string?)d.privateCompanyName ?? "";
+                            linkedId   = (int)d.privateCompanyId;
+                        } else {
+                            linkedName = (string?)d.mahberatName ?? "";
+                            linkedId   = (int)d.mahberatId;
+                        }
+
+                        string searchContent = $"{d.name} {d.email} {d.phone ?? ""} {d.assignedPlate ?? ""} {d.vehicleType ?? ""} {roleLabel} {catDisplay} {linkedName}".ToLower();
+
+                    <tr class="d-row"
+                        data-cat="@catNorm"
+                        data-search="@searchContent">
+                        <td class="row-num" style="color:#cbd5e1;font-size:.74rem">@row</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="drv-avatar">@initials</span>
+                                <div>
+                                    <div style="font-weight:700;color:#1e293b;font-size:.85rem">@d.name</div>
+                                    <div style="font-size:.72rem;color:#64748b">@d.email</div>
+                                    <div class="d-flex align-items-center gap-1 mt-1 flex-wrap">
+                                        @* Role badge *@
+                                        <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;@roleColor">
+                                            @roleLabel
+                                        </span>
+                                        @* HR registration badge *@
+                                        @if (hasHr) {
+                                            <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;background:#f5f3ff;color:#7c3aed"
+                                                  title="HR Employee: @d.empCode — @d.empDept / @d.empPosition">
+                                                <i class="bi bi-person-badge-fill me-1"></i>HR: @d.empCode
+                                            </span>
+                                        } else {
+                                            <span style="font-size:.62rem;font-weight:600;padding:1px 7px;border-radius:12px;background:#fff1f2;color:#e11d48"
+                                                  title="No HR employee record linked. Create one in HR → Add Employee and link this user.">
+                                                <i class="bi bi-exclamation-circle me-1"></i>No HR Record
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="cat-pill @catCls">
+                                <i class="bi @catIcon"></i>@catDisplay
+                            </span>
+                        </td>
+                        <td class="hide-sm" style="color:#475569;font-size:.81rem">
+                            @(string.IsNullOrEmpty((string?)d.phone) ? "—" : (string)d.phone)
+                        </td>
+                        <td class="hide-sm">
+                            @if (!string.IsNullOrEmpty((string?)d.licenseNumber)) {
+                                <div style="font-size:.8rem;font-weight:600;color:#334155">@d.licenseNumber</div>
+                                @if (!string.IsNullOrEmpty((string?)d.licenseType)) {
+                                    <span class="lic-chip">@d.licenseType</span>
+                                }
+                                @if (!string.IsNullOrEmpty(licExpStr)) {
+                                    <div class="mt-1">
+                                        <span class="s-pill @(expiring ? "s-pill" : "") "
+                                              style="@(expiring ? "background:#fef3c7;color:#d97706" : "background:#f1f5f9;color:#64748b") ; font-size:.65rem;padding:1px 7px;border-radius:20px">
+                                            Exp: @licExpStr
+                                        </span>
+                                    </div>
+                                }
+                            } else {
+                                <span style="color:#cbd5e1">—</span>
+                            }
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrEmpty((string?)d.assignedPlate)) {
+                                <span class="plate-tag">@d.assignedPlate</span>
+                                @if (!string.IsNullOrEmpty((string?)d.vehicleType)) {
+                                    <div style="font-size:.68rem;color:#64748b;margin-top:2px">@d.vehicleType</div>
+                                }
+                            } else {
+                                <span style="color:#94a3b8;font-style:italic;font-size:.79rem">Unassigned</span>
+                            }
+                        </td>
+                        <td class="hide-sm">
+                            @if (!string.IsNullOrEmpty(linkedName)) {
+                                <span style="font-size:.78rem;font-weight:600;color:#0f172a">@linkedName</span>
+                            } else {
+                                <span style="color:#94a3b8;font-style:italic;font-size:.74rem">Not linked</span>
+                            }
+                            <br/>
+                            <button class="act-btn ab-assign mt-1"
+                                    style="font-size:.67rem;padding:2px 7px"
+                                    onclick="openLink(@d.id,'@jsName','@roleRaw','@linkedId')">
+                                <i class="bi bi-link-45deg"></i>
+                                <span>@(string.IsNullOrEmpty(linkedName) ? "Link" : "Change")</span>
+                            </button>
+                        </td>
+                        <td>
+                            <span class="s-pill @(isActive ? "s-active" : "s-inactive")">
+                                @(isActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex justify-content-end gap-1">
+                                <button class="act-btn @(curVehId > 0 ? "ab-unassign" : "ab-assign")"
+                                        onclick="openAssign(@d.id,'@jsName','@jsEmail',@curVehId,'@roleRaw')"
+                                        title="@(curVehId > 0 ? "Change / Unassign Vehicle" : "Assign Vehicle")">
+                                    <i class="bi @(curVehId > 0 ? "bi-arrow-left-right" : "bi-truck-front")" style="font-size:.72rem"></i>
+                                    <span class="d-none d-md-inline">@(curVehId > 0 ? "Change" : "Assign")</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    row++;
+                    }
+                }
+                <tr id="noResultsRow" style="display:none;">
+                    <td colspan="9" class="text-center py-5 text-muted">
+                        <i class="bi bi-search fs-2 opacity-25 d-block mb-2"></i>
+                        <span>No drivers found matching the selected category or search query.</span>
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="resetAllFilters()">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Filters
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+</div>
+</main>
+
+<!-- ══ ASSIGN VEHICLE MODAL ════════════════════════════════════════════════ -->
+<div class="modal fade" id="assignModal" tabindex="-1" aria-labelledby="assignModalLabel" aria-modal="true" role="dialog">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-0 px-4 pt-4">
+                <h6 class="modal-title fw-bold" id="assignModalLabel">
+                    <i class="bi bi-truck-front text-primary me-2"></i>Assign Vehicle to Driver
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" asp-page-handler="AssignVehicle">
+                <div class="modal-body px-4 py-3">
+                    <input type="hidden" name="AssignDriverId" id="assignDriverId"/>
+
+                    <!-- Driver card -->
+                    <div class="drv-card">
+                        <div class="drv-card-avatar" id="assignAvatarTxt">—</div>
+                        <div>
+                            <div class="drv-card-name" id="assignNameTxt">—</div>
+                            <div class="drv-card-sub"  id="assignEmailTxt"></div>
+                        </div>
+                    </div>
+
+                    <!-- Vehicle select -->
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold" for="assignVehicleId">
+                            Vehicle
+                        </label>
+                        <select id="assignVehicleId" name="AssignVehicleId"
+                                class="form-select rounded-3" onchange="onVehicleChange(this)">
+                            <option value="">— Remove / Unassign vehicle —</option>
+                            @foreach (var v in Model.Vehicles) {
+                                string label = (string)v.plate;
+                                if (!string.IsNullOrEmpty((string?)v.vehicleType))
+                                    label += $" · {(string)v.vehicleType}";
+                                if (!string.IsNullOrEmpty((string?)v.model))
+                                    label += $" ({(string)v.model})";
+                                <option value="@v.id"
+                                        data-category="@(v.vehicleCategory ?? "")"
+                                        data-driver-uid="@(v.driverUserId != null ? v.driverUserId.ToString() : "")"
+                                        data-driver-name="@(v.driverName ?? "")"
+                                        data-status="@v.status">
+                                    @label
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Vehicle hint -->
+                    <div id="vehicleHint" style="display:none" class="veh-hint"></div>
+                    <div id="categoryVehicleHint" class="mt-1 small text-muted"></div>
+
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3"
+                            data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4">
+                        <i class="bi bi-check2 me-1"></i>Confirm
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══ LINK COMPANY / MAHBERAT MODAL ══════════════════════════════════════ -->
+<div class="modal fade" id="linkModal" tabindex="-1" aria-modal="true" role="dialog">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-0 px-4 pt-4">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-link-45deg text-primary me-2"></i>
+                    Link Driver to <span id="linkModalCatLabel">Company / Mahberat</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-page-handler="LinkCompany">
+                <div class="modal-body px-4 py-3">
+                    <input type="hidden" name="LinkDriverId"  id="linkDriverId"/>
+                    <input type="hidden" name="LinkCategory"  id="linkCategoryHidden"/>
+
+                    <!-- Driver card -->
+                    <div class="drv-card">
+                        <div class="drv-card-avatar" id="linkAvatarTxt">—</div>
+                        <div>
+                            <div class="drv-card-name" id="linkNameTxt">—</div>
+                            <div class="drv-card-sub"  id="linkRoleTxt"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">
+                            <span id="linkSelectLabel">Select</span> <span class="text-danger">*</span>
+                        </label>
+                        <select id="linkCompanySelect" name="LinkCompanyId" class="form-select rounded-3">
+                            <option value="">— None / Unlink —</option>
+                        </select>
+                        <div id="linkHint" class="veh-hint info mt-2" style="display:none">
+                            <i class="bi bi-info-circle me-1"></i>
+                            <span id="linkHintText"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3"
+                            data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4">
+                        <i class="bi bi-check2 me-1"></i>Save Link
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+var VEHICLES = @Html.Raw(vehiclesJson);
+
+/* ── Open assign modal ──────────────────────────────────────────────────── */
+function openAssign(driverId, name, email, currentVehicleId, driverRole) {
+    document.getElementById('assignDriverId').value = driverId;
+    document.getElementById('assignNameTxt').textContent  = name;
+    document.getElementById('assignEmailTxt').textContent = email;
+
+    // Avatar initials
+    var parts = name.trim().split(' ');
+    var initials = parts.slice(0, 2).map(function(p) { return p[0] || ''; }).join('').toUpperCase();
+    document.getElementById('assignAvatarTxt').textContent = initials;
+
+    // Filter vehicles to match driver's role/category
+    filterVehiclesByDriverRole(driverRole || '');
+
+    // Pre-select current vehicle
+    var sel = document.getElementById('assignVehicleId');
+    sel.value = currentVehicleId > 0 ? String(currentVehicleId) : '';
+    onVehicleChange(sel);
+
+    document.getElementById('vehicleHint').style.display = 'none';
+    new bootstrap.Modal(document.getElementById('assignModal')).show();
+}
+
+/* ── Filter vehicles by driver role ─────────────────────────────────────── */
+function filterVehiclesByDriverRole(role) {
+    var hint = document.getElementById('categoryVehicleHint');
+    var sel  = document.getElementById('assignVehicleId');
+    var r    = (role || '').toLowerCase().trim();
+    var shown = 0;
+
+    // Map driver role → expected vehicle_category
+    // outsource_driver    → vehicles with category 'Outsource'
+    // private_driver / PrivateCompanyRep → 'Private'
+    // driver (regular) / agency_driver   → 'Government' or 'Woreda Mahaber' / 'Mahberate'
+
+    Array.from(sel.options).forEach(function(opt) {
+        if (!opt.value) { opt.style.display = ''; return; } // keep Unassign
+        var cat = (opt.dataset.category || '').toLowerCase().trim();
+        var show = false;
+
+        if (r === 'outsource_driver') {
+            show = cat === 'outsource';
+        } else if (r === 'private_driver' || r === 'privatecompanyrep') {
+            show = cat === 'private';
+        } else if (r === 'driver') {
+            // Regular driver: show Government + Woreda Mahaber + Mahberate
+            show = cat === 'government' || cat.includes('mahber') || cat.includes('woreda') || cat === '' || cat === 'mahberate';
+        } else if (r === 'agency_driver') {
+            show = cat === 'government' || cat.includes('mahber') || cat.includes('woreda') || cat === '' || cat === 'mahberate';
+        } else {
+            show = true; // unknown role → show all
+        }
+
+        opt.style.display = show ? '' : 'none';
+        if (show) shown++;
+    });
+
+    if (hint) {
+        var roleLabel = role ? role.replace('_', ' ') : 'this driver';
+        hint.textContent = shown + ' vehicle(s) available for ' + roleLabel;
+        hint.className = 'mt-1 small ' + (shown === 0 ? 'text-danger fw-semibold' : 'text-muted');
+    }
+}
+
+/* ── Vehicle select → hint ──────────────────────────────────────────────── */
+function onVehicleChange(sel) {
+    var hint = document.getElementById('vehicleHint');
+    var opt  = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) { hint.style.display = 'none'; return; }
+
+    var existingDriver = opt.getAttribute('data-driver-name');
+    var existingUid    = opt.getAttribute('data-driver-uid');
+    var status         = opt.getAttribute('data-status');
+
+    if (existingUid && existingDriver) {
+        hint.innerHTML   = '<i class="bi bi-exclamation-triangle me-1"></i>This vehicle is currently assigned to <strong>'
+            + existingDriver + '</strong>. They will be unassigned.';
+        hint.className   = 'veh-hint warn';
+        hint.style.display = 'block';
+    } else if (status === 'Available') {
+        hint.innerHTML   = '<i class="bi bi-check-circle me-1"></i>Vehicle is available.';
+        hint.className   = 'veh-hint info';
+        hint.style.display = 'block';
+    } else {
+        hint.style.display = 'none';
+    }
+}
+
+/* ── Category tab filter ────────────────────────────────────────────────── */
+var _activeCategory = 'all';
+
+function setCategoryFilter(cat) {
+    _activeCategory = cat || 'all';
+    document.querySelectorAll('#categoryTabs .cat-tab-btn').forEach(function(btn) {
+        if (btn.getAttribute('data-cat') === _activeCategory) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    filterRows();
+}
+
+/* ── Live search & Category filtering ──────────────────────────────────── */
+function filterRows() {
+    var searchInput = document.getElementById('searchBox') || document.getElementById('driverSearchInput');
+    var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    
+    var clearBtn = document.getElementById('clearSearchBtn');
+    if (clearBtn) {
+        if (q) {
+            clearBtn.classList.remove('d-none');
+        } else {
+            clearBtn.classList.add('d-none');
+        }
+    }
+
+    var visibleCount = 0;
+    var rows = document.querySelectorAll('#driverTable .d-row');
+
+    rows.forEach(function(row) {
+        var rowCat = (row.getAttribute('data-cat') || '').toLowerCase();
+        var rowSearch = (row.getAttribute('data-search') || '').toLowerCase();
+
+        var matchesCategory = (_activeCategory === 'all') || (rowCat === _activeCategory);
+        var matchesQuery = !q || rowSearch.includes(q);
+
+        if (matchesCategory && matchesQuery) {
+            row.style.display = '';
+            visibleCount++;
+            var numCell = row.querySelector('.row-num');
+            if (numCell) numCell.textContent = visibleCount;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    var noRes = document.getElementById('noResultsRow');
+    if (noRes) {
+        noRes.style.display = (visibleCount === 0 && rows.length > 0) ? '' : 'none';
+    }
+}
+
+function clearSearch() {
+    var searchInput = document.getElementById('searchBox') || document.getElementById('driverSearchInput');
+    if (searchInput) {
+        searchInput.value = '';
+        filterRows();
+        searchInput.focus();
+    }
+}
+
+function resetAllFilters() {
+    var searchInput = document.getElementById('searchBox') || document.getElementById('driverSearchInput');
+    if (searchInput) searchInput.value = '';
+    setCategoryFilter('all');
+}
+
+var OUTSOURCE_COS = @Html.Raw(outsourceJson);
+var PRIVATE_COS   = @Html.Raw(privateJson);
+var MAHBERATS     = @Html.Raw(mahberatJson);
+
+function openLink(driverId, name, role, currentLinkId) {
+    document.getElementById('linkDriverId').value = driverId;
+
+    // Avatar
+    var parts = name.trim().split(' ');
+    var initials = parts.slice(0, 2).map(function(p) { return p[0] || ''; }).join('').toUpperCase();
+    document.getElementById('linkAvatarTxt').textContent = initials;
+    document.getElementById('linkNameTxt').textContent   = name;
+
+    var roleLower = role.toLowerCase();
+    var list, catLabel, selectLabel, category, hintText;
+
+    if (roleLower === 'outsource_driver' || roleLower === 'outsource' || roleLower === 'cleaner') {
+        list = OUTSOURCE_COS;
+        catLabel = 'Outsource Company';
+        selectLabel = 'Outsource Company';
+        category = 'Outsource';
+        hintText = 'This driver will only be shown when assigning Outsource transport requests.';
+    } else if (roleLower === 'private_driver' || roleLower === 'privatecompanyrep') {
+        list = PRIVATE_COS;
+        catLabel = 'Private Company';
+        selectLabel = 'Private Company';
+        category = 'Private';
+        hintText = 'This driver will only be shown when assigning Private transport requests.';
+    } else {
+        list = MAHBERATS;
+        catLabel = 'Mahberat';
+        selectLabel = 'Mahberat';
+        category = 'Mahberat';
+        hintText = 'This driver will be shown when assigning Mahberat transport requests.';
+    }
+
+    document.getElementById('linkModalCatLabel').textContent = catLabel;
+    document.getElementById('linkSelectLabel').textContent   = selectLabel;
+    document.getElementById('linkRoleTxt').textContent       = catLabel + ' Driver';
+    document.getElementById('linkCategoryHidden').value      = category;
+    document.getElementById('linkHintText').textContent      = hintText;
+    document.getElementById('linkHint').style.display        = 'block';
+
+    // Populate select
+    var sel = document.getElementById('linkCompanySelect');
+    sel.innerHTML = '<option value="">— None / Unlink —</option>';
+    list.forEach(function(item) {
+        var opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = item.name;
+        if (item.id == currentLinkId) opt.selected = true;
+        sel.appendChild(opt);
+    });
+
+    new bootstrap.Modal(document.getElementById('linkModal')).show();
+}
+</script>
+}

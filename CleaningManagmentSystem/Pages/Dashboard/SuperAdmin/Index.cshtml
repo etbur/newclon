@@ -1,0 +1,801 @@
+﻿@page
+@model CleaningManagmentSystem.Pages.Dashboard.SuperAdmin.IndexModel
+@using CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
+@{
+    var userName       = HttpContext.Session.GetString("UserName") ?? "Administrator";
+    var userRole       = HttpContext.Session.GetString("UserRole") ?? "";
+    var subCityName    = Model.SubCityName;
+    bool isSubCity     = Model.IsSubCityAdmin;
+    string pageTitle   = isSubCity ? $"Sub-City Admin ({subCityName}) - Yeka Cleaning" : "City Admin Dashboard - Yeka Cleaning";
+    string tierName    = isSubCity ? "Sub-City Admin" : "City Admin";
+    string tierDisplay = isSubCity && !string.IsNullOrEmpty(subCityName) ? $"Sub-City Admin ({subCityName})" : "City Admin";
+
+    string RoleBadge(string r) => (r ?? "").ToLower() switch {
+        "superadmin"        => "danger",
+        "subcityadmin"      => "warning",
+        "hr"                => "info",
+        "manager"           => "primary",
+        "driver"            => "success",
+        "outsource"         => "warning",
+        "privatecompanyrep" => "info",
+        "staff"             => "secondary",
+        "wereda_mahberat"   => "dark",
+        "dispatchofficer"   => "primary",
+        _                   => "secondary"
+    };
+    string RoleIcon(string r) => (r ?? "").ToLower() switch {
+        "superadmin"        => "bi-shield-fill",
+        "subcityadmin"      => "bi-diagram-3-fill",
+        "hr"                => "bi-people-fill",
+        "manager"           => "bi-briefcase-fill",
+        "driver"            => "bi-truck",
+        "outsource"         => "bi-building",
+        "privatecompanyrep" => "bi-briefcase",
+        "staff"             => "bi-person-badge",
+        "wereda_mahberat"   => "bi-house-fill",
+        "dispatchofficer"   => "bi-clipboard2-check",
+        _                   => "bi-person"
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+    <title>@pageTitle</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <link rel="stylesheet" href="~/css/dashboard.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        .kpi-card { border-radius:14px;border:none;box-shadow:0 2px 12px rgba(0,0,0,.07);transition:transform .18s,box-shadow .18s;overflow:hidden;position:relative; }
+        .kpi-card:hover { transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.12); }
+        .kpi-card .kpi-bg-icon { position:absolute;right:-10px;bottom:-10px;font-size:4.5rem;opacity:.07;pointer-events:none; }
+        .kpi-card .kpi-val { font-size:1.9rem;font-weight:800;line-height:1; }
+        .kpi-card .kpi-lbl { font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:2px; }
+        .kpi-card .kpi-sub { font-size:.74rem;margin-top:4px;opacity:.65; }
+        .chart-wrap { position:relative;height:210px; }
+        .chart-wrap-sm { position:relative;height:150px; }
+        .role-bar { height:7px;border-radius:99px; }
+        .quick-btn { display:flex;align-items:center;gap:10px;padding:.55rem .85rem;border-radius:10px;border:1.5px solid;text-decoration:none;font-size:.83rem;font-weight:500;transition:all .15s; }
+        .quick-btn:hover { transform:translateX(3px);box-shadow:0 4px 12px rgba(0,0,0,.1); }
+        .quick-btn .qb-icon { width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.95rem; }
+        .mini-table td,.mini-table th { font-size:.79rem; }
+        .status-active   { color:#16a34a;background:#f0fdf4;border:1px solid #bbf7d0; }
+        .status-inactive { color:#dc2626;background:#fff5f5;border:1px solid #fecaca; }
+        .status-pill { padding:2px 9px;border-radius:99px;font-size:.7rem;font-weight:600; }
+        .welcome-banner { background:linear-gradient(135deg,#1d4ed8 0%,#7c3aed 55%,#a21caf 100%);border-radius:16px;color:#fff;padding:1.3rem 1.5rem;position:relative;overflow:hidden; }
+        .welcome-banner::before { content:'';position:absolute;top:-40px;right:-40px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.07); }
+        .welcome-banner::after  { content:'';position:absolute;bottom:-50px;right:80px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.05); }
+    </style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<!-- NAVBAR desktop -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-lg-flex">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin"><i class="bi bi-droplet-fill"></i> Yeka Cleaning</a>
+        <div class="nav-user d-flex align-items-center gap-2">
+            <div class="gt-nav-wrap"><div id="google_translate_element"></div></div>
+            <button id="btnDarkMode" onclick="toggleDarkMode()" class="btn-logout border-0 bg-transparent text-white px-2" title="Toggle dark mode" style="cursor:pointer">
+                <i class="bi bi-moon-stars-fill" id="darkModeIcon"></i>
+            </button>
+            <button class="btn-logout border-0 bg-transparent text-white px-2 position-relative" title="Notifications" id="btnNotif" style="cursor:pointer">
+                <i class="bi bi-bell-fill"></i>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:.52rem;padding:.25em .45em">3</span>
+            </button>
+            <div id="notifDropdown" class="dropdown-menu dropdown-menu-end shadow"
+                 style="position:absolute;top:58px;right:120px;min-width:300px;z-index:9999;border-radius:14px;overflow:hidden">
+                <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center" style="background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff">
+                    <span class="fw-bold small"><i class="bi bi-bell-fill me-1"></i>Notifications</span>
+                    <span class="badge bg-white text-primary" style="font-size:.63rem">3 new</span>
+                </div>
+                <a class="dropdown-item py-2 small d-flex gap-2 align-items-center" href="/Dashboard/SuperAdmin/Users">
+                    <span class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width:30px;height:30px"><i class="bi bi-person-plus"></i></span>
+                    <div><div class="fw-semibold">New user account created</div><div class="text-muted" style="font-size:.7rem">Just now</div></div>
+                </a>
+                <a class="dropdown-item py-2 small d-flex gap-2 align-items-center" href="/Dashboard/SuperAdmin/PrivateCleaningCompany">
+                    <span class="rounded-circle bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-center flex-shrink-0" style="width:30px;height:30px"><i class="bi bi-exclamation-triangle"></i></span>
+                    <div><div class="fw-semibold">Private company rep missing</div><div class="text-muted" style="font-size:.7rem">5 min ago</div></div>
+                </a>
+                <a class="dropdown-item py-2 small d-flex gap-2 align-items-center" href="/Dashboard/SuperAdmin/Capital">
+                    <span class="rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center flex-shrink-0" style="width:30px;height:30px"><i class="bi bi-bank"></i></span>
+                    <div><div class="fw-semibold">Capital updated</div><div class="text-muted" style="font-size:.7rem">12 min ago</div></div>
+                </a>
+                <div class="text-center py-2 border-top">
+                    <a href="/Dashboard/SuperAdmin" class="small text-primary text-decoration-none fw-semibold">View all activity</a>
+                </div>
+            </div>
+            <div class="dropdown">
+                <button class="profile-btn" id="profileDropBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="p-wrap">
+                        @if (!string.IsNullOrEmpty(Model.UserPhoto)) {
+                            <img src="@Model.UserPhoto" class="p-avatar" alt="@userName" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+                            <span class="p-initial" style="display:none">@(userName?.Length>0?userName[0].ToString().ToUpper():"A")</span>
+                        } else { <span class="p-initial">@(userName?.Length>0?userName[0].ToString().ToUpper():"A")</span> }
+                        <span class="p-dot"></span>
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end profile-dropdown">
+                    <li><div class="pd-header">
+                        <div class="pd-big-wrap">
+                            @if (!string.IsNullOrEmpty(Model.UserPhoto)) {
+                                <img src="@Model.UserPhoto" class="pd-big-avatar" alt="@userName" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+                                <span class="pd-big-initial" style="display:none">@(userName?.Length>0?userName[0].ToString().ToUpper():"A")</span>
+                            } else { <span class="pd-big-initial">@(userName?.Length>0?userName[0].ToString().ToUpper():"A")</span> }
+                            <span class="pd-online-dot"></span>
+                        </div>
+                        <div class="pd-info">
+                            <div class="pd-name">@userName</div>
+                            <div class="pd-role"><span class="pd-role-badge"><i class="bi @(isSubCity ? "bi-diagram-3-fill" : "bi-shield-fill") me-1" style="font-size:.6rem"></i>@tierDisplay</span></div>
+                            <div class="pd-status"><span class="pd-status-dot"></span>Active Session</div>
+                        </div>
+                    </div></li>
+                    <li><div class="pd-stats justify-content-start gap-4 px-3">
+                        <a href="/Dashboard/SuperAdmin/Users" class="pd-stat text-decoration-none border-0 px-0">
+                            <div class="pd-stat-val" style="color:#1d4ed8">@Model.TotalUsers</div><div class="pd-stat-lbl">Users</div>
+                        </a>
+                        <a href="/Dashboard/SuperAdmin/Cleaners" class="pd-stat text-decoration-none border-0 px-0">
+                            <div class="pd-stat-val" style="color:#059669">@Model.ActiveUsers</div><div class="pd-stat-lbl">Active</div>
+                        </a>
+                        <a href="/Dashboard/SuperAdmin/Capital" class="pd-stat text-decoration-none border-0 px-0">
+                            <div class="pd-stat-val" style="color:#d97706"><i class="bi bi-bank"></i></div><div class="pd-stat-lbl">Finance</div>
+                        </a>
+                    </div></li>
+                    <li><div class="pd-quick-row">
+                        <a href="/Dashboard/Profile" class="pd-quick-pill" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><i class="bi bi-person-circle"></i> Profile</a>
+                        <a href="/Dashboard/SuperAdmin/Settings" class="pd-quick-pill" style="background:#faf5ff;color:#7c3aed;border-color:#ddd6fe"><i class="bi bi-gear"></i> Settings</a>
+                        <a href="/Dashboard/SuperAdmin/Cleaners" class="pd-quick-pill" style="background:#f0fdf4;color:#16a34a;border-color:#bbf7d0"><i class="bi bi-person-badge"></i> Cleaners</a>
+                    </div></li>
+                    <li><hr class="dropdown-divider"/></li>
+                    <li><div class="pd-section-label">Navigation</div></li>
+                    <li><a class="dropdown-item" href="/Dashboard/SuperAdmin">
+                        <span class="pd-icon" style="background:#f0fdf4;color:#16a34a"><i class="bi bi-speedometer2"></i></span>
+                        <span class="pd-item-text"><span class="pd-item-label">Dashboard</span><span class="pd-item-sub">System overview</span></span>
+                        <i class="bi bi-chevron-right pd-arrow"></i></a></li>
+                    <li><a class="dropdown-item" href="/Dashboard/SuperAdmin/Users">
+                        <span class="pd-icon" style="background:#eff6ff;color:#1d4ed8"><i class="bi bi-people"></i></span>
+                        <span class="pd-item-text"><span class="pd-item-label">Manage Users</span><span class="pd-item-sub">@Model.TotalUsers total</span></span>
+                        <i class="bi bi-chevron-right pd-arrow"></i></a></li>
+                    <li><a class="dropdown-item" href="/Dashboard/SuperAdmin/Cleaners">
+                        <span class="pd-icon" style="background:#f0fdf4;color:#059669"><i class="bi bi-person-badge"></i></span>
+                        <span class="pd-item-text"><span class="pd-item-label">Cleaner Management</span><span class="pd-item-sub">View all cleaners</span></span>
+                        <i class="bi bi-chevron-right pd-arrow"></i></a></li>
+                    <li><a class="dropdown-item" href="/Dashboard/SuperAdmin/Settings">
+                        <span class="pd-icon" style="background:#faf5ff;color:#7c3aed"><i class="bi bi-gear-wide-connected"></i></span>
+                        <span class="pd-item-text"><span class="pd-item-label">Settings</span><span class="pd-item-sub">System configuration</span></span>
+                        <i class="bi bi-chevron-right pd-arrow"></i></a></li>
+                    <li><hr class="dropdown-divider"/></li>
+                    <li><a class="dropdown-item pd-danger" href="/Login?logout=1">
+                        <span class="pd-icon"><i class="bi bi-box-arrow-right"></i></span>
+                        <span class="pd-item-text"><span class="pd-item-label">Sign Out</span><span class="pd-item-sub">End your session</span></span></a></li>
+                    <li><div class="pd-footer"><span class="pd-version">Yeka v1.0</span><a href="/Dashboard/SuperAdmin/Settings">System Info</a></div></li>
+                </ul>
+            </div>
+            <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-right"></i> Logout</a>
+        </div>
+    </div>
+</nav>
+
+<!-- NAVBAR mobile -->
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+    <div class="container-fluid">
+        <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
+        <a class="navbar-brand" href="/Dashboard/SuperAdmin"><i class="bi bi-droplet-fill"></i> Yeka</a>
+        <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-left"></i></a>
+    </div>
+</nav>
+
+<!-- SIDEBARS -->
+<nav id="sidebarMenu" class="sidebar d-lg-none">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+    @await Html.PartialAsync("~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml")
+</nav>
+
+<!-- MAIN -->
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
+
+    <!-- Welcome Banner -->
+    <div class="welcome-banner mb-4" style="background:@(isSubCity ? "linear-gradient(135deg,#0d9488 0%,#0f766e 55%,#047857 100%)" : "linear-gradient(135deg,#1d4ed8 0%,#7c3aed 55%,#a21caf 100%)")">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3" style="position:relative;z-index:1">
+            <div>
+                <div style="font-size:.7rem;opacity:.85;letter-spacing:.08em;text-transform:uppercase">
+                    @(isSubCity ? $"Sub-City Admin Panel â€¢ {subCityName}" : "City Admin Panel â€¢ Addis Ababa")
+                </div>
+                <h2 class="fw-bold mb-1 mt-1" style="font-size:1.4rem">Welcome back, @(userName?.Split(' ')[0] ?? "Admin") &#128075;</h2>
+                <p class="mb-0" style="opacity:.9;font-size:.86rem">
+                    @(isSubCity
+                        ? $"Here is your operational overview for {subCityName} Sub-City Cleaning Operations."
+                        : "Here is your system overview for Addis Ababa City Cleaning Management.")
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <a href="/Dashboard/SuperAdmin/Users" class="btn btn-sm btn-light fw-semibold"><i class="bi bi-person-plus me-1"></i>@(isSubCity ? "Add Sub-City User" : "Add User")</a>
+                <a href="/Dashboard/SuperAdmin/Cleaners" class="btn btn-sm" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.32)"><i class="bi bi-person-badge me-1"></i>Cleaners</a>
+                <span class="badge bg-white px-3 py-2" style="font-size:.76rem;border-radius:99px;color:@(isSubCity ? "#047857" : "#dc2626")!important">
+                    <i class="bi @(isSubCity ? "bi-diagram-3-fill" : "bi-shield-fill") me-1"></i>@tierDisplay
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 1 â€“ KPI CARDS -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/Users" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #3b82f6!important">
+                    <div class="kpi-lbl text-primary">@(isSubCity ? "Sub-City Users" : "Total Users")</div>
+                    <div class="kpi-val text-primary">@Model.TotalUsers</div>
+                    <div class="kpi-sub"><span class="text-success fw-semibold">@Model.ActiveUsers active</span></div>
+                    <i class="bi bi-people kpi-bg-icon text-primary"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/Users" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #22c55e!important">
+                    <div class="kpi-lbl text-success">Active Users</div>
+                    <div class="kpi-val text-success">@Model.ActiveUsers</div>
+                    <div class="kpi-sub"><span class="text-danger fw-semibold">@(Model.TotalUsers-Model.ActiveUsers) inactive</span></div>
+                    <i class="bi bi-person-check kpi-bg-icon text-success"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/OutsourceCompany" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #f59e0b!important">
+                    <div class="kpi-lbl text-warning">Outsource Cos</div>
+                    <div class="kpi-val text-warning">@Model.OutsourceCount</div>
+                    <div class="kpi-sub"><span class="text-success fw-semibold">@Model.OutsourceActive active</span></div>
+                    <i class="bi bi-building kpi-bg-icon text-warning"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/PrivateCleaningCompany" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #06b6d4!important">
+                    <div class="kpi-lbl text-info">Private Cos</div>
+                    <div class="kpi-val text-info">@Model.PrivateCount</div>
+                    <div class="kpi-sub"><span class="text-success fw-semibold">@Model.PrivateActive active</span></div>
+                    <i class="bi bi-briefcase kpi-bg-icon text-info"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/RegisterReceipt" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #8b5cf6!important">
+                    <div class="kpi-lbl" style="color:#7c3aed">Receipts</div>
+                    <div class="kpi-val" style="color:#7c3aed">@Model.ReceiptCount</div>
+                    <div class="kpi-sub">ETB <span class="fw-semibold">@Model.ReceiptTotal.ToString("N0")</span></div>
+                    <i class="bi bi-receipt kpi-bg-icon" style="color:#8b5cf6"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/Capital" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid @(Model.Capital>=0?"#16a34a":"#dc2626")!important">
+                    <div class="kpi-lbl @(Model.Capital>=0?"text-success":"text-danger")">Capital</div>
+                    <div class="kpi-val @(Model.Capital>=0?"text-success":"text-danger")" style="font-size:1.3rem">ETB @Math.Abs(Model.Capital).ToString("N0")</div>
+                    <div class="kpi-sub">In @Model.TotalIncome.ToString("N0") / Out @Model.TotalExpense.ToString("N0")</div>
+                    <i class="bi bi-bank kpi-bg-icon @(Model.Capital>=0?"text-success":"text-danger")"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/ReceiptPayroll" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #ec4899!important">
+                    <div class="kpi-lbl" style="color:#db2777">Payroll</div>
+                    <div class="kpi-val" style="color:#db2777">@Model.PayrollCount</div>
+                    <div class="kpi-sub">ETB <span class="fw-semibold">@Model.PayrollTotal.ToString("N0")</span> paid</div>
+                    <i class="bi bi-cash-stack kpi-bg-icon" style="color:#ec4899"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/RoleUsage" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #d97706!important">
+                    <div class="kpi-lbl text-warning">Roles</div>
+                    <div class="kpi-val text-warning">@Model.RoleCount</div>
+                    <div class="kpi-sub">Defined roles</div>
+                    <i class="bi bi-shield-lock kpi-bg-icon text-warning"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/Cleaners" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #10b981!important">
+                    <div class="kpi-lbl text-success">Employees</div>
+                    <div class="kpi-val text-success">@Model.TotalEmployees</div>
+                    <div class="kpi-sub"><span class="text-success fw-semibold">@Model.ActiveEmployees active</span></div>
+                    <i class="bi bi-person-badge kpi-bg-icon text-success"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/Training" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #6366f1!important">
+                    <div class="kpi-lbl" style="color:#6366f1">Training</div>
+                    <div class="kpi-val" style="color:#6366f1">@Model.TrainingCount</div>
+                    <div class="kpi-sub">Programs</div>
+                    <i class="bi bi-mortarboard kpi-bg-icon" style="color:#6366f1"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/TransportAdmin" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #0ea5e9!important">
+                    <div class="kpi-lbl text-primary">Transport</div>
+                    <div class="kpi-val text-primary">@Model.TransportCount</div>
+                    <div class="kpi-sub">Requests</div>
+                    <i class="bi bi-truck kpi-bg-icon text-primary"></i>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="/Dashboard/SuperAdmin/Settings" class="text-decoration-none">
+                <div class="card kpi-card h-100 p-3" style="border-left:4px solid #64748b!important">
+                    <div class="kpi-lbl text-secondary">Settings</div>
+                    <div class="kpi-val text-secondary"><i class="bi bi-gear-wide-connected"></i></div>
+                    <div class="kpi-sub">Configuration</div>
+                    <i class="bi bi-gear kpi-bg-icon text-secondary"></i>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    
+    @if (isSubCity)
+    {
+        <!-- SUB-CITY SCOPE SECTION -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4"
+             style="background:linear-gradient(135deg,#0f766e 0%,#047857 100%);color:#fff">
+            <div class="card-body py-3 px-4">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                    <div>
+                        <div class="fw-bold mb-1" style="font-size:.95rem">
+                            <i class="bi bi-diagram-3-fill me-2" style="color:#5eead4"></i>
+                            Sub-City Scope &mdash; @subCityName Sub-City Branch
+                        </div>
+                        <div class="d-flex gap-4 flex-wrap" style="font-size:.82rem;opacity:.95">
+                            <span><i class="bi bi-people me-1" style="color:#5eead4"></i>
+                                <strong>@Model.TotalUsers</strong> Sub-City Users</span>
+                            <span><i class="bi bi-receipt me-1" style="color:#fde047"></i>
+                                <strong>@Model.ReceiptCount</strong> Receipts (ETB @Model.ReceiptTotal.ToString("N0"))</span>
+                            <span><i class="bi bi-truck me-1" style="color:#a7f3d0"></i>
+                                <strong>@Model.TransportCount</strong> Transport Requests</span>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a href="/Dashboard/SuperAdmin/RegisterReceipt" class="btn btn-sm rounded-pill fw-semibold"
+                           style="background:#fde047;color:#1c1917;border:none">
+                            <i class="bi bi-receipt me-1"></i>New Receipt
+                        </a>
+                        <a href="/Dashboard/SuperAdmin/TransportAdmin" class="btn btn-sm rounded-pill fw-semibold"
+                           style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3)">
+                            <i class="bi bi-truck me-1"></i>Transport Requests
+                        </a>
+                        <a href="/Dashboard/SuperAdmin/Users" class="btn btn-sm rounded-pill fw-semibold"
+                           style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3)">
+                            <i class="bi bi-people me-1"></i>Manage Users
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- CITY-WIDE SECTION -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4"
+             style="background:linear-gradient(135deg,#1e3a5f 0%,#1e40af 100%);color:#fff">
+            <div class="card-body py-3 px-4">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                    <div>
+                        <div class="fw-bold mb-1" style="font-size:.95rem">
+                            <i class="bi bi-building-fill-gear me-2" style="color:#93c5fd"></i>
+                            City-Wide Scope &amp;mdash; Addis Ababa &amp;middot; All Sub-Cities
+                        </div>
+                        <div class="d-flex gap-4 flex-wrap" style="font-size:.82rem;opacity:.9">
+                            <span><i class="bi bi-diagram-3 me-1" style="color:#93c5fd"></i>
+                                <strong>@Model.TotalSubCities</strong> Sub-Cities</span>
+                            <span><i class="bi bi-hourglass-split me-1" style="color:#fcd34d"></i>
+                                <strong>@Model.PendingAgencyPayment</strong> Awaiting Agency Payment</span>
+                            <span><i class="bi bi-check-circle me-1" style="color:#6ee7b7"></i>
+                                <strong>@Model.ClosedRequests</strong> Closed by Agency</span>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a href="/Dashboard/CityManager/Index" class="btn btn-sm rounded-pill fw-semibold"
+                           style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3)">
+                            <i class="bi bi-building-fill-gear me-1"></i>City Manager View
+                        </a>
+                        <a href="/Dashboard/Agency/PendingPayments" class="btn btn-sm rounded-pill fw-semibold"
+                           style="background:#fbbf24;color:#1c1917;border:none">
+                            <i class="bi bi-bank2 me-1"></i>Agency Payments
+                        </a>
+                        <a href="/Dashboard/SuperAdmin/SubCities" class="btn btn-sm rounded-pill fw-semibold"
+                           style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3)">
+                            <i class="bi bi-diagram-3 me-1"></i>Sub-Cities
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-bar-chart-line me-2 text-primary"></i>User Status Overview</span>
+                    <a href="/Dashboard/SuperAdmin/Users" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.7rem">View All</a>
+                </div>
+                <div class="card-body"><div class="chart-wrap"><canvas id="userChart"></canvas></div></div>            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-shield-lock me-2 text-warning"></i>Role Breakdown</span>
+                    <a href="/Dashboard/SuperAdmin/RoleUsage" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size:.7rem">Manage</a>
+                </div>
+                <div class="card-body py-2">
+                    @{
+                        var roleColors = new Dictionary<string,string>{
+                            {"superadmin","#dc2626"},{"hr","#0ea5e9"},{"manager","#3b82f6"},
+                            {"driver","#22c55e"},{"outsource","#f59e0b"},{"privatecompanyrep","#06b6d4"},
+                            {"staff","#6b7280"},{"wereda_mahberat","#1e293b"},{"dispatchofficer","#8b5cf6"}
+                        };
+                        var roleCounts = Model.RecentUsers
+                            .GroupBy(u => string.IsNullOrEmpty(u.Role)?"No Role":u.Role)
+                            .ToDictionary(g=>g.Key, g=>g.Count());
+                        int maxRole = roleCounts.Any() ? roleCounts.Values.Max() : 1;
+                    }
+                    @if (!roleCounts.Any()) {
+                        <div class="text-muted text-center py-3 small">No data available</div>
+                    }
+                    @foreach (var kv in roleCounts.OrderByDescending(x=>x.Value)) {
+                        var pct = maxRole>0?(int)(kv.Value*100.0/maxRole):0;
+                        var col = roleColors.TryGetValue(kv.Key.ToLower(), out var c)?c:"#6b7280";
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-semibold" style="font-size:.77rem">@kv.Key</span>
+                                <span class="text-muted" style="font-size:.73rem">@kv.Value</span>
+                            </div>
+                            <div class="progress" style="height:7px;border-radius:99px">
+                                <div class="progress-bar role-bar" style="width:@pct%;background:@col"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-2">
+                    <span class="fw-semibold small"><i class="bi bi-bank me-2 text-success"></i>Finance Summary</span>
+                </div>
+                <div class="card-body py-2">
+                    <div class="chart-wrap-sm mb-2"><canvas id="financeChart"></canvas></div>
+                    <div class="d-flex flex-column gap-2 mt-2">
+                        <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background:#f0fdf4">
+                            <span class="small text-success fw-semibold"><i class="bi bi-arrow-up-circle me-1"></i>Income</span>
+                            <span class="fw-bold text-success" style="font-size:.8rem">ETB @Model.TotalIncome.ToString("N0")</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background:#fff5f5">
+                            <span class="small text-danger fw-semibold"><i class="bi bi-arrow-down-circle me-1"></i>Expense</span>
+                            <span class="fw-bold text-danger" style="font-size:.8rem">ETB @Model.TotalExpense.ToString("N0")</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background:@(Model.Capital>=0?"#f0fdf4":"#fff5f5")">
+                            <span class="small fw-bold @(Model.Capital>=0?"text-success":"text-danger")"><i class="bi bi-wallet2 me-1"></i>Net</span>
+                            <span class="fw-bold @(Model.Capital>=0?"text-success":"text-danger")" style="font-size:.8rem">ETB @Model.Capital.ToString("N0")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 3 â€“ RECENT USERS + QUICK ACTIONS -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-people me-2 text-primary"></i>Recent Users</span>
+                    <a href="/Dashboard/SuperAdmin/Users" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.7rem">All Users</a>
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.RecentUsers.Any()) {
+                        <div class="text-center text-muted py-5 small"><i class="bi bi-people fs-2 d-block mb-2 opacity-25"></i>No users found</div>
+                    } else {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 mini-table">
+                                <thead class="table-light">
+                                    <tr><th class="ps-3">#</th><th>Name / Email</th><th>Role</th><th>Status</th><th class="pe-3 text-end">Edit</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var u in Model.RecentUsers) {
+                                        <tr>
+                                            <td class="text-muted ps-3" style="font-size:.73rem">@u.Id</td>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 text-white"
+                                                         style="width:28px;height:28px;background:linear-gradient(135deg,#3b82f6,#7c3aed);font-size:.68rem;font-weight:700">
+                                                        @(u.Name?.Length>0?u.Name[0].ToString().ToUpper():"?")
+                                                    </div>
+                                                    <div>
+                                                        <div class="fw-semibold" style="font-size:.8rem">@u.Name</div>
+                                                        <div class="text-muted" style="font-size:.68rem">@u.Email</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td><span class="badge bg-@RoleBadge(u.Role)"><i class="bi @RoleIcon(u.Role) me-1" style="font-size:.6rem"></i>@(string.IsNullOrEmpty(u.Role)?"No Role":u.Role)</span></td>
+                                            <td><span class="status-pill @(u.IsActive?"status-active":"status-inactive")">@(u.IsActive?"Active":"Inactive")</span></td>
+                                            <td class="pe-3 text-end">
+                                                <a href="/Dashboard/SuperAdmin/Users" class="btn btn-outline-secondary py-0 px-2" style="font-size:.68rem"><i class="bi bi-pencil"></i></a>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+                <div class="card-footer bg-transparent py-2">
+                    <a href="/Dashboard/SuperAdmin/Users" class="btn btn-sm btn-primary w-100" style="font-size:.8rem">
+                        <i class="bi bi-people me-1"></i>View All @Model.TotalUsers Users
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5 d-flex flex-column gap-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-bottom py-2">
+                    <span class="fw-semibold small"><i class="bi bi-lightning-charge me-2 text-warning"></i>Quick Actions</span>
+                </div>
+                <div class="card-body d-flex flex-column gap-2 py-2">
+                    <a class="quick-btn" href="/Dashboard/SuperAdmin/Users" style="border-color:#bfdbfe;color:#1d4ed8;background:#eff6ff">
+                        <span class="qb-icon" style="background:#dbeafe;color:#1d4ed8"><i class="bi bi-person-plus"></i></span><span>Add New User</span><i class="bi bi-arrow-right ms-auto opacity-40"></i>
+                    </a>
+                    <a class="quick-btn" href="/Dashboard/SuperAdmin/Cleaners" style="border-color:#bbf7d0;color:#15803d;background:#f0fdf4">
+                        <span class="qb-icon" style="background:#dcfce7;color:#16a34a"><i class="bi bi-person-badge"></i></span><span>Manage Cleaners</span><i class="bi bi-arrow-right ms-auto opacity-40"></i>
+                    </a>
+                    <a class="quick-btn" href="/Dashboard/SuperAdmin/RoleUsage" style="border-color:#fde68a;color:#b45309;background:#fffbeb">
+                        <span class="qb-icon" style="background:#fef3c7;color:#d97706"><i class="bi bi-shield-lock"></i></span><span>Manage Roles</span><i class="bi bi-arrow-right ms-auto opacity-40"></i>
+                    </a>
+                    <a class="quick-btn" href="/Dashboard/SuperAdmin/Capital" style="border-color:#a7f3d0;color:#065f46;background:#ecfdf5">
+                        <span class="qb-icon" style="background:#d1fae5;color:#059669"><i class="bi bi-bank"></i></span><span>View Capital</span><i class="bi bi-arrow-right ms-auto opacity-40"></i>
+                    </a>
+                    <a class="quick-btn" href="/Dashboard/SuperAdmin/RegisterReceipt" style="border-color:#ddd6fe;color:#6d28d9;background:#faf5ff">
+                        <span class="qb-icon" style="background:#ede9fe;color:#7c3aed"><i class="bi bi-receipt"></i></span><span>New Receipt</span><i class="bi bi-arrow-right ms-auto opacity-40"></i>
+                    </a>
+                    <a class="quick-btn" href="/Dashboard/SuperAdmin/Settings" style="border-color:#e0e7ff;color:#4338ca;background:#eef2ff">
+                        <span class="qb-icon" style="background:#e0e7ff;color:#4f46e5"><i class="bi bi-gear-wide-connected"></i></span><span>System Settings</span><i class="bi bi-arrow-right ms-auto opacity-40"></i>
+                    </a>
+                    <a class="quick-btn" href="/Dashboard/SuperAdmin/PdfReports" style="border-color:#fecaca;color:#991b1b;background:#fff5f5">
+                        <span class="qb-icon" style="background:#fee2e2;color:#dc2626"><i class="bi bi-file-earmark-pdf"></i></span><span>PDF Reports</span><i class="bi bi-arrow-right ms-auto opacity-40"></i>
+                    </a>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-bottom py-2">
+                    <span class="fw-semibold small"><i class="bi bi-activity me-2 text-success"></i>System Status</span>
+                </div>
+                <div class="card-body py-2">
+                    <div class="d-flex flex-column gap-2">
+                        <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light">
+                            <span class="small fw-semibold"><i class="bi bi-circle-fill text-success me-2" style="font-size:.45rem"></i>Database</span>
+                            <span class="badge bg-success" style="font-size:.62rem">Connected</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light">
+                            <span class="small fw-semibold"><i class="bi bi-circle-fill text-success me-2" style="font-size:.45rem"></i>Authentication</span>
+                            <span class="badge bg-success" style="font-size:.62rem">Active</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light">
+                            <span class="small fw-semibold"><i class="bi bi-circle-fill text-success me-2" style="font-size:.45rem"></i>Session</span>
+                            <span class="badge bg-success" style="font-size:.62rem">Running</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light">
+                            <span class="small fw-semibold"><i class="bi bi-circle-fill text-warning me-2" style="font-size:.45rem"></i>Email Service</span>
+                            <span class="badge bg-warning text-dark" style="font-size:.62rem">Configure</span>
+                        </div>
+                    </div>
+                    <div class="text-muted mt-2" style="font-size:.7rem"><i class="bi bi-clock me-1"></i>@DateTime.Now.ToString("dd MMM yyyy HH:mm")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 4 â€“ COMPANIES + RECEIPTS + TRANSPORT -->
+    <div class="row g-3 mb-3">
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-building me-2 text-warning"></i>Outsource Companies</span>
+                    <a href="/Dashboard/SuperAdmin/OutsourceCompany" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size:.7rem">Manage</a>
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.RecentOutsource.Any()) {
+                        <div class="text-center text-muted py-4 small"><i class="bi bi-building fs-2 d-block mb-2 opacity-25"></i>No companies yet</div>
+                    } else {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 mini-table">
+                                <thead class="table-light"><tr><th class="ps-3">Company</th><th>Contact</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    @foreach (var oc in Model.RecentOutsource) {
+                                        <tr>
+                                            <td class="fw-semibold ps-3" style="font-size:.78rem">@oc.CompanyName</td>
+                                            <td class="text-muted" style="font-size:.75rem">@oc.ContactPerson</td>
+                                            <td><span class="status-pill @(oc.Status.ToLower()=="active"?"status-active":"status-inactive")">@oc.Status</span></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-receipt me-2" style="color:#7c3aed"></i>Recent Receipts</span>
+                    <a href="/Dashboard/SuperAdmin/RegisterReceipt" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.7rem">Manage</a>
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.RecentReceipts.Any()) {
+                        <div class="text-center text-muted py-4 small"><i class="bi bi-receipt fs-2 d-block mb-2 opacity-25"></i>No receipts yet</div>
+                    } else {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 mini-table">
+                                <thead class="table-light"><tr><th class="ps-3">Client</th><th>Amount</th><th>Date</th></tr></thead>
+                                <tbody>
+                                    @foreach (var r in Model.RecentReceipts) {
+                                        <tr>
+                                            <td class="fw-semibold ps-3" style="font-size:.78rem">@r.ClientName</td>
+                                            <td class="text-success fw-bold" style="font-size:.78rem">ETB @r.Amount.ToString("N0")</td>
+                                            <td class="text-muted" style="font-size:.73rem">@r.ReceiptDate.ToString("dd MMM")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-truck me-2 text-primary"></i>Recent Transport</span>
+                    <a href="/Dashboard/SuperAdmin/TransportAdmin" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.7rem">Manage</a>
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.RecentTransport.Any()) {
+                        <div class="text-center text-muted py-4 small"><i class="bi bi-truck fs-2 d-block mb-2 opacity-25"></i>No requests yet</div>
+                    } else {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 mini-table">
+                                <thead class="table-light"><tr><th class="ps-3">Requester</th><th>Destination</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    @foreach (var t in Model.RecentTransport) {
+                                        <tr>
+                                            <td class="fw-semibold ps-3" style="font-size:.78rem">@t.RequesterName</td>
+                                            <td class="text-muted" style="font-size:.75rem">@t.Destination</td>
+                                            <td><span class="badge @(t.Status=="Approved"?"bg-success":t.Status=="Pending"?"bg-warning text-dark":"bg-secondary")" style="font-size:.65rem">@t.Status</span></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 5 â€“ PRIVATE COMPANIES + PAYROLL -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-briefcase me-2 text-info"></i>Private Companies</span>
+                    <a href="/Dashboard/SuperAdmin/PrivateCleaningCompany" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size:.7rem">Manage</a>
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.RecentPrivate.Any()) {
+                        <div class="text-center text-muted py-4 small"><i class="bi bi-briefcase fs-2 d-block mb-2 opacity-25"></i>No companies</div>
+                    } else {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 mini-table">
+                                <thead class="table-light"><tr><th class="ps-3">Company</th><th>Rep</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    @foreach (var p in Model.RecentPrivate) {
+                                        <tr>
+                                            <td class="fw-semibold ps-3">@p.CompanyName</td>
+                                            <td class="text-muted">@p.RepName</td>
+                                            <td><span class="status-pill @(p.Status=="Active"?"status-active":"status-inactive")">@p.Status</span></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold small"><i class="bi bi-cash-stack me-2" style="color:#db2777"></i>Recent Payroll</span>
+                    <a href="/Dashboard/SuperAdmin/ReceiptPayroll" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.7rem">Manage</a>
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.RecentPayroll.Any()) {
+                        <div class="text-center text-muted py-4 small"><i class="bi bi-cash-stack fs-2 d-block mb-2 opacity-25"></i>No records</div>
+                    } else {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 mini-table">
+                                <thead class="table-light"><tr><th class="ps-3">Employee</th><th>Net Salary</th><th>Period</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    @foreach (var p in Model.RecentPayroll) {
+                                        <tr>
+                                            <td class="fw-semibold ps-3">@p.EmployeeName</td>
+                                            <td class="fw-bold text-success">ETB @p.NetSalary.ToString("N0")</td>
+                                            <td class="text-muted">@p.Month @p.Year</td>
+                                            <td><span class="badge @(p.Status=="Paid"?"bg-success":p.Status=="Pending"?"bg-warning text-dark":"bg-secondary")">@p.Status</span></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/translation.js"></script>
+<script>
+function toggleSidebar() {
+    document.getElementById('sidebarMenu').classList.toggle('show');
+    document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(l){
+    l.addEventListener('click', function(){ if(window.innerWidth<992) toggleSidebar(); });
+});
+function applyDarkMode(on) {
+    document.body.setAttribute('data-bs-theme', on?'dark':'light');
+    document.getElementById('darkModeIcon').className = on?'bi bi-sun-fill':'bi bi-moon-stars-fill';
+}
+function toggleDarkMode() {
+    var on = document.body.getAttribute('data-bs-theme')!=='dark';
+    applyDarkMode(on); localStorage.setItem('darkMode', on?'1':'0');
+}
+(function(){ applyDarkMode(localStorage.getItem('darkMode')==='1'); })();
+document.getElementById('btnNotif')?.addEventListener('click', function(e){
+    e.stopPropagation();
+    document.getElementById('notifDropdown').classList.toggle('show');
+});
+document.addEventListener('click', function(){
+    document.getElementById('notifDropdown')?.classList.remove('show');
+});
+(function(){
+    var uCtx = document.getElementById('userChart');
+    if(uCtx) new Chart(uCtx,{type:'doughnut',data:{labels:['Active','Inactive'],datasets:[{data:[@Model.ActiveUsers,@(Model.TotalUsers-Model.ActiveUsers)],backgroundColor:['#22c55e','#ef4444'],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:14}},tooltip:{callbacks:{label:function(c){return ' '+c.label+': '+c.parsed;}}}},cutout:'65%'}});
+    var fCtx = document.getElementById('financeChart');
+    if(fCtx) new Chart(fCtx,{type:'bar',data:{labels:['Income','Expense','Capital'],datasets:[{data:[@Model.TotalIncome,@Model.TotalExpense,@Math.Abs(Model.Capital)],backgroundColor:['#22c55e','#ef4444','@(Model.Capital>=0?"#3b82f6":"#f59e0b")'],borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:10},callback:function(v){return 'ETB '+Number(v).toLocaleString();}}},x:{grid:{display:false},ticks:{font:{size:10}}}}}});
+})();
+</script>
+
+@await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+</body>
+</html>

@@ -1,0 +1,411 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Manager.IndexModel
+@{
+    Layout = "_ManagerLayout";
+    ViewData["Title"] = "Dashboard";
+    var greeting = DateTime.Now.Hour < 12 ? "Good morning" : DateTime.Now.Hour < 17 ? "Good afternoon" : "Good evening";
+    decimal totalKg = Model.MahberatKg + Model.OutsourceKg + Model.PrivateKg;
+}
+@section Styles {
+<style>
+.kpi{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 16px;height:100%;transition:box-shadow .15s,transform .15s}
+.kpi:hover{box-shadow:0 4px 18px rgba(0,0,0,.09);transform:translateY(-2px)}
+.kpi .val{font-size:1.9rem;font-weight:900;line-height:1}
+.kpi .lbl{font-size:.7rem;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
+.kpi .sub{font-size:.68rem;color:#94a3b8;margin-top:2px}
+.kpi .ico{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+.cc{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;margin-bottom:20px}
+.cc-h{padding:13px 16px;font-weight:700;font-size:.85rem;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:8px}
+.cc table th{background:#f8fafc;font-size:.68rem;text-transform:uppercase;color:#64748b;font-weight:700;padding:7px 12px!important}
+.cc table td{font-size:.8rem;padding:8px 12px!important;border-color:#f1f5f9!important;vertical-align:middle}
+.cc table tr:last-child td{border-bottom:none!important}
+.prog-bar{height:6px;border-radius:4px;background:#f1f5f9;overflow:hidden}
+.prog-fill{height:100%;border-radius:4px;transition:width .4s}
+.alert-banner{background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #f59e0b;border-radius:12px;padding:11px 16px;margin-bottom:20px;display:flex;align-items:center;gap:12px}
+.badge-type-m{background:#dbeafe;color:#1d4ed8}
+.badge-type-o{background:#d1fae5;color:#065f46}
+.badge-type-p{background:#ede9fe;color:#6d28d9}
+.chart-wrap{position:relative}
+@@media print{.no-print{display:none}}
+</style>
+}
+
+<!-- HEADER -->
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <div class="text-muted small">@greeting, @Model.UserName 👋</div>
+        <h4 class="fw-bold mb-0" style="font-size:1.3rem">Manager Dashboard</h4>
+        <div class="text-muted" style="font-size:.73rem">@DateTime.Now.ToString("dddd, dd MMMM yyyy")</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/Dashboard/Manager/Approvals" class="btn btn-primary btn-sm rounded-pill px-3">
+            <i class="bi bi-check2-square me-1"></i>Approvals
+            @if(Model.PendingApprovals>0){<span class="badge bg-warning text-dark ms-1">@Model.PendingApprovals</span>}
+        </a>
+        <a href="/Dashboard/Manager/Reports" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="bi bi-file-earmark-bar-graph me-1"></i>Reports
+        </a>
+    </div>
+</div>
+
+@if(Model.PendingApprovals>0){
+<div class="alert-banner no-print">
+    <i class="bi bi-exclamation-triangle-fill text-warning fs-5 flex-shrink-0"></i>
+    <div class="flex-grow-1">
+        <div class="fw-bold" style="font-size:.84rem">@Model.PendingApprovals receipt@(Model.PendingApprovals==1?"":"s") waiting for approval</div>
+        <div class="text-muted" style="font-size:.73rem">Review and approve to keep the workflow moving.</div>
+    </div>
+    <a href="/Dashboard/Manager/Approvals" class="btn btn-sm btn-warning rounded-pill fw-semibold text-dark flex-shrink-0">Review →</a>
+</div>}
+
+<!-- ═══ KPI ROW 1 ══════════════════════════════════════════════════════════ -->
+<div class="row g-3 mb-3">
+    @{
+        var kpis = new[]{
+            (Model.PendingApprovals.ToString(), "Pending",       "bi-hourglass-split",          "#fef3c7","#d97706", $"of {Model.TotalReceipts} total"),
+            (Model.TotalReceipts.ToString(),    "Total Receipts","bi-receipt",                  "#dbeafe","#2563eb", $"Mah:{Model.MahberatCount} · Out:{Model.OutsourceCount} · Pri:{Model.PrivateCount}"),
+            (Model.TotalKgToday.ToString("N0"), "KG Today",      "bi-bag-check",                "#d1fae5","#059669", "all receipt types"),
+            (Model.TotalKgMonth.ToString("N0"), "KG This Month", "bi-calendar-month",           "#ede9fe","#7c3aed", $"ETB {Model.TotalAmtMonth:N0}"),
+            (Model.TotalAmtAllTime.ToString("N0"),"Total ETB",   "bi-cash-coin",                "#fce7f3","#db2777", "all time collected"),
+            (Model.TotalEmployees.ToString(),   "Employees",     "bi-people-fill",              "#cffafe","#0891b2", $"Leave pending: {Model.LeavePending}"),
+            (Model.TotalVehicles.ToString(),    "Vehicles",      "bi-truck",                    "#f0fdf4","#16a34a", $"Avail:{Model.VehAvailable} · Busy:{Model.VehAssigned}"),
+            (Model.TotalTransport.ToString(),   "Transport Req.","bi-arrows-move",              "#fef9c3","#ca8a04", $"Tasks pending: {Model.TaskPending}"),
+        };
+    }
+    @foreach(var(val,lbl,ico,bg,color,sub) in kpis){
+    <div class="col-6 col-sm-4 col-xl-3">
+        <div class="kpi">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="ico" style="background:@bg;color:@color"><i class="bi @ico"></i></div>
+            </div>
+            <div class="val" style="color:@color">@val</div>
+            <div class="lbl">@lbl</div>
+            <div class="sub">@sub</div>
+        </div>
+    </div>}
+</div>
+
+<!-- ═══ CHARTS ROW ══════════════════════════════════════════════════════════ -->
+<div class="row g-3 mb-3">
+    <!-- Daily KG bar chart -->
+    <div class="col-lg-8">
+        <div class="cc h-100">
+            <div class="cc-h">
+                <i class="bi bi-bar-chart-fill text-primary"></i>Daily Collection — Last 60 Days
+                <span class="badge bg-light text-muted border ms-auto" style="font-size:.68rem">kg</span>
+            </div>
+            <div class="p-3">
+                @if(Model.DailyChart.Any()){
+                    <div class="chart-wrap"><canvas id="chartDaily" height="120"></canvas></div>
+                }else{
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-bar-chart fs-2 opacity-25 d-block mb-2"></i>No collection data for the last 14 days
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <!-- Doughnut: receipt type breakdown -->
+    <div class="col-lg-4">
+        <div class="cc h-100">
+            <div class="cc-h"><i class="bi bi-pie-chart-fill text-info"></i>Receipt Types</div>
+            <div class="p-3">
+                <div class="chart-wrap" style="height:150px"><canvas id="chartDoughnut"></canvas></div>
+                <div class="mt-3 d-flex flex-column gap-1">
+                    @foreach(var(lbl,val,kg,color) in new[]{
+                        ("Mahberat", Model.MahberatCount, Model.MahberatKg,  "#2563eb"),
+                        ("Outsource",Model.OutsourceCount,Model.OutsourceKg, "#059669"),
+                        ("Private",  Model.PrivateCount,  Model.PrivateKg,   "#7c3aed")
+                    }){
+                    <div class="d-flex align-items-center gap-2">
+                        <div style="width:10px;height:10px;border-radius:50%;background:@color;flex-shrink:0"></div>
+                        <span style="font-size:.78rem;flex:1">@lbl</span>
+                        <span class="fw-bold" style="font-size:.78rem;color:@color">@val</span>
+                        <span class="text-muted" style="font-size:.72rem">@(kg.ToString("N0")) kg</span>
+                    </div>}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ MONTHLY TREND + STATUS BREAKDOWN ════════════════════════════════════ -->
+<div class="row g-3 mb-3">
+    <!-- Monthly line chart -->
+    <div class="col-lg-7">
+        <div class="cc">
+            <div class="cc-h"><i class="bi bi-graph-up text-success"></i>Monthly KG Trend — Last 6 Months</div>
+            <div class="p-3">
+                @if(Model.MonthlyChart.Any()){
+                    <div class="chart-wrap"><canvas id="chartMonthly" height="110"></canvas></div>
+                }else{
+                    <div class="text-center py-4 text-muted"><i class="bi bi-graph-up fs-2 opacity-25 d-block mb-2"></i>No monthly data yet</div>
+                }
+            </div>
+        </div>
+    </div>
+    <!-- Status breakdown bar -->
+    <div class="col-lg-5">
+        <div class="cc h-100">
+            <div class="cc-h"><i class="bi bi-bar-chart-steps text-warning"></i>Receipt Status Breakdown</div>
+            <div class="p-3">
+                <div class="chart-wrap" style="height:155px"><canvas id="chartStatus"></canvas></div>
+                <div class="mt-3 d-flex flex-column gap-2">
+                    @{
+                        int total = Model.StatusPending+Model.StatusApproved+Model.StatusBilled+Model.StatusPaid+Model.StatusRejected;
+                        total = total == 0 ? 1 : total;
+                    }
+                    @foreach(var(lbl,cnt,color) in new[]{
+                        ("Pending / Registered", Model.StatusPending,  "#f59e0b"),
+                        ("Approved / Billed",    Model.StatusApproved+Model.StatusBilled, "#10b981"),
+                        ("Paid",                 Model.StatusPaid,     "#2563eb"),
+                        ("Rejected",             Model.StatusRejected, "#ef4444")
+                    }){
+                    <div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span style="font-size:.75rem;color:#64748b">@lbl</span>
+                            <span class="fw-bold" style="font-size:.75rem">@cnt</span>
+                        </div>
+                        <div class="prog-bar"><div class="prog-fill" style="width:@(Math.Round((decimal)cnt/total*100,1))%;background:@color"></div></div>
+                    </div>}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ TOP LISTS ROW ════════════════════════════════════════════════════════ -->
+<div class="row g-3 mb-3">
+    <!-- Top weredas -->
+    <div class="col-md-4">
+        <div class="cc">
+            <div class="cc-h"><i class="bi bi-geo-alt-fill text-danger"></i>Top Weredas <small class="text-muted fw-normal ms-1">90 days</small></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>#</th><th>Wereda</th><th class="text-end">KG</th><th class="text-center">Receipts</th></tr></thead>
+                    <tbody>
+                    @if(!Model.TopWeredas.Any()){<tr><td colspan="4" class="text-center text-muted py-3">No data</td></tr>}
+                    @{int wn=0;}
+                    @foreach(dynamic w in Model.TopWeredas){wn++;
+                        <tr>
+                            <td class="text-muted">@wn</td>
+                            <td class="fw-semibold">@w.wereda_name</td>
+                            <td class="text-end fw-bold text-success">@(((decimal)(w.total_kg??0m)).ToString("N1"))</td>
+                            <td class="text-center"><span class="badge bg-info text-dark">@w.receipts</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- Top drivers -->
+    <div class="col-md-4">
+        <div class="cc">
+            <div class="cc-h"><i class="bi bi-person-badge-fill text-primary"></i>Top Drivers <small class="text-muted fw-normal ms-1">90 days</small></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>#</th><th>Driver</th><th class="text-end">KG</th><th class="text-center">Trips</th></tr></thead>
+                    <tbody>
+                    @if(!Model.TopDrivers.Any()){<tr><td colspan="4" class="text-center text-muted py-3">No data</td></tr>}
+                    @{int dn=0;}
+                    @foreach(dynamic d in Model.TopDrivers){dn++;
+                        <tr>
+                            <td class="text-muted">@dn</td>
+                            <td class="fw-semibold">@d.driver_name</td>
+                            <td class="text-end fw-bold text-success">@(((decimal)(d.total_kg??0m)).ToString("N1"))</td>
+                            <td class="text-center"><span class="badge bg-secondary">@d.trips</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- Top mahberats -->
+    <div class="col-md-4">
+        <div class="cc">
+            <div class="cc-h"><i class="bi bi-people-fill text-success"></i>Top Mahberats</div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>#</th><th>Mahberat</th><th class="text-end">KG</th><th class="text-center">Rec.</th></tr></thead>
+                    <tbody>
+                    @if(!Model.TopMahberats.Any()){<tr><td colspan="4" class="text-center text-muted py-3">No data</td></tr>}
+                    @{int mn=0;}
+                    @foreach(dynamic m in Model.TopMahberats){mn++;
+                        <tr>
+                            <td class="text-muted">@mn</td>
+                            <td class="fw-semibold">@m.mahberat_name</td>
+                            <td class="text-end fw-bold text-success">@(((decimal)(m.total_kg??0m)).ToString("N1"))</td>
+                            <td class="text-center"><span class="badge bg-secondary">@m.receipts</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ PENDING + TRANSPORT + QUICK LINKS ════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+    <!-- Recent pending -->
+    <div class="col-lg-5">
+        <div class="cc">
+            <div class="cc-h">
+                <i class="bi bi-clock-history text-warning"></i>Recent Pending
+                <a href="/Dashboard/Manager/Approvals" class="ms-auto text-primary" style="font-size:.73rem;text-decoration:none;font-weight:600">View all →</a>
+            </div>
+            @if(Model.RecentPending.Any()){
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Entity</th><th>Driver</th><th class="text-end">KG</th><th>Type</th></tr></thead>
+                    <tbody>
+                    @foreach(dynamic r in Model.RecentPending){
+                        string rtype = Convert.ToString(r.type)??"";
+                        string tcls  = rtype switch{"Mahberat"=>"badge-type-m","Outsource"=>"badge-type-o",_=>"badge-type-p"};
+                        <tr>
+                            <td>
+                                <div class="fw-semibold" style="font-size:.79rem">@(((string?)(r.entity_name??"")??"").Length>16?((string)(r.entity_name??""))[..16]+"…":(string?)(r.entity_name??"")??"—")</div>
+                                <div class="text-muted" style="font-size:.69rem">@(r.wereda_name??"")</div>
+                            </td>
+                            <td class="text-muted" style="font-size:.77rem">@(r.driver_name??"—")</td>
+                            <td class="text-end fw-semibold" style="font-size:.79rem">@(((decimal)(r.kilogram??0m)).ToString("N1"))</td>
+                            <td><span class="badge @tcls" style="font-size:.67rem">@rtype</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            }else{
+                <div class="text-center py-4 text-muted" style="font-size:.82rem">
+                    <i class="bi bi-check2-all fs-2 opacity-25 d-block mb-1 text-success"></i>All receipts processed
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Recent transport -->
+    <div class="col-lg-4">
+        <div class="cc">
+            <div class="cc-h">
+                <i class="bi bi-truck text-primary"></i>Recent Transport
+                <a href="/Dashboard/Manager/Reports?ActiveTab=transport" class="ms-auto text-primary" style="font-size:.73rem;text-decoration:none;font-weight:600">All →</a>
+            </div>
+            @if(Model.RecentTransport.Any()){
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Request#</th><th>Requester</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @foreach(dynamic t in Model.RecentTransport){
+                        string ts = Convert.ToString(t.status)??"";
+                        string tc = ts.Contains("Pending")?"bg-warning text-dark":ts is "Paid" or "StaffApproved" or "Completed"?"bg-success":"bg-secondary";
+                        <tr>
+                            <td><code style="font-size:.72rem">@t.request_number</code></td>
+                            <td style="font-size:.78rem">@(t.mahberat_user_name??"—")</td>
+                            <td><span class="badge @tc" style="font-size:.65rem">@ts</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            }else{
+                <div class="text-center py-4 text-muted"><i class="bi bi-truck fs-2 opacity-25 d-block mb-1"></i>No transport requests</div>
+            }
+        </div>
+    </div>
+
+    <!-- Quick links + fleet mini -->
+    <div class="col-lg-3">
+        <div class="cc mb-3">
+            <div class="cc-h"><i class="bi bi-lightning-charge-fill text-warning"></i>Quick Links</div>
+            <div class="p-2">
+            @{var links=new[]{
+                ("/Dashboard/Manager/Weredas",            "bi-geo-alt",              "#dbeafe","#2563eb","Weredas",   Model.TotalWeredas.ToString()),
+                ("/Dashboard/Manager/Mahberats",          "bi-people",               "#d1fae5","#059669","Mahberats", Model.TotalMahberats.ToString()),
+                ("/Dashboard/Manager/Vehicles",           "bi-truck",                "#fce7f3","#db2777","Vehicles",  Model.TotalVehicles.ToString()),
+                ("/Dashboard/Manager/Staff",              "bi-people-fill",          "#cffafe","#0891b2","Employees", Model.TotalEmployees.ToString()),
+                ("/Dashboard/Manager/Reports",            "bi-file-earmark-bar-graph","#ede9fe","#7c3aed","Reports",  ""),
+                ("/Dashboard/Manager/Approvals",          "bi-check2-square",        "#fef3c7","#d97706","Approvals", Model.PendingApprovals>0?Model.PendingApprovals+"!":""),
+                ("/Dashboard/Manager/Drivers",            "bi-person-badge",         "#f0fdf4","#16a34a","Drivers",   Model.TotalDrivers.ToString()),
+                ("/Dashboard/Manager/Tasks",              "bi-clipboard-check",      "#fef9c3","#ca8a04","Tasks",     Model.TaskPending>0?Model.TaskPending+"!":""),
+            };}
+            @foreach(var(url,icon,bg,color,label,badge) in links){
+                <a href="@url" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;text-decoration:none;color:#0f172a;transition:background .12s" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                    <div style="width:30px;height:30px;border-radius:8px;background:@bg;color:@color;display:flex;align-items:center;justify-content:center;font-size:.88rem;flex-shrink:0"><i class="bi @icon"></i></div>
+                    <span style="font-size:.81rem;font-weight:600;flex:1">@label</span>
+                    @if(!string.IsNullOrEmpty(badge)){<span class="badge rounded-pill" style="background:@bg;color:@color;font-size:.66rem">@badge</span>}
+                    <i class="bi bi-chevron-right text-muted" style="font-size:.65rem"></i>
+                </a>
+            }
+            </div>
+        </div>
+        <!-- Fleet mini status -->
+        <div class="cc">
+            <div class="cc-h"><i class="bi bi-car-front text-secondary"></i>Fleet Status</div>
+            <div class="p-3">
+                <div class="chart-wrap" style="height:100px"><canvas id="chartFleet"></canvas></div>
+                <div class="mt-2 d-flex justify-content-around text-center">
+                    <div><div class="fw-bold text-success">@Model.VehAvailable</div><div style="font-size:.65rem;color:#64748b">Available</div></div>
+                    <div><div class="fw-bold text-warning">@Model.VehAssigned</div><div style="font-size:.65rem;color:#64748b">Assigned</div></div>
+                    <div><div class="fw-bold text-danger">@Model.VehMaint</div><div style="font-size:.65rem;color:#64748b">Maint.</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+function bar(id,labels,data,color,h){
+    var c=document.getElementById(id);if(!c)return;
+    new Chart(c,{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:color+'22',borderColor:color,borderWidth:2,borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+' kg'}}},
+    scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,grid:{color:'#f1f5f9'},ticks:{font:{size:10},callback:v=>v+' kg'}}}}});
+}
+function line(id,labels,data,color){
+    var c=document.getElementById(id);if(!c)return;
+    new Chart(c,{type:'line',data:{labels:labels,datasets:[{data:data,borderColor:color,backgroundColor:color+'18',borderWidth:2.5,fill:true,tension:.35,pointRadius:4,pointBackgroundColor:color}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+' kg'}}},
+    scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,grid:{color:'#f1f5f9'},ticks:{font:{size:10}}}}}});
+}
+function doughnut(id,labels,data,colors){
+    var c=document.getElementById(id);if(!c)return;
+    new Chart(c,{type:'doughnut',data:{labels:labels,datasets:[{data:data,backgroundColor:colors,borderWidth:2,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'68%'}});
+}
+function barH(id,labels,data,colors){
+    var c=document.getElementById(id);if(!c)return;
+    new Chart(c,{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:colors}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},
+    scales:{x:{beginAtZero:true,ticks:{font:{size:9}}},y:{ticks:{font:{size:9}}}}}});
+}
+function donut2(id,labels,data,colors){
+    var c=document.getElementById(id);if(!c)return;
+    new Chart(c,{type:'doughnut',data:{labels:labels,datasets:[{data:data,backgroundColor:colors,borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'60%'}});
+}
+
+@{
+    var dl = System.Text.Json.JsonSerializer.Serialize(Model.DailyChart.Select(r=>r.Label).ToList());
+    var dv = System.Text.Json.JsonSerializer.Serialize(Model.DailyChart.Select(r=>r.Value).ToList());
+    var ml = System.Text.Json.JsonSerializer.Serialize(Model.MonthlyChart.Select(r=>r.Label).ToList());
+    var mv = System.Text.Json.JsonSerializer.Serialize(Model.MonthlyChart.Select(r=>r.Value).ToList());
+}
+bar('chartDaily', @Html.Raw(dl), @Html.Raw(dv), '#2563eb');
+line('chartMonthly', @Html.Raw(ml), @Html.Raw(mv), '#10b981');
+doughnut('chartDoughnut',
+    ['Mahberat','Outsource','Private'],
+    [@Model.MahberatCount, @Model.OutsourceCount, @Model.PrivateCount],
+    ['#2563eb','#10b981','#7c3aed']);
+barH('chartStatus',
+    ['Pending','Approved/Billed','Paid','Rejected'],
+    [@Model.StatusPending, @(Model.StatusApproved+Model.StatusBilled), @Model.StatusPaid, @Model.StatusRejected],
+    ['#f59e0b','#10b981','#2563eb','#ef4444']);
+donut2('chartFleet',
+    ['Available','Assigned','Maint.'],
+    [@Model.VehAvailable, @Model.VehAssigned, @Model.VehMaint],
+    ['#10b981','#f59e0b','#ef4444']);
+</script>
+}
