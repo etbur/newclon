@@ -1,0 +1,409 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Staff.MahberatPaymentModel
+@using System.Text.Json
+@{
+    Layout = "/Pages/Dashboard/Staff/_StaffLayout.cshtml";
+    ViewData["Title"] = "Mahberat Payment Data";
+    const decimal ratePerKg = 1.7m;
+    const decimal landfillRate = 0.02m;
+
+    var mahberatGroups = Model.Rows
+        .GroupBy(r => string.IsNullOrWhiteSpace(r.MahberatName) ? "Mahberat" : r.MahberatName.Trim(), StringComparer.OrdinalIgnoreCase)
+        .Select(g => {
+            var kg = g.Sum(x => x.Kilogram);
+            var gross = Math.Round(kg * ratePerKg, 2);
+            var penalty = 0m;
+            var landfill = Math.Round(kg * landfillRate, 2);
+            var net = Math.Round(gross - landfill - penalty, 2);
+            return new {
+                Name = g.Key,
+                WeredaName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+                MemberCount = 0,
+                SiteName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+                TotalTrips = g.Count(),
+                DriverCount = g.Select(x => x.DriverName).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                TotalKg = kg,
+                GrossAmount = gross,
+                PenaltyAmount = penalty,
+                LandfillFee = landfill,
+                NetAmount = net,
+                TotalAmount = g.Sum(x => x.TotalAmount),
+                PaidCount = g.Count(x => x.Status is "Paid" or "Closed" or "SubCityFinancePaid"),
+                OpenCount = g.Count(x => !(x.Status is "Paid" or "Closed" or "SubCityFinancePaid")),
+                Remarks = g.Any(x => x.DriverRole == "outsource_driver") ? "Includes Outsource pickup" : "",
+                Drivers = g.GroupBy(d => d.DriverName, StringComparer.OrdinalIgnoreCase).Select(dg => new {
+                    DriverName = dg.Key,
+                    DriverRole = dg.First().DriverRole,
+                    Plate = dg.Select(x => x.VehiclePlate).FirstOrDefault(p => !string.IsNullOrEmpty(p) && p != "—") ?? "—",
+                    VehicleType = dg.First().VehicleType,
+                    Trips = dg.Count(),
+                    Kg = dg.Sum(x => x.Kilogram),
+                    Amount = dg.Sum(x => x.TotalAmount),
+                    Paid = dg.Count(x => x.Status is "Paid" or "Closed" or "SubCityFinancePaid"),
+                    Items = dg.ToList()
+                }).OrderByDescending(d => d.Amount).ToList()
+            };
+        })
+        .OrderBy(g => g.WeredaName).ThenBy(g => g.Name)
+        .ToList();
+
+    var sumTrips = mahberatGroups.Sum(x => x.TotalTrips);
+    var sumKg = mahberatGroups.Sum(x => x.TotalKg);
+    var sumGross = mahberatGroups.Sum(x => x.GrossAmount);
+    var sumPenalty = mahberatGroups.Sum(x => x.PenaltyAmount);
+    var sumLandfill = mahberatGroups.Sum(x => x.LandfillFee);
+    var sumNet = mahberatGroups.Sum(x => x.NetAmount);
+    var dateLabel = (!string.IsNullOrEmpty(Model.FromDate) || !string.IsNullOrEmpty(Model.ToDate))
+        ? $"{Model.FromDate ?? "..."} → {Model.ToDate ?? "..."}"
+        : "All Dates";
+}
+
+<style>
+.mah-sheet-card{background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:20px 22px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.mah-sheet-title{font-size:1.12rem;font-weight:800;color:#0f172a;text-align:center;letter-spacing:.2px;margin-bottom:4px}
+.mah-sheet-sub{font-size:.78rem;color:#64748b;text-align:center;margin-bottom:14px}
+.mah-pay-table{width:100%;border-collapse:collapse;font-size:.79rem;background:#fff}
+.mah-pay-table th,.mah-pay-table td{border:1px solid #94a3b8;padding:7px 8px;vertical-align:middle}
+.mah-pay-table thead th{background:#f1f5f9;color:#0f172a;font-weight:700;text-align:center;font-size:.74rem;line-height:1.35}
+.mah-pay-table tbody tr:hover{background:#f8fafc}
+.mah-pay-table tfoot td{background:#e2e8f0;color:#0f172a;font-weight:800;border-top:2px solid #475569}
+.mah-ton-sub{display:block;font-size:.72rem;font-weight:700;color:#334155;border-top:1px solid #94a3b8;margin-top:3px;padding-top:2px}
+@@media print{.no-print{display:none!important}.mah-sheet-card{border:none!important;box-shadow:none!important;padding:0!important}.mah-pay-table th,.mah-pay-table td{font-size:10px;padding:4px}}
+</style>
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show py-2 rounded-3 no-print">
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Date & Search Filters -->
+    <div class="card border-0 shadow-sm rounded-4 mb-3 no-print">
+        <div class="card-body p-3">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">From Date</label>
+                    <input type="date" name="FromDate" value="@Model.FromDate" class="form-control form-control-sm" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">To Date</label>
+                    <input type="date" name="ToDate" value="@Model.ToDate" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-bold text-muted mb-1">ማህበር ፈልግ / Search Mahberat</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="mpSearch" class="form-control border-start-0 ps-0" placeholder="Search Mahberat or Wereda..." oninput="filterMahberatGroups()" />
+                    </div>
+                </div>
+                <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end flex-wrap">
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Apply Dates</button>
+                    <a href="/Dashboard/Staff/MahberatPayment" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="exportAllMahberatsCsv()"><i class="bi bi-file-earmark-excel me-1"></i>Export CSV</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Official Amharic Summary Sheet -->
+    <div class="mah-sheet-card mb-4">
+        <div class="mah-sheet-title">የየካ ክ/ከተማ የሽርክና የማህበራት ክፍያ ማጠቃለያ ፎርማት</div>
+        <div class="mah-sheet-sub">
+            Yeka Sub-City Mahberats Payment Summary &nbsp;|&nbsp;
+            <strong>@dateLabel</strong> &nbsp;|&nbsp;
+            Rate: <strong>@ratePerKg ETB/kg</strong> &nbsp;|&nbsp;
+            Landfill Fee: <strong>@landfillRate ETB/kg</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="mah-pay-table">
+                <thead>
+                    <tr>
+                        <th style="width:42px">ተ.ቁ</th>
+                        <th style="min-width:75px">ወረዳ</th>
+                        <th style="min-width:175px">የጽዳት ህብረት ሽርክና ማህበሩ ስም</th>
+                        <th style="width:72px">የአባላት ብዛት</th>
+                        <th style="min-width:105px">ሳይት ስም</th>
+                        <th style="min-width:110px">የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ</th>
+                        <th style="width:65px">ምልልስ</th>
+                        <th style="min-width:125px">ያልተጣራ ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * @ratePerKg ብር)</th>
+                        <th style="min-width:125px">በመደበኛ ጽዳት ችግር ምክንያት 15% የተቀረጠ ገንዘብ በብር (የቅጣት ካለ)</th>
+                        <th style="min-width:120px">የላንድፊል አገልግሎት ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * @landfillRate)</th>
+                        <th style="min-width:130px">የተጣራ ክፍያ<br/>(ያልተጣራ ክፍያ - የላንድፊል አገልግሎት ክፍያ - የጽዳት ቅጣት)</th>
+                        <th style="min-width:95px">ምርመራ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!mahberatGroups.Any())
+                    {
+                        <tr>
+                            <td colspan="12" class="text-center py-4 text-muted">No Mahberat payment records found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        int sn = 0;
+                        foreach (var g in mahberatGroups)
+                        {
+                            sn++;
+                            var jsonPayload = JsonSerializer.Serialize(g);
+                            <tr class="mg-row" data-name="@($"{g.Name} {g.WeredaName}".ToLower())">
+                                <td class="text-center fw-semibold">@sn</td>
+                                <td class="text-center">@g.WeredaName</td>
+                                <td class="fw-semibold">
+                                    <a href="javascript:void(0)" class="text-decoration-none text-primary fw-bold"
+                                       onclick='openMahberatModal(@Html.Raw(jsonPayload))' title="Click to view Driver Cards &amp; Trips">
+                                        @g.Name <i class="bi bi-eye-fill small ms-1 opacity-75 no-print"></i>
+                                    </a>
+                                </td>
+                                <td class="text-center">@g.MemberCount</td>
+                                <td class="text-center">@g.SiteName</td>
+                                <td class="text-end fw-semibold">@g.TotalKg.ToString("N0")</td>
+                                <td class="text-center fw-semibold">@g.TotalTrips</td>
+                                <td class="text-end">@g.GrossAmount.ToString("N2")</td>
+                                <td class="text-end @(g.PenaltyAmount > 0 ? "text-danger fw-semibold" : "")">@(g.PenaltyAmount > 0 ? g.PenaltyAmount.ToString("N2") : "0")</td>
+                                <td class="text-end">@(g.LandfillFee > 0 ? g.LandfillFee.ToString("N2") : "0")</td>
+                                <td class="text-end fw-bold text-success">@g.NetAmount.ToString("N2")</td>
+                                <td class="small text-muted">@g.Remarks</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                @if (mahberatGroups.Any())
+                {
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="text-center">አጠቃላይ ድምር</td>
+                            <td></td>
+                            <td></td>
+                            <td class="text-end">
+                                @sumKg.ToString("N0")
+                                <span class="mah-ton-sub">@((sumKg / 1000m).ToString("N2"))</span>
+                            </td>
+                            <td class="text-center">@sumTrips.ToString("N0")</td>
+                            <td class="text-end">@sumGross.ToString("N2")</td>
+                            <td class="text-end">@sumPenalty.ToString("N2")</td>
+                            <td class="text-end">@sumLandfill.ToString("N2")</td>
+                            <td class="text-end text-success">@sumNet.ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    </div>
+
+</div>
+</div>
+
+<!-- Mahberat Detail Modal: Driver Cards -> Click Driver for Trips -->
+<div class="modal fade" id="mahberatDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-dark text-white py-3 px-4">
+                <div>
+                    <h5 class="modal-title mb-0 fw-bold" id="mdTitle"><i class="bi bi-people-fill text-success me-2"></i>Mahberat</h5>
+                    <div class="small text-white-50" id="mdSubtitle">Select a driver card to view trips</div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-success" id="mdExportBtn"><i class="bi bi-file-earmark-excel me-1"></i>Export Report</button>
+                    <button type="button" class="btn btn-sm btn-outline-light" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4 bg-light">
+                <!-- Modal Summary KPI Strip -->
+                <div class="row g-2 mb-3" id="mdKpiStrip"></div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-person-badge me-1"></i>ሹፌሮች / Drivers in this Mahberat</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="selectDriverCard(null)">Show All Drivers</button>
+                </div>
+                <div class="row g-2 mb-3" id="mdDriverCards"></div>
+
+                <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+                    <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="fw-bold text-dark" id="mdTripsHeader">All Trips</span>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-dark md-st-btn" data-st="all" onclick="setMdStatus('all',this)">All</button>
+                                <button type="button" class="btn btn-outline-secondary md-st-btn" data-st="paid" onclick="setMdStatus('paid',this)">Paid</button>
+                                <button type="button" class="btn btn-outline-secondary md-st-btn" data-st="open" onclick="setMdStatus('open',this)">Open</button>
+                            </div>
+                        </div>
+                        <input type="text" id="mdTripSearch" class="form-control form-control-sm" style="max-width:240px" placeholder="Search trip, route, plate..." oninput="renderMdTrips()" />
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size:.8rem">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ተ.ቁ</th>
+                                    <th>Date / Time</th>
+                                    <th>Ref #</th>
+                                    <th>ወረዳ &amp; Route</th>
+                                    <th>Car / Plate</th>
+                                    <th>ሹፌር / Driver</th>
+                                    <th>Trip Mode</th>
+                                    <th class="text-end">KG</th>
+                                    <th class="text-end">Price/KG</th>
+                                    <th class="text-end">Amount (ETB)</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mdTripsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+var _currentMahberat = null;
+var _selectedDriver  = null;
+var _mdStatusFilter  = 'all';
+var _allRowsForExport = @Html.Raw(JsonSerializer.Serialize(Model.Rows));
+
+function filterMahberatGroups() {
+    var q = (document.getElementById('mpSearch').value || '').trim().toLowerCase();
+    document.querySelectorAll('.mg-row').forEach(function(tr) {
+        tr.style.display = (!q || (tr.dataset.name || '').indexOf(q) !== -1) ? '' : 'none';
+    });
+}
+
+function openMahberatModal(grp) {
+    _currentMahberat = grp;
+    _selectedDriver  = null;
+    _mdStatusFilter  = 'all';
+    document.querySelectorAll('.md-st-btn').forEach(b => {
+        b.className = b.dataset.st === 'all' ? 'btn btn-dark md-st-btn' : 'btn btn-outline-secondary md-st-btn';
+    });
+    document.getElementById('mdTitle').innerHTML = '<i class="bi bi-building text-success me-2"></i>' + grp.Name + ' (' + grp.WeredaName + ')';
+    document.getElementById('mdSubtitle').textContent = grp.TotalTrips + ' trip(s) · ' + grp.DriverCount + ' driver(s) · ' + Number(grp.TotalKg).toLocaleString() + ' kg · Net ETB ' + Number(grp.NetAmount).toLocaleString(undefined,{minimumFractionDigits:2});
+    document.getElementById('mdKpiStrip').innerHTML = `
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ምልልስ / Trips</div><div class="fw-bold fs-6">${grp.TotalTrips}</div></div></div>
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ጠቅላላ ኪ.ግ / Total KG</div><div class="fw-bold fs-6 text-primary">${Number(grp.TotalKg).toLocaleString()}</div></div></div>
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ያልተጣራ / Gross (1.7)</div><div class="fw-bold fs-6">ETB ${Number(grp.GrossAmount).toLocaleString(undefined,{minimumFractionDigits:2})}</div></div></div>
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">የተጣራ / Net Payable</div><div class="fw-bold fs-6 text-success">ETB ${Number(grp.NetAmount).toLocaleString(undefined,{minimumFractionDigits:2})}</div></div></div>`;
+    document.getElementById('mdExportBtn').onclick = function() { exportSingleMahberatCsv(grp); };
+    document.getElementById('mdTripSearch').value = '';
+    renderDriverCards();
+    renderMdTrips();
+    new bootstrap.Modal(document.getElementById('mahberatDetailModal')).show();
+}
+
+function setMdStatus(st, btn) {
+    _mdStatusFilter = st;
+    document.querySelectorAll('.md-st-btn').forEach(b => {
+        b.className = b === btn ? 'btn btn-dark md-st-btn' : 'btn btn-outline-secondary md-st-btn';
+    });
+    renderMdTrips();
+}
+
+function renderDriverCards() {
+    var wrap = document.getElementById('mdDriverCards');
+    if (!_currentMahberat || !_currentMahberat.Drivers) { wrap.innerHTML = ''; return; }
+    wrap.innerHTML = _currentMahberat.Drivers.map(function(d) {
+        var active = _selectedDriver && _selectedDriver.toLowerCase() === d.DriverName.toLowerCase();
+        var isOut  = (d.DriverRole || '').toLowerCase() === 'outsource_driver';
+        return `<div class="col-12 col-sm-6 col-md-4 col-lg-3">
+            <div class="card h-100 border ${active ? 'border-primary shadow' : 'border-light-subtle shadow-sm'}" style="cursor:pointer;border-radius:12px;${active ? 'background:#eff6ff' : ''}" onclick='selectDriverCard(${JSON.stringify(d.DriverName)})'>
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
+                        <div class="fw-bold text-dark text-truncate" style="font-size:.85rem"><i class="bi bi-person-circle text-primary me-1"></i>${d.DriverName}</div>
+                        <span class="badge bg-primary-subtle text-primary">${d.Trips} trips</span>
+                    </div>
+                    <div class="small text-muted mb-1">
+                        <span class="badge bg-light text-dark border me-1">${d.Plate}</span>
+                        ${isOut ? '<span class="badge bg-info-subtle text-info-emphasis border">Outsource Driver</span>' : ''}
+                    </div>
+                    <div class="d-flex justify-content-between small pt-1 border-top">
+                        <span class="text-primary fw-semibold">${Number(d.Kg).toLocaleString()} kg</span>
+                        <span class="text-success fw-bold">ETB ${Number(d.Amount).toLocaleString(undefined,{minimumFractionDigits:2})}</span>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function selectDriverCard(driverName) {
+    _selectedDriver = driverName;
+    renderDriverCards();
+    renderMdTrips();
+}
+
+function renderMdTrips() {
+    if (!_currentMahberat) return;
+    var q = (document.getElementById('mdTripSearch').value || '').trim().toLowerCase();
+    var items = [];
+    _currentMahberat.Drivers.forEach(function(d) {
+        if (_selectedDriver && d.DriverName.toLowerCase() !== _selectedDriver.toLowerCase()) return;
+        d.Items.forEach(function(it) {
+            var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(it.Status);
+            if (_mdStatusFilter === 'paid' && !isPaid) return;
+            if (_mdStatusFilter === 'open' && isPaid) return;
+            items.push(it);
+        });
+    });
+    if (q) {
+        items = items.filter(function(r) {
+            return (r.RefNumber + ' ' + r.WeredaName + ' ' + r.Route + ' ' + r.VehiclePlate + ' ' + r.DriverName + ' ' + r.Status).toLowerCase().indexOf(q) !== -1;
+        });
+    }
+    document.getElementById('mdTripsHeader').textContent = (_selectedDriver ? _selectedDriver + ' — ' : 'All Drivers — ') + items.length + ' trip(s)';
+    var tbody = document.getElementById('mdTripsBody');
+    if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">No trips found.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = items.map(function(r, i) {
+        var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(r.Status);
+        var isOut  = (r.DriverRole || '').toLowerCase() === 'outsource_driver';
+        return `<tr>
+            <td class="text-muted">${i+1}</td>
+            <td class="text-nowrap"><strong>${r.Date}</strong><div class="small text-muted">${r.Time}</div></td>
+            <td class="text-nowrap fw-semibold text-primary">${r.RefNumber}</td>
+            <td><div class="fw-semibold">${r.WeredaName}</div><small class="text-muted">${r.Route}</small></td>
+            <td class="text-nowrap"><span class="badge bg-light text-dark border">${r.VehiclePlate}</span><div class="small text-muted">${r.VehicleType}</div></td>
+            <td><div class="fw-semibold">${r.DriverName}</div>${isOut ? '<span class="badge bg-info-subtle text-info-emphasis border" style="font-size:.62rem">Outsource Driver</span>' : ''}</td>
+            <td><span class="badge bg-light text-secondary border">${r.TripMode}</span></td>
+            <td class="text-end text-nowrap fw-semibold">${Number(r.Kilogram).toLocaleString()} kg</td>
+            <td class="text-end text-nowrap text-muted">${r.PricePerKg > 0 ? Number(r.PricePerKg).toFixed(2) : '—'}</td>
+            <td class="text-end text-nowrap fw-bold text-success">${Number(r.TotalAmount).toLocaleString(undefined,{minimumFractionDigits:2})}</td>
+            <td><span class="badge ${isPaid ? 'bg-success' : 'bg-primary'}">${r.Status}</span></td>
+        </tr>`;
+    }).join('');
+}
+
+function exportRowsToCsv(rows, fileName) {
+    var hdr = ['Date','Time','Ref #','Mahberat','Wereda','Route','Plate','Vehicle Type','Driver','Driver Role','Trip Mode','KG','Price/KG','Amount (ETB)','Status'];
+    var lines = [hdr.map(h => '"' + h + '"').join(',')];
+    rows.forEach(function(r) {
+        var vals = [r.Date, r.Time, r.RefNumber, r.MahberatName, r.WeredaName, r.Route, r.VehiclePlate, r.VehicleType, r.DriverName, r.DriverRole, r.TripMode, r.Kilogram, r.PricePerKg, r.TotalAmount, r.Status];
+        lines.push(vals.map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(','));
+    });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function exportSingleMahberatCsv(grp) {
+    var items = [];
+    grp.Drivers.forEach(d => d.Items.forEach(it => items.push(it)));
+    exportRowsToCsv(items, 'mahberat-payment-' + grp.Name.replace(/[^a-z0-9]/gi,'_') + '-' + new Date().toISOString().slice(0,10) + '.csv');
+}
+
+function exportAllMahberatsCsv() {
+    exportRowsToCsv(_allRowsForExport, 'mahberat-final-report-' + new Date().toISOString().slice(0,10) + '.csv');
+}
+</script>

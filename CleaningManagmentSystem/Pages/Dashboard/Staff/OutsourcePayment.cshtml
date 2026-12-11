@@ -1,0 +1,336 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Staff.OutsourcePaymentModel
+@using System.Text.Json
+@{
+    Layout = "/Pages/Dashboard/Staff/_StaffLayout.cshtml";
+    ViewData["Title"] = "Outsource Payment Data";
+
+    var companyGroups = Model.Rows
+        .GroupBy(r => string.IsNullOrWhiteSpace(r.CompanyName) ? "Outsource Company" : r.CompanyName.Trim(), StringComparer.OrdinalIgnoreCase)
+        .Select(g => new {
+            Name = g.Key,
+            WeredaName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+            MemberCount = 0,
+            SiteName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+            TotalTrips = g.Count(),
+            DriverCount = g.Select(x => x.DriverName).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            TotalKg = g.Sum(x => x.Kilogram),
+            PaidCount = g.Count(x => x.Status is "Paid" or "Closed" or "SubCityFinancePaid"),
+            OpenCount = g.Count(x => !(x.Status is "Paid" or "Closed" or "SubCityFinancePaid")),
+            Drivers = g.GroupBy(d => d.DriverName, StringComparer.OrdinalIgnoreCase).Select(dg => new {
+                DriverName = dg.Key,
+                Plate = dg.Select(x => x.VehiclePlate).FirstOrDefault(p => !string.IsNullOrEmpty(p) && p != "—") ?? "—",
+                VehicleType = dg.First().VehicleType,
+                Trips = dg.Count(),
+                Kg = dg.Sum(x => x.Kilogram),
+                Items = dg.ToList()
+            }).OrderByDescending(d => d.Kg).ToList()
+        })
+        .OrderBy(g => g.Name)
+        .ToList();
+
+    var sumTrips = companyGroups.Sum(x => x.TotalTrips);
+    var sumKg = companyGroups.Sum(x => x.TotalKg);
+    var dateLabel = (!string.IsNullOrEmpty(Model.FromDate) || !string.IsNullOrEmpty(Model.ToDate))
+        ? $"{Model.FromDate ?? "..."} → {Model.ToDate ?? "..."}"
+        : "All Dates";
+}
+
+<style>
+.mah-sheet-card{background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:20px 22px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.mah-sheet-title{font-size:1.12rem;font-weight:800;color:#0f172a;text-align:center;letter-spacing:.2px;margin-bottom:4px}
+.mah-sheet-sub{font-size:.78rem;color:#64748b;text-align:center;margin-bottom:14px}
+.mah-pay-table{width:100%;border-collapse:collapse;font-size:.79rem;background:#fff}
+.mah-pay-table th,.mah-pay-table td{border:1px solid #94a3b8;padding:7px 8px;vertical-align:middle}
+.mah-pay-table thead th{background:#f1f5f9;color:#0f172a;font-weight:700;text-align:center;font-size:.74rem;line-height:1.35}
+.mah-pay-table tbody tr:hover{background:#f8fafc}
+.mah-pay-table tfoot td{background:#e2e8f0;color:#0f172a;font-weight:800;border-top:2px solid #475569}
+.mah-ton-sub{display:block;font-size:.72rem;font-weight:700;color:#334155;border-top:1px solid #94a3b8;margin-top:3px;padding-top:2px}
+@@media print{.no-print{display:none!important}.mah-sheet-card{border:none!important;box-shadow:none!important;padding:0!important}.mah-pay-table th,.mah-pay-table td{font-size:10px;padding:4px}}
+</style>
+
+<div class="main-content p-3 p-md-4">
+<div class="container-fluid">
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show py-2 rounded-3 no-print">
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Date & Search Filters -->
+    <div class="card border-0 shadow-sm rounded-4 mb-3 no-print">
+        <div class="card-body p-3">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">From Date</label>
+                    <input type="date" name="FromDate" value="@Model.FromDate" class="form-control form-control-sm" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">To Date</label>
+                    <input type="date" name="ToDate" value="@Model.ToDate" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-bold text-muted mb-1">ድርጅት ፈልግ / Search Outsource Company</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="opSearch" class="form-control border-start-0 ps-0" placeholder="Search company or wereda..." oninput="filterOpGroups()" />
+                    </div>
+                </div>
+                <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end flex-wrap">
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Apply Dates</button>
+                    <a href="/Dashboard/Staff/OutsourcePayment" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="exportAllOpCsv()"><i class="bi bi-file-earmark-excel me-1"></i>Export CSV</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Official Amharic Summary Sheet (KG Only) -->
+    <div class="mah-sheet-card">
+        <div class="mah-sheet-title">የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት</div>
+        <div class="mah-sheet-sub">
+            Yeka Sub-City Outsource Companies Payment Summary &nbsp;|&nbsp;
+            <strong>@dateLabel</strong> &nbsp;|&nbsp;
+            <span class="badge bg-info text-dark">KG Only — Pricing handled by Agency</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="mah-pay-table">
+                <thead>
+                    <tr>
+                        <th style="width:42px">ተ.ቁ</th>
+                        <th style="min-width:75px">ወረዳ</th>
+                        <th style="min-width:185px">የአውትሶርስ ድርጅቱ ስም</th>
+                        <th style="width:72px">የአባላት ብዛት</th>
+                        <th style="min-width:105px">ሳይት ስም</th>
+                        <th style="min-width:120px">የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ</th>
+                        <th style="width:65px">ምልልስ</th>
+                        <th style="min-width:100px">ምርመራ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!companyGroups.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">No Outsource driver trips or receipts found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        int sn = 0;
+                        foreach (var g in companyGroups)
+                        {
+                            sn++;
+                            var jsonPayload = JsonSerializer.Serialize(g);
+                            <tr class="op-row" data-name="@($"{g.Name} {g.WeredaName}".ToLower())">
+                                <td class="text-center fw-semibold">@sn</td>
+                                <td class="text-center">@g.WeredaName</td>
+                                <td class="fw-semibold">
+                                    <a href="javascript:void(0)" class="text-decoration-none text-primary fw-bold"
+                                       onclick='openOpModal(@Html.Raw(jsonPayload))' title="Click to view Driver Cards &amp; Trips">
+                                        @g.Name <i class="bi bi-eye-fill small ms-1 opacity-75 no-print"></i>
+                                    </a>
+                                </td>
+                                <td class="text-center">@g.MemberCount</td>
+                                <td class="text-center">@g.SiteName</td>
+                                <td class="text-end fw-semibold">@g.TotalKg.ToString("N0")</td>
+                                <td class="text-center fw-semibold">@g.TotalTrips</td>
+                                <td class="small text-muted">@g.DriverCount driver(s) · @g.PaidCount paid</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                @if (companyGroups.Any())
+                {
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="text-center">አጠቃላይ ድምር</td>
+                            <td></td>
+                            <td></td>
+                            <td class="text-end">
+                                @sumKg.ToString("N0")
+                                <span class="mah-ton-sub">@((sumKg / 1000m).ToString("N2"))</span>
+                            </td>
+                            <td class="text-center">@sumTrips.ToString("N0")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    </div>
+
+</div>
+</div>
+
+<!-- Outsource Detail Modal: Driver Cards -> Click Driver for Trips -->
+<div class="modal fade" id="opDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-dark text-white py-3 px-4">
+                <div>
+                    <h5 class="modal-title mb-0 fw-bold" id="opTitle"><i class="bi bi-building-check text-primary me-2"></i>Outsource Company</h5>
+                    <div class="small text-white-50" id="opSubtitle">Select a driver card to view trips</div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-success" id="opExportBtn"><i class="bi bi-file-earmark-excel me-1"></i>Export Report</button>
+                    <button type="button" class="btn btn-sm btn-outline-light" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4 bg-light">
+                <!-- Modal Summary KPI Strip -->
+                <div class="row g-2 mb-3" id="opKpiStrip"></div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-person-badge me-1"></i>ሹፌሮች / Outsource Drivers</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="selectOpDriver(null)">Show All Drivers</button>
+                </div>
+                <div class="row g-2 mb-3" id="opDriverCards"></div>
+
+                <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+                    <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="fw-bold text-dark" id="opTripsHeader">All Trips</span>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-dark op-st-btn" data-st="all" onclick="setOpStatus('all',this)">All</button>
+                                <button type="button" class="btn btn-outline-secondary op-st-btn" data-st="paid" onclick="setOpStatus('paid',this)">Paid</button>
+                                <button type="button" class="btn btn-outline-secondary op-st-btn" data-st="open" onclick="setOpStatus('open',this)">Open</button>
+                            </div>
+                        </div>
+                        <input type="text" id="opTripSearch" class="form-control form-control-sm" style="max-width:240px" placeholder="Search trip, route, plate..." oninput="renderOpTrips()" />
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size:.8rem">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ተ.ቁ</th>
+                                    <th>Date / Time</th>
+                                    <th>Ref #</th>
+                                    <th>ወረዳ &amp; Route</th>
+                                    <th>Car / Plate</th>
+                                    <th>ሹፌር / Driver</th>
+                                    <th>Trip Mode</th>
+                                    <th class="text-end">KG</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="opTripsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+var _curOp = null, _selOpDrv = null, _opStFilter = 'all';
+var _allOpRows = @Html.Raw(JsonSerializer.Serialize(Model.Rows));
+
+function filterOpGroups() {
+    var q = (document.getElementById('opSearch').value || '').trim().toLowerCase();
+    document.querySelectorAll('.op-row').forEach(function(tr) {
+        tr.style.display = (!q || (tr.dataset.name || '').indexOf(q) !== -1) ? '' : 'none';
+    });
+}
+
+function openOpModal(grp) {
+    _curOp = grp; _selOpDrv = null; _opStFilter = 'all';
+    document.querySelectorAll('.op-st-btn').forEach(b => {
+        b.className = b.dataset.st === 'all' ? 'btn btn-dark op-st-btn' : 'btn btn-outline-secondary op-st-btn';
+    });
+    document.getElementById('opTitle').innerHTML = '<i class="bi bi-building-check text-primary me-2"></i>' + grp.Name + ' (' + grp.WeredaName + ')';
+    document.getElementById('opSubtitle').textContent = grp.TotalTrips + ' trip(s) · ' + grp.DriverCount + ' driver(s) · ' + Number(grp.TotalKg).toLocaleString() + ' kg';
+    document.getElementById('opKpiStrip').innerHTML = `
+        <div class="col-4"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ምልልስ / Trips</div><div class="fw-bold fs-6">${grp.TotalTrips}</div></div></div>
+        <div class="col-4"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ሹፌሮች / Drivers</div><div class="fw-bold fs-6">${grp.DriverCount}</div></div></div>
+        <div class="col-4"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ጠቅላላ ኪ.ግ / Total KG</div><div class="fw-bold fs-6 text-primary">${Number(grp.TotalKg).toLocaleString()}</div></div></div>`;
+    document.getElementById('opExportBtn').onclick = function() { exportSingleOpCsv(grp); };
+    document.getElementById('opTripSearch').value = '';
+    renderOpDriverCards(); renderOpTrips();
+    new bootstrap.Modal(document.getElementById('opDetailModal')).show();
+}
+function setOpStatus(st, btn) {
+    _opStFilter = st;
+    document.querySelectorAll('.op-st-btn').forEach(b => {
+        b.className = b === btn ? 'btn btn-dark op-st-btn' : 'btn btn-outline-secondary op-st-btn';
+    });
+    renderOpTrips();
+}
+
+function renderOpDriverCards() {
+    var wrap = document.getElementById('opDriverCards');
+    if (!_curOp || !_curOp.Drivers) { wrap.innerHTML = ''; return; }
+    wrap.innerHTML = _curOp.Drivers.map(function(d) {
+        var active = _selOpDrv && _selOpDrv.toLowerCase() === d.DriverName.toLowerCase();
+        return `<div class="col-12 col-sm-6 col-md-4 col-lg-3">
+            <div class="card h-100 border ${active ? 'border-primary shadow' : 'border-light-subtle shadow-sm'}" style="cursor:pointer;border-radius:12px;${active ? 'background:#eff6ff' : ''}" onclick='selectOpDriver(${JSON.stringify(d.DriverName)})'>
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
+                        <div class="fw-bold text-dark text-truncate" style="font-size:.85rem"><i class="bi bi-person-circle text-primary me-1"></i>${d.DriverName}</div>
+                        <span class="badge bg-primary-subtle text-primary">${d.Trips} trips</span>
+                    </div>
+                    <div class="small text-muted mb-1"><span class="badge bg-light text-dark border">${d.Plate}</span></div>
+                    <div class="small pt-1 border-top text-primary fw-bold">${Number(d.Kg).toLocaleString()} kg</div>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function selectOpDriver(name) { _selOpDrv = name; renderOpDriverCards(); renderOpTrips(); }
+
+function renderOpTrips() {
+    if (!_curOp) return;
+    var q = (document.getElementById('opTripSearch').value || '').trim().toLowerCase();
+    var items = [];
+    _curOp.Drivers.forEach(function(d) {
+        if (_selOpDrv && d.DriverName.toLowerCase() !== _selOpDrv.toLowerCase()) return;
+        d.Items.forEach(function(it) {
+            var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(it.Status);
+            if (_opStFilter === 'paid' && !isPaid) return;
+            if (_opStFilter === 'open' && isPaid) return;
+            items.push(it);
+        });
+    });
+    if (q) {
+        items = items.filter(r => (r.RefNumber + ' ' + r.WeredaName + ' ' + r.Route + ' ' + r.VehiclePlate + ' ' + r.DriverName + ' ' + r.Status).toLowerCase().indexOf(q) !== -1);
+    }
+    document.getElementById('opTripsHeader').textContent = (_selOpDrv ? _selOpDrv + ' — ' : 'All Drivers — ') + items.length + ' trip(s)';
+    var tbody = document.getElementById('opTripsBody');
+    if (!items.length) { tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No trips found.</td></tr>'; return; }
+    tbody.innerHTML = items.map(function(r, i) {
+        var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(r.Status);
+        return `<tr>
+            <td class="text-muted">${i+1}</td>
+            <td class="text-nowrap"><strong>${r.Date}</strong><div class="small text-muted">${r.Time}</div></td>
+            <td class="text-nowrap fw-semibold text-primary">${r.RefNumber}</td>
+            <td><div class="fw-semibold">${r.WeredaName}</div><small class="text-muted">${r.Route}</small></td>
+            <td class="text-nowrap"><span class="badge bg-light text-dark border">${r.VehiclePlate}</span><div class="small text-muted">${r.VehicleType}</div></td>
+            <td class="fw-semibold">${r.DriverName}</td>
+            <td><span class="badge bg-light text-secondary border">${r.TripMode}</span></td>
+            <td class="text-end text-nowrap fw-bold text-primary">${Number(r.Kilogram).toLocaleString()} kg</td>
+            <td><span class="badge ${isPaid ? 'bg-success' : 'bg-primary'}">${r.Status}</span></td>
+        </tr>`;
+    }).join('');
+}
+
+function exportOpRows(rows, fileName) {
+    var hdr = ['Date','Time','Ref #','Company','Wereda','Route','Plate','Vehicle Type','Driver','Trip Mode','KG','Status'];
+    var lines = [hdr.map(h => '"' + h + '"').join(',')];
+    rows.forEach(r => lines.push([r.Date, r.Time, r.RefNumber, r.CompanyName, r.WeredaName, r.Route, r.VehiclePlate, r.VehicleType, r.DriverName, r.TripMode, r.Kilogram, r.Status].map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')));
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+function exportSingleOpCsv(grp) {
+    var items = []; grp.Drivers.forEach(d => d.Items.forEach(it => items.push(it)));
+    exportOpRows(items, 'outsource-payment-' + grp.Name.replace(/[^a-z0-9]/gi,'_') + '-' + new Date().toISOString().slice(0,10) + '.csv');
+}
+function exportAllOpCsv() { exportOpRows(_allOpRows, 'outsource-final-report-' + new Date().toISOString().slice(0,10) + '.csv'); }
+</script>

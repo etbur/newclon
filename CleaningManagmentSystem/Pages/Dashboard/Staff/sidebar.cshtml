@@ -227,10 +227,36 @@
                 </a>
             </li>
 
+            <!-- Financial Section -->
+            @{
+                bool isFinancialActive = IsActive("/Dashboard/Staff/MahberatPayment")
+                                      || IsActive("/Dashboard/Staff/OutsourcePayment");
+            }
             <li class="nav-item">
-                <a href="/Dashboard/Staff/Contact" class="nav-link @(IsActive("/Dashboard/Staff/Contact") ? "active" : "")">
-                    <i class="bi bi-envelope me-2"></i> Contact
-                </a>
+                <button type="button"
+                        class="nav-link w-100 text-start border-0 bg-transparent d-flex align-items-center @(isFinancialActive ? "active" : "")"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#financialCollapse"
+                        aria-expanded="@(isFinancialActive ? "true" : "false")"
+                        aria-controls="financialCollapse">
+                    <i class="bi bi-cash-coin me-2 flex-shrink-0"></i>
+                    <span class="nav-label flex-fill">Financial</span>
+                    <i class="bi bi-chevron-down flex-shrink-0" style="font-size:.7rem;transition:transform .25s;@(isFinancialActive ? "transform:rotate(-180deg);" : "")"></i>
+                </button>
+                <div class="collapse @(isFinancialActive ? "show" : "")" id="financialCollapse">
+                    <ul class="nav flex-column ms-3">
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/MahberatPayment" class="nav-link @(IsActive("/Dashboard/Staff/MahberatPayment") ? "active" : "")">
+                                <i class="bi bi-circle me-2" style="font-size: 0.5rem;"></i> Mahberat Payment
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Dashboard/Staff/OutsourcePayment" class="nav-link @(IsActive("/Dashboard/Staff/OutsourcePayment") ? "active" : "")">
+                                <i class="bi bi-circle me-2" style="font-size: 0.5rem;"></i> Outsource Payment
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </li>
 
             <!-- Profile & Settings -->
