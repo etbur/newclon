@@ -105,6 +105,25 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
     setState(() => _isLoading = true);
     try {
       final trips = await _api.getDriverTransportRequests(user.id);
+      const order = {
+        'DriverAssigned': 0,
+        'DriverAccepted': 1,
+        'PickedUp': 2,
+        'MahberatApprovedPickup': 3,
+        'ReceiptSubmitted': 4,
+        'ReceiptVerified': 5,
+        'StaffApproved': 6,
+        'Paid': 7,
+        'Closed': 8,
+      };
+      trips.sort((a, b) {
+        final sa = order[a['status']?.toString() ?? ''] ?? 99;
+        final sb = order[b['status']?.toString() ?? ''] ?? 99;
+        if (sa != sb) return sa.compareTo(sb);
+        final ia = (a['id'] is int) ? a['id'] as int : int.tryParse('${a['id']}') ?? 0;
+        final ib = (b['id'] is int) ? b['id'] as int : int.tryParse('${b['id']}') ?? 0;
+        return ib.compareTo(ia);
+      });
       if (mounted) {
         Provider.of<NotificationService>(context, listen: false).fetchNotifications(user.id);
         setState(() {
@@ -207,8 +226,12 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
       if (!mounted) return;
       bool changed = false;
       final kg = result['kg'] as double?;
-      if (kg != null && _kgCtrl.text.trim().isEmpty) {
+      if (kg != null) {
         _kgCtrl.text = kg.toStringAsFixed(1); changed = true;
+      }
+      final rcpNo = result['receiptNumber']?.toString().trim() ?? '';
+      if (rcpNo.isNotEmpty) {
+        _rcpNoCtrl.text = rcpNo; changed = true;
       }
       if (_selWereda == null) {
         final wid = result['weredaId'] as int?;
@@ -226,7 +249,8 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
       if (result.isNotEmpty && mounted) {
         final parts = <String>[];
         if (kg != null) parts.add('KG: ${kg.toStringAsFixed(1)}');
-        if (parts.isNotEmpty) _snack('🤖 OCR extracted: ${parts.join(' · ')}', color: AppColors.primary);
+        if (rcpNo.isNotEmpty) parts.add('Receipt/Site #: $rcpNo');
+        if (parts.isNotEmpty) _snack('Scanned: ${parts.join(' · ')} (editable)', color: AppColors.primary);
       }
     } catch (_) {}
     finally { if (mounted) setState(() => _extracting = false); }
@@ -235,6 +259,7 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
   // ── Submit standalone receipt ─────────────────────────────────
   Future<void> _submitReceipt() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_images.isEmpty) { _snack('Receipt image is required', color: Colors.red); return; }
     if (_selWereda == null) { _snack('Please select a Wereda', color: Colors.orange); return; }
     if (_selEntity == null) { _snack('Please select a ${_receiptType == "Mahberat" ? "Mahberat" : "Company"}', color: Colors.orange); return; }
 
@@ -413,17 +438,26 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
   }
 
   List<Map<String, dynamic>> get _filteredTrips {
+    List<Map<String, dynamic>> list;
     switch (_filterStatus) {
       case 'active':
-        return _transportTrips.where((t) => ['DriverAssigned', 'DriverAccepted',
-            'PickedUp', 'MahberatApprovedPickup'].contains(t['status'])).toList();
+        list = _transportTrips.where((t) => ['DriverAssigned', 'DriverAccepted',
+            'PickedUp', 'MahberatApprovedPickup', 'StaffRejected'].contains(t['status'])).toList();
+        break;
       case 'done':
-        return _transportTrips.where((t) => ['ReceiptSubmitted', 'ReceiptVerified',
-            'StaffApproved', 'Paid', 'DispatcherRejected', 'DriverRejected',
-            'StaffRejected'].contains(t['status'])).toList();
+        list = _transportTrips.where((t) => ['ReceiptSubmitted', 'ReceiptVerified',
+            'StaffApproved', 'Paid', 'Closed', 'DispatcherRejected', 'DriverRejected'].contains(t['status'])).toList();
+        break;
       default:
-        return _transportTrips;
+        list = List<Map<String, dynamic>>.from(_transportTrips);
+        break;
     }
+    list.sort((a, b) {
+      final aRej = a['status'] == 'StaffRejected' ? 0 : 1;
+      final bRej = b['status'] == 'StaffRejected' ? 0 : 1;
+      return aRej.compareTo(bRej);
+    });
+    return list;
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1341,14 +1375,49 @@ class _TripCard extends StatelessWidget {
     final style  = AppColors.statusStyle(status);
     final accent = tp.accentColor;
     final r      = tp.cardRadius;
+    final isActive = const [
+      'DriverAssigned',
+      'DriverAccepted',
+      'PickedUp',
+      'MahberatApprovedPickup',
+      'StaffRejected',
+    ].contains(status);
+
+    String? activeTimeText;
+    if (status == 'DriverAccepted' || status == 'PickedUp' || status == 'MahberatApprovedPickup') {
+      final rawAt = (trip['driver_action_at'] ?? trip['accepted_at'] ?? trip['updated_at'] ?? trip['created_at'])?.toString();
+      if (rawAt != null && rawAt.isNotEmpty) {
+        final dt = DateTime.tryParse(rawAt);
+        if (dt != null) {
+          final diff = DateTime.now().difference(dt.toLocal());
+          if (diff.inMinutes < 1) {
+            activeTimeText = 'Active just now';
+          } else if (diff.inHours < 1) {
+            activeTimeText = 'Active ${diff.inMinutes}m';
+          } else if (diff.inDays < 1) {
+            activeTimeText = 'Active ${diff.inHours}h ${diff.inMinutes % 60}m';
+          } else {
+            activeTimeText = 'Active ${diff.inDays}d ${diff.inHours % 24}h';
+          }
+        }
+      }
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(r),
+        border: Border.all(
+          color: isActive
+              ? style.fg.withValues(alpha: 0.7)
+              : (isDark ? Colors.white12 : Colors.grey.shade200),
+          width: isActive ? 1.8 : 1.0,
+        ),
         boxShadow: [BoxShadow(
-            color: isDark ? Colors.black26 : AppColors.shadow,
+            color: isActive
+                ? style.fg.withValues(alpha: 0.14)
+                : (isDark ? Colors.black26 : AppColors.shadow),
             blurRadius: 12, offset: const Offset(0, 4))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Card header
@@ -1406,6 +1475,28 @@ class _TripCard extends StatelessWidget {
                 '${(trip['requested_date'] ?? '').toString().split('T').first}'
                 ' @ ${trip['requested_time'] ?? '—'}',
                 accent, isDark),
+            if (activeTimeText != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: style.bg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: style.fg.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.timer_outlined, size: 13, color: style.fg),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${_label(status)} • $activeTimeText',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: style.fg),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if ((trip['special_instructions'] ?? '').toString().isNotEmpty) ...[
               const SizedBox(height: 8),
               _InfoRow(Icons.info_outline_rounded, 'Notes',
@@ -1450,6 +1541,7 @@ class _TripCard extends StatelessWidget {
             // Action buttons
             _ActionButtons(
               status: status, accent: accent, r: r,
+              staffNotes: (trip['staff_notes'] ?? '').toString(),
               onAccept: onAccept, onReject: onReject,
               onPickup: onPickup, onSubmitReceipt: onSubmitReceipt,
               onViewDetail: onViewDetail),
@@ -1596,9 +1688,10 @@ class _ActionButtons extends StatelessWidget {
   final String status;
   final Color accent;
   final double r;
+  final String staffNotes;
   final VoidCallback onAccept, onReject, onPickup, onSubmitReceipt, onViewDetail;
   const _ActionButtons({required this.status, required this.accent,
-      required this.r, required this.onAccept, required this.onReject,
+      required this.r, this.staffNotes = '', required this.onAccept, required this.onReject,
       required this.onPickup, required this.onSubmitReceipt,
       required this.onViewDetail});
 
@@ -1660,6 +1753,42 @@ class _ActionButtons extends StatelessWidget {
             const SizedBox(width: 8),
             const Text('Submit KG Receipt', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           ])));
+
+      case 'StaffRejected':
+        final reasonText = staffNotes.trim().isNotEmpty
+            ? 'Rejected by Staff: ${staffNotes.trim()}'
+            : 'Receipt rejected by Staff — please correct and send again.';
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+                color: AppColors.statusRejectedBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.statusRejectedFg.withValues(alpha: 0.35))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.error_outline_rounded, color: AppColors.statusRejectedFg, size: 17),
+              const SizedBox(width: 8),
+              Expanded(child: Text(reasonText,
+                  style: TextStyle(color: AppColors.statusRejectedFg, fontWeight: FontWeight.w700, fontSize: 12))),
+            ])),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: _gradBtn(
+            gradient: const LinearGradient(colors: [Color(0xFFEA580C), Color(0xFFD97706)]),
+            onTap: onSubmitReceipt,
+            child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
+              SizedBox(width: 8),
+              Text('Correct & Send Again', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            ]))),
+          const SizedBox(height: 8),
+          SizedBox(height: 42, child: OutlinedButton.icon(
+            onPressed: onViewDetail,
+            icon: Icon(Icons.open_in_new_rounded, size: 15, color: accent),
+            label: Text('View Details', style: TextStyle(color: accent, fontWeight: FontWeight.w700)),
+            style: OutlinedButton.styleFrom(
+                side: BorderSide(color: accent),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))),
+        ]);
 
       default:
         final style = AppColors.statusStyle(status);
@@ -1732,6 +1861,16 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
 
   void _autoFill() {
     final t = widget.trip;
+    if (t['status'] == 'StaffRejected') {
+      final prevKg = double.tryParse((t['actual_kilogram'] ?? '').toString()) ?? 0;
+      if (prevKg > 0 && _kgCtrl.text.trim().isEmpty) {
+        _kgCtrl.text = prevKg.toStringAsFixed(prevKg == prevKg.roundToDouble() ? 0 : 2);
+      }
+      final prevRcpt = (t['receipt_number'] ?? '').toString().trim();
+      if (prevRcpt.isNotEmpty && _rcpNoCtrl.text.trim().isEmpty) {
+        _rcpNoCtrl.text = prevRcpt;
+      }
+    }
 
     // 1. Mahberat (resolve first so it can also help infer Wereda)
     final mid = _toInt(t['mahberat_id']);
@@ -1863,8 +2002,12 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
       if (!mounted) return;
       bool changed = false;
       final kg = r['kg'] as double?;
-      if (kg != null && _kgCtrl.text.trim().isEmpty) {
+      if (kg != null) {
         _kgCtrl.text = kg.toStringAsFixed(1); changed = true;
+      }
+      final rcpNo = r['receiptNumber']?.toString().trim() ?? '';
+      if (rcpNo.isNotEmpty) {
+        _rcpNoCtrl.text = rcpNo; changed = true;
       }
       if (_selWereda == null) {
         final wid = r['weredaId'] as int?;
@@ -1873,12 +2016,32 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
         }
       }
       if (changed && mounted) setState(() {});
+      if (mounted && (kg != null || rcpNo.isNotEmpty)) {
+        final parts = <String>[];
+        if (kg != null) parts.add('KG: ${kg.toStringAsFixed(1)}');
+        if (rcpNo.isNotEmpty) parts.add('Receipt/Site #: $rcpNo');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Scanned: ${parts.join(' · ')} (you can edit)'),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      }
     } catch (_) {}
     finally { if (mounted) setState(() => _extracting = false); }
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_photos.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Receipt photo is mandatory. Please capture or select an image.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
     setState(() => _loading = true);
     final urls = <String>[];
     for (final p in _photos) {
@@ -1907,6 +2070,7 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
         actualKilogram: double.tryParse(_kgCtrl.text),
         weredaId: _selWereda, mahberatId: _selMahberat,
         pickupLocation: _pickupCtrl.text.trim(),
+        receiptNumber: _rcpNoCtrl.text.trim(),
       );
       ok = r['success'] == true;
       if (!ok) errorDetail = 'Error ${r['statusCode']}: ${r['message'] ?? ''}';
@@ -2081,16 +2245,42 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                 ),
                 const SizedBox(height: 18),
 
-                // Photos
-                _FieldLabel('Receipt Photos (required for verification)'),
+                // Photos (mandatory)
+                _FieldLabel('Receipt Photos * (mandatory)'),
                 if (_photos.isNotEmpty) ...[
                   _PhotoGrid(images: _photos, extracting: _extracting,
                       isDark: isDark, onRemove: (i) => setState(() => _photos.removeAt(i))),
                   const SizedBox(height: 10),
-                  Text('${_photos.length} photo(s)',
-                      style: const TextStyle(color: AppColors.primary,
-                          fontSize: 12, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Text('${_photos.length} photo(s) attached',
+                          style: const TextStyle(color: AppColors.primary,
+                              fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: _extracting ? null : () => _autoExtract(_photos.first),
+                        icon: const Icon(Icons.document_scanner_outlined, size: 15),
+                        label: const Text('Re-scan', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ] else ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.35)),
+                    ),
+                    child: const Row(children: [
+                      Icon(Icons.camera_alt_outlined, size: 16, color: Colors.red),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('Please capture or attach a receipt photo (scan fills KG & Site/Receipt #).',
+                          style: TextStyle(fontSize: 11.5, color: Colors.red, fontWeight: FontWeight.w600))),
+                    ]),
+                  ),
                 ],
                 if (_extracting) ...[_OcrBanner(accent: AppColors.primary), const SizedBox(height: 10)],
                 Row(children: [
@@ -2106,12 +2296,17 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                 ]),
                 const SizedBox(height: 16),
 
-                // Receipt No + Notes
-                _FieldLabel('Receipt / Waybill Number (optional)'),
+                // Receipt / Site No + Notes
+                _FieldLabel('Receipt / Site Number *'),
                 TextFormField(
                   controller: _rcpNoCtrl,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: _dec('e.g. RCP-2026-001', Icons.receipt_outlined)),
+                  decoration: _dec('e.g. RCP-2026-001 or Site #', Icons.receipt_outlined),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return 'Enter receipt / site number';
+                    return null;
+                  },
+                ),
                 const SizedBox(height: 14),
                 _FieldLabel('Notes (optional)'),
                 TextFormField(

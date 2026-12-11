@@ -23,6 +23,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         [BindProperty] public string       ReceiptNumber { get; set; } = "";
         [BindProperty] public string?      Notes         { get; set; }
         [BindProperty] public IFormFile?   ImageFile     { get; set; }
+        [BindProperty] public string?      ExistingImageUrl { get; set; }
 
         // Filters
         [BindProperty(SupportsGet = true)] public int?      FilterCompanyId { get; set; }
@@ -145,6 +146,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         TimeString    = DateTime.Now.ToString("HH:mm");
                         ReceiptNumber = (string?)(rec.receipt_number) ?? "";
                         Notes         = (string?)(rec.notes) ?? "";
+                        var rawPcImg = (Convert.ToString(rec.image_url) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                        var pcUpIdx = rawPcImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                        if (pcUpIdx >= 0) rawPcImg = rawPcImg.Substring(pcUpIdx);
+                        if (!string.IsNullOrWhiteSpace(rawPcImg)) ExistingImageUrl = rawPcImg;
                         PrefilledRequest = rec;
                         Message       = $"Private receipt #{ApprovedReceiptId} ready — complete registration to approve.";
                         IsSuccess     = true;
@@ -178,7 +183,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         Date       = PrefilledRequest.requested_date != null
                                         ? (DateTime)PrefilledRequest.requested_date : DateTime.Today;
                         TimeString = DateTime.Now.ToString("HH:mm");
-                        Message    = $"Transport request {PrefilledRequest.request_number} approved — complete the receipt below.";
+                        var rawTrImg = (Convert.ToString(PrefilledRequest.receipt_photo_url) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                        var trUpIdx = rawTrImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                        if (trUpIdx >= 0) rawTrImg = rawTrImg.Substring(trUpIdx);
+                        if (!string.IsNullOrWhiteSpace(rawTrImg)) ExistingImageUrl = rawTrImg;
+                        Message    = $"Transport request {PrefilledRequest.request_number} ready — complete registration to approve.";
                         IsSuccess  = true;
                     }
                 }
@@ -212,6 +221,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     using var stream = new FileStream(filePath, FileMode.Create);
                     await ImageFile.CopyToAsync(stream);
                     imageUrl = $"/uploads/{fileName}";
+                }
+                else if (!string.IsNullOrWhiteSpace(ExistingImageUrl))
+                {
+                    imageUrl = ExistingImageUrl.Trim();
                 }
 
                 var companyName = conn.QueryFirstOrDefault<string>(

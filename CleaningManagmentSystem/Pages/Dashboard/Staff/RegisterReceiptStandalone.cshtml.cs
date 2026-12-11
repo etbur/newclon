@@ -200,15 +200,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 }
 
                 // Pre-populate form fields
-                EditId = receipt.id;
-                WeredaId = receipt.wereda_id ?? 0;
-                MahberatId = receipt.mahberat_id ?? 0;
-                VehicleId = receipt.vehicle_id ?? 0;
-                DriverId = receipt.driver_id ?? 0;
-                TimeString = receipt.receipt_time.ToString(@"hh\:mm");
-                Date = receipt.receipt_date;
-                Kilogram = receipt.kilogram;
-                Price = receipt.price;
+                EditId = Convert.ToInt32(receipt.id);
+                WeredaId = receipt.wereda_id != null ? Convert.ToInt32(receipt.wereda_id) : 0;
+                MahberatId = receipt.mahberat_id != null ? Convert.ToInt32(receipt.mahberat_id) : 0;
+                VehicleId = receipt.vehicle_id != null ? Convert.ToInt32(receipt.vehicle_id) : 0;
+                DriverId = receipt.driver_id != null ? Convert.ToInt32(receipt.driver_id) : 0;
+                TimeString = receipt.receipt_time is TimeSpan rts ? rts.ToString(@"hh\:mm") : (Convert.ToString(receipt.receipt_time) ?? DateTime.Now.ToString("HH:mm"));
+                if (TimeString.Length > 5) TimeString = TimeString.Substring(0, 5);
+                Date = receipt.receipt_date != null ? Convert.ToDateTime(receipt.receipt_date) : DateTime.Today;
+                Kilogram = receipt.kilogram != null ? Convert.ToDecimal(receipt.kilogram) : 0m;
+                Price = receipt.price != null ? Convert.ToDecimal(receipt.price) : 0m;
                 EditMode = "true";
             }
             catch (Exception ex)

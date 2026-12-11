@@ -98,6 +98,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
         // Pre-filled from approval
         public dynamic? PrefilledReceipt { get; set; }
+        [BindProperty]
+        public string? ExistingImageUrl { get; set; }
         public dynamic? PrefilledRequest { get; set; }    // pre-filled from transport_requests directly
 
         public List<Wereda> Weredas { get; set; } = new();
@@ -126,6 +128,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         private void BuildDriverGroups()
         {
             GroupedByDriver = RecentReceipts
+                .Where(r => !string.Equals((string?)r.status, "Closed", StringComparison.OrdinalIgnoreCase))
                 .GroupBy(r => (string?)r.driver_name ?? "Unknown")
                 .Select(g =>
                 {
@@ -203,7 +206,12 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         TimeString = PrefilledReceipt.receipt_time?.ToString() ?? DateTime.Now.ToString("HH:mm");
                         ReceiptNumber = (string?)PrefilledReceipt.receipt_number ?? ReceiptNumber;
 
-                        Message   = $"✓ Receipt #{ApprovedReceiptId} approved — review details below and click Register to complete billing.";
+                        var rawImg = (Convert.ToString(PrefilledReceipt.image_url) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                        var upIdx = rawImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                        if (upIdx >= 0) rawImg = rawImg.Substring(upIdx);
+                        if (!string.IsNullOrWhiteSpace(rawImg)) ExistingImageUrl = rawImg;
+
+                        Message   = $"✓ Receipt #{ApprovedReceiptId} ready — review details below and click Register.";
                         IsSuccess = true;
                     }
                 }
@@ -333,6 +341,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         }
                         if (dId > 0) DriverId = dId;
 
+                        var rawTrImg = (Convert.ToString(PrefilledRequest.receipt_photo_url) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                        var trUpIdx = rawTrImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                        if (trUpIdx >= 0) rawTrImg = rawTrImg.Substring(trUpIdx);
+                        if (!string.IsNullOrWhiteSpace(rawTrImg)) ExistingImageUrl = rawTrImg;
+
                         Message    = $"✓ Transport request {PrefilledRequest.request_number} ready — complete registration to approve.";
                         IsSuccess  = true;
                     }
@@ -383,6 +396,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     using var stream = new FileStream(filePath, FileMode.Create);
                     await ImageFile.CopyToAsync(stream);
                     imageUrl = $"/uploads/{fileName}";
+                }
+                else if (!string.IsNullOrWhiteSpace(ExistingImageUrl))
+                {
+                    imageUrl = ExistingImageUrl.Trim();
                 }
 
                 // Look up names from IDs
@@ -689,7 +706,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                 var receipt = connection.QueryFirstOrDefault(@"
                     SELECT id, wereda_id, mahberat_id, vehicle_id, driver_id,
-                           receipt_time, receipt_date, kilogram, price, receipt_number
+                           receipt_time, receipt_date, kilogram, price, receipt_number,
+                           COALESCE(image_url, '') AS image_url
                     FROM staff_receipts WHERE id = @Id",
                     new { Id = EditId });
 
@@ -698,20 +716,32 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     Message = "Receipt not found!";
                     IsSuccess = false;
                     LoadData();
+                    LoadDefaults();
                     return Page();
                 }
 
-                // Pre-populate form fields
-                EditId = receipt.id;
-                WeredaId = receipt.wereda_id ?? 0;
-                MahberatId = receipt.mahberat_id ?? 0;
-                VehicleId = receipt.vehicle_id ?? 0;
-                DriverId = receipt.driver_id ?? 0;
-                TimeString = receipt.receipt_time.ToString(@"hh\:mm");
-                Date = receipt.receipt_date;
-                ReceiptNumber = receipt.receipt_number ?? "";
-                Kilogram = receipt.kilogram;
-                Price = receipt.price;
+                // Pre-populate form fields safely (MySQL FLOAT maps to System.Single/Double)
+                EditId = Convert.ToInt32(receipt.id);
+                WeredaId = receipt.wereda_id != null ? Convert.ToInt32(receipt.wereda_id) : 0;
+                MahberatId = receipt.mahberat_id != null ? Convert.ToInt32(receipt.mahberat_id) : 0;
+                VehicleId = receipt.vehicle_id != null ? Convert.ToInt32(receipt.vehicle_id) : 0;
+                DriverId = receipt.driver_id != null ? Convert.ToInt32(receipt.driver_id) : 0;
+                if (receipt.receipt_time is TimeSpan ts)
+                    TimeString = ts.ToString(@"hh\:mm");
+                else
+                    TimeString = Convert.ToString(receipt.receipt_time) ?? DateTime.Now.ToString("HH:mm");
+                if (TimeString.Length > 5) TimeString = TimeString.Substring(0, 5);
+                Date = receipt.receipt_date != null ? Convert.ToDateTime(receipt.receipt_date) : DateTime.Today;
+                ReceiptNumber = Convert.ToString(receipt.receipt_number) ?? "";
+                Kilogram = receipt.kilogram != null ? Convert.ToDecimal(receipt.kilogram) : 0m;
+                Price = receipt.price != null ? Convert.ToDecimal(receipt.price) : 0m;
+                var rawImg = Convert.ToString(receipt.image_url) ?? "";
+                if (!string.IsNullOrWhiteSpace(rawImg))
+                {
+                    var firstImg = rawImg.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0];
+                    var uIdx = firstImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                    ExistingImageUrl = uIdx >= 0 ? firstImg.Substring(uIdx) : firstImg;
+                }
                 EditMode = "true";
             }
             catch (Exception ex)
@@ -721,6 +751,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }
 
             LoadData();
+            LoadDefaults();
             return Page();
         }
 
@@ -769,6 +800,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     using var stream = new FileStream(filePath, FileMode.Create);
                     await ImageFile.CopyToAsync(stream);
                     imageUrl = $"/uploads/{fileName}";
+                }
+                else if (!string.IsNullOrWhiteSpace(ExistingImageUrl))
+                {
+                    imageUrl = ExistingImageUrl.Trim();
                 }
 
                 // Look up names from IDs

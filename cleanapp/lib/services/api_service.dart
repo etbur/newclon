@@ -244,6 +244,7 @@ class ApiService {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         return {
           'kg': data['kg'] != null ? double.tryParse('${data['kg']}') : null,
+          'receiptNumber': (data['receipt_number'] ?? data['site_number'] ?? data['receiptNumber'])?.toString(),
           'weredaName': data['wereda_name'] as String?,
           'mahberatName': data['mahberat_name'] as String?,
           'weredaId': data['wereda_id'] as int?,
@@ -852,6 +853,7 @@ class ApiService {
     int? weredaId,
     int? mahberatId,
     String? pickupLocation,
+    String? receiptNumber,
   }) async {
     final url = '$transportApiBaseUrl/requests/$requestId/receipt-submit';
     final body = jsonEncode({
@@ -864,6 +866,8 @@ class ApiService {
       'mahberatId': mahberatId,
       if (pickupLocation != null && pickupLocation.isNotEmpty)
         'pickupLocation': pickupLocation,
+      if (receiptNumber != null && receiptNumber.isNotEmpty)
+        'receiptNumber': receiptNumber,
     });
     debugLog('POST', url, body);
     try {

@@ -47,6 +47,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         [BindProperty]
         public IFormFile? ImageFile { get; set; }
 
+        [BindProperty]
+        public string? ExistingImageUrl { get; set; }
+
         // Edit properties
         [BindProperty(SupportsGet = true)]
         public int EditId { get; set; }
@@ -211,7 +214,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         if (vId > 0) VehicleId = vId;
                         if (dId > 0) DriverId  = dId;
                         if (cId > 0) CompanyId = cId;
-                        Message   = $"Transport request {PrefilledRequest.request_number} approved — complete the receipt below.";
+
+                        var rawTrImg = (Convert.ToString(PrefilledRequest.receipt_photo_url) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                        var trUpIdx = rawTrImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                        if (trUpIdx >= 0) rawTrImg = rawTrImg.Substring(trUpIdx);
+                        if (!string.IsNullOrWhiteSpace(rawTrImg)) ExistingImageUrl = rawTrImg;
+
+                        Message   = $"Transport request {PrefilledRequest.request_number} ready — complete registration to approve.";
                         IsSuccess = true;
                     }
                 }
@@ -258,6 +267,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         TimeString = DateTime.Now.ToString("HH:mm");
                         if (!string.IsNullOrEmpty((string?)rec.receipt_number))
                             ReceiptNumber = (string)rec.receipt_number;
+
+                        var rawOsImg = (Convert.ToString(rec.image_url) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+                        var osUpIdx = rawOsImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                        if (osUpIdx >= 0) rawOsImg = rawOsImg.Substring(osUpIdx);
+                        if (!string.IsNullOrWhiteSpace(rawOsImg)) ExistingImageUrl = rawOsImg;
 
                         PrefilledRequest = rec;
                         Message   = $"Receipt #{ApprovedReceiptId} approved — confirm details and click Register to bill.";
@@ -307,6 +321,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     using var stream = new FileStream(filePath, FileMode.Create);
                     await ImageFile.CopyToAsync(stream);
                     imageUrl = $"/uploads/{fileName}";
+                }
+                else if (!string.IsNullOrWhiteSpace(ExistingImageUrl))
+                {
+                    imageUrl = ExistingImageUrl.Trim();
                 }
 
                 var weredaName  = GetWeredaName(WeredaId);
@@ -662,16 +680,17 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     LoadData(); return Page();
                 }
 
-                EditId     = receipt.id;
-                WeredaId   = receipt.wereda_id  ?? 0;
-                CompanyId  = receipt.company_id ?? 0;
-                VehicleId  = receipt.vehicle_id ?? 0;
-                DriverId   = receipt.driver_id  ?? 0;
-                TimeString = receipt.receipt_time.ToString(@"hh\:mm");
-                Date       = receipt.receipt_date;
-                Kilogram   = receipt.kilogram;
-                Price      = receipt.price;
-                ReceiptNumber = receipt.receipt_number ?? "";
+                EditId     = Convert.ToInt32(receipt.id);
+                WeredaId   = receipt.wereda_id  != null ? Convert.ToInt32(receipt.wereda_id)  : 0;
+                CompanyId  = receipt.company_id != null ? Convert.ToInt32(receipt.company_id) : 0;
+                VehicleId  = receipt.vehicle_id != null ? Convert.ToInt32(receipt.vehicle_id) : 0;
+                DriverId   = receipt.driver_id  != null ? Convert.ToInt32(receipt.driver_id)  : 0;
+                TimeString = receipt.receipt_time is TimeSpan ots ? ots.ToString(@"hh\:mm") : (Convert.ToString(receipt.receipt_time) ?? DateTime.Now.ToString("HH:mm"));
+                if (TimeString.Length > 5) TimeString = TimeString.Substring(0, 5);
+                Date       = receipt.receipt_date != null ? Convert.ToDateTime(receipt.receipt_date) : DateTime.Today;
+                Kilogram   = receipt.kilogram != null ? Convert.ToDecimal(receipt.kilogram) : 0m;
+                Price      = receipt.price    != null ? Convert.ToDecimal(receipt.price)    : 0m;
+                ReceiptNumber = Convert.ToString(receipt.receipt_number) ?? "";
                 EditMode   = "true";
             }
             catch (Exception ex) { Message = $"Error loading receipt for edit: {ex.Message}"; IsSuccess = false; }

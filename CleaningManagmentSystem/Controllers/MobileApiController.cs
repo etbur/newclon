@@ -2032,6 +2032,193 @@ namespace CleaningManagmentSystem.Controllers
                 return Ok(new{receipts=new{total=(int)(kpi?.total??0),pending=(int)(kpi?.pending??0),approved=(int)(kpi?.approved??0),paid=(int)(kpi?.paid??0),totalKg=(decimal)(kpi?.totalKg??0m),totalAmount=(decimal)(kpi?.totalAmount??0m)},transport=new{total=(int)(tr?.total??0),paid=(int)(tr?.paid??0),totalCost=(decimal)(tr?.totalCost??0m),totalKg=(decimal)(tr?.totalKg??0m)},trend=trend});
             }catch{return Ok(new{receipts=new{},transport=new{},trend=new List<object>()});}
         }
+
+        [HttpPost("extract-receipt")]
+        public async Task<IActionResult> ExtractReceipt(IFormFile? image)
+        {
+            if (image == null || image.Length == 0)
+                return BadRequest(new { error = "No image provided" });
+
+            string? tempFile = null;
+            try
+            {
+                var ext = Path.GetExtension(image.FileName);
+                if (string.IsNullOrWhiteSpace(ext)) ext = ".jpg";
+                tempFile = Path.Combine(Path.GetTempPath(), $"ocr_{Guid.NewGuid():N}{ext}");
+                await using (var fs = new FileStream(tempFile, FileMode.Create))
+                {
+                    await image.CopyToAsync(fs);
+                }
+
+                string ocrText = await RunOcrAsync(tempFile);
+
+                double? kg = null;
+                string? receiptNumber = null;
+                string? weredaName = null;
+                int? weredaId = null;
+                string? mahberatName = null;
+                int? mahberatId = null;
+
+                if (!string.IsNullOrWhiteSpace(ocrText))
+                {
+                    // 1. Extract KG
+                    var kgPatterns = new[]
+                    {
+                        @"(?:net\s*weight|gross\s*weight|weight|wt|kg)\s*[:\-=]?\s*(\d+(?:[.,]\d+)?)",
+                        @"(\d+(?:[.,]\d+)?)\s*(?:kg|kilo(?:gram)?s?)\b"
+                    };
+                    foreach (var pat in kgPatterns)
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(ocrText, pat, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (m.Success && double.TryParse(m.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsedKg) && parsedKg > 0)
+                        {
+                            kg = parsedKg;
+                            break;
+                        }
+                    }
+
+                    // 2. Extract Receipt / Site / Ticket Number
+                    var rcpPatterns = new[]
+                    {
+                        @"(?:receipt|ticket|site|scale|waybill|slip|ref|no)\s*(?:no|num|number|#)?\s*[:\.\-=]?\s*([A-Z0-9][A-Z0-9\-\/]{2,24})",
+                        @"\b((?:TRP|RCP|TR|ST|SI|TK)[\-\/]?\d{2,14}[A-Z0-9\-]*)\b"
+                    };
+                    foreach (var pat in rcpPatterns)
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(ocrText, pat, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (m.Success)
+                        {
+                            var cand = m.Groups[1].Value.Trim();
+                            if (cand.Length >= 3)
+                            {
+                                receiptNumber = cand.ToUpperInvariant();
+                                break;
+                            }
+                        }
+                    }
+
+                    // 3. Match Wereda & Mahberat from DB
+                    using var db = CreateConnection();
+                    var weredas = await db.QueryAsync<dynamic>("SELECT id, name FROM weredas WHERE is_active = 1");
+                    foreach (var w in weredas)
+                    {
+                        string wn = Convert.ToString(w.name) ?? "";
+                        if (!string.IsNullOrWhiteSpace(wn) && ocrText.Contains(wn, StringComparison.OrdinalIgnoreCase))
+                        {
+                            weredaId = Convert.ToInt32(w.id);
+                            weredaName = wn;
+                            break;
+                        }
+                    }
+
+                    var mahberats = await db.QueryAsync<dynamic>("SELECT id, name FROM mahberats WHERE is_active = 1");
+                    foreach (var mb in mahberats)
+                    {
+                        string mn = Convert.ToString(mb.name) ?? "";
+                        if (!string.IsNullOrWhiteSpace(mn) && ocrText.Contains(mn, StringComparison.OrdinalIgnoreCase))
+                        {
+                            mahberatId = Convert.ToInt32(mb.id);
+                            mahberatName = mn;
+                            break;
+                        }
+                    }
+                }
+
+                return Ok(new
+                {
+                    kg,
+                    receipt_number = receiptNumber,
+                    wereda_name = weredaName,
+                    wereda_id = weredaId,
+                    mahberat_name = mahberatName,
+                    mahberat_id = mahberatId,
+                    raw_text = ocrText
+                });
+            }
+            catch
+            {
+                return Ok(new { kg = (double?)null, receipt_number = (string?)null });
+            }
+            finally
+            {
+                if (tempFile != null) { try { System.IO.File.Delete(tempFile); } catch { } }
+            }
+        }
+
+        private static async Task<string> RunOcrAsync(string filePath)
+        {
+            // Try Tesseract CLI first (cross-platform if installed)
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "tesseract",
+                    Arguments = $"\"{filePath}\" stdout -l eng",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var p = System.Diagnostics.Process.Start(psi);
+                if (p != null)
+                {
+                    var text = await p.StandardOutput.ReadToEndAsync();
+                    await p.WaitForExitAsync();
+                    if (p.ExitCode == 0 && !string.IsNullOrWhiteSpace(text))
+                        return text.Trim();
+                }
+            }
+            catch { }
+
+            // Fallback on Windows: built-in Windows.Media.Ocr via PowerShell
+            if (OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    var escaped = filePath.Replace("'", "''");
+                    var script = $@"
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType=WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+function Await($WinRtTask, $ResultType) {{
+    $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.IsGenericMethod }} | Select-Object -First 1).MakeGenericMethod($ResultType)
+    $netTask = $asTask.Invoke($null, @($WinRtTask))
+    $netTask.Wait(-1) | Out-Null
+    return $netTask.Result
+}}
+$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync('{escaped}')) ([Windows.Storage.StorageFile])
+$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+$bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+if ($engine -ne $null) {{
+    $res = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+    Write-Output $res.Text
+}}";
+                    var psi = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "powershell",
+                        Arguments = "-NoProfile -NonInteractive -Command \"" + script.Replace("\"", "\\\"") + "\"",
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    };
+                    using var p = System.Diagnostics.Process.Start(psi);
+                    if (p != null)
+                    {
+                        var text = await p.StandardOutput.ReadToEndAsync();
+                        await p.WaitForExitAsync();
+                        if (!string.IsNullOrWhiteSpace(text))
+                            return text.Trim();
+                    }
+                }
+                catch { }
+            }
+
+            return string.Empty;
+        }
     }
 
     public class MahberatActionRequest { public int Id{get;set;} public string ReceiptType{get;set;}="Transport"; public int UserId{get;set;} public string? Notes{get;set;} }

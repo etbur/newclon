@@ -36,6 +36,7 @@ class _TransportTabState extends State<TransportTab> {
     'closed': AppColors.success,
     'dispatcherrejected': AppColors.error,
     'driverrejected': AppColors.error,
+    'staffrejected': AppColors.error,
     'rejected': AppColors.error,
   };
 
@@ -52,6 +53,7 @@ class _TransportTabState extends State<TransportTab> {
     'paid': 'Paid',
     'closed': 'Closed',
     'dispatcherrejected': 'Rejected',
+    'staffrejected': 'Rejected by Staff',
     'rejected': 'Rejected',
   };
 

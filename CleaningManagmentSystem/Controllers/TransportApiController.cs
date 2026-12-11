@@ -109,6 +109,7 @@ namespace CleaningManagmentSystem.Controllers
                                    || string.Equals(rcat, "Private",   StringComparison.OrdinalIgnoreCase);
                 // Can submit receipt at MahberatApprovedPickup; outsource can also resubmit at ReceiptSubmitted
                 dict["can_submit_receipt"] = status == "MahberatApprovedPickup"
+                                          || status == "StaffRejected"
                                           || (isSkipMahberat && status == "ReceiptSubmitted");
                 dict["can_accept"]         = status == "DriverAssigned";
                 dict["can_pickup"]         = status == "DriverAccepted";
@@ -1217,6 +1218,9 @@ namespace CleaningManagmentSystem.Controllers
 
                 if (req == null) return NotFound(new { success = false, message = "Transport request not found" });
 
+                if (string.IsNullOrWhiteSpace(dto.ReceiptPhotoUrl))
+                    return BadRequest(new { success = false, message = "Receipt image is required." });
+
                 var row = (IDictionary<string, object>?)req;
                 string GetStr(string k) => row != null && row.TryGetValue(k, out var v) && v != null ? v.ToString() ?? "" : "";
                 int? GetInt(string k) => row != null && row.TryGetValue(k, out var v) && v != null && int.TryParse(v.ToString(), out var i) ? i : null;
@@ -1231,7 +1235,9 @@ namespace CleaningManagmentSystem.Controllers
                                  || string.Equals(requestCategory, "Outsource", StringComparison.OrdinalIgnoreCase);
                 bool skipMahberat = isPrivate || isOutsource;
 
-                var receiptNumber = $"TRP-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString()[..4].ToUpper()}";
+                var receiptNumber = !string.IsNullOrWhiteSpace(dto.ReceiptNumber)
+                    ? dto.ReceiptNumber.Trim()
+                    : $"TRP-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString()[..4].ToUpper()}";
 
                 int? driverId = dto.DriverId > 0 ? dto.DriverId : (GetInt("driver_user_id") ?? GetInt("driver_id"));
                 string driverName = !string.IsNullOrWhiteSpace(dto.DriverName) ? dto.DriverName : GetStr("driver_name");
@@ -1295,7 +1301,8 @@ namespace CleaningManagmentSystem.Controllers
                 if (skipMahberat)
                 {
                     if (fromStatus != "MahberatApprovedPickup" && fromStatus != "OutsourceReceiptPending"
-                        && fromStatus != "ReceiptSubmitted" && fromStatus != "PickedUp" && fromStatus != "DriverAccepted")
+                        && fromStatus != "ReceiptSubmitted" && fromStatus != "PickedUp"
+                        && fromStatus != "DriverAccepted" && fromStatus != "StaffRejected")
                         return BadRequest(new { success = false,
                             message = $"Cannot submit receipt at status: {fromStatus}" });
 
@@ -2237,6 +2244,7 @@ namespace CleaningManagmentSystem.Controllers
         public int?     WeredaId        { get; set; }
         public int?     MahberatId      { get; set; }
         public string?  PickupLocation  { get; set; }
+        public string?  ReceiptNumber   { get; set; }
     }
 
     public class StaffApproveDto

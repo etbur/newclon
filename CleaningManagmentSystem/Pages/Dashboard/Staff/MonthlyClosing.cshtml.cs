@@ -301,6 +301,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
         }
 
+
         // ── Approve → Paid ────────────────────────────────────────────────────
         // Task #4: direct type now correctly targets transport_requests
         public IActionResult OnPostApprove([FromBody] BillRequest request)
@@ -344,6 +345,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
         }
 
+
         // ── Bill ALL unbilled + Pay immediately ───────────────────────────────
         // Task #2: transport_requests (direct) now included
         public IActionResult OnPostBillAndPayAll([FromBody] BillRequest request)
@@ -380,6 +382,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 // ── transport_requests (direct) ───────────────────────────────
                 if (rtype is "all" or "direct")
                 {
+                    EnsureClosedAtColumn(conn);
+
                     billed += conn.Execute(
                         @"UPDATE transport_requests
                           SET status='ReceiptSubmitted', updated_at=NOW()
@@ -389,9 +393,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                     paid += conn.Execute(
                         @"UPDATE transport_requests
-                          SET status='Paid', paid_at=NOW(), updated_at=NOW()
+                          SET status='Closed', paid_at=COALESCE(paid_at, NOW()), closed_at=NOW(), updated_at=NOW()
                           WHERE DATE(COALESCE(receipt_submitted_at, requested_date, created_at)) BETWEEN @F AND @T
-                            AND status IN ('ReceiptSubmitted','StaffApproved','MahberatVerified','Approved','Registered')",
+                            AND status IN ('ReceiptSubmitted','StaffApproved','MahberatVerified','Approved','Registered','Paid')",
                         new { F = fromDate, T = toDate });
                 }
 
@@ -403,6 +407,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
         }
+
 
         // ── Invoice redirect ──────────────────────────────────────────────────
         public IActionResult OnPostInvoice([FromBody] BillRequest request)
@@ -422,6 +427,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
         }
+
 
         // ── Run Payment (Approved → Paid) ─────────────────────────────────────
         public IActionResult OnPostPayment([FromBody] BillRequest request)
@@ -465,6 +471,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
         }
 
+
         // ── Close Month (selected rows: bill → pay) ───────────────────────────
         // Task #3: each ID routed to its own table via ReceiptTypes map; direct handled
         public IActionResult OnPostCloseMonth([FromBody] BillRequest request)
@@ -481,6 +488,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 if (!ids.Any())
                     return new JsonResult(new { success = false, message = "No receipts selected" });
 
+                EnsureClosedAtColumn(conn);
                 int billed = 0, paid = 0;
 
                 foreach (var idStr in ids)
@@ -498,10 +506,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                                 AND status NOT IN ('Paid','Closed','ReceiptSubmitted')",
                             new { Id = id });
 
-                        // Pay
+                        // Pay & Close for Monthly Closing
                         paid += conn.Execute(
-                            @"UPDATE transport_requests SET status='Paid', paid_at=NOW(), updated_at=NOW()
-                              WHERE id=@Id AND status IN ('ReceiptSubmitted','StaffApproved','MahberatVerified','Approved','Registered')",
+                            @"UPDATE transport_requests SET status='Closed', paid_at=COALESCE(paid_at, NOW()), closed_at=NOW(), updated_at=NOW()
+                              WHERE id=@Id AND status IN ('ReceiptSubmitted','StaffApproved','MahberatVerified','Approved','Registered','Paid')",
                             new { Id = id });
                     }
                     else
@@ -523,6 +531,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
         }
 
+
         // ── Driver Letter ─────────────────────────────────────────────────────
         public IActionResult OnPostDriverLetter([FromBody] BillRequest request)
         {
@@ -541,6 +550,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
         }
+
 
         // ── Monthly Payment Letter ────────────────────────────────────────────
         public IActionResult OnPostMonthlyPaymentLetter([FromBody] BillRequest request)
@@ -563,6 +573,15 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 });
             }
             catch (Exception ex) { return new JsonResult(new { success = false, message = ex.Message }); }
+        }
+
+        private static void EnsureClosedAtColumn(MySqlConnection conn)
+        {
+            try
+            {
+                conn.Execute("ALTER TABLE transport_requests ADD COLUMN closed_at DATETIME NULL");
+            }
+            catch { }
         }
     }
 

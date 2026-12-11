@@ -3,17 +3,20 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using MySqlConnector;
 using Dapper;
 using CleaningManagmentSystem.Models;
+using CleaningManagmentSystem.Services;
 
 namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 {
     public class ApprovalsModel : PageModel
     {
         private readonly string _connectionString;
+        private readonly RealtimeNotificationService _realtimeService;
 
-        public ApprovalsModel(IConfiguration configuration)
+        public ApprovalsModel(IConfiguration configuration, RealtimeNotificationService realtimeService)
         {
             _connectionString = configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("Connection string not found.");
+            _realtimeService = realtimeService;
         }
 
         public List<dynamic> PendingSubmissions  { get; set; } = new();
@@ -258,7 +261,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             TotalApproved = HistorySubmissions.Count(x =>
                 (string?)x.status is "Approved" or "Billed" or "Paid" or "SubCityFinancePaid" or "Closed" or "FinalPaid");
             TotalRejected = HistorySubmissions.Count(x =>
-                (string?)x.status is "Rejected" or "MahberatRejected");
+                (string?)x.status is "Rejected" or "MahberatRejected" or "StaffRejected");
             var today = DateTime.Today.ToString("yyyy-MM-dd");
             TotalKgToday = HistorySubmissions
                 .Where(x => (string?)x.date == today)
@@ -369,7 +372,154 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public async Task<IActionResult> OnPostRejectAsync(int id, string receiptType, string? notes)
         {
             var userName = HttpContext.Session.GetString("UserName") ?? "Staff";
+            var staffId  = HttpContext.Session.GetInt32("UserId") ?? 0;
+            var reason   = string.IsNullOrWhiteSpace(notes) ? "No reason given" : notes.Trim();
             using var conn = new MySqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            var notified = new HashSet<int>();
+
+            async Task NotifyUserAsync(int uid, int? trId, string? reqNum, string title, string body)
+            {
+                if (uid <= 0 || !notified.Add(uid)) return;
+                try
+                {
+                    await _realtimeService.CreateAndSendNotificationAsync(
+                        _connectionString, uid, trId, reqNum, title, body,
+                        "Warning", "staff_rejected");
+                }
+                catch { }
+            }
+
+            async Task NotifyTransportPartiesAsync(int trId, string? fallbackTitle = null)
+            {
+                if (trId <= 0) return;
+                try
+                {
+                    var tr = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                        SELECT tr.id, tr.request_number, tr.driver_user_id, tr.mahberat_user_id,
+                               tr.mahberat_id, tr.dispatcher_id, tr.driver_name, tr.vehicle_plate,
+                               u.outsource_company_id, u.private_company_id,
+                               COALESCE(tr.mahberat_id, u.mahberat_id) AS eff_mahberat_id,
+                               m.user_id AS mahberat_owner_uid
+                        FROM transport_requests tr
+                        LEFT JOIN users u ON u.id = tr.driver_user_id
+                        LEFT JOIN mahberats m ON m.id = COALESCE(tr.mahberat_id, u.mahberat_id)
+                        WHERE tr.id = @Id", new { Id = trId });
+
+                    if (tr == null) return;
+
+                    string reqNum = (string?)tr.request_number ?? $"TR-{trId}";
+                    string drvName = (string?)tr.driver_name ?? "Driver";
+                    string title = fallbackTitle ?? "❌ Receipt Rejected by Staff";
+
+                    int drvUid = 0;
+                    try { drvUid = Convert.ToInt32(tr.driver_user_id ?? 0); } catch { }
+                    await NotifyUserAsync(drvUid, trId, reqNum, title,
+                        $"Staff ({userName}) rejected your receipt for trip #{reqNum}. Reason: {reason}. Please check and resubmit.");
+
+                    int mUid = 0;
+                    try { mUid = Convert.ToInt32(tr.mahberat_user_id ?? 0); } catch { }
+                    await NotifyUserAsync(mUid, trId, reqNum, title,
+                        $"Staff ({userName}) rejected receipt for trip #{reqNum} (Driver: {drvName}). Reason: {reason}");
+
+                    int mOwnerUid = 0;
+                    try { mOwnerUid = Convert.ToInt32(tr.mahberat_owner_uid ?? 0); } catch { }
+                    await NotifyUserAsync(mOwnerUid, trId, reqNum, title,
+                        $"Staff ({userName}) rejected receipt for trip #{reqNum} (Driver: {drvName}). Reason: {reason}");
+
+                    int effMid = 0;
+                    try { effMid = Convert.ToInt32(tr.eff_mahberat_id ?? 0); } catch { }
+                    if (effMid > 0)
+                    {
+                        var mahberatUsers = await conn.QueryAsync<int>(
+                            "SELECT id FROM users WHERE mahberat_id = @Mid AND role IN ('WeredaMahberat','Mahberat','mahberat')",
+                            new { Mid = effMid });
+                        foreach (var uid in mahberatUsers)
+                            await NotifyUserAsync(uid, trId, reqNum, title,
+                                $"Staff ({userName}) rejected receipt for trip #{reqNum} (Driver: {drvName}). Reason: {reason}");
+                    }
+
+                    int osCompId = 0;
+                    try { osCompId = Convert.ToInt32(tr.outsource_company_id ?? 0); } catch { }
+                    if (osCompId > 0)
+                    {
+                        var osUsers = await conn.QueryAsync<int>(
+                            "SELECT id FROM users WHERE outsource_company_id = @Cid",
+                            new { Cid = osCompId });
+                        foreach (var uid in osUsers)
+                            await NotifyUserAsync(uid, trId, reqNum, title,
+                                $"Staff ({userName}) rejected Outsource trip #{reqNum} (Driver: {drvName}). Reason: {reason}");
+                    }
+
+                    int privCompId = 0;
+                    try { privCompId = Convert.ToInt32(tr.private_company_id ?? 0); } catch { }
+                    if (privCompId > 0)
+                    {
+                        var privUsers = await conn.QueryAsync<int>(
+                            "SELECT id FROM users WHERE private_company_id = @Cid",
+                            new { Cid = privCompId });
+                        foreach (var uid in privUsers)
+                            await NotifyUserAsync(uid, trId, reqNum, title,
+                                $"Staff ({userName}) rejected Private Co. trip #{reqNum} (Driver: {drvName}). Reason: {reason}");
+                    }
+
+                    int dispUid = 0;
+                    try { dispUid = Convert.ToInt32(tr.dispatcher_id ?? 0); } catch { }
+                    await NotifyUserAsync(dispUid, trId, reqNum, title,
+                        $"Staff ({userName}) rejected receipt for trip #{reqNum} (Driver: {drvName}). Reason: {reason}");
+                }
+                catch { }
+            }
+
+            // ── Transport Request reject ──
+            if (receiptType == "Transport")
+            {
+                var prevStatus = await conn.QueryFirstOrDefaultAsync<string>(
+                    "SELECT status FROM transport_requests WHERE id=@Id", new { Id = id }) ?? "ReceiptSubmitted";
+
+                await conn.ExecuteAsync(@"
+                    UPDATE transport_requests
+                    SET status = 'StaffRejected',
+                        staff_id = @StaffId,
+                        staff_name = @By,
+                        staff_notes = @Notes,
+                        staff_action_at = NOW(),
+                        level_2_manager_status = 'Rejected',
+                        level_2_date = NOW(),
+                        updated_at = NOW()
+                    WHERE id = @Id",
+                    new { StaffId = staffId, By = userName, Notes = reason, Id = id });
+
+                try
+                {
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO transport_request_logs
+                            (transport_request_id, from_status, to_status, changed_by_user_id, changed_by_name, changed_by_role, notes)
+                        VALUES (@TrId, @From, 'StaffRejected', @Uid, @By, 'Staff', @Notes)",
+                        new { TrId = id, From = prevStatus, Uid = staffId, By = userName, Notes = reason });
+                }
+                catch { }
+
+                // Also mark any linked staff_receipts / outsource_receipts as Rejected
+                try
+                {
+                    await conn.ExecuteAsync(
+                        "UPDATE staff_receipts SET status='Rejected', rejected_by=@By, rejected_at=NOW(), reject_notes=@Notes WHERE transport_request_id=@Id",
+                        new { By = userName, Notes = reason, Id = id });
+                }
+                catch { }
+                try
+                {
+                    await conn.ExecuteAsync(
+                        "UPDATE outsource_receipts SET status='Rejected', rejected_by=@By, rejected_at=NOW(), reject_notes=@Notes WHERE transport_request_id=@Id",
+                        new { By = userName, Notes = reason, Id = id });
+                }
+                catch { }
+
+                await NotifyTransportPartiesAsync(id);
+                return RedirectToPage();
+            }
 
             // ── Private Company reject ──
             if (receiptType == "Private")
@@ -378,7 +528,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 {
                     await conn.ExecuteAsync(
                         "UPDATE private_company_receipts SET status='Rejected', rejected_by=@By, rejected_at=NOW(), notes=CONCAT(COALESCE(notes,''),' [Rejected: ',@Notes,']') WHERE id=@Id",
-                        new { By = userName, Notes = notes ?? "", Id = id });
+                        new { By = userName, Notes = reason, Id = id });
                 }
                 catch
                 {
@@ -386,15 +536,43 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         "UPDATE private_company_receipts SET status='Rejected' WHERE id=@Id",
                         new { Id = id });
                 }
+
+                try
+                {
+                    var pRow = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                        "SELECT company_id, driver_id, driver_name, receipt_number FROM private_company_receipts WHERE id=@Id",
+                        new { Id = id });
+                    if (pRow != null)
+                    {
+                        string rcpNum = (string?)pRow.receipt_number ?? $"PRV-{id}";
+                        int compId = 0;
+                        try { compId = Convert.ToInt32(pRow.company_id ?? 0); } catch { }
+                        if (compId > 0)
+                        {
+                            var privUsers = await conn.QueryAsync<int>(
+                                "SELECT id FROM users WHERE private_company_id = @Cid", new { Cid = compId });
+                            foreach (var uid in privUsers)
+                                await NotifyUserAsync(uid, id, rcpNum, "❌ Private Receipt Rejected by Staff",
+                                    $"Staff ({userName}) rejected Private receipt #{rcpNum}. Reason: {reason}");
+                        }
+                        int drvId = 0;
+                        try { drvId = Convert.ToInt32(pRow.driver_id ?? 0); } catch { }
+                        await NotifyUserAsync(drvId, id, rcpNum, "❌ Private Receipt Rejected by Staff",
+                            $"Staff ({userName}) rejected your receipt #{rcpNum}. Reason: {reason}");
+                    }
+                }
+                catch { }
+
                 return RedirectToPage();
             }
 
+            // ── Outsource or Mahberat (staff_receipts) reject ──
             var table = receiptType == "Outsource" ? "outsource_receipts" : "staff_receipts";
             try
             {
                 await conn.ExecuteAsync(
                     $"UPDATE {table} SET status='Rejected', rejected_by=@By, rejected_at=NOW(), reject_notes=@Notes WHERE id=@Id",
-                    new { By = userName, Notes = notes ?? "", Id = id });
+                    new { By = userName, Notes = reason, Id = id });
             }
             catch
             {
@@ -403,40 +581,54 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     new { Id = id });
             }
 
-            if (receiptType == "Mahberat")
+            try
             {
-                try
+                var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    $"SELECT transport_request_id, mahberat_user_id, driver_id, driver_name, receipt_number{(receiptType == "Outsource" ? ", company_id" : "")} FROM {table} WHERE id=@Id",
+                    new { Id = id });
+
+                int trId = 0;
+                try { trId = Convert.ToInt32(row?.transport_request_id ?? 0); } catch { }
+
+                if (trId > 0)
                 {
-                    var trId = await conn.QueryFirstOrDefaultAsync<int?>(
-                        "SELECT transport_request_id FROM staff_receipts WHERE id=@Id",
-                        new { Id = id });
+                    await conn.ExecuteAsync(@"
+                        UPDATE transport_requests
+                        SET status = 'StaffRejected',
+                            staff_id = @StaffId,
+                            staff_name = @By,
+                            staff_notes = @Notes,
+                            staff_action_at = NOW(),
+                            level_2_manager_status = 'Rejected',
+                            level_2_date = NOW(),
+                            updated_at = NOW()
+                        WHERE id = @TrId",
+                        new { StaffId = staffId, By = userName, Notes = reason, TrId = trId });
 
-                    if (trId.HasValue && trId.Value > 0)
+                    await NotifyTransportPartiesAsync(trId);
+                }
+
+                string rcpNum = (string?)row?.receipt_number ?? $"RCP-{id}";
+                int mUid = 0;
+                try { mUid = Convert.ToInt32(row?.mahberat_user_id ?? 0); } catch { }
+                await NotifyUserAsync(mUid, trId > 0 ? trId : id, rcpNum, "❌ Receipt Rejected by Staff",
+                    $"Staff ({userName}) rejected receipt #{rcpNum}. Reason: {reason}");
+
+                if (receiptType == "Outsource")
+                {
+                    int compId = 0;
+                    try { compId = Convert.ToInt32(row?.company_id ?? 0); } catch { }
+                    if (compId > 0)
                     {
-                        var driverId = await conn.QueryFirstOrDefaultAsync<int?>(
-                            "SELECT driver_id FROM transport_requests WHERE id=@Id",
-                            new { Id = trId.Value });
-
-                        await conn.ExecuteAsync(
-                            "UPDATE transport_requests SET status='ReceiptSubmitted' WHERE id=@Id AND status='ReceiptSubmitted'",
-                            new { Id = trId.Value });
-
-                        if (driverId.HasValue)
-                            await conn.ExecuteAsync(
-                                @"INSERT INTO transport_notifications
-                                  (recipient_user_id, transport_request_id, request_number, title, body, notification_type)
-                                  VALUES (@Uid,@TrId,
-                                    (SELECT request_number FROM transport_requests WHERE id=@TrId),
-                                    'Receipt Rejected by Staff', @Body, 'Warning')",
-                                new {
-                                    Uid  = driverId.Value,
-                                    TrId = trId.Value,
-                                    Body = $"Staff rejected your receipt. Reason: {notes ?? "No reason given"}. Please resubmit."
-                                });
+                        var osUsers = await conn.QueryAsync<int>(
+                            "SELECT id FROM users WHERE outsource_company_id = @Cid", new { Cid = compId });
+                        foreach (var uid in osUsers)
+                            await NotifyUserAsync(uid, trId > 0 ? trId : id, rcpNum, "❌ Outsource Receipt Rejected by Staff",
+                                $"Staff ({userName}) rejected Outsource receipt #{rcpNum}. Reason: {reason}");
                     }
                 }
-                catch { }
             }
+            catch { }
 
             return RedirectToPage();
         }

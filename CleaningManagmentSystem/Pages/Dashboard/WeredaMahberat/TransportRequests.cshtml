@@ -820,6 +820,7 @@ const STATUS_CFG = {
   ReceiptVerified   :{ label:'Staff Verified',   cls:'sb-green',  icon:'shield-check'      },
   StaffApproved     :{ label:'Staff Approved',   cls:'sb-green',  icon:'check2-circle'     },
   Paid              :{ label:'Paid ✓',           cls:'sb-pay',    icon:'cash-coin'         },
+  Closed            :{ label:'Closed ✓',         cls:'sb-green',  icon:'lock-fill'         },
   DispatcherRejected:{ label:'Rejected',         cls:'sb-red',    icon:'x-circle'          },
   DriverRejected    :{ label:'Driver Rejected (Reassigning)', cls:'sb-amber', icon:'exclamation-triangle' },
   StaffRejected     :{ label:'Rejected',         cls:'sb-red',    icon:'x-circle'          },
@@ -840,9 +841,11 @@ const PATH_STEPS = [
   { key:'MahberatVerified',        short:'Verified'  },
   { key:'StaffApproved',           short:'Approved'  },
   { key:'Paid',                    short:'Paid'      },
+  { key:'Closed',                  short:'Closed'    },
 ];
 const REJECTED_S = ['DispatcherRejected','StaffRejected'];
 const PAID_S     = ['Paid','StaffApproved','ReceiptVerified'];
+const CLOSED_S   = ['Closed'];
 
 function buildPath(status) {
   if (status === 'DriverRejected')
@@ -851,13 +854,14 @@ function buildPath(status) {
     return `<span style="color:#ef4444;font-size:.72rem;font-weight:700"><i class="bi bi-x-circle me-1"></i>${status.replace('Rejected','').replace(/([A-Z])/g,' $1').trim()} Rejected</span>`;
 
   const idx = PATH_STEPS.findIndex(s => s.key === status);
-  const isPaid = status === 'Paid';
+  const isPaidOrClosed = status === 'Paid' || status === 'Closed';
+  const isClosed = status === 'Closed';
 
   return `<div class="path-row">` + PATH_STEPS.map((s, i) => {
     let dotCls = '';
-    if (isPaid || i < idx)       dotCls = isPaid ? 'paid' : 'done';
+    if (isClosed || i < idx || (status === 'Paid' && i <= 8)) dotCls = isPaidOrClosed ? 'paid' : 'done';
     else if (i === idx)          dotCls = 'active';
-    const lineCls = (i < idx || isPaid) ? 'done' : '';
+    const lineCls = (i < idx || isClosed) ? 'done' : '';
     const lblCls  = dotCls;
     const icon    = (dotCls === 'done' || dotCls === 'paid') ? '✓' : (i + 1);
     const line    = i < PATH_STEPS.length - 1 ? `<div class="ps-line ${lineCls}"></div>` : '';
@@ -960,8 +964,9 @@ function renderAll(data) {
     return;
   }
 
-  const activeItems = data.filter(r => !PAID_S.includes(r.status) && !REJECTED_S.includes(r.status));
+  const activeItems = data.filter(r => !PAID_S.includes(r.status) && !CLOSED_S.includes(r.status) && !REJECTED_S.includes(r.status));
   const paidItems   = data.filter(r => PAID_S.includes(r.status));
+  const closedItems = data.filter(r => CLOSED_S.includes(r.status));
   const rejItems    = data.filter(r => REJECTED_S.includes(r.status));
   let html = '';
 
@@ -1049,7 +1054,7 @@ function renderAll(data) {
         </tbody>
       </table>
     </div>`;
-  } else if (!paidItems.length && !rejItems.length) {
+  } else if (!paidItems.length && !closedItems.length && !rejItems.length) {
     html += `<div class="empty-box"><span class="ei"><i class="bi bi-inbox"></i></span>No active requests.</div>`;
   }
 
@@ -1115,6 +1120,41 @@ function renderAll(data) {
               <span class="bill-kg">${kg}</span>
               <span class="bill-cost">${cost}</span>
             </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  // ── CLOSED (MONTHLY CLOSING) ──────────────────────────
+  if (closedItems.length) {
+    const closedTotal = closedItems.reduce((s,r) => s + (parseFloat(r.transport_cost??0)||0), 0);
+    html += `
+    <div class="sec-title mt-3" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <i class="bi bi-lock-fill text-secondary"></i> Closed (Monthly Closing)
+        <span class="sec-badge" style="background:#e2e8f0;color:#334155">${closedItems.length}</span>
+        <span style="font-size:.74rem;color:#475569;font-weight:700">· ETB ${closedTotal.toLocaleString('en',{minimumFractionDigits:2})}</span>
+      </div>
+    </div>
+    <div class="bill-list-wrap mb-3">
+      ${closedItems.map((r,i)=>{
+        const kg   = r.actual_kilogram ? parseFloat(r.actual_kilogram).toFixed(1)+' kg' : '—';
+        const cost = r.transport_cost  ? 'ETB '+parseFloat(r.transport_cost).toFixed(2) : '—';
+        const cDateRaw = r.closed_at || r.paid_at || r.updated_at || r.requested_date;
+        const cDate = cDateRaw ? String(cDateRaw).substring(0,10) : '—';
+        return `
+        <div class="bill-row">
+          <span class="bill-idx">#${i+1}</span>
+          <span class="bill-no">${r.request_number}</span>
+          <span class="bill-date" title="Monthly Closing Date"><i class="bi bi-calendar-check me-1 text-secondary"></i>Closed: ${cDate}</span>
+          <span class="bill-route">${r.pickup_location??'—'} <span style="color:#94a3b8">→</span> ${r.destination??'—'}</span>
+          <span class="bill-driver d-none d-md-inline-block">${r.driver_name??'—'}</span>
+          <span class="bill-kg d-none d-md-inline-block">${kg}</span>
+          <span class="bill-cost d-none d-md-inline-block">${cost}</span>
+          <span class="bill-badge d-none d-md-inline-block"><span class="sb sb-green" style="font-size:.65rem;padding:2px 7px"><i class="bi bi-lock-fill me-1"></i>CLOSED</span></span>
+          <div class="bill-actions d-none d-md-inline-block">
+            <button class="btn-act btn-act-outline" style="font-size:.68rem;padding:3px 8px" onclick="openApprovalForm(${r.id})" title="View Form"><i class="bi bi-receipt"></i></button>
           </div>
         </div>`;
       }).join('')}

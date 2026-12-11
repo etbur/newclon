@@ -5,8 +5,8 @@
     if (userName == null) { Response.Redirect("/Login"); return; }
 
     var allReceipts  = Model.Receipts?.ToList() ?? new List<CleaningManagmentSystem.Models.MonthlyReceipt>();
-    var paidList     = allReceipts.Where(r => r.Status == "Paid" || r.Status == "SubCityFinancePaid").ToList();
-    var approvedList = allReceipts.Where(r => r.Status != "Paid" && r.Status != "SubCityFinancePaid").ToList();
+    var paidList     = allReceipts.Where(r => r.Status == "Paid" || r.Status == "SubCityFinancePaid" || r.Status == "Closed").ToList();
+    var approvedList = allReceipts.Where(r => r.Status != "Paid" && r.Status != "SubCityFinancePaid" && r.Status != "Closed").ToList();
     var totalAmount  = allReceipts.Sum(r => r.TotalAmount);
     var totalPaid    = paidList.Sum(r => r.PaidAmount > 0 ? r.PaidAmount : r.TotalAmount);
 }
@@ -144,8 +144,9 @@
             @foreach (var grp in grouped)
             {
                 var gItems    = grp.ToList();
-                var gPaid     = gItems.Where(r => r.Status == "Paid" || r.Status == "SubCityFinancePaid").ToList();
-                var gApproved = gItems.Where(r => r.Status != "Paid" && r.Status != "SubCityFinancePaid").ToList();
+                var gPaid     = gItems.Where(r => r.Status == "Paid" || r.Status == "SubCityFinancePaid" || r.Status == "Closed").ToList();
+                var gApproved = gItems.Where(r => r.Status != "Paid" && r.Status != "SubCityFinancePaid" && r.Status != "Closed").ToList();
+                var gClosedCount = gItems.Count(r => r.Status == "Closed");
                 var gTotal    = gItems.Sum(r => r.TotalAmount);
                 var gPaidAmt  = gPaid.Sum(r => r.PaidAmount > 0 ? r.PaidAmount : r.TotalAmount);
                 var gBalance  = gTotal - gPaidAmt;
@@ -219,7 +220,7 @@
                         var p  = ParsePart(bill.Source ?? "", 2, "—").Replace("'","\\'");
                         var d3 = ParsePart(bill.Source ?? "", 3, "—").Replace("'","\\'");
                         decimal bk = GetKg(bill);
-                        var sl = (bill.Status == "Paid" || bill.Status == "SubCityFinancePaid") ? "PAID" : "APPROVED";
+                        var sl = (bill.Status == "Paid" || bill.Status == "SubCityFinancePaid" || bill.Status == "Closed") ? "PAID" : "APPROVED";
                         return $"{{no:{bi2+1},ref:'{bill.ReceiptNumber?.Replace("'","\\'")}',pickup:'{p}',dest:'{d3}',kg:{bk.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)},amount:{bill.TotalAmount.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)},status:'{sl}',month:'{bill.Month} {bill.Year}'}}";
                     });
                     var drvN   = dg2.Key.Replace("'","\\'");
@@ -234,7 +235,7 @@
                     var p2     = ParsePart(item.Source ?? "", 2, "").Replace("'","\\'");
                     var d4     = ParsePart(item.Source ?? "", 3, "").Replace("'","\\'");
                     var route2 = p2 != "" ? $"{p2} → {d4}" : "";
-                    var sl     = (item.Status == "Paid" || item.Status == "SubCityFinancePaid") ? "PAID" : "APPROVED";
+                    var sl     = (item.Status == "Paid" || item.Status == "SubCityFinancePaid" || item.Status == "Closed") ? "PAID" : "APPROVED";
                     return $"{{no:{li+1},ref:'{item.ReceiptNumber?.Replace("'","\\'")}',driver:'{drv2}',route:'{route2.Replace("'","\\'")}',amount:{item.TotalAmount.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)},status:'{sl}'}}";
                 });
                 var jsRows    = "[" + string.Join(",", letterRows) + "]";
@@ -242,7 +243,7 @@
 
                 // Split drivers into Paid vs Approved for two-column layout
                 bool IsPaidItem(CleaningManagmentSystem.Models.MonthlyReceipt r)
-                    => r.Status == "Paid" || r.Status == "SubCityFinancePaid";
+                    => r.Status == "Paid" || r.Status == "SubCityFinancePaid" || r.Status == "Closed";
                 bool IsUnbilledItem(CleaningManagmentSystem.Models.MonthlyReceipt r)
                     => !IsPaidItem(r);
 
@@ -300,6 +301,7 @@
                             <span style="font-size:1rem;font-weight:900;color:#065f46">@grp.Key.Month @grp.Key.Year</span>
                             <span style="background:#e2e8f0;color:#334155;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">@gItems.Count Receipts</span>
                             @if (gPaid.Any())    { <span style="background:#059669;color:#fff;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">✓ @gPaid.Count Paid</span> }
+                            @if (gClosedCount > 0){ <span style="background:#334155;color:#fff;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700"><i class="bi bi-lock-fill me-1"></i>@gClosedCount Closed</span> }
                             @if (gApproved.Any()){ <span style="background:#1d4ed8;color:#fff;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">✓ @gApproved.Count Approved</span> }
                             <span style="background:#eff6ff;color:#1d4ed8;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">
                                 <i class="bi bi-truck" style="font-size:.6rem"></i> @gTotalKg.ToString("N1") kg

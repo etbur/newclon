@@ -25,7 +25,7 @@
                 <small class=""text-muted"">Closed — will not be billed.</small>
               </div>";
 
-        if (status == "Rejected")
+        if (status is "Rejected" or "StaffRejected")
             return @"<div class=""d-flex align-items-center gap-2 py-1"">
                 <span class=""badge bg-danger px-3 py-2"">
                   <i class=""bi bi-x-circle me-1""></i>Rejected by Staff (Level 2)
@@ -195,15 +195,6 @@
     }
     else
     {
-        <div class="alert alert-info border-0 shadow-sm mb-3 d-flex align-items-center gap-3 rounded-4">
-            <i class="bi bi-shield-check fs-4 text-success"></i>
-            <div>
-                <strong>These receipts are pending your Staff approval.</strong>
-                Mahberat receipts have been pre-approved by Mahberat (Level 1). Outsource and Private Company receipts come directly to you — no Mahberat step required.
-                Review full receipt &amp; transport path details, set the price per KG, and confirm to approve &amp; bill.
-            </div>
-        </div>
-
         @foreach (var item in Model.PendingSubmissions)
         {
             string rType = item.receiptType?.ToString() ?? "Mahberat";
@@ -258,14 +249,14 @@
                                     onclick="openApproveModal(@item.id, '@rType', @item.kilogram, '@item.weredaName', '@item.driverName')">
                                 <i class="bi bi-check-circle me-1"></i>Approve
                             </button>
-                            <form method="post" asp-page-handler="Reject" class="m-0">
-                                <input type="hidden" name="id" value="@item.id" />
-                                <input type="hidden" name="receiptType" value="@rType" />
-                                <button type="submit" class="btn btn-sm btn-outline-danger px-3 fw-semibold"
-                                        onclick="return confirm('Reject this receipt?');">
-                                    <i class="bi bi-x-circle me-1"></i>Reject
-                                </button>
-                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-danger px-3 fw-semibold"
+                                    data-id="@item.id"
+                                    data-type="@rType"
+                                    data-wereda="@(item.weredaName?.ToString() ?? "")"
+                                    data-driver="@(item.driverName?.ToString() ?? "")"
+                                    onclick="openRejectModal(this)">
+                                <i class="bi bi-x-circle me-1"></i>Reject
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -452,6 +443,7 @@
                 "Approved"            => "bg-success",
                 "Billed"              => "bg-success",
                 "Rejected"            => "bg-danger",
+                "StaffRejected"       => "bg-danger",
                 "MahberatRejected"    => "bg-danger",
                 "Paid"                => "bg-success",
                 "SubCityFinancePaid"  => "bg-success",
@@ -680,6 +672,44 @@
     </div>
 </div>
 
+<!-- Reject Modal -->
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header" style="background:linear-gradient(90deg,#dc3545,#b02a37);color:#fff">
+                <h5 class="modal-title"><i class="bi bi-x-circle-fill me-2"></i>Reject Receipt — Level 2</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3 p-3 bg-light rounded-3">
+                    <div class="d-flex gap-3 flex-wrap">
+                        <div><i class="bi bi-geo-alt text-primary"></i> <span class="fw-semibold" id="rejectInfoWereda"></span></div>
+                        <div><i class="bi bi-person text-secondary"></i> <span id="rejectInfoDriver"></span></div>
+                    </div>
+                </div>
+                <form method="post" asp-page-handler="Reject" id="rejectForm">
+                    <input type="hidden" name="id" id="rejectId" />
+                    <input type="hidden" name="receiptType" id="rejectType" />
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-danger small text-uppercase">Rejection Reason</label>
+                        <textarea class="form-control" name="notes" id="rejectNotes" rows="3"
+                                  placeholder="Enter reason for rejection (sent to Driver, Mahberat &amp; Outsource/Company)..."></textarea>
+                    </div>
+                    <div class="alert alert-warning py-2 small mb-3">
+                        <i class="bi bi-bell me-1"></i>The Driver, Wereda Mahberat, and linked Outsource/Company will be notified of this rejection.
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger px-4 fw-bold">
+                            <i class="bi bi-x-circle me-1"></i>Confirm Reject
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Image Modal -->
 <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -713,6 +743,15 @@
                 ? 'btn tab-pill active btn-primary' : 'btn tab-pill btn-outline-primary';
             document.getElementById('tab-history').className = tab === 'history'
                 ? 'btn tab-pill active btn-secondary' : 'btn tab-pill btn-outline-secondary';
+        }
+
+        function openRejectModal(btn) {
+            document.getElementById('rejectId').value = btn.getAttribute('data-id') || '';
+            document.getElementById('rejectType').value = btn.getAttribute('data-type') || '';
+            document.getElementById('rejectInfoWereda').textContent = btn.getAttribute('data-wereda') || '—';
+            document.getElementById('rejectInfoDriver').textContent = btn.getAttribute('data-driver') || '—';
+            document.getElementById('rejectNotes').value = '';
+            new bootstrap.Modal(document.getElementById('rejectModal')).show();
         }
 
         function openApproveModal(id, type, kg, wereda, driver) {

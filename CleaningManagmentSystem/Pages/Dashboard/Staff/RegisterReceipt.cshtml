@@ -929,6 +929,7 @@
             </div>
             <div class="modal-body px-4 pt-3 pb-2">
                 <form method="post" id="receiptForm" enctype="multipart/form-data">
+                    <input type="hidden" asp-for="ExistingImageUrl" />
                     @if (isEditMode)
                     {
                         <input type="hidden" asp-for="EditId" />
@@ -1079,10 +1080,24 @@
                         <!-- Receipt Image / File -->
                         <div class="col-12">
                             <label class="form-label">Receipt Image / File <span class="text-muted fw-normal">(optional)</span></label>
+                            @if (!string.IsNullOrEmpty(Model.ExistingImageUrl))
+                            {
+                                <div class="alert alert-success py-2 px-3 mb-2 d-flex align-items-center justify-content-between" style="border-radius:.65rem;font-size:.82rem;">
+                                    <span><i class="bi bi-check-circle-fill me-1"></i><strong>Receipt image loaded from Approval</strong> (keep as-is, or choose a new file to replace)</span>
+                                    <a href="@Model.ExistingImageUrl" target="_blank" class="btn btn-sm btn-outline-success py-0 px-2">View</a>
+                                </div>
+                            }
                             <input type="file" class="form-control" name="ImageFile" accept="image/*,.pdf" onchange="previewReceiptImg(this)" style="border-radius:.65rem;border:1.5px solid #e2e8f0" />
-                            <div id="receiptImgPreview" class="mt-2" style="display:none">
-                                <img id="receiptImgPreviewEl" src="" alt="preview"
-                                     style="max-height:120px;border-radius:8px;border:1px solid #dee2e6" />
+                            <div id="receiptImgPreview" class="mt-2" style="@(string.IsNullOrEmpty(Model.ExistingImageUrl) ? "display:none" : "display:block")">
+                                <img id="receiptImgPreviewEl" src="@(Model.ExistingImageUrl ?? "")" alt="preview"
+                                     style="max-height:140px;border-radius:8px;border:1px solid #dee2e6;cursor:pointer"
+                                     onclick="window.open(this.src,'_blank')" />
+                                @if (!string.IsNullOrEmpty(Model.ExistingImageUrl))
+                                {
+                                    <div class="small text-muted mt-1">
+                                        <a href="@Model.ExistingImageUrl" target="_blank" class="text-decoration-none"><i class="bi bi-box-arrow-up-right me-1"></i>Open full image</a>
+                                    </div>
+                                }
                             </div>
                         </div>
 
@@ -1460,7 +1475,7 @@ function setQuickDate(range) {
 var _ddReceipts = [], _ddFiltered = [], _ddTab = 'all';
 var _ddDateStart = null, _ddDateEnd = null;
 
-const BILLED_STATUSES   = ['Approved','Billed','Paid','SubCityFinancePaid','Closed'];
+const BILLED_STATUSES   = ['Approved','Billed','Paid','SubCityFinancePaid'];
 const UNBILLED_STATUSES = ['Registered','Pending'];
 
 function statusBadge(s) {

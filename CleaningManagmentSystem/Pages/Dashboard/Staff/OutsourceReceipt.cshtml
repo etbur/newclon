@@ -348,6 +348,7 @@
         <div class="modal-content">
             <form method="post" id="receiptForm" enctype="multipart/form-data">
                 @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ExistingImageUrl" />
                 @if (isEditMode)
                 {
                     <input type="hidden" asp-for="EditId" />
@@ -462,10 +463,24 @@
                     <!-- Receipt Image / File -->
                     <div class="col-12">
                         <label class="form-label fw-semibold">Receipt Image / File <small class="text-muted">(optional)</small></label>
+                        @if (!string.IsNullOrEmpty(Model.ExistingImageUrl))
+                        {
+                            <div class="alert alert-success py-2 px-3 mb-2 d-flex align-items-center justify-content-between" style="border-radius:.65rem;font-size:.82rem;">
+                                <span><i class="bi bi-check-circle-fill me-1"></i><strong>Receipt image loaded from Approval</strong> (keep as-is, or choose a new file to replace)</span>
+                                <a href="@Model.ExistingImageUrl" target="_blank" class="btn btn-sm btn-outline-success py-0 px-2">View</a>
+                            </div>
+                        }
                         <input type="file" class="form-control" name="ImageFile" accept="image/*,.pdf" onchange="osPreviewImg(this)" />
-                        <div id="osImgPreview" class="mt-2" style="display:none">
-                            <img id="osImgPreviewEl" src="" alt="preview"
-                                 style="max-height:120px;border-radius:8px;border:1px solid #dee2e6" />
+                        <div id="osImgPreview" class="mt-2" style="@(string.IsNullOrEmpty(Model.ExistingImageUrl) ? "display:none" : "display:block")">
+                            <img id="osImgPreviewEl" src="@(Model.ExistingImageUrl ?? "")" alt="preview"
+                                 style="max-height:140px;border-radius:8px;border:1px solid #dee2e6;cursor:pointer"
+                                 onclick="window.open(this.src,'_blank')" />
+                            @if (!string.IsNullOrEmpty(Model.ExistingImageUrl))
+                            {
+                                <div class="small text-muted mt-1">
+                                    <a href="@Model.ExistingImageUrl" target="_blank" class="text-decoration-none"><i class="bi bi-box-arrow-up-right me-1"></i>Open pre-loaded receipt image</a>
+                                </div>
+                            }
                         </div>
                     </div>
                 </div>
