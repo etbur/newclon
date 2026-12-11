@@ -51,6 +51,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
         // ── Defaults from Manager Settings (pre-fill) ──
         public decimal DefaultPricePerKg { get; set; } = 1.4m;
+        public decimal SavedPenaltyFeePct { get; set; } = 0m;
+        public decimal SavedServiceFeePct { get; set; } = 2m;
+        public decimal SavedPenaltyEtb    { get; set; } = 0m;
         public decimal DefaultKg         { get; set; } = 0m;        // Edit properties
         [BindProperty(SupportsGet = true)]
         public int EditId { get; set; }
@@ -172,6 +175,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
                 return RedirectToPage("/Login");
 
+            if (EditId > 0) return OnGetEdit();
+
             LoadData();
             LoadDefaults();
 
@@ -215,18 +220,22 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 {
                     using var conn = new MySqlConnection(_connectionString);
                     PrefilledRequest = conn.QueryFirstOrDefault<dynamic>(@"
-                        SELECT tr.id, tr.request_number, tr.mahberat_user_name,
-                               tr.driver_name, tr.vehicle_plate, tr.vehicle_category,
+                        SELECT tr.id, tr.request_number, tr.receipt_number,
+                               tr.mahberat_user_name, tr.mahberat_name,
+                               tr.driver_user_id, tr.driver_id, tr.driver_name,
+                               tr.vehicle_id, tr.vehicle_plate, tr.vehicle_category,
                                tr.pickup_location, tr.destination, tr.actual_kilogram,
                                tr.transport_cost, tr.requested_date,
                                tr.receipt_photo_url,
-                               COALESCE(tr.receipt_wereda_id, m.wereda_id, 0) AS wereda_id,
-                               COALESCE(u.mahberat_id, 0)         AS mahberat_id,
-                               COALESCE(m.name, tr.mahberat_user_name, '') AS mahberat_name,
-                               COALESCE(m.id, 0)                  AS mahberat_id_resolved
+                               COALESCE(tr.receipt_wereda_id, m.wereda_id, dm.wereda_id, 0) AS wereda_id,
+                               COALESCE(NULLIF(tr.receipt_mahberat_id, 0), NULLIF(tr.mahberat_id, 0), NULLIF(m.id, 0), NULLIF(u.mahberat_id, 0), NULLIF(du.mahberat_id, 0), 0) AS mahberat_id_resolved,
+                               COALESCE(m.name, dm.name, NULLIF(TRIM(tr.mahberat_name), ''), tr.mahberat_user_name, '') AS mahberat_name
                         FROM transport_requests tr
-                        LEFT JOIN users  u ON u.id = tr.mahberat_user_id
-                        LEFT JOIN mahberats m ON m.id = u.mahberat_id
+                        LEFT JOIN users u ON u.id = tr.mahberat_user_id
+                        LEFT JOIN mahberats m ON m.id = COALESCE(NULLIF(tr.receipt_mahberat_id, 0), NULLIF(tr.mahberat_id, 0), u.mahberat_id)
+                                              OR (u.mahberat_id IS NULL AND tr.mahberat_user_id IS NOT NULL AND m.user_id = tr.mahberat_user_id)
+                        LEFT JOIN users du ON du.id = tr.driver_user_id
+                        LEFT JOIN mahberats dm ON dm.id = du.mahberat_id
                         WHERE tr.id = @Id",
                         new { Id = ApprovedRequestId.Value });
 
@@ -240,14 +249,91 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                                         ? (DateTime)PrefilledRequest.requested_date : DateTime.Today;
                         TimeString = DateTime.Now.ToString("HH:mm");
 
-                        // Pre-select wereda and mahberat dropdowns
-                        int wId = 0, mId = 0;
+                        string recNumStr = Convert.ToString(PrefilledRequest.receipt_number) ?? "";
+                        if (!string.IsNullOrWhiteSpace(recNumStr))
+                            ReceiptNumber = recNumStr.Trim();
+
+                        // 1. Pre-select Wereda
+                        int wId = 0;
                         try { wId = Convert.ToInt32(PrefilledRequest.wereda_id); } catch { }
+                        if (wId <= 0)
+                        {
+                            string pickupLoc = (Convert.ToString(PrefilledRequest.pickup_location) ?? "").Trim();
+                            if (!string.IsNullOrEmpty(pickupLoc))
+                            {
+                                var wMatch = Weredas.FirstOrDefault(w => w.Name.Equals(pickupLoc, StringComparison.OrdinalIgnoreCase));
+                                if (wMatch != null) wId = wMatch.Id;
+                            }
+                        }
+                        if (wId > 0) WeredaId = wId;
+
+                        // 2. Pre-select Mahberat (by resolved ID or by name fallback)
+                        int mId = 0;
                         try { mId = Convert.ToInt32(PrefilledRequest.mahberat_id_resolved); } catch { }
-                        if (wId > 0) WeredaId   = wId;
+                        if (mId <= 0)
+                        {
+                            string mName = (Convert.ToString(PrefilledRequest.mahberat_name) ?? "").Trim();
+                            if (!string.IsNullOrEmpty(mName))
+                            {
+                                var mMatch = Mahberats.FirstOrDefault(x => x.Name.Equals(mName, StringComparison.OrdinalIgnoreCase));
+                                if (mMatch != null) mId = mMatch.Id;
+                            }
+                        }
                         if (mId > 0) MahberatId = mId;
 
-                        Message    = $"✓ Transport request {PrefilledRequest.request_number} approved — complete the receipt below.";
+                        // 3. Pre-select Vehicle / Plate Number
+                        int vId = 0;
+                        try { vId = Convert.ToInt32(PrefilledRequest.vehicle_id ?? 0); } catch { }
+                        string plateStr = (Convert.ToString(PrefilledRequest.vehicle_plate) ?? "").Trim();
+                        if (vId > 0 && !Vehicles.Any(v => v.Id == vId))
+                        {
+                            var vRow = conn.QueryFirstOrDefault<Vehicle>(
+                                "SELECT id AS Id, plate_number AS PlateNumber, vehicle_type AS VehicleType, model AS Model, color AS Color, driver_id AS DriverId, driver_name AS DriverName, status AS Status FROM vehicles WHERE id = @Id LIMIT 1",
+                                new { Id = vId });
+                            if (vRow != null) Vehicles.Add(vRow);
+                        }
+                        if (vId <= 0 && !string.IsNullOrEmpty(plateStr))
+                        {
+                            var vMatch = Vehicles.FirstOrDefault(v => v.PlateNumber.Equals(plateStr, StringComparison.OrdinalIgnoreCase));
+                            if (vMatch != null)
+                            {
+                                vId = vMatch.Id;
+                            }
+                            else
+                            {
+                                var vRow = conn.QueryFirstOrDefault<Vehicle>(
+                                    "SELECT id AS Id, plate_number AS PlateNumber, vehicle_type AS VehicleType, model AS Model, color AS Color, driver_id AS DriverId, driver_name AS DriverName, status AS Status FROM vehicles WHERE LOWER(TRIM(plate_number)) = LOWER(TRIM(@Pl)) LIMIT 1",
+                                    new { Pl = plateStr });
+                                if (vRow != null)
+                                {
+                                    Vehicles.Add(vRow);
+                                    vId = vRow.Id;
+                                }
+                            }
+                        }
+                        if (vId > 0) VehicleId = vId;
+
+                        // 4. Pre-select Driver
+                        int dId = 0;
+                        try { dId = Convert.ToInt32(PrefilledRequest.driver_user_id ?? 0); } catch { }
+                        if (dId <= 0)
+                        {
+                            try { dId = Convert.ToInt32(PrefilledRequest.driver_id ?? 0); } catch { }
+                        }
+                        string drvName = (Convert.ToString(PrefilledRequest.driver_name) ?? "").Trim();
+                        if (dId > 0 && !Drivers.Any(d => d.Id == dId))
+                        {
+                            if (!string.IsNullOrEmpty(drvName))
+                                Drivers.Add(new DriverModel { Id = dId, FullName = drvName, IsActive = true });
+                        }
+                        if (dId <= 0 && !string.IsNullOrEmpty(drvName))
+                        {
+                            var dMatch = Drivers.FirstOrDefault(d => d.FullName.Equals(drvName, StringComparison.OrdinalIgnoreCase));
+                            if (dMatch != null) dId = dMatch.Id;
+                        }
+                        if (dId > 0) DriverId = dId;
+
+                        Message    = $"✓ Transport request {PrefilledRequest.request_number} ready — complete registration to approve.";
                         IsSuccess  = true;
                     }
                 }
@@ -343,7 +429,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                               driver_id = @DriverId, driver_name = @DriverName,
                               receipt_time = @ReceiptTime, receipt_date = @Date,
                               kilogram = @Kilogram, price = @Price, total_price = @TotalPrice,
-                              registered_by = @RegisteredBy, status = 'Billed',
+                              registered_by = @RegisteredBy, status = 'Approved',
                               receipt_number = @ReceiptNum,
                               mahberat_user_id = COALESCE(@MahberatUserId, mahberat_user_id),
                               sub_city_id = COALESCE(@SubCityId, sub_city_id),
@@ -377,19 +463,24 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 }
                 else
                 {
+                    var newStatus = FromApproval == "true" ? "Approved" : "Registered";
                     connection.Execute(
                         @"INSERT INTO staff_receipts 
                             (wereda_id, wereda_name, mahberat_id, mahberat_name, 
                              vehicle_id, plate_number, driver_id, driver_name,
                              receipt_time, receipt_date, kilogram, price, total_price,
                              registered_by, status, registered_at, receipt_number,
-                             mahberat_user_id, sub_city_id, receipt_type, image_url)
+                             mahberat_user_id, sub_city_id, receipt_type, image_url,
+                             approved_by, approved_at, transport_request_id)
                           VALUES 
                             (@WeredaId, @WeredaName, @MahberatId, @MahberatName,
                              @VehicleId, @PlateNumber, @DriverId, @DriverName,
                              @ReceiptTime, @Date, @Kilogram, @Price, @TotalPrice,
-                             @RegisteredBy, 'Registered', NOW(), @ReceiptNum,
-                             @MahberatUserId, @SubCityId, 'Mahberat', @ImageUrl)",
+                             @RegisteredBy, @Status, NOW(), @ReceiptNum,
+                             @MahberatUserId, @SubCityId, 'Mahberat', @ImageUrl,
+                             CASE WHEN @Status = 'Approved' THEN @RegisteredBy ELSE NULL END,
+                             CASE WHEN @Status = 'Approved' THEN NOW() ELSE NULL END,
+                             @TrId)",
                         new
                         {
                             WeredaId,
@@ -406,10 +497,12 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                             Price,
                             TotalPrice  = Math.Round(Kilogram * Price, 2),
                             RegisteredBy = userName,
+                            Status = newStatus,
                             ReceiptNum = finalReceiptNum,
                             MahberatUserId = mahberatUserId,
                             SubCityId = subCityId,
-                            ImageUrl = imageUrl
+                            ImageUrl = imageUrl,
+                            TrId = (FromApproval == "true" && ApprovedRequestId.HasValue && ApprovedRequestId > 0) ? ApprovedRequestId.Value : (int?)null
                         });
                 }
 
@@ -439,28 +532,25 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                             {
                                 decimal cost = Kilogram * Price;
 
-                                // Mark as Closed (sub-city finance = final step).
+                                // Mark as StaffApproved (Sub-City Finance completes final payment).
+                                var staffIdVal = HttpContext.Session.GetInt32("UserId") ?? 0;
                                 conn2.Execute(
                                     @"UPDATE transport_requests
-                                      SET status               = 'Closed',
+                                      SET status               = 'StaffApproved',
                                           transport_cost       = @Cost,
-                                          finance_staff_name   = @StaffName,
+                                          staff_id             = @StaffId,
+                                          staff_name           = @StaffName,
                                           staff_action_at      = NOW(),
-                                          paid_at              = NOW(),
-                                          closed_at            = NOW(),
-                                          transaction_number   = @TxNum
+                                          transaction_number   = COALESCE(NULLIF(transaction_number, ''), @TxNum),
+                                          updated_at           = NOW()
                                       WHERE id = @Id",
                                     new {
                                         Cost      = cost,
+                                        StaffId   = staffIdVal,
                                         StaffName = userName,
                                         TxNum     = $"TXN-{DateTime.Now:yyyyMMddHHmmss}",
                                         Id        = trId.Value
                                     });
-
-                                // Mark staff_receipts as Billed
-                                conn2.Execute(
-                                    $"UPDATE {tbl} SET status = 'Billed' WHERE id = @Id",
-                                    new { Id = ApprovedReceiptId.Value });
 
                                 // Insert into monthly_receipts
                                 string rNum = (string)tr.request_number;
@@ -507,17 +597,18 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         using var conn3 = new MySqlConnection(_connectionString);
                         decimal cost = Kilogram * Price;
                         var txn = $"TXN-{DateTime.Now:yyyyMMddHHmmss}";
+                        var staffIdVal2 = HttpContext.Session.GetInt32("UserId") ?? 0;
                         conn3.Execute(@"
                             UPDATE transport_requests
-                            SET status='Closed',
+                            SET status='StaffApproved',
                                 transport_cost=@Cost,
-                                finance_staff_name=@StaffName,
+                                staff_id=@StaffId,
+                                staff_name=@StaffName,
                                 staff_action_at=NOW(),
-                                paid_at=NOW(),
-                                closed_at=NOW(),
-                                transaction_number=@Txn
-                            WHERE id=@Id AND status='StaffApproved'",
-                            new { Cost = cost, Txn = txn,
+                                transaction_number=COALESCE(NULLIF(transaction_number,''), @Txn),
+                                updated_at=NOW()
+                            WHERE id=@Id",
+                            new { Cost = cost, StaffId = staffIdVal2, Txn = txn,
                                   StaffName = userName, Id = ApprovedRequestId.Value });
 
                         // Insert into monthly_receipts
@@ -563,6 +654,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 Kilogram = 0;
                 Price = 0;
                 EditId = 0;
+
+                if (FromApproval == "true")
+                {
+                    return RedirectToPage("/Dashboard/Staff/Approvals", new { tab = "history" });
+                }
                 EditMode = null;
             }
             catch (Exception ex)
@@ -764,6 +860,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 Kilogram = 0;
                 Price = 0;
                 EditId = 0;
+
+                if (FromApproval == "true")
+                {
+                    return RedirectToPage("/Dashboard/Staff/Approvals", new { tab = "history" });
+                }
                 EditMode = null;
             }
             catch (Exception ex)
@@ -1083,10 +1184,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 var rows = await connection.ExecuteAsync(
                     @"UPDATE staff_receipts
                       SET status = 'Paid',
-                          approved_by = @By,
-                          approved_at = NOW(),
+                          approved_by = COALESCE(NULLIF(approved_by, ''), @By),
+                          approved_at = COALESCE(approved_at, NOW()),
                           updated_at = NOW()
-                      WHERE id = @Id AND status = 'Billed'",
+                      WHERE id = @Id AND status IN ('Approved', 'Billed')",
                     new { Id = id, By = userName });
 
                 if (rows > 0)
@@ -1096,7 +1197,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 }
                 else
                 {
-                    Message = "Receipt not found or was not in Billed status.";
+                    Message = "Receipt not found or was not in Approved status.";
                     IsSuccess = false;
                 }
             }
@@ -1131,19 +1232,82 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 using var connection = new MySqlConnection(_connectionString);
                 // Sub-city Finance is the final step — mark the request as Closed immediately.
                 await connection.ExecuteAsync(
-                    "UPDATE staff_receipts SET status = 'Closed' WHERE id = @Id",
+                    "UPDATE staff_receipts SET status = 'Closed', updated_at = NOW() WHERE id = @Id",
                     new { Id = id });
                 Message = "Receipt marked as Closed — payment complete.";
                 IsSuccess = true;
             }
             catch (Exception ex)
             {
-                Message = $"Error marking as paid: {ex.Message}";
+                Message = $"Error marking as closed: {ex.Message}";
                 IsSuccess = false;
             }
 
             LoadData();
             return Page();
+        }
+
+        public async Task<IActionResult> OnPostPaySelectedAsync(string ids)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return RedirectToPage("/Login");
+
+            var idList = (ids ?? "").Split(',').Select(s => s.Trim()).Where(s => int.TryParse(s, out _)).Select(int.Parse).ToList();
+            if (!idList.Any()) { Message = "No receipts selected."; IsSuccess = false; LoadData(); LoadDefaults(); return Page(); }
+
+            using var conn = new MySqlConnection(_connectionString);
+            int updated = await conn.ExecuteAsync(
+                "UPDATE staff_receipts SET status = 'Paid', updated_at = NOW() WHERE id IN @Ids AND status IN ('Approved', 'Billed')",
+                new { Ids = idList });
+            Message = updated > 0 ? $"{updated} receipt(s) marked as Paid." : "No Approved receipts selected.";
+            IsSuccess = updated > 0;
+            LoadData(); LoadDefaults();
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostCloseSelectedAsync(string ids)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return RedirectToPage("/Login");
+
+            var idList = (ids ?? "").Split(',').Select(s => s.Trim()).Where(s => int.TryParse(s, out _)).Select(int.Parse).ToList();
+            if (!idList.Any()) { Message = "No receipts selected."; IsSuccess = false; LoadData(); LoadDefaults(); return Page(); }
+
+            using var conn = new MySqlConnection(_connectionString);
+            int updated = await conn.ExecuteAsync(
+                "UPDATE staff_receipts SET status = 'Closed', updated_at = NOW() WHERE id IN @Ids AND status IN ('Paid', 'SubCityFinancePaid')",
+                new { Ids = idList });
+            await conn.ExecuteAsync(@"
+                UPDATE transport_requests tr
+                INNER JOIN staff_receipts sr ON sr.transport_request_id = tr.id
+                SET tr.status = 'Closed', tr.paid_at = COALESCE(tr.paid_at, NOW()), tr.closed_at = NOW(), tr.updated_at = NOW()
+                WHERE sr.id IN @Ids", new { Ids = idList });
+
+            Message = updated > 0 ? $"{updated} receipt(s) closed successfully." : "No Paid receipts selected to close.";
+            IsSuccess = updated > 0;
+            LoadData(); LoadDefaults();
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostSaveFeesAsync([FromForm] decimal penaltyFeePct, [FromForm] decimal serviceFeePct, [FromForm] decimal penaltyEtb)
+        {
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (!RoleHelper.IsStaffRole(userRole))
+                return new JsonResult(new { success = false, message = "Unauthorized" });
+
+            using var conn = new MySqlConnection(_connectionString);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            await conn.ExecuteAsync(@"
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyFeePct', @V1) ON DUPLICATE KEY UPDATE setting_value = @V1;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_ServiceFeePct', @V2) ON DUPLICATE KEY UPDATE setting_value = @V2;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyEtb', @V3) ON DUPLICATE KEY UPDATE setting_value = @V3;",
+                new { V1 = penaltyFeePct.ToString(inv), V2 = serviceFeePct.ToString(inv), V3 = penaltyEtb.ToString(inv) });
+
+            return new JsonResult(new { success = true });
         }
 
         private string GetWeredaName(int weredaId)
@@ -1237,6 +1401,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         "SELECT setting_value FROM system_settings WHERE setting_key = 'DefaultKg'");
                     if (kgVal != null && decimal.TryParse(kgVal, out var k))
                         DefaultKg = k;
+
+                    var pf = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyFeePct'");
+                    if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                    var sf = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_ServiceFeePct'");
+                    if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sfVal)) SavedServiceFeePct = sfVal;
+                    var pe = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyEtb'");
+                    if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var peVal)) SavedPenaltyEtb = peVal;
                 }
                 catch { /* table doesn't exist yet */ }
             }

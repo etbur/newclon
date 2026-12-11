@@ -20,72 +20,65 @@
 }
 .main-content { background:var(--dsp-bg); min-height:100vh; }
 
-/* ── modern hero header ── */
+/* ── modern light header ── */
 .dsp-hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 58%, #312e81 100%);
-    padding: 1.35rem 1.5rem 1.45rem;
-    color: #fff;
-    position: relative;
-    overflow: hidden;
-}
-.dsp-hero::after {
-    content:''; position:absolute; right:-60px; top:-60px;
-    width:240px; height:240px; border-radius:50%;
-    background:radial-gradient(circle, rgba(99,102,241,.28) 0%, transparent 70%);
-    pointer-events:none;
+    background: #ffffff;
+    border-bottom: 1px solid var(--dsp-border);
+    padding: 1rem 1.5rem 1.1rem;
+    color: var(--dsp-text);
 }
 .dsp-hero-top {
     display:flex; align-items:center; justify-content:space-between;
-    flex-wrap:wrap; gap:1rem; position:relative; z-index:1;
+    flex-wrap:wrap; gap:1rem;
 }
-.dsp-title-wrap { display:flex; align-items:center; gap:.85rem; }
+.dsp-title-wrap { display:flex; align-items:center; gap:.75rem; }
 .dsp-icon-box {
-    width:44px; height:44px; border-radius:12px;
-    background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18);
+    width:38px; height:38px; border-radius:10px;
+    background:var(--dsp-indigo-soft); border:1px solid #c7d2fe;
     display:flex; align-items:center; justify-content:center;
-    font-size:1.25rem; color:#a5b4fc; backdrop-filter:blur(8px);
+    font-size:1.1rem; color:var(--dsp-indigo);
 }
-.dsp-title { font-size:1.2rem; font-weight:800; letter-spacing:-.2px; margin:0; display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; }
-.dsp-sub { font-size:.76rem; color:rgba(255,255,255,.68); margin-top:.15rem; display:flex; align-items:center; gap:.5rem; }
-.live-dot { width:7px; height:7px; border-radius:50%; background:#34d399; display:inline-block; box-shadow:0 0 0 3px rgba(52,211,153,.25); }
+.dsp-title { font-size:1.12rem; font-weight:800; letter-spacing:-.2px; margin:0; color:var(--dsp-text); display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.dsp-sub { font-size:.74rem; color:var(--dsp-muted); margin-top:.1rem; display:flex; align-items:center; gap:.45rem; }
+.live-dot { width:7px; height:7px; border-radius:50%; background:#10b981; display:inline-block; box-shadow:0 0 0 3px rgba(16,185,129,.2); }
 .sc-badge {
-    display:inline-flex; align-items:center; gap:.35rem;
-    background:rgba(56,189,248,.16); border:1px solid rgba(56,189,248,.35);
-    color:#bae6fd; padding:.2rem .65rem; border-radius:999px;
-    font-size:.72rem; font-weight:700;
+    display:inline-flex; align-items:center; gap:.3rem;
+    background:#eff6ff; border:1px solid #bfdbfe;
+    color:#1d4ed8; padding:.18rem .6rem; border-radius:999px;
+    font-size:.7rem; font-weight:700;
 }
 .btn-hero-refresh {
-    display:inline-flex; align-items:center; gap:.45rem;
-    padding:.48rem 1rem; border-radius:10px;
-    background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22);
-    color:#fff; font-size:.8rem; font-weight:600; cursor:pointer;
-    backdrop-filter:blur(8px); transition:all .18s;
+    display:inline-flex; align-items:center; gap:.4rem;
+    padding:.42rem .9rem; border-radius:9px;
+    background:#f8fafc; border:1px solid var(--dsp-border);
+    color:var(--dsp-text); font-size:.78rem; font-weight:600; cursor:pointer;
+    transition:all .15s;
 }
-.btn-hero-refresh:hover { background:rgba(255,255,255,.22); transform:translateY(-1px); }
+.btn-hero-refresh:hover { background:#f1f5f9; border-color:#cbd5e1; }
 
 /* ── KPI stat grid ── */
 .kpi-grid {
     display:grid; grid-template-columns:repeat(4, minmax(0, 1fr));
-    gap:.85rem; margin-top:1.15rem; position:relative; z-index:1;
+    gap:.75rem; margin-top:.95rem;
 }
 .kpi-card {
-    background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14);
-    border-radius:14px; padding:.85rem 1rem;
-    display:flex; align-items:center; justify-content:space-between; gap:.75rem;
-    cursor:pointer; transition:all .18s; backdrop-filter:blur(8px);
+    background:#f8fafc; border:1px solid var(--dsp-border);
+    border-radius:12px; padding:.7rem .9rem;
+    display:flex; align-items:center; justify-content:space-between; gap:.65rem;
+    cursor:pointer; transition:all .15s;
 }
-.kpi-card:hover { background:rgba(255,255,255,.15); transform:translateY(-2px); }
-.kpi-lbl { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:rgba(255,255,255,.7); }
-.kpi-val { font-size:1.55rem; font-weight:800; line-height:1.1; color:#fff; margin-top:.15rem; }
-.kpi-hint { font-size:.68rem; color:rgba(255,255,255,.55); margin-top:.1rem; }
+.kpi-card:hover { background:#ffffff; border-color:#cbd5e1; box-shadow:0 4px 12px rgba(15,23,42,.05); transform:translateY(-1px); }
+.kpi-lbl { font-size:.66rem; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--dsp-muted); }
+.kpi-val { font-size:1.35rem; font-weight:800; line-height:1.15; color:var(--dsp-text); margin-top:.1rem; }
+.kpi-hint { font-size:.66rem; color:#94a3b8; margin-top:.08rem; }
 .kpi-ico {
-    width:40px; height:40px; border-radius:11px; flex-shrink:0;
-    display:flex; align-items:center; justify-content:center; font-size:1.15rem;
+    width:36px; height:36px; border-radius:10px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:1rem;
 }
-.kpi-pending .kpi-ico  { background:rgba(251,191,36,.2); color:#fcd34d; }
-.kpi-assigned .kpi-ico { background:rgba(167,139,250,.22); color:#ddd6fe; }
-.kpi-active .kpi-ico   { background:rgba(52,211,153,.2); color:#6ee7b7; }
-.kpi-total .kpi-ico    { background:rgba(96,165,250,.2); color:#93c5fd; }
+.kpi-pending .kpi-ico  { background:#fef3c7; color:#d97706; }
+.kpi-assigned .kpi-ico { background:#eef2ff; color:#4f46e5; }
+.kpi-active .kpi-ico   { background:#d1fae5; color:#059669; }
+.kpi-total .kpi-ico    { background:#dbeafe; color:#2563eb; }
 
 /* ── workspace body ── */
 .dsp-body { padding:1.25rem 1.5rem 2rem; }
@@ -198,12 +191,12 @@
 .tcard-wrap { overflow-x:auto; }
 .req-table { width:100%; border-collapse:collapse; }
 .req-table thead th {
-    background:#f8fafc; padding:.75rem 1rem;
-    font-size:.68rem; font-weight:700; color:#64748b;
-    text-transform:uppercase; letter-spacing:.6px;
+    background:#f8fafc; padding:.6rem .65rem;
+    font-size:.66rem; font-weight:700; color:#64748b;
+    text-transform:uppercase; letter-spacing:.55px;
     border-bottom:1.5px solid #e2e8f0; white-space:nowrap;
 }
-.req-table tbody td { padding:.85rem 1rem; vertical-align:middle; border-bottom:1px solid #f1f5f9; }
+.req-table tbody td { padding:.68rem .65rem; vertical-align:middle; border-bottom:1px solid #f1f5f9; }
 .req-table tbody tr:last-child td { border-bottom:none; }
 .req-table tbody tr.data-row:hover td { background:#f8fafc; }
 .req-table tbody tr.tracker-row td { padding:0; background:#fafbff; }
@@ -509,8 +502,8 @@
                             <th style="text-align:center">KG</th>
                             <th style="text-align:center">Cost</th>
                             <th>Status</th>
+                            <th style="text-align:center">Actions</th>
                             <th>Path Progress</th>
-                            <th style="text-align:right;padding-right:1rem">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="requestsBody">
@@ -901,27 +894,27 @@ function renderCards(data) {
 ─────────────────────────────── */
 function buildInlinePath(status, notes) {
     if (status === 'DriverRejected') {
-        return `<span style="color:#d97706;font-size:.72rem;font-weight:700"><i class="bi bi-arrow-repeat me-1"></i>Driver Rejected${notes ? ' · ' + esc(notes) : ''}</span>`;
+        return `<span style="color:#d97706;font-size:.72rem;font-weight:700"><i class="bi bi-arrow-repeat me-1"></i>Reassign${notes ? ' · ' + esc(notes) : ''}</span>`;
     }
     if (REJECTED_SET.has(status)) {
         const who = status.replace('Rejected','').replace(/([A-Z])/g,' $1').trim();
         return `<span style="color:#ef4444;font-size:.72rem;font-weight:700"><i class="bi bi-x-circle me-1"></i>Rejected (${who})</span>`;
     }
     const shortLabels = ['Submit','Dispatch','Accept','Pickup','OK Pickup','Receipt','Verified','Approved','Paid'];
-    const idx = STEPS.findIndex(s => s.key === status);
+    const idx = Math.max(0, STEPS.findIndex(s => s.key === status));
     const isPaid = status === 'Paid';
-    return `<div class="path-row">` + STEPS.map((s, i) => {
-        let dotCls = '';
-        if (isPaid || i < idx) dotCls = isPaid ? 'paid' : 'done';
-        else if (i === idx)    dotCls = 'active';
-        const lineCls = isPaid ? 'paid' : (i < idx ? 'done' : '');
-        const icon    = (dotCls === 'done' || dotCls === 'paid') ? '✓' : (i + 1);
-        const line    = i < STEPS.length - 1 ? `<div class="ps-line ${lineCls}"></div>` : '';
-        return `<div class="ps-col" title="${s.label} (${s.actor})">
-            <div class="ps-dot ${dotCls}">${icon}</div>
-            <div class="ps-lbl ${dotCls}">${shortLabels[i]}</div>
-        </div>${line}`;
-    }).join('') + `</div>`;
+    const pct = isPaid ? 100 : Math.round(((idx + 1) / STEPS.length) * 100);
+    const barColor = isPaid ? '#10b981' : '#4f46e5';
+    const stepText = isPaid ? '9/9 · Paid ✓' : `Step ${idx + 1}/9 · ${shortLabels[idx] || ''}`;
+    return `<div style="min-width:125px">
+        <div style="display:flex;justify-content:space-between;font-size:.69rem;font-weight:700;color:${isPaid ? '#059669' : '#334155'};margin-bottom:4px">
+            <span>${stepText}</span>
+            <span style="color:#94a3b8">${pct}%</span>
+        </div>
+        <div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden">
+            <div style="height:100%;width:${pct}%;background:${barColor};border-radius:999px;transition:width .25s"></div>
+        </div>
+    </div>`;
 }
 
 function renderTable(data) {
@@ -973,8 +966,8 @@ function renderTable(data) {
             <td>
                 <span class="sbadge ${cfg.cls}"><i class="bi bi-${cfg.icon}"></i>${cfg.label}</span>
             </td>
-            <td style="min-width:340px">${buildInlinePath(norm, r.driver_notes)}</td>
-            <td style="text-align:right;padding-right:1rem">${buildActionsHtml(r)}</td>
+            <td style="text-align:center;white-space:nowrap">${buildActionsHtml(r)}</td>
+            <td style="min-width:135px;padding-right:1rem">${buildInlinePath(norm, r.driver_notes)}</td>
         </tr>`;
     }).join('');
 }

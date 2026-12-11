@@ -38,7 +38,7 @@ class ApiService {
     try {
       final res = await http
           .get(Uri.parse(local))
-          .timeout(const Duration(milliseconds: 1200));
+          .timeout(const Duration(milliseconds: 2500));
       if (res.statusCode < 500) {
         _activeBase = local;
         debugPrint('[ApiService] Using local server: $_activeBase');
@@ -119,6 +119,9 @@ class ApiService {
   }
 
   Future<UserModel?> login(String username, String password) async {
+    if (kDebugMode && _activeBase != _localBase) {
+      await checkLocalServer();
+    }
     final response = await http
         .post(
           Uri.parse('$baseUrl/login'),
@@ -127,6 +130,7 @@ class ApiService {
         )
         .timeout(const Duration(seconds: 15));
 
+    debugPrint('[ApiService] login(${_baseHost}) -> ${response.statusCode}');
     if (response.statusCode == 200) {
       return UserModel.fromJson(jsonDecode(response.body));
     }

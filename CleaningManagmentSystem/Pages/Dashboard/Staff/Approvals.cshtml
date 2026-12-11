@@ -39,7 +39,6 @@
             var steps3 = new[] {
                 ("Submitted",        "Driver / Staff"),
                 ("Staff Review",     "You"),
-                ("Billed",           "You"),
                 ("Sub-City Finance", "Finance — Closed"),
             };
             int cur3 = status switch {
@@ -49,11 +48,11 @@
                 "ReceiptSubmitted"   => 1,
                 "ReceiptVerified"    => 1,
                 "Approved"           => 2,
-                "Billed"             => 3,
-                "Paid"               => 4,
-                "SubCityFinancePaid" => 4,
-                "Closed"             => 4,
-                "FinalPaid"          => 4,
+                "Billed"             => 2,
+                "Paid"               => 3,
+                "SubCityFinancePaid" => 3,
+                "Closed"             => 3,
+                "FinalPaid"          => 3,
                 _                    => 1
             };
             var sb3 = new System.Text.StringBuilder();
@@ -72,22 +71,21 @@
             return sb3.ToString();
         }
 
-        // Mahberat receipts: full 5-step flow
+        // Mahberat receipts: full 4-step flow
         var steps = new[] {
             ("Submitted",          "Driver / Staff"),
             ("Mahberat Review",    "Mahberat ✓"),
             ("Staff Review",       "You"),
-            ("Billed",             "You"),
             ("Sub-City Finance",   "Finance — Closed"),
         };
         int cur = status switch {
             "Pending"             => ma == 1 ? 2 : 1,
             "Approved"            => 2,
-            "Billed"              => 3,
+            "Billed"              => 2,
             "Paid"                => 4,
-            "SubCityFinancePaid"  => 5,
-            "Closed"              => 5,
-            "FinalPaid"           => 5,
+            "SubCityFinancePaid"  => 4,
+            "Closed"              => 4,
+            "FinalPaid"           => 4,
             _                     => 1
         };
         var sb = new System.Text.StringBuilder();
@@ -129,6 +127,20 @@
     .rcp-done  .rcp-label,.rcp-active .rcp-label{color:#198754;font-weight:600}
     .rcp-actor{font-size:9px;text-align:center;color:#adb5bd;max-width:88px;margin-top:1px}
     .rcp-active .rcp-actor{color:#198754;font-weight:600}
+
+    /* ── Redesigned Approval & History Cards ── */
+    .rcp-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.04);margin-bottom:16px;overflow:hidden;transition:box-shadow .2s ease,transform .2s ease}
+    .rcp-card:hover{box-shadow:0 8px 24px rgba(15,23,42,.08)}
+    .rcp-card-head{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+    .rcp-card-body{padding:16px 18px}
+    .rcp-card-foot{background:#f8fafc;border-top:1px solid #e2e8f0;padding:10px 18px}
+    .rcp-meta-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 13px;height:100%}
+    .rcp-meta-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b;margin-bottom:4px}
+    .rcp-path-box{background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border:1px solid #bfdbfe;border-radius:12px;padding:12px 15px;margin-top:12px}
+    .rcp-path-route{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-weight:700;color:#0f172a;font-size:.93rem}
+    .rcp-path-node{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:4px 12px;font-size:.84rem}
+    .rcp-img-thumb{width:54px;height:54px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;transition:transform .15s}
+    .rcp-img-thumb:hover{transform:scale(1.06)}
 </style>
 
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
@@ -183,125 +195,211 @@
     }
     else
     {
-        <!-- Level-2 info banner -->
-        <div class="alert alert-info border-0 shadow-sm mb-3 d-flex align-items-center gap-3">
+        <div class="alert alert-info border-0 shadow-sm mb-3 d-flex align-items-center gap-3 rounded-4">
             <i class="bi bi-shield-check fs-4 text-success"></i>
             <div>
                 <strong>These receipts are pending your Staff approval.</strong>
                 Mahberat receipts have been pre-approved by Mahberat (Level 1). Outsource and Private Company receipts come directly to you — no Mahberat step required.
-                Set the price per KG and confirm to approve &amp; bill.
+                Review full receipt &amp; transport path details, set the price per KG, and confirm to approve &amp; bill.
             </div>
         </div>
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Date &amp; Time</th>
-                                <th>Wereda &amp; Entity</th>
-                                <th>Vehicle &amp; Driver</th>
-                                <th>KG &amp; Amount</th>
-                                <th>Images</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in Model.PendingSubmissions)
+
+        @foreach (var item in Model.PendingSubmissions)
+        {
+            string rType = item.receiptType?.ToString() ?? "Mahberat";
+            string rDate = string.IsNullOrWhiteSpace((string?)item.date) ? "—" : (string)item.date;
+            string rTime = string.IsNullOrWhiteSpace((string?)item.time) ? "" : (string)item.time;
+            string reqNum = item.requestNumber?.ToString() ?? "";
+            string rcpNum = item.receiptNumber?.ToString() ?? "";
+            string pickup = item.pickupLocation?.ToString() ?? "";
+            string dest = item.destination?.ToString() ?? "";
+            string vehCat = item.vehicleCategory?.ToString() ?? "";
+            string cargo = item.cargoDetails?.ToString() ?? "";
+            string instr = item.specialInstructions?.ToString() ?? "";
+            string notes = item.notes?.ToString() ?? "";
+            string mNotes = item.mahberat_notes?.ToString() ?? "";
+            bool hasTransportPath = rType == "Transport" || !string.IsNullOrWhiteSpace(dest) || !string.IsNullOrWhiteSpace(reqNum);
+
+            <div class="rcp-card">
+                <!-- Card Header -->
+                <div class="rcp-card-head">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <span class="fw-bold fs-6 text-dark">#@item.id</span>
+                        @if (rType == "Outsource")
+                        { <span class="badge rounded-pill" style="background:#0891b2;color:#fff">Outsource</span> }
+                        else if (rType == "Transport")
+                        { <span class="badge rounded-pill bg-warning text-dark"><i class="bi bi-truck me-1"></i>Transport</span> }
+                        else if (rType == "Private")
+                        { <span class="badge rounded-pill" style="background:#7c3aed;color:#fff">Private Co.</span> }
+                        else
+                        { <span class="badge rounded-pill bg-primary">Mahberat</span> }
+
+                        @if (!string.IsNullOrWhiteSpace(reqNum))
+                        {
+                            <span class="badge bg-light text-dark border"><i class="bi bi-hash me-1"></i>Req: @reqNum</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(rcpNum))
+                        {
+                            <span class="badge bg-light text-dark border"><i class="bi bi-receipt me-1"></i>Receipt: @rcpNum</span>
+                        }
+                        <span class="badge bg-secondary-subtle text-secondary border"><i class="bi bi-info-circle me-1"></i>@item.status</span>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <div class="text-muted small fw-semibold">
+                            <i class="bi bi-calendar-event me-1 text-primary"></i>@rDate
+                            @if (!string.IsNullOrWhiteSpace(rTime))
                             {
-                                <tr>
-                                    <td class="fw-bold">#@item.id</td>
-                                    <td>
-                                        <span class="d-block fw-bold"><i class="bi bi-calendar-event me-1"></i>@item.date</span>
-                                        <small class="text-muted"><i class="bi bi-clock me-1"></i>@item.time</small>
-                                    </td>
-                                    <td>
-                                        <span class="d-block fw-bold text-primary">@item.weredaName</span>
-                                        <small class="text-muted">@item.mahberatName</small>
-                                        @if (item.receiptType == "Outsource")
-                                        { <span class="badge ms-1" style="font-size:.65em;background:#0891b2!important;color:#fff">Outsource</span> }
-                                        else if (item.receiptType == "Transport")
-                                        { <span class="badge bg-warning text-dark ms-1" style="font-size:.65em">Transport</span> }
-                                        else if (item.receiptType == "Private")
-                                        { <span class="badge bg-purple ms-1" style="font-size:.65em;background:#7c3aed!important">Private Co.</span> }
-                                        else
-                                        { <span class="badge bg-primary ms-1" style="font-size:.65em">Mahberat</span> }
-                                    </td>
-                                    <td>
-                                        <span class="d-block fw-bold">@item.vehicleName</span>
-                                        <small class="text-muted"><i class="bi bi-person me-1"></i>@item.driverName</small>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-secondary me-1">@item.kilogram KG</span>
-                                        <span class="badge bg-success">@item.total ETB</span>
-                                        @if (!string.IsNullOrEmpty((string?)item.notes))
-                                        {
-                                            <small class="text-muted d-block fst-italic mt-1">
-                                                <i class="bi bi-journal-text me-1"></i>@item.notes
-                                            </small>
-                                        }
-                                        @if (!string.IsNullOrEmpty((string?)item.mahberat_notes))
-                                        {
-                                            <small class="text-success d-block fst-italic mt-1">
-                                                <i class="bi bi-shield-check me-1"></i>Mahberat: @item.mahberat_notes
-                                            </small>
-                                        }
-                                    </td>
-                                    <td>
-                                        @if (!string.IsNullOrEmpty((string?)item.imageUrl))
-                                        {
-                                            <div class="d-flex gap-1 flex-wrap" style="max-width:130px;">
-                                                @{ var imgIdx = 0; }
-                                                @foreach (var img in ((string)item.imageUrl).Split(','))
-                                                {
-                                                    var cleanImg = img.Trim();
-                                                    var upIdx = cleanImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
-                                                    if (upIdx >= 0) cleanImg = cleanImg.Substring(upIdx);
-                                                    if (!string.IsNullOrEmpty(cleanImg))
-                                                    {
-                                                        <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal"
-                                                           onclick="showImages('@item.imageUrl', @imgIdx)">
-                                                            <img src="@cleanImg" class="rounded border shadow-sm"
-                                                                 style="width:42px;height:42px;object-fit:cover"
-                                                                 onerror="this.onerror=null;this.src='/images/placeholder.png'" />
-                                                        </a>
-                                                        imgIdx++;
-                                                    }
-                                                }
-                                            </div>
-                                        }
-                                        else { <span class="text-muted small">No Image</span> }
-                                    </td>
-                                    <td>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <button type="button" class="btn btn-sm btn-success px-3 shadow-sm"
-                                                    onclick="openApproveModal(@item.id, '@item.receiptType', @item.kilogram, '@item.weredaName', '@item.driverName')">
-                                                <i class="bi bi-check-circle me-1"></i>Approve
-                                            </button>
-                                            <form method="post" asp-page-handler="Reject" class="m-0">
-                                                <input type="hidden" name="id" value="@item.id" />
-                                                <input type="hidden" name="receiptType" value="@item.receiptType" />
-                                                <button type="submit" class="btn btn-sm btn-outline-danger px-3 shadow-sm"
-                                                        onclick="return confirm('Reject this receipt?');">
-                                                    <i class="bi bi-x-circle me-1"></i>Reject
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <!-- step tracker -->
-                                <tr class="table-light">
-                                    <td colspan="7" class="pt-0 pb-2 px-3">
-                                        @Html.Raw(rcpTrack(item.status?.ToString() ?? "Pending", item.mahberat_approved, item.receiptType?.ToString() ?? "Mahberat"))
-                                    </td>
-                                </tr>
+                                <span class="ms-2"><i class="bi bi-clock me-1"></i>@rTime</span>
                             }
-                        </tbody>
-                    </table>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-success px-3 shadow-sm fw-semibold"
+                                    onclick="openApproveModal(@item.id, '@rType', @item.kilogram, '@item.weredaName', '@item.driverName')">
+                                <i class="bi bi-check-circle me-1"></i>Approve
+                            </button>
+                            <form method="post" asp-page-handler="Reject" class="m-0">
+                                <input type="hidden" name="id" value="@item.id" />
+                                <input type="hidden" name="receiptType" value="@rType" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger px-3 fw-semibold"
+                                        onclick="return confirm('Reject this receipt?');">
+                                    <i class="bi bi-x-circle me-1"></i>Reject
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Body -->
+                <div class="rcp-card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-geo-alt me-1"></i>Wereda &amp; Entity</div>
+                                <div class="fw-bold text-primary">@(string.IsNullOrWhiteSpace((string?)item.weredaName) ? "—" : (string)item.weredaName)</div>
+                                <div class="small text-muted">@(string.IsNullOrWhiteSpace((string?)item.mahberatName) ? "—" : (string)item.mahberatName)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-truck-front me-1"></i>Vehicle &amp; Driver</div>
+                                <div class="fw-bold text-dark">
+                                    @(string.IsNullOrWhiteSpace((string?)item.vehicleName) ? "No Plate" : (string)item.vehicleName)
+                                    @if (!string.IsNullOrWhiteSpace(vehCat))
+                                    {
+                                        <span class="badge bg-light text-secondary border ms-1" style="font-size:.7em">@vehCat</span>
+                                    }
+                                </div>
+                                <div class="small text-muted"><i class="bi bi-person me-1"></i>@(string.IsNullOrWhiteSpace((string?)item.driverName) ? "—" : (string)item.driverName)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-scale me-1"></i>@(rType == "Outsource" ? "Weight (KG)" : "Weight & Amount")</div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+                                    <span class="badge bg-secondary fs-6">@item.kilogram KG</span>
+                                    @if (rType != "Outsource")
+                                    {
+                                        <span class="badge bg-success fs-6">@item.total ETB</span>
+                                    }
+                                </div>
+                                @if (rType == "Outsource")
+                                {
+                                    <div class="small text-info fw-semibold mt-1"><i class="bi bi-building me-1"></i>Price assigned at Agency level</div>
+                                }
+                                else
+                                {
+                                    <div class="small text-muted mt-1">Rate: @item.price ETB/KG</div>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-images me-1"></i>Receipt Images</div>
+                                @if (!string.IsNullOrEmpty((string?)item.imageUrl))
+                                {
+                                    <div class="d-flex gap-2 flex-wrap mt-1">
+                                        @{ var imgIdx = 0; }
+                                        @foreach (var img in ((string)item.imageUrl).Split(','))
+                                        {
+                                            var cleanImg = img.Trim();
+                                            var upIdx = cleanImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                                            if (upIdx >= 0) cleanImg = cleanImg.Substring(upIdx);
+                                            if (!string.IsNullOrEmpty(cleanImg))
+                                            {
+                                                <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal"
+                                                   onclick="showImages('@item.imageUrl', @imgIdx)">
+                                                    <img src="@cleanImg" class="rcp-img-thumb shadow-sm"
+                                                         onerror="this.onerror=null;this.src='/images/placeholder.png'" />
+                                                </a>
+                                                imgIdx++;
+                                            }
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-muted border mt-1"><i class="bi bi-image me-1"></i>No Image Uploaded</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transport Path & Receipt Information -->
+                    @if (hasTransportPath || !string.IsNullOrWhiteSpace(notes) || !string.IsNullOrWhiteSpace(mNotes))
+                    {
+                        <div class="rcp-path-box">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                <span class="small fw-bold text-uppercase text-primary">
+                                    <i class="bi bi-signpost-split-fill me-1"></i>Transport Path &amp; Receipt Information
+                                </span>
+                                @if (item.transport_request_id != null && Convert.ToInt32(item.transport_request_id) > 0)
+                                {
+                                    <span class="badge bg-white text-primary border">Transport ID #@item.transport_request_id</span>
+                                }
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(pickup) || !string.IsNullOrWhiteSpace(dest))
+                            {
+                                <div class="rcp-path-route mb-2">
+                                    <span class="rcp-path-node">
+                                        <i class="bi bi-geo-alt-fill text-primary"></i>
+                                        Pickup: @(string.IsNullOrWhiteSpace(pickup) ? "Not specified" : pickup)
+                                    </span>
+                                    <i class="bi bi-arrow-right text-primary fs-5"></i>
+                                    <span class="rcp-path-node">
+                                        <i class="bi bi-flag-fill text-success"></i>
+                                        Destination: @(string.IsNullOrWhiteSpace(dest) ? "Not specified" : dest)
+                                    </span>
+                                </div>
+                            }
+                            <div class="d-flex flex-wrap gap-3 small">
+                                @if (!string.IsNullOrWhiteSpace(cargo))
+                                {
+                                    <div><strong class="text-dark"><i class="bi bi-box-seam me-1"></i>Cargo / Details:</strong> <span class="text-secondary">@cargo</span></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(instr))
+                                {
+                                    <div><strong class="text-dark"><i class="bi bi-card-text me-1"></i>Instructions:</strong> <span class="text-secondary">@instr</span></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(notes) && notes != cargo && notes != instr)
+                                {
+                                    <div><strong class="text-dark"><i class="bi bi-journal-text me-1"></i>Notes:</strong> <span class="text-secondary">@notes</span></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(mNotes))
+                                {
+                                    <div class="text-success fw-semibold"><i class="bi bi-shield-check me-1"></i>Mahberat: @mNotes</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Step Tracker Footer -->
+                <div class="rcp-card-foot">
+                    @Html.Raw(rcpTrack(item.status?.ToString() ?? "Pending", item.mahberat_approved, rType))
                 </div>
             </div>
-        </div>
+        }
     }
 </div>
 
@@ -334,77 +432,192 @@
     }
     else
     {
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Type</th>
-                                <th>Date &amp; Time</th>
-                                <th>Wereda &amp; Entity</th>
-                                <th>Vehicle &amp; Driver</th>
-                                <th>KG &amp; Total</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in Model.HistorySubmissions)
+        @foreach (var item in Model.HistorySubmissions)
+        {
+            string rType = item.receiptType?.ToString() ?? "Mahberat";
+            string rDate = string.IsNullOrWhiteSpace((string?)item.date) ? "—" : (string)item.date;
+            string rTime = string.IsNullOrWhiteSpace((string?)item.time) ? "" : (string)item.time;
+            string reqNum = item.requestNumber?.ToString() ?? "";
+            string rcpNum = item.receiptNumber?.ToString() ?? "";
+            string pickup = item.pickupLocation?.ToString() ?? "";
+            string dest = item.destination?.ToString() ?? "";
+            string vehCat = item.vehicleCategory?.ToString() ?? "";
+            string cargo = item.cargoDetails?.ToString() ?? "";
+            string instr = item.specialInstructions?.ToString() ?? "";
+            string notes = item.notes?.ToString() ?? "";
+            string mNotes = item.mahberat_notes?.ToString() ?? "";
+            bool hasTransportPath = rType == "Transport" || !string.IsNullOrWhiteSpace(dest) || !string.IsNullOrWhiteSpace(reqNum);
+
+            var sc = (item.status?.ToString()) switch {
+                "Approved"            => "bg-success",
+                "Billed"              => "bg-success",
+                "Rejected"            => "bg-danger",
+                "MahberatRejected"    => "bg-danger",
+                "Paid"                => "bg-success",
+                "SubCityFinancePaid"  => "bg-success",
+                "Closed"              => "bg-success",
+                "FinalPaid"           => "bg-success",
+                _                     => "bg-secondary"
+            };
+            var displayStatus = (item.status?.ToString() == "Billed") ? "Approved" : item.status?.ToString();
+
+            <div class="rcp-card">
+                <div class="rcp-card-head">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <span class="fw-bold fs-6 text-dark">#@item.id</span>
+                        @if (rType == "Outsource")
+                        { <span class="badge rounded-pill" style="background:#0891b2;color:#fff">Outsource</span> }
+                        else if (rType == "Transport")
+                        { <span class="badge rounded-pill bg-warning text-dark"><i class="bi bi-truck me-1"></i>Transport</span> }
+                        else if (rType == "Private")
+                        { <span class="badge rounded-pill" style="background:#7c3aed;color:#fff">Private Co.</span> }
+                        else
+                        { <span class="badge rounded-pill bg-primary">Mahberat</span> }
+
+                        @if (!string.IsNullOrWhiteSpace(reqNum))
+                        {
+                            <span class="badge bg-light text-dark border"><i class="bi bi-hash me-1"></i>Req: @reqNum</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(rcpNum))
+                        {
+                            <span class="badge bg-light text-dark border"><i class="bi bi-receipt me-1"></i>Receipt: @rcpNum</span>
+                        }
+                    </div>
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <div class="text-muted small fw-semibold">
+                            <i class="bi bi-calendar-event me-1 text-primary"></i>@rDate
+                            @if (!string.IsNullOrWhiteSpace(rTime))
                             {
-                                <tr>
-                                    <td class="fw-bold">#@item.id</td>
-                                    <td>
-                                        @if (item.receiptType == "Outsource")
-                                        { <span class="badge bg-info">Outsource</span> }
-                                        else
-                                        { <span class="badge bg-primary">Mahberat</span> }
-                                    </td>
-                                    <td>
-                                        <span class="d-block fw-bold">@(item.date ?? "-")</span>
-                                        <small class="text-muted">@(item.time ?? "-")</small>
-                                    </td>
-                                    <td>
-                                        <span class="d-block fw-bold text-primary">@item.weredaName</span>
-                                        <small class="text-muted">@item.mahberatName</small>
-                                    </td>
-                                    <td>
-                                        <span class="d-block fw-bold">@item.vehicleName</span>
-                                        <small class="text-muted"><i class="bi bi-person me-1"></i>@item.driverName</small>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-secondary me-1">@item.kilogram KG</span>
-                                        <span class="badge bg-success">@item.total ETB</span>
-                                    </td>
-                                    <td>
-                                        @{
-                                            var sc = (item.status?.ToString()) switch {
-                                                "Approved"            => "bg-success",
-                                                "Rejected"            => "bg-danger",
-                                                "MahberatRejected"    => "bg-danger",
-                                                "Billed"              => "bg-info",
-                                                "Paid"                => "bg-success",
-                                                "SubCityFinancePaid"  => "bg-success",
-                                                "Closed"              => "bg-success",
-                                                "FinalPaid"           => "bg-success",
-                                                _                     => "bg-secondary"
-                                            };
-                                        }
-                                        <span class="badge @sc px-3 py-2">@item.status</span>
-                                    </td>
-                                </tr>
-                                <!-- step tracker -->
-                                <tr class="table-light">
-                                    <td colspan="7" class="pt-0 pb-2 px-3">
-                                        @Html.Raw(rcpTrack(item.status?.ToString() ?? "Pending", item.mahberat_approved, item.receiptType?.ToString() ?? "Mahberat"))
-                                    </td>
-                                </tr>
+                                <span class="ms-2"><i class="bi bi-clock me-1"></i>@rTime</span>
                             }
-                        </tbody>
-                    </table>
+                        </div>
+                        <span class="badge @sc px-3 py-2">@displayStatus</span>
+                    </div>
+                </div>
+
+                <div class="rcp-card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-geo-alt me-1"></i>Wereda &amp; Entity</div>
+                                <div class="fw-bold text-primary">@(string.IsNullOrWhiteSpace((string?)item.weredaName) ? "—" : (string)item.weredaName)</div>
+                                <div class="small text-muted">@(string.IsNullOrWhiteSpace((string?)item.mahberatName) ? "—" : (string)item.mahberatName)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-truck-front me-1"></i>Vehicle &amp; Driver</div>
+                                <div class="fw-bold text-dark">
+                                    @(string.IsNullOrWhiteSpace((string?)item.vehicleName) ? "No Plate" : (string)item.vehicleName)
+                                    @if (!string.IsNullOrWhiteSpace(vehCat))
+                                    {
+                                        <span class="badge bg-light text-secondary border ms-1" style="font-size:.7em">@vehCat</span>
+                                    }
+                                </div>
+                                <div class="small text-muted"><i class="bi bi-person me-1"></i>@(string.IsNullOrWhiteSpace((string?)item.driverName) ? "—" : (string)item.driverName)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-scale me-1"></i>@(rType == "Outsource" ? "Weight (KG)" : "Weight & Total")</div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+                                    <span class="badge bg-secondary fs-6">@item.kilogram KG</span>
+                                    @if (rType != "Outsource")
+                                    {
+                                        <span class="badge bg-success fs-6">@item.total ETB</span>
+                                    }
+                                </div>
+                                @if (rType == "Outsource")
+                                {
+                                    <div class="small text-info fw-semibold mt-1"><i class="bi bi-building me-1"></i>Price assigned at Agency level</div>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="rcp-meta-box">
+                                <div class="rcp-meta-label"><i class="bi bi-images me-1"></i>Receipt Images</div>
+                                @if (!string.IsNullOrEmpty((string?)item.imageUrl))
+                                {
+                                    <div class="d-flex gap-2 flex-wrap mt-1">
+                                        @{ var imgIdx = 0; }
+                                        @foreach (var img in ((string)item.imageUrl).Split(','))
+                                        {
+                                            var cleanImg = img.Trim();
+                                            var upIdx = cleanImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+                                            if (upIdx >= 0) cleanImg = cleanImg.Substring(upIdx);
+                                            if (!string.IsNullOrEmpty(cleanImg))
+                                            {
+                                                <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal"
+                                                   onclick="showImages('@item.imageUrl', @imgIdx)">
+                                                    <img src="@cleanImg" class="rcp-img-thumb shadow-sm"
+                                                         onerror="this.onerror=null;this.src='/images/placeholder.png'" />
+                                                </a>
+                                                imgIdx++;
+                                            }
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-muted border mt-1"><i class="bi bi-image me-1"></i>No Image</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (hasTransportPath || !string.IsNullOrWhiteSpace(notes) || !string.IsNullOrWhiteSpace(mNotes))
+                    {
+                        <div class="rcp-path-box">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                <span class="small fw-bold text-uppercase text-primary">
+                                    <i class="bi bi-signpost-split-fill me-1"></i>Transport Path &amp; Receipt Information
+                                </span>
+                                @if (item.transport_request_id != null && Convert.ToInt32(item.transport_request_id) > 0)
+                                {
+                                    <span class="badge bg-white text-primary border">Transport ID #@item.transport_request_id</span>
+                                }
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(pickup) || !string.IsNullOrWhiteSpace(dest))
+                            {
+                                <div class="rcp-path-route mb-2">
+                                    <span class="rcp-path-node">
+                                        <i class="bi bi-geo-alt-fill text-primary"></i>
+                                        Pickup: @(string.IsNullOrWhiteSpace(pickup) ? "Not specified" : pickup)
+                                    </span>
+                                    <i class="bi bi-arrow-right text-primary fs-5"></i>
+                                    <span class="rcp-path-node">
+                                        <i class="bi bi-flag-fill text-success"></i>
+                                        Destination: @(string.IsNullOrWhiteSpace(dest) ? "Not specified" : dest)
+                                    </span>
+                                </div>
+                            }
+                            <div class="d-flex flex-wrap gap-3 small">
+                                @if (!string.IsNullOrWhiteSpace(cargo))
+                                {
+                                    <div><strong class="text-dark"><i class="bi bi-box-seam me-1"></i>Cargo / Details:</strong> <span class="text-secondary">@cargo</span></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(instr))
+                                {
+                                    <div><strong class="text-dark"><i class="bi bi-card-text me-1"></i>Instructions:</strong> <span class="text-secondary">@instr</span></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(notes) && notes != cargo && notes != instr)
+                                {
+                                    <div><strong class="text-dark"><i class="bi bi-journal-text me-1"></i>Notes:</strong> <span class="text-secondary">@notes</span></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(mNotes))
+                                {
+                                    <div class="text-success fw-semibold"><i class="bi bi-shield-check me-1"></i>Mahberat: @mNotes</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="rcp-card-foot">
+                    @Html.Raw(rcpTrack(item.status?.ToString() ?? "Pending", item.mahberat_approved, rType))
                 </div>
             </div>
-        </div>
+        }
     }
 </div>
 
@@ -510,21 +723,45 @@
             document.getElementById('infoWereda').textContent = wereda;
             document.getElementById('infoDriver').textContent = driver;
 
-            // For Private Company and Outsource receipts — price already set at registration
+            // Outsource: KG-only approval at Staff level (price assigned at Agency level)
+            // Private: price already set at registration
             var priceBox = document.getElementById('approvePricePerKg').closest('.mb-3');
-            var noteEl   = document.getElementById('privateApproveNote');
+            var totalDisplayBox = document.querySelector('.total-display');
+            var noteEl = document.getElementById('privateApproveNote');
             if (!noteEl) {
                 noteEl = document.createElement('div');
                 noteEl.id = 'privateApproveNote';
                 noteEl.className = 'alert alert-info py-2 small mb-2';
-                noteEl.innerHTML = '<i class="bi bi-building me-1"></i><strong>' + type + ' Receipt</strong> — Price already set at registration. Click Approve to confirm.';
                 priceBox.parentNode.insertBefore(noteEl, priceBox);
             }
-            var isDirectApproval = (type === 'Private' || type === 'Outsource');
-            noteEl.style.display = isDirectApproval ? 'block' : 'none';
-            priceBox.style.display = isDirectApproval ? 'none' : 'block';
 
-            calculateTotal();
+            var priceInput = document.getElementById('approvePricePerKg');
+            if (type === 'Outsource') {
+                noteEl.innerHTML = '<i class="bi bi-building me-1"></i><strong>Outsource Receipt</strong> — Only KG is verified in this section. Price (ETB) is assigned at the <strong>Agency level</strong>.';
+                noteEl.style.display = 'block';
+                priceBox.style.display = 'none';
+                totalDisplayBox.style.display = 'none';
+                priceInput.min = '0';
+                priceInput.required = false;
+                priceInput.value = '0';
+                document.getElementById('approveTotal').value = '0';
+            } else if (type === 'Private') {
+                noteEl.innerHTML = '<i class="bi bi-building me-1"></i><strong>Private Receipt</strong> — Price already set at registration. Click Approve to confirm.';
+                noteEl.style.display = 'block';
+                priceBox.style.display = 'none';
+                totalDisplayBox.style.display = 'block';
+                priceInput.min = '0';
+                priceInput.required = false;
+                calculateTotal();
+            } else {
+                noteEl.style.display = 'none';
+                priceBox.style.display = 'block';
+                totalDisplayBox.style.display = 'block';
+                priceInput.min = '0.0001';
+                priceInput.required = true;
+                calculateTotal();
+            }
+
             new bootstrap.Modal(document.getElementById('approveModal')).show();
         }
 

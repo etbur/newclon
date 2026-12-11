@@ -117,7 +117,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
                         COALESCE(receipt_number, '') as receiptNumber
                     FROM transport_requests
                     WHERE (mahberat_user_id = @UserId OR mahberat_name = @UserName OR @UserId = 0)
-                      AND (status = 'ReceiptSubmitted' OR (level_1_mahberat_status = 'Pending' AND status NOT IN ('Paid', 'StaffApproved', 'Approved', 'Rejected', 'Cancelled')))
+                      AND status = 'ReceiptSubmitted'
                       AND id NOT IN (SELECT COALESCE(transport_request_id, 0) FROM outsource_receipts WHERE transport_request_id IS NOT NULL)
 
                     UNION ALL
@@ -174,7 +174,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
                     FROM outsource_receipts
                     WHERE status = 'Pending'
                       AND mahberat_approved IS NULL
-                      AND (mahberat_user_id = @UserId OR @UserId = 0 OR mahberat_user_id IS NULL)
+                      AND (mahberat_user_id = @UserId OR @UserId = 0)
                 ) as combined
                 WHERE 1=1 {searchFilter}
                 ORDER BY registered_at DESC";

@@ -34,10 +34,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         // From transport approval redirect
         [BindProperty(SupportsGet = true)] public string?  FromApproval      { get; set; }
         [BindProperty(SupportsGet = true)] public int?     ApprovedRequestId { get; set; }
+        [BindProperty(SupportsGet = true)] public int?     ApprovedReceiptId { get; set; }
         [BindProperty(SupportsGet = true)] public decimal? ApprovedCost      { get; set; }
+        [BindProperty(SupportsGet = true)] public int      EditId            { get; set; }
+        [BindProperty(SupportsGet = true)] public string?  EditMode          { get; set; }
         public dynamic? PrefilledRequest { get; set; }
 
         public decimal       DefaultPricePerKg { get; set; } = 1.4m;
+        public decimal       SavedPenaltyFeePct { get; set; } = 0m;
+        public decimal       SavedServiceFeePct { get; set; } = 2m;
+        public decimal       SavedPenaltyEtb    { get; set; } = 0m;
         public List<dynamic> Companies      { get; set; } = new();
         public List<dynamic> Weredas        { get; set; } = new();
         public List<dynamic> SubCities      { get; set; } = new();
@@ -76,8 +82,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 .Select(g =>
                 {
                     var all      = g.ToList();
-                    var approved = all.Where(r => (string?)r.status == "Approved").ToList();
-                    var billed   = all.Where(r => (string?)r.status == "Billed").ToList();
+                    var approved = all.Where(r => (string?)r.status is "Approved" or "Billed").ToList();
+                    var billed   = new List<dynamic>();
                     var paid     = all.Where(r => (string?)r.status == "Paid").ToList();
 
                     decimal amt(List<dynamic> lst) => lst.Sum(r => (decimal)(r.total_amount ?? 0m));
@@ -111,7 +117,44 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public IActionResult OnGet()
         {
             if (!IsAuthorized()) return RedirectToPage("/Login");
+            if (EditId > 0) return OnGetEdit();
             LoadData(); LoadDefaults();
+
+            if (FromApproval == "true" && ApprovedReceiptId.HasValue && ApprovedReceiptId > 0)
+            {
+                try
+                {
+                    using var conn = new MySqlConnection(_connectionString);
+                    var rec = conn.QueryFirstOrDefault<dynamic>(@"
+                        SELECT id, company_id, company_name, wereda_id, wereda_name,
+                               vehicle_id, plate_number, driver_id, driver_name,
+                               kilogram, price, receipt_date, receipt_number, notes
+                        FROM private_company_receipts WHERE id = @Id",
+                        new { Id = ApprovedReceiptId.Value });
+
+                    if (rec != null)
+                    {
+                        try { CompanyId = Convert.ToInt32(rec.company_id ?? 0); } catch { }
+                        try { WeredaId  = Convert.ToInt32(rec.wereda_id  ?? 0); } catch { }
+                        try { VehicleId = Convert.ToInt32(rec.vehicle_id ?? 0); } catch { }
+                        try { DriverId  = Convert.ToInt32(rec.driver_id  ?? 0); } catch { }
+                        Kilogram      = (decimal)(rec.kilogram ?? 0m);
+                        Price         = (decimal)(rec.price ?? DefaultPricePerKg);
+                        if (Price <= 0) Price = DefaultPricePerKg;
+                        Date          = rec.receipt_date != null ? (DateTime)rec.receipt_date : DateTime.Today;
+                        TimeString    = DateTime.Now.ToString("HH:mm");
+                        ReceiptNumber = (string?)(rec.receipt_number) ?? "";
+                        Notes         = (string?)(rec.notes) ?? "";
+                        PrefilledRequest = rec;
+                        Message       = $"Private receipt #{ApprovedReceiptId} ready — complete registration to approve.";
+                        IsSuccess     = true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[PrivateCompanyReceipt] Receipt prefill error: {ex.Message}");
+                }
+            }
 
             if (FromApproval == "true" && ApprovedRequestId.HasValue && ApprovedRequestId > 0)
             {
@@ -185,32 +228,71 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         "SELECT full_name FROM drivers WHERE id=@Id", new { Id = DriverId }) ?? "";
                 }
 
-                conn.Execute(@"
-                    INSERT INTO private_company_receipts
-                      (company_id, company_name, wereda_id, wereda_name,
-                       vehicle_id, plate_number, driver_id, driver_name,
-                       receipt_time, receipt_date, kilogram, price,
-                       total_amount, notes, image_url, registered_by, status, registered_at, receipt_number,
-                       approved_by, approved_at)
-                    VALUES
-                      (@cid, @cn, @wid, @wn, @vid, @pl, @did, @dn,
-                       @rt, @dt, @kg, @pr, @tot, @notes, @img, @regBy, 'Approved', NOW(), @rnum,
-                       @regBy, NOW())",
-                    new {
-                        cid = CompanyId, cn  = companyName,
-                        wid = WeredaId,  wn  = weredaName,
-                        vid = VehicleId, pl  = plateNumber,
-                        did = DriverId,  dn  = driverName,
-                        rt  = receiptTime, dt = Date,
-                        kg  = Kilogram,  pr  = Price,
-                        tot = Kilogram * Price,
-                        notes = Notes ?? "",
-                        img   = imageUrl,
-                        regBy = HttpContext.Session.GetString("UserName"),
-                        rnum  = string.IsNullOrWhiteSpace(ReceiptNumber)
-                                    ? $"PRV-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpper()}"
-                                    : ReceiptNumber.Trim()
-                    });
+                var rnum = string.IsNullOrWhiteSpace(ReceiptNumber)
+                    ? $"PRV-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpper()}"
+                    : ReceiptNumber.Trim();
+                var regBy = HttpContext.Session.GetString("UserName") ?? "Staff";
+
+                if (FromApproval == "true" && ApprovedReceiptId.HasValue && ApprovedReceiptId > 0)
+                {
+                    conn.Execute(@"
+                        UPDATE private_company_receipts
+                        SET company_id = @cid, company_name = @cn,
+                            wereda_id = @wid, wereda_name = @wn,
+                            vehicle_id = @vid, plate_number = @pl,
+                            driver_id = @did, driver_name = @dn,
+                            receipt_time = @rt, receipt_date = @dt,
+                            kilogram = @kg, price = @pr, total_amount = @tot,
+                            notes = @notes,
+                            image_url = COALESCE(@img, image_url),
+                            registered_by = @regBy,
+                            status = 'Approved',
+                            receipt_number = COALESCE(NULLIF(TRIM(receipt_number), ''), @rnum),
+                            approved_by = @regBy,
+                            approved_at = NOW()
+                        WHERE id = @Id",
+                        new {
+                            Id = ApprovedReceiptId.Value,
+                            cid = CompanyId, cn  = companyName,
+                            wid = WeredaId,  wn  = weredaName,
+                            vid = VehicleId, pl  = plateNumber,
+                            did = DriverId,  dn  = driverName,
+                            rt  = receiptTime, dt = Date,
+                            kg  = Kilogram,  pr  = Price,
+                            tot = Kilogram * Price,
+                            notes = Notes ?? "",
+                            img   = imageUrl,
+                            regBy,
+                            rnum
+                        });
+                }
+                else
+                {
+                    conn.Execute(@"
+                        INSERT INTO private_company_receipts
+                          (company_id, company_name, wereda_id, wereda_name,
+                           vehicle_id, plate_number, driver_id, driver_name,
+                           receipt_time, receipt_date, kilogram, price,
+                           total_amount, notes, image_url, registered_by, status, registered_at, receipt_number,
+                           approved_by, approved_at)
+                        VALUES
+                          (@cid, @cn, @wid, @wn, @vid, @pl, @did, @dn,
+                           @rt, @dt, @kg, @pr, @tot, @notes, @img, @regBy, 'Approved', NOW(), @rnum,
+                           @regBy, NOW())",
+                        new {
+                            cid = CompanyId, cn  = companyName,
+                            wid = WeredaId,  wn  = weredaName,
+                            vid = VehicleId, pl  = plateNumber,
+                            did = DriverId,  dn  = driverName,
+                            rt  = receiptTime, dt = Date,
+                            kg  = Kilogram,  pr  = Price,
+                            tot = Kilogram * Price,
+                            notes = Notes ?? "",
+                            img   = imageUrl,
+                            regBy,
+                            rnum
+                        });
+                }
 
                 Message = "Receipt registered and approved.";
                 IsSuccess = true;
@@ -222,16 +304,18 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         using var conn2 = new MySqlConnection(_connectionString);
                         var txn       = $"TXN-{DateTime.Now:yyyyMMddHHmmss}";
                         decimal total = Kilogram * Price;
+                        var staffId   = HttpContext.Session.GetInt32("UserId") ?? 0;
                         conn2.Execute(@"
                             UPDATE transport_requests
-                            SET status='Paid', transport_cost=@Cost,
-                                staff_action_at=NOW(), paid_at=NOW(),
-                                transaction_number=@Txn, staff_name=@StaffName
+                            SET status='StaffApproved', transport_cost=@Cost,
+                                staff_id=@StaffId, staff_action_at=NOW(),
+                                transaction_number=COALESCE(NULLIF(transaction_number,''), @Txn),
+                                staff_name=@StaffName, updated_at=NOW()
                             WHERE id=@Id",
-                            new { Cost = total, Txn = txn,
-                                  StaffName = HttpContext.Session.GetString("UserName"),
+                            new { Cost = total, StaffId = staffId, Txn = txn,
+                                  StaffName = regBy,
                                   Id = ApprovedRequestId.Value });
-                        Message = $"Receipt registered and transport request marked as Paid (TXN: {txn}).";
+                        Message = $"Receipt registered and approved (TXN: {txn}).";
                     }
                     catch (Exception ex2)
                     {
@@ -241,13 +325,102 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                 CompanyId = WeredaId = VehicleId = DriverId = 0;
                 TimeString = ""; Kilogram = 0; Price = 0; Notes = "";
+
+                if (FromApproval == "true")
+                {
+                    return RedirectToPage("/Dashboard/Staff/Approvals", new { tab = "history" });
+                }
             }
             catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
 
             LoadData(); LoadDefaults(); return Page();
         }
 
-        // -- POST: Mark as Billed (Approved → Billed) ----------------------------
+        // -- GET: Edit -----------------------------------------------------------
+        public IActionResult OnGetEdit()
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            if (EditId <= 0) return RedirectToPage("/Dashboard/Staff/PrivateCompanyReceipt");
+
+            LoadData(); LoadDefaults();
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                var rec = conn.QueryFirstOrDefault<dynamic>(@"
+                    SELECT id, company_id, wereda_id, vehicle_id, driver_id,
+                           receipt_date, receipt_time, kilogram, price,
+                           receipt_number, notes
+                    FROM private_company_receipts WHERE id = @Id", new { Id = EditId });
+                if (rec == null)
+                {
+                    Message = "Receipt not found."; IsSuccess = false;
+                    return Page();
+                }
+                EditId        = Convert.ToInt32(rec.id);
+                try { CompanyId = Convert.ToInt32(rec.company_id ?? 0); } catch { }
+                try { WeredaId  = Convert.ToInt32(rec.wereda_id  ?? 0); } catch { }
+                try { VehicleId = Convert.ToInt32(rec.vehicle_id ?? 0); } catch { }
+                try { DriverId  = Convert.ToInt32(rec.driver_id  ?? 0); } catch { }
+                Kilogram      = (decimal)(rec.kilogram ?? 0m);
+                Price         = (decimal)(rec.price ?? DefaultPricePerKg);
+                Date          = rec.receipt_date != null ? (DateTime)rec.receipt_date : DateTime.Today;
+                TimeString    = rec.receipt_time != null ? ((TimeSpan)rec.receipt_time).ToString(@"hh\:mm") : DateTime.Now.ToString("HH:mm");
+                ReceiptNumber = (string?)(rec.receipt_number) ?? "";
+                Notes         = (string?)(rec.notes) ?? "";
+                EditMode      = "true";
+            }
+            catch (Exception ex) { Message = $"Error loading receipt: {ex.Message}"; IsSuccess = false; }
+            return Page();
+        }
+
+        // -- POST: Update --------------------------------------------------------
+        public IActionResult OnPostUpdate()
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            if (!ModelState.IsValid) { LoadData(); LoadDefaults(); EditMode = "true"; return Page(); }
+            if (EditId <= 0) { Message = "Invalid receipt ID."; IsSuccess = false; LoadData(); LoadDefaults(); return Page(); }
+
+            try
+            {
+                TimeSpan.TryParse(TimeString, out var receiptTime);
+                using var conn = new MySqlConnection(_connectionString);
+                var companyName = conn.QueryFirstOrDefault<string>("SELECT company_name FROM private_cleaning_companies WHERE id=@Id", new { Id = CompanyId }) ?? "";
+                var weredaName  = conn.QueryFirstOrDefault<string>("SELECT name FROM weredas WHERE id=@Id", new { Id = WeredaId }) ?? "";
+                var plateNumber = conn.QueryFirstOrDefault<string>("SELECT plate_number FROM vehicles WHERE id=@Id", new { Id = VehicleId }) ?? "";
+                var driverName  = conn.QueryFirstOrDefault<string>("SELECT name FROM users WHERE id=@Id", new { Id = DriverId }) ?? "";
+                if (string.IsNullOrWhiteSpace(driverName))
+                    driverName = conn.QueryFirstOrDefault<string>("SELECT full_name FROM drivers WHERE id=@Id", new { Id = DriverId }) ?? "";
+
+                var rows = conn.Execute(@"
+                    UPDATE private_company_receipts
+                    SET company_id = @cid, company_name = @cn,
+                        wereda_id = @wid, wereda_name = @wn,
+                        vehicle_id = @vid, plate_number = @pl,
+                        driver_id = @did, driver_name = @dn,
+                        receipt_time = @rt, receipt_date = @dt,
+                        kilogram = @kg, price = @pr, total_amount = @tot,
+                        notes = @notes, receipt_number = COALESCE(NULLIF(TRIM(@rnum), ''), receipt_number)
+                    WHERE id = @Id",
+                    new {
+                        Id = EditId,
+                        cid = CompanyId, cn = companyName,
+                        wid = WeredaId, wn = weredaName,
+                        vid = VehicleId, pl = plateNumber,
+                        did = DriverId, dn = driverName,
+                        rt = receiptTime, dt = Date,
+                        kg = Kilogram, pr = Price, tot = Kilogram * Price,
+                        notes = Notes ?? "", rnum = ReceiptNumber ?? ""
+                    });
+
+                Message = rows > 0 ? "Receipt updated successfully!" : "Receipt not found.";
+                IsSuccess = rows > 0;
+                EditId = 0; EditMode = null;
+                CompanyId = WeredaId = VehicleId = DriverId = 0;
+                TimeString = ""; Kilogram = 0; Price = 0; Notes = "";
+            }
+            catch (Exception ex) { Message = $"Error updating receipt: {ex.Message}"; IsSuccess = false; }
+            LoadData(); LoadDefaults(); return Page();
+        }
         public IActionResult OnPostMarkBilled(int id)
         {
             if (!IsAuthorized()) return RedirectToPage("/Login");
@@ -291,6 +464,55 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }
             catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
             LoadData(); LoadDefaults(); return Page();
+        }
+
+        // -- POST: Mark as Closed (Paid → Closed) ---------------------------------
+        public IActionResult OnPostMarkClosed(int id)
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                var current = conn.QueryFirstOrDefault<string>(
+                    "SELECT status FROM private_company_receipts WHERE id=@Id", new { Id = id });
+                if (current != "Paid" && current != "SubCityFinancePaid" && current != "Approved")
+                {
+                    Message = $"Receipt must be Paid before closing. Current status: '{current}'.";
+                    IsSuccess = false;
+                    LoadData(); LoadDefaults(); return Page();
+                }
+                conn.Execute("UPDATE private_company_receipts SET status='Closed' WHERE id=@Id", new { Id = id });
+                Message = "Receipt marked as Closed."; IsSuccess = true;
+            }
+            catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
+            LoadData(); LoadDefaults(); return Page();
+        }
+
+        public IActionResult OnPostCloseSelected(string ids)
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            var idList = (ids ?? "").Split(',').Select(s => s.Trim()).Where(s => int.TryParse(s, out _)).Select(int.Parse).ToList();
+            if (!idList.Any()) { Message = "No receipts selected."; IsSuccess = false; LoadData(); LoadDefaults(); return Page(); }
+            using var conn = new MySqlConnection(_connectionString);
+            int updated = conn.Execute(
+                "UPDATE private_company_receipts SET status='Closed' WHERE id IN @Ids AND status IN ('Paid','SubCityFinancePaid')",
+                new { Ids = idList });
+            Message = updated > 0 ? $"{updated} receipt(s) closed successfully." : "No Paid receipts selected to close.";
+            IsSuccess = updated > 0;
+            LoadData(); LoadDefaults(); return Page();
+        }
+
+        public IActionResult OnPostSaveFees([FromForm] decimal penaltyFeePct, [FromForm] decimal serviceFeePct, [FromForm] decimal penaltyEtb)
+        {
+            if (!IsAuthorized()) return new JsonResult(new { success = false, message = "Unauthorized" });
+            using var conn = new MySqlConnection(_connectionString);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            conn.Execute(@"
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Private_PenaltyFeePct', @V1) ON DUPLICATE KEY UPDATE setting_value = @V1;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Private_ServiceFeePct', @V2) ON DUPLICATE KEY UPDATE setting_value = @V2;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Private_PenaltyEtb', @V3) ON DUPLICATE KEY UPDATE setting_value = @V3;",
+                new { V1 = penaltyFeePct.ToString(inv), V2 = serviceFeePct.ToString(inv), V3 = penaltyEtb.ToString(inv) });
+            return new JsonResult(new { success = true });
         }
 
         // -- POST: Bill All Approved (bulk Approved → Billed) --------------------
@@ -383,6 +605,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     "SELECT setting_value FROM system_settings WHERE setting_key='DefaultPricePerKg'");
                 if (val != null && decimal.TryParse(val, out var p)) DefaultPricePerKg = p;
                 if (Price == 0) Price = DefaultPricePerKg;
+
+                var pf = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Private_PenaltyFeePct'");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Private_ServiceFeePct'");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Private_PenaltyEtb'");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var peVal)) SavedPenaltyEtb = peVal;
             }
             catch { }
         }

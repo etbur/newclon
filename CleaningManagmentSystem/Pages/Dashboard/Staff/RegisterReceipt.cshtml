@@ -193,7 +193,20 @@
     border-radius: 1.25rem;
     overflow: hidden;
     border: none;
-    box-shadow: 0 20px 60px rgba(0,0,0,.18);
+    box-shadow: 0 24px 60px rgba(15,23,42,.22);
+}
+@@media (min-width: 992px) {
+    #driverDetailModal .modal-dialog {
+        margin: 1.25rem 1.25rem 1.25rem 272px !important;
+        max-width: calc(100vw - 292px) !important;
+        width: calc(100vw - 292px) !important;
+    }
+}
+@@media (max-width: 991.98px) {
+    #driverDetailModal .modal-dialog {
+        margin: 0.75rem auto !important;
+        max-width: 96vw !important;
+    }
 }
 #driverDetailModal .modal-header {
     background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
@@ -298,11 +311,11 @@
             </div>
             <div class="hero-stat">
                 <div class="val text-warning">@unbilledList.Count</div>
-                <div class="lbl">Unbilled</div>
+                <div class="lbl">Pending</div>
             </div>
             <div class="hero-stat">
                 <div class="val text-success-emphasis">@billedList.Count</div>
-                <div class="lbl">Billed</div>
+                <div class="lbl">Approved / Paid</div>
             </div>
             <div class="hero-stat">
                 <div class="val">@totalKgAll.ToString("N0")</div>
@@ -352,10 +365,9 @@
                     <label class="form-label mb-1" style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">Status</label>
                     <select class="form-select live-filter" id="lf-status">
                         <option value="">All Status</option>
-                        <option value="unbilled">Unbilled</option>
-                        <option value="billed">Billed</option>
-                        <option value="paid">Paid</option>
+                        <option value="unbilled">Pending</option>
                         <option value="approved">Approved</option>
+                        <option value="paid">Paid</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-1">
@@ -1146,24 +1158,27 @@
                     <div class="d-flex align-items-center gap-1">
                         <span class="text-muted small">Penalty Fee:</span>
                         <div class="input-group input-group-sm" style="width:90px">
-                            <input type="number" step="0.5" min="0" max="100" id="ddTaxRateInput" class="form-control form-control-sm text-end" value="0" oninput="renderDDTable()" />
+                            <input type="number" step="0.5" min="0" max="100" id="ddTaxRateInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="renderDDTable()" />
                             <span class="input-group-text p-1">%</span>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-1">
                         <span class="text-muted small">Service Fee:</span>
                         <div class="input-group input-group-sm" style="width:90px">
-                            <input type="number" step="0.5" min="0" max="100" id="ddFeeRateInput" class="form-control form-control-sm text-end" value="2" oninput="renderDDTable()" />
+                            <input type="number" step="0.5" min="0" max="100" id="ddFeeRateInput" class="form-control form-control-sm text-end" value="@Model.SavedServiceFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="renderDDTable()" />
                             <span class="input-group-text p-1">%</span>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-1">
                         <span class="text-muted small text-danger">Penalty:</span>
                         <div class="input-group input-group-sm" style="width:115px">
-                            <input type="number" step="10" min="0" id="ddPenaltyInput" class="form-control form-control-sm text-end" value="0" oninput="renderDDTable()" />
+                            <input type="number" step="10" min="0" id="ddPenaltyInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="renderDDTable()" />
                             <span class="input-group-text p-1" style="font-size:.7rem">ETB</span>
                         </div>
                     </div>
+                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="ddSaveFeesBtn" onclick="saveDDFees(this)">
+                        <i class="bi bi-save me-1"></i>Save Fees
+                    </button>
                 </div>
             </div>
 
@@ -1212,19 +1227,25 @@
                 </div>
             </div>
 
-            <div class="modal-footer bg-light border-top justify-content-between px-4">
-                <div class="text-muted small" id="ddSelectionInfo">Select unbilled receipts to generate a bill.</div>
-                <div class="d-flex gap-2">
+            <div class="modal-footer bg-light border-top justify-content-between px-4 flex-wrap gap-2">
+                <div class="text-muted small" id="ddSelectionInfo">Select receipts to Pay, Close, or view Statement.</div>
+                <div class="d-flex gap-2 flex-wrap">
                     <button type="button" class="btn btn-outline-success rounded-pill px-3" onclick="exportDDToExcel()" title="Export to Excel">
                         <i class="bi bi-file-earmark-excel me-1"></i>Export to Excel
                     </button>
-                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+                    <button type="button" id="ddPaySelectedBtn" class="btn btn-success rounded-pill px-3" onclick="doBulkAction('PaySelected')" disabled>
+                        <i class="bi bi-cash-coin me-1"></i>Pay Selected
+                    </button>
+                    <button type="button" id="ddCloseSelectedBtn" class="btn btn-dark rounded-pill px-3" onclick="doBulkAction('CloseSelected')" disabled>
+                        <i class="bi bi-lock-fill me-1"></i>Close Selected
+                    </button>
                     <button type="button" id="ddBillBtn"
-                            class="btn btn-dark rounded-pill px-4"
+                            class="btn btn-outline-primary rounded-pill px-3"
                             onclick="doGenerateBill()"
                             disabled>
-                        <i class="bi bi-file-earmark-pdf me-1"></i>Generate Bill
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Statement
                     </button>
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
@@ -1439,22 +1460,24 @@ function setQuickDate(range) {
 var _ddReceipts = [], _ddFiltered = [], _ddTab = 'all';
 var _ddDateStart = null, _ddDateEnd = null;
 
-const BILLED_STATUSES   = ['Billed','Paid','SubCityFinancePaid','Closed'];
-const UNBILLED_STATUSES = ['Registered','Approved','Pending'];
+const BILLED_STATUSES   = ['Approved','Billed','Paid','SubCityFinancePaid','Closed'];
+const UNBILLED_STATUSES = ['Registered','Pending'];
 
 function statusBadge(s) {
     const map = {
-        'Approved'          : 'bg-primary',
+        'Approved'          : 'bg-info text-dark',
         'Registered'        : 'bg-info text-dark',
         'Pending'           : 'bg-warning text-dark',
-        'Billed'            : 'bg-primary',
+        'Billed'            : 'bg-info text-dark',
         'Paid'              : 'bg-success',
         'SubCityFinancePaid': 'bg-success',
-        'Closed'            : 'bg-success'
+        'Closed'            : 'bg-dark text-white',
+        'Rejected'          : 'bg-danger',
+        'MahberatRejected'  : 'bg-danger'
     };
-    const label = (s === 'Billed' || s === 'Approved')
-        ? 'Approved'
-        : ((s === 'Paid' || s === 'SubCityFinancePaid' || s === 'Closed') ? 'Paid' : s);
+    const label = (s === 'Paid' || s === 'SubCityFinancePaid')
+        ? 'Paid'
+        : (s === 'Closed' ? 'Closed' : ((s === 'Billed' || s === 'Approved') ? 'Approved' : (s === 'MahberatRejected' ? 'Rejected' : s)));
     return `<span class="badge rounded-pill ${map[s]||'bg-secondary'}" style="font-size:.72rem">${label}</span>`;
 }
 
@@ -1807,23 +1830,29 @@ function renderDDTable() {
         updateDDBillBtn(); return;
     }
     tbody.innerHTML = data.map(function(r) {
-        var canBill  = UNBILLED_STATUSES.includes(r.status);
-        var checkbox = canBill ? `<input type="checkbox" class="form-check-input dd-cb" name="selectedReceipts" value="${r.id}" onchange="updateDDBillBtn()">` : '';
-        var editBtn  = (r.status === 'Registered' || r.status === 'Pending' || r.status === 'Approved')
-            ? `<a href="/Dashboard/Staff/RegisterReceipt?editId=${r.id}" class="btn btn-sm btn-warning rounded-pill me-1" title="Edit (incl. Price/KG)"><i class="bi bi-pencil"></i></a>` : '';
-        var billBtn  = canBill
-            ? `<button type="button" class="btn btn-sm btn-info text-white rounded-pill me-1" onclick="billSingle(${r.id})"><i class="bi bi-file-earmark-pdf"></i></button>` : '';
-        return `<tr class="${canBill?'':'table-light text-muted'}">
-            <td>${checkbox}</td>
-            <td><span class="badge bg-light text-dark border" style="font-size:.73rem">${r.receipt_number}</span></td>
-            <td>${r.date}</td><td>${r.time}</td>
-            <td>${r.wereda}</td><td>${r.mahberat}</td>
-            <td><strong>${r.plate||'—'}</strong></td>
-            <td class="text-end">${fmtNum(r.kg)} kg</td>
-            <td class="text-end">${fmtPrice(r.price)} ETB/kg</td>
-            <td class="text-end fw-semibold">${fmtMoney(r.total)} ETB</td>
-            <td class="text-center">${statusBadge(r.status)}</td>
-            <td class="text-center">${editBtn}${billBtn}</td>
+        var isApproved = (r.status === 'Approved' || r.status === 'Billed');
+        var isPaid     = (r.status === 'Paid' || r.status === 'SubCityFinancePaid');
+        var isClosed   = (r.status === 'Closed');
+        var canSelect  = !isClosed;
+        var checkbox   = canSelect ? `<input type="checkbox" class="form-check-input dd-cb" name="selectedReceipts" value="${r.id}" data-status="${r.status}" onchange="updateDDBillBtn()">` : '';
+        var editBtn    = (!isPaid && !isClosed)
+            ? `<a href="/Dashboard/Staff/RegisterReceipt?handler=Edit&editId=${r.id}" class="btn btn-sm btn-warning rounded-pill me-1" title="Edit (incl. Price/KG)"><i class="bi bi-pencil"></i></a>` : '';
+        var payBtn     = isApproved
+            ? `<button type="button" class="btn btn-sm btn-success rounded-pill me-1" onclick="submitRowAction('MarkPaid', ${r.id}, 'Mark receipt #' + ${r.id} + ' as Paid?')" title="Pay"><i class="bi bi-cash-coin me-1"></i>Pay</button>` : '';
+        var closeBtn   = isPaid
+            ? `<button type="button" class="btn btn-sm btn-dark rounded-pill me-1" onclick="submitRowAction('Pay', ${r.id}, 'Close receipt #' + ${r.id} + '?')" title="Close"><i class="bi bi-lock-fill me-1"></i>Close</button>` : '';
+        var stmtBtn    = `<a href="/Dashboard/Staff/Invoice?ids=${r.id}&type=Mahberat${getDDFeeParams()}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill" title="Statement"><i class="bi bi-file-earmark-pdf"></i></a>`;
+        return `<tr class="${isClosed ? 'table-light text-muted' : ''}">
+            <td class="text-nowrap">${checkbox}</td>
+            <td class="text-nowrap"><span class="badge bg-light text-dark border" style="font-size:.73rem">${r.receipt_number}</span></td>
+            <td class="text-nowrap">${r.date}</td><td class="text-nowrap">${r.time}</td>
+            <td class="text-nowrap">${r.wereda}</td><td class="text-nowrap">${r.mahberat}</td>
+            <td class="text-nowrap"><strong>${r.plate||'—'}</strong></td>
+            <td class="text-end text-nowrap">${fmtNum(r.kg)} kg</td>
+            <td class="text-end text-nowrap">${fmtPrice(r.price)} ETB/kg</td>
+            <td class="text-end text-nowrap fw-semibold">${fmtMoney(r.total)} ETB</td>
+            <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
+            <td class="text-center text-nowrap">${editBtn}${payBtn}${closeBtn}${stmtBtn}</td>
         </tr>`;
     }).join('');
 
@@ -1898,10 +1927,20 @@ function renderDDTable() {
 }
 
 function updateDDBillBtn() {
-    var checkedBoxes = document.querySelectorAll('.dd-cb:checked');
+    var checkedBoxes = Array.from(document.querySelectorAll('.dd-cb:checked'));
     var checked = checkedBoxes.length;
+    var payableCount = checkedBoxes.filter(cb => cb.dataset.status === 'Approved' || cb.dataset.status === 'Billed').length;
+    var closableCount = checkedBoxes.filter(cb => cb.dataset.status === 'Paid' || cb.dataset.status === 'SubCityFinancePaid').length;
+
     var btn = document.getElementById('ddBillBtn');
-    if (btn) btn.disabled = checked === 0;
+    if (btn) { btn.disabled = checked === 0; btn.innerHTML = checked > 0 ? `<i class="bi bi-file-earmark-pdf me-1"></i>Statement (${checked})` : `<i class="bi bi-file-earmark-pdf me-1"></i>Statement`; }
+
+    var payBtn = document.getElementById('ddPaySelectedBtn');
+    if (payBtn) { payBtn.disabled = payableCount === 0; payBtn.innerHTML = payableCount > 0 ? `<i class="bi bi-cash-coin me-1"></i>Pay Selected (${payableCount})` : `<i class="bi bi-cash-coin me-1"></i>Pay Selected`; }
+
+    var closeBtn = document.getElementById('ddCloseSelectedBtn');
+    if (closeBtn) { closeBtn.disabled = closableCount === 0; closeBtn.innerHTML = closableCount > 0 ? `<i class="bi bi-lock-fill me-1"></i>Close Selected (${closableCount})` : `<i class="bi bi-lock-fill me-1"></i>Close Selected`; }
+
     var info = document.getElementById('ddSelectionInfo');
     if (info) {
         if (checked > 0) {
@@ -1920,9 +1959,62 @@ function updateDDBillBtn() {
 
             info.innerHTML = `<span class="text-primary fw-semibold"><i class="bi bi-check2-square me-1"></i>${checked} receipt(s) selected</span> (${fmtNum(selKg)} kg — Subtotal: ${fmtMoney(selAmt)} ETB, <strong>Net Payable: ${fmtMoney(selGrand)} ETB</strong>)`;
         } else {
-            info.textContent = 'Select unbilled receipts above to generate a bill.';
+            info.textContent = 'Select receipts to Pay, Close, or view Statement.';
         }
     }
+}
+
+function submitRowAction(handler, id, confirmMsg) {
+    if (!confirm(confirmMsg)) return;
+    var f = document.createElement('form');
+    f.method = 'POST';
+    f.action = '/Dashboard/Staff/RegisterReceipt?handler=' + handler;
+    var inp = document.createElement('input');
+    inp.type = 'hidden'; inp.name = 'id'; inp.value = id;
+    f.appendChild(inp);
+    document.body.appendChild(f);
+    f.submit();
+}
+
+function doBulkAction(handler) {
+    var ids = Array.from(document.querySelectorAll('.dd-cb:checked')).map(cb => cb.value);
+    if (!ids.length) return;
+    var label = handler === 'PaySelected' ? 'Mark selected Approved receipt(s) as Paid?' : 'Close selected Paid receipt(s)?';
+    if (!confirm(label)) return;
+    var f = document.createElement('form');
+    f.method = 'POST';
+    f.action = '/Dashboard/Staff/RegisterReceipt?handler=' + handler;
+    var inp = document.createElement('input');
+    inp.type = 'hidden'; inp.name = 'ids'; inp.value = ids.join(',');
+    f.appendChild(inp);
+    document.body.appendChild(f);
+    f.submit();
+}
+
+function saveDDFees(btn) {
+    var pf = document.getElementById('ddTaxRateInput')?.value || '0';
+    var sf = document.getElementById('ddFeeRateInput')?.value || '2';
+    var pe = document.getElementById('ddPenaltyInput')?.value || '0';
+    var fd = new FormData();
+    fd.append('penaltyFeePct', pf);
+    fd.append('serviceFeePct', sf);
+    fd.append('penaltyEtb', pe);
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+    fetch('/Dashboard/Staff/RegisterReceipt?handler=SaveFees', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => {
+            btn.disabled = false;
+            if (d && d.success) {
+                btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Saved';
+                setTimeout(() => { btn.innerHTML = orig; }, 1800);
+            } else {
+                btn.innerHTML = orig;
+                alert('Failed to save fees.');
+            }
+        })
+        .catch(() => { btn.disabled = false; btn.innerHTML = orig; alert('Error saving fees.'); });
 }
 
 function billSingle(id) {

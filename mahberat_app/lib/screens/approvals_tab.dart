@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../widgets/receipt_card.dart';
+import '../widgets/shimmer_loader.dart';
+import '../widgets/empty_state.dart';
 
 class ApprovalsTab extends StatefulWidget {
   final VoidCallback onRefreshBadge;
@@ -21,6 +25,9 @@ class _ApprovalsTabState extends State<ApprovalsTab>
   void initState() {
     super.initState();
     _tc = TabController(length: 2, vsync: this);
+    _tc.addListener(() {
+      if (mounted) setState(() {});
+    });
     _loadPending();
     _loadApproved();
   }
@@ -39,6 +46,7 @@ class _ApprovalsTabState extends State<ApprovalsTab>
       return;
     }
     final data = await ApiService.getPending(u.id);
+    if (!mounted) return;
     setState(() {
       _pending = data;
       _loadingP = false;
@@ -54,6 +62,7 @@ class _ApprovalsTabState extends State<ApprovalsTab>
       return;
     }
     final data = await ApiService.getApproved(u.id);
+    if (!mounted) return;
     setState(() {
       _approved = data;
       _loadingA = false;
@@ -81,17 +90,13 @@ class _ApprovalsTabState extends State<ApprovalsTab>
       );
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? (approve ? '✅ Approved successfully' : '❌ Rejected')
-              : 'Action failed',
-        ),
-        backgroundColor: ok
-            ? (approve ? Colors.green : Colors.orange)
-            : Colors.red,
-      ),
+    showAppSnackBar(
+      context,
+      message: ok
+          ? (approve ? 'Receipt approved successfully' : 'Receipt rejected')
+          : 'Action failed. Please try again.',
+      isError: !ok,
+      isWarning: ok && !approve,
     );
     if (ok) {
       _loadPending();
@@ -104,42 +109,82 @@ class _ApprovalsTabState extends State<ApprovalsTab>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(
           20,
+          12,
           20,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              approve ? '✅ Approve Receipt' : '❌ Reject Receipt',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              item['requestNumber']?.toString() ?? '',
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: approve ? AppColors.successBg : AppColors.errorBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    approve ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                    color: approve ? AppColors.success : AppColors.error,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        approve ? 'Approve Receipt' : 'Reject Receipt',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        item['requestNumber']?.toString() ?? '',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             TextField(
               controller: c,
               maxLines: 3,
               decoration: InputDecoration(
-                hintText: approve ? 'Optional notes…' : 'Reason for rejection…',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                contentPadding: const EdgeInsets.all(12),
+                hintText: approve
+                    ? 'Optional approval notes…'
+                    : 'Reason for rejection…',
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
@@ -157,17 +202,11 @@ class _ApprovalsTabState extends State<ApprovalsTab>
                       _doAction(item, approve, c.text.trim());
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: approve ? Colors.green : Colors.red,
+                      backgroundColor:
+                          approve ? AppColors.success : AppColors.error,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
                     ),
-                    child: Text(
-                      approve ? 'Confirm Approve' : 'Confirm Reject',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                    child: Text(approve ? 'Confirm Approve' : 'Confirm Reject'),
                   ),
                 ),
               ],
@@ -182,25 +221,61 @@ class _ApprovalsTabState extends State<ApprovalsTab>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Receipt Approvals',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
+        title: const Text('Receipt Approvals'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Refresh',
             onPressed: () {
               _loadPending();
               _loadApproved();
             },
           ),
         ],
-        bottom: TabBar(
-          controller: _tc,
-          tabs: [
-            Tab(text: 'Pending (${_pending.length})'),
-            Tab(text: 'Approved (${_approved.length})'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Container(
+              height: 42,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: TabBar(
+                controller: _tc,
+                indicator: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.transparent,
+                labelColor: AppColors.primary,
+                unselectedLabelColor: AppColors.textSecondary,
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                ),
+                tabs: [
+                  Tab(text: 'Pending (${_pending.length})'),
+                  Tab(text: 'Approved (${_approved.length})'),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       body: TabBarView(
@@ -208,53 +283,54 @@ class _ApprovalsTabState extends State<ApprovalsTab>
         children: [
           // Pending tab
           _loadingP
-              ? const Center(child: CircularProgressIndicator())
+              ? const ShimmerCardList(count: 4, height: 150)
               : _pending.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle, size: 56, color: Colors.green),
-                      SizedBox(height: 10),
-                      Text(
-                        'All caught up!',
-                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                  ? EmptyState(
+                      icon: Icons.verified_rounded,
+                      title: 'All Caught Up!',
+                      subtitle:
+                          'There are no pending receipts awaiting your approval right now.',
+                      actionLabel: 'Refresh',
+                      onAction: _loadPending,
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _loadPending,
+                      color: AppColors.primary,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+                        itemCount: _pending.length,
+                        itemBuilder: (_, i) => ReceiptCard(
+                          item: _pending[i],
+                          showActions: true,
+                          onApprove: () => _confirmAction(_pending[i], true),
+                          onReject: () => _confirmAction(_pending[i], false),
+                        ),
                       ),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadPending,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _pending.length,
-                    itemBuilder: (_, i) => ReceiptCard(
-                      item: _pending[i],
-                      showActions: true,
-                      onApprove: () => _confirmAction(_pending[i], true),
-                      onReject: () => _confirmAction(_pending[i], false),
                     ),
-                  ),
-                ),
           // Approved tab
           _loadingA
-              ? const Center(child: CircularProgressIndicator())
+              ? const ShimmerCardList(count: 4, height: 140)
               : _approved.isEmpty
-              ? const Center(
-                  child: Text(
-                    'No approved receipts',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadApproved,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _approved.length,
-                    itemBuilder: (_, i) =>
-                        ReceiptCard(item: _approved[i], showActions: false),
-                  ),
-                ),
+                  ? EmptyState(
+                      icon: Icons.receipt_long_rounded,
+                      title: 'No Approved Receipts',
+                      subtitle:
+                          'Approved receipts forwarded to staff will appear here.',
+                      actionLabel: 'Refresh',
+                      onAction: _loadApproved,
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _loadApproved,
+                      color: AppColors.primary,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+                        itemCount: _approved.length,
+                        itemBuilder: (_, i) => ReceiptCard(
+                          item: _approved[i],
+                          showActions: false,
+                        ),
+                      ),
+                    ),
         ],
       ),
     );

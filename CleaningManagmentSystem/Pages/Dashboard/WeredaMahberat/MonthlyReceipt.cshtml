@@ -5,10 +5,10 @@
     if (userName == null) { Response.Redirect("/Login"); return; }
 
     var allReceipts  = Model.Receipts?.ToList() ?? new List<CleaningManagmentSystem.Models.MonthlyReceipt>();
-    var paidList     = allReceipts.Where(r => r.Status == "Paid" || r.Status == "Approved" || r.Status == "Verified" || r.Status == "Billed").ToList();
-    var pendingList  = allReceipts.Where(r => r.Status != "Paid" && r.Status != "Approved" && r.Status != "Verified" && r.Status != "Billed").ToList();
-    var totalAmount  = paidList.Sum(r => r.TotalAmount);
-    var totalPaid    = paidList.Where(r => r.Status == "Paid" || r.Status == "Billed").Sum(r => r.PaidAmount);
+    var paidList     = allReceipts.Where(r => r.Status == "Paid" || r.Status == "SubCityFinancePaid").ToList();
+    var approvedList = allReceipts.Where(r => r.Status != "Paid" && r.Status != "SubCityFinancePaid").ToList();
+    var totalAmount  = allReceipts.Sum(r => r.TotalAmount);
+    var totalPaid    = paidList.Sum(r => r.PaidAmount > 0 ? r.PaidAmount : r.TotalAmount);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -96,35 +96,35 @@
                 .ThenByDescending(g => MonthIndex(g.Key.Month))
                 .ToList();
 
-            int totalPaidCount    = paidList.Count;
-            int totalPendingCount = pendingList.Count;
-            int totalAllCount     = allReceipts.Count;
-            decimal grandTotal    = allReceipts.Sum(r => r.TotalAmount);
-            decimal grandPaid     = paidList.Sum(r => r.PaidAmount > 0 ? r.PaidAmount : r.TotalAmount);
-            decimal grandBalance  = grandTotal - grandPaid;
+            int totalPaidCount     = paidList.Count;
+            int totalApprovedCount = approvedList.Count;
+            int totalAllCount      = allReceipts.Count;
+            decimal grandTotal     = allReceipts.Sum(r => r.TotalAmount);
+            decimal grandPaid      = paidList.Sum(r => r.PaidAmount > 0 ? r.PaidAmount : r.TotalAmount);
+            decimal grandBalance   = grandTotal - grandPaid;
         }
 
         <!-- ── Overall KPI strip ── -->
-        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px">
-            <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:11px 12px;text-align:center">
-                <div style="font-size:1.55rem;font-weight:900;color:#1e293b;line-height:1">@totalAllCount</div>
-                <div style="font-size:.65rem;color:#6b7280;margin-top:2px;text-transform:uppercase;letter-spacing:.3px">All Bills</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:20px">
+            <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:11px 12px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.04)">
+                <div style="font-size:1.45rem;font-weight:900;color:#1e293b;line-height:1">@totalAllCount</div>
+                <div style="font-size:.65rem;color:#6b7280;margin-top:3px;text-transform:uppercase;letter-spacing:.3px">All Receipts</div>
             </div>
-            <div style="background:#fff;border-radius:12px;border:1px solid #d1fae5;padding:11px 12px;text-align:center">
-                <div style="font-size:1.55rem;font-weight:900;color:#059669;line-height:1">@totalPaidCount</div>
-                <div style="font-size:.65rem;color:#6b7280;margin-top:2px;text-transform:uppercase;letter-spacing:.3px">Paid</div>
+            <div style="background:#fff;border-radius:12px;border:1px solid #d1fae5;padding:11px 12px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.04)">
+                <div style="font-size:1.45rem;font-weight:900;color:#059669;line-height:1">@totalPaidCount</div>
+                <div style="font-size:.65rem;color:#6b7280;margin-top:3px;text-transform:uppercase;letter-spacing:.3px">Paid</div>
             </div>
-            <div style="background:#fff;border-radius:12px;border:1px solid #fde68a;padding:11px 12px;text-align:center">
-                <div style="font-size:1.55rem;font-weight:900;color:#d97706;line-height:1">@totalPendingCount</div>
-                <div style="font-size:.65rem;color:#6b7280;margin-top:2px;text-transform:uppercase;letter-spacing:.3px">Unpaid</div>
+            <div style="background:#fff;border-radius:12px;border:1px solid #bfdbfe;padding:11px 12px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.04)">
+                <div style="font-size:1.45rem;font-weight:900;color:#1d4ed8;line-height:1">@totalApprovedCount</div>
+                <div style="font-size:.65rem;color:#6b7280;margin-top:3px;text-transform:uppercase;letter-spacing:.3px">Approved</div>
             </div>
-            <div style="background:#fff;border-radius:12px;border:1px solid #bfdbfe;padding:11px 12px;text-align:center">
-                <div style="font-size:1rem;font-weight:900;color:#1d4ed8;line-height:1.2">ETB @grandTotal.ToString("N0")</div>
-                <div style="font-size:.65rem;color:#6b7280;margin-top:2px;text-transform:uppercase;letter-spacing:.3px">Total Billed</div>
+            <div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:11px 12px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.04)">
+                <div style="font-size:1rem;font-weight:900;color:#0f172a;line-height:1.2">ETB @grandTotal.ToString("N0")</div>
+                <div style="font-size:.65rem;color:#6b7280;margin-top:3px;text-transform:uppercase;letter-spacing:.3px">Total Amount</div>
             </div>
-            <div style="background:#fff;border-radius:12px;border:1px solid #a7f3d0;padding:11px 12px;text-align:center">
+            <div style="background:#fff;border-radius:12px;border:1px solid #a7f3d0;padding:11px 12px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.04)">
                 <div style="font-size:1rem;font-weight:900;color:#059669;line-height:1.2">ETB @grandPaid.ToString("N0")</div>
-                <div style="font-size:.65rem;color:#6b7280;margin-top:2px;text-transform:uppercase;letter-spacing:.3px">Collected</div>
+                <div style="font-size:.65rem;color:#6b7280;margin-top:3px;text-transform:uppercase;letter-spacing:.3px">Paid Amount</div>
             </div>
         </div>
 
@@ -144,9 +144,8 @@
             @foreach (var grp in grouped)
             {
                 var gItems    = grp.ToList();
-                var gPaid     = gItems.Where(r => r.Status == "Paid" || r.Status == "Billed").ToList();
-                var gApproved = gItems.Where(r => r.Status == "Approved" || r.Status == "Verified").ToList();
-                var gUnpaid   = gItems.Where(r => r.Status != "Paid" && r.Status != "Billed" && r.Status != "Approved" && r.Status != "Verified").ToList();
+                var gPaid     = gItems.Where(r => r.Status == "Paid" || r.Status == "SubCityFinancePaid").ToList();
+                var gApproved = gItems.Where(r => r.Status != "Paid" && r.Status != "SubCityFinancePaid").ToList();
                 var gTotal    = gItems.Sum(r => r.TotalAmount);
                 var gPaidAmt  = gPaid.Sum(r => r.PaidAmount > 0 ? r.PaidAmount : r.TotalAmount);
                 var gBalance  = gTotal - gPaidAmt;
@@ -220,10 +219,7 @@
                         var p  = ParsePart(bill.Source ?? "", 2, "—").Replace("'","\\'");
                         var d3 = ParsePart(bill.Source ?? "", 3, "—").Replace("'","\\'");
                         decimal bk = GetKg(bill);
-                        var sl = bill.Status == "Paid" ? "PAID"
-                               : bill.Status == "Billed" ? "BILLED"
-                               : bill.Status == "Approved" || bill.Status == "Verified" ? "APPROVED"
-                               : "PENDING";
+                        var sl = (bill.Status == "Paid" || bill.Status == "SubCityFinancePaid") ? "PAID" : "APPROVED";
                         return $"{{no:{bi2+1},ref:'{bill.ReceiptNumber?.Replace("'","\\'")}',pickup:'{p}',dest:'{d3}',kg:{bk.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)},amount:{bill.TotalAmount.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)},status:'{sl}',month:'{bill.Month} {bill.Year}'}}";
                     });
                     var drvN   = dg2.Key.Replace("'","\\'");
@@ -238,16 +234,15 @@
                     var p2     = ParsePart(item.Source ?? "", 2, "").Replace("'","\\'");
                     var d4     = ParsePart(item.Source ?? "", 3, "").Replace("'","\\'");
                     var route2 = p2 != "" ? $"{p2} → {d4}" : "";
-                    var sl     = item.Status == "Paid" ? "PAID" : item.Status == "Billed" ? "BILLED"
-                               : item.Status == "Approved" || item.Status == "Verified" ? "APPROVED" : "PENDING";
+                    var sl     = (item.Status == "Paid" || item.Status == "SubCityFinancePaid") ? "PAID" : "APPROVED";
                     return $"{{no:{li+1},ref:'{item.ReceiptNumber?.Replace("'","\\'")}',driver:'{drv2}',route:'{route2.Replace("'","\\'")}',amount:{item.TotalAmount.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)},status:'{sl}'}}";
                 });
                 var jsRows    = "[" + string.Join(",", letterRows) + "]";
                 var jsDrvData = "[" + string.Join(",", driverJsData) + "]";
 
-                // Split drivers into paid vs unbilled for two-column layout
+                // Split drivers into Paid vs Approved for two-column layout
                 bool IsPaidItem(CleaningManagmentSystem.Models.MonthlyReceipt r)
-                    => r.Status == "Paid" || r.Status == "Billed";
+                    => r.Status == "Paid" || r.Status == "SubCityFinancePaid";
                 bool IsUnbilledItem(CleaningManagmentSystem.Models.MonthlyReceipt r)
                     => !IsPaidItem(r);
 
@@ -274,11 +269,11 @@
                     var drvTotal2  = drvItems2.Sum(r => r.TotalAmount);
                     var drvKg2b    = drvItems2.Sum(r => GetKg(r));
                     var plate2     = ParsePart(drvItems2.First().Source ?? "", 1, "");
-                    var accentC    = isPaidSide ? "#059669" : "#d97706";
-                    var bgHover    = isPaidSide ? "#f0fdf4" : "#fffbeb";
-                    var avatarBg   = isPaidSide ? "linear-gradient(135deg,#d1fae5,#a7f3d0)" : "linear-gradient(135deg,#fef3c7,#fde68a)";
-                    var avatarC    = isPaidSide ? "#059669" : "#d97706";
-                    var borderT    = di2 > 0 ? $"border-top:1px solid {(isPaidSide?"#f0fdf4":"#fffbeb")};" : "";
+                    var accentC    = isPaidSide ? "#059669" : "#1d4ed8";
+                    var bgHover    = isPaidSide ? "#f0fdf4" : "#eff6ff";
+                    var avatarBg   = isPaidSide ? "linear-gradient(135deg,#d1fae5,#a7f3d0)" : "linear-gradient(135deg,#dbeafe,#bfdbfe)";
+                    var avatarC    = isPaidSide ? "#059669" : "#1d4ed8";
+                    var borderT    = di2 > 0 ? $"border-top:1px solid {(isPaidSide?"#f0fdf4":"#eff6ff")};" : "";
                     var sb = new System.Text.StringBuilder();
                     sb.Append($"<div onclick=\"openDriverDetail({di2}, {Html.Raw(jsDrvData)}, '{grp.Key.Month} {grp.Key.Year}')\" ");
                     sb.Append($"style=\"display:grid;grid-template-columns:minmax(0,2fr) 44px 80px 90px;gap:0;align-items:center;padding:9px 12px;cursor:pointer;{borderT}transition:background .15s\" ");
@@ -303,10 +298,9 @@
                     <div style="flex:1;background:linear-gradient(135deg,#ecfdf5,#f0fdf4);border:1px solid #a7f3d0;border-left:none;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
                         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                             <span style="font-size:1rem;font-weight:900;color:#065f46">@grp.Key.Month @grp.Key.Year</span>
-                            <span style="background:#e2e8f0;color:#334155;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">@gItems.Count Bills</span>
+                            <span style="background:#e2e8f0;color:#334155;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">@gItems.Count Receipts</span>
                             @if (gPaid.Any())    { <span style="background:#059669;color:#fff;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">✓ @gPaid.Count Paid</span> }
-                            @if (gApproved.Any()){ <span style="background:#10b981;color:#fff;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">✓ @gApproved.Count Approved</span> }
-                            @if (gUnpaid.Any())  { <span style="background:#f59e0b;color:#fff;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">⏳ @gUnpaid.Count Unbilled</span> }
+                            @if (gApproved.Any()){ <span style="background:#1d4ed8;color:#fff;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">✓ @gApproved.Count Approved</span> }
                             <span style="background:#eff6ff;color:#1d4ed8;border-radius:20px;padding:2px 10px;font-size:.68rem;font-weight:700">
                                 <i class="bi bi-truck" style="font-size:.6rem"></i> @gTotalKg.ToString("N1") kg
                             </span>
@@ -335,7 +329,7 @@
                         <div style="background:linear-gradient(135deg,#059669,#0d9488);padding:6px 12px;display:flex;align-items:center;justify-content:space-between">
                             <div style="display:flex;align-items:center;gap:7px">
                                 <i class="bi bi-check-circle-fill text-white" style="font-size:.85rem"></i>
-                                <span style="color:#fff;font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.4px">Paid / Billed</span>
+                                <span style="color:#fff;font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.4px">Paid</span>
                                 <span style="background:rgba(255,255,255,.25);color:#fff;border-radius:20px;padding:1px 8px;font-size:.66rem;font-weight:700">@paidDriverGroupsFull.Sum(x=>x.items.Count)</span>
                             </div>
                             <span style="color:rgba(255,255,255,.85);font-size:.72rem;font-weight:700">@gPaidKg.ToString("N1") kg · ETB @gPaidAmt2.ToString("N0")</span>
@@ -367,13 +361,13 @@
                         </div>
                     </div>
 
-                    <!-- RIGHT: UNBILLED column -->
+                    <!-- RIGHT: APPROVED column -->
                     <div>
                         <!-- column header -->
-                        <div style="background:linear-gradient(135deg,#d97706,#f59e0b);padding:6px 12px;display:flex;align-items:center;justify-content:space-between">
+                        <div style="background:linear-gradient(135deg,#1d4ed8,#2563eb);padding:6px 12px;display:flex;align-items:center;justify-content:space-between">
                             <div style="display:flex;align-items:center;gap:7px">
-                                <i class="bi bi-hourglass-split text-white" style="font-size:.85rem"></i>
-                                <span style="color:#fff;font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.4px">Unbilled / Pending</span>
+                                <i class="bi bi-check2-circle text-white" style="font-size:.85rem"></i>
+                                <span style="color:#fff;font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.4px">Approved</span>
                                 <span style="background:rgba(255,255,255,.25);color:#fff;border-radius:20px;padding:1px 8px;font-size:.66rem;font-weight:700">@unbilledDriverGroupsFull.Sum(x=>x.items.Count)</span>
                             </div>
                             <span style="color:rgba(255,255,255,.85);font-size:.72rem;font-weight:700">@gUnbilledKg.ToString("N1") kg · ETB @gUnbilledAmt.ToString("N0")</span>
@@ -381,26 +375,26 @@
                         <!-- driver rows -->
                         <div style="background:#fff">
                             <!-- sub-header -->
-                            <div style="display:grid;grid-template-columns:minmax(0,2fr) 44px 80px 90px;gap:0;background:#fffbeb;border-bottom:1.5px solid #fde68a;padding:4px 12px;font-size:.61rem;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:.3px">
+                            <div style="display:grid;grid-template-columns:minmax(0,2fr) 44px 80px 90px;gap:0;background:#eff6ff;border-bottom:1.5px solid #bfdbfe;padding:4px 12px;font-size:.61rem;font-weight:800;color:#1e40af;text-transform:uppercase;letter-spacing:.3px">
                                 <span>Driver</span><span style="text-align:center">Trips</span>
                                 <span style="text-align:right">KG</span><span style="text-align:right">ETB</span>
                             </div>
                             @if (!unbilledDriverGroupsFull.Any()) {
                                 <div style="padding:24px 12px;text-align:center;color:#94a3b8;font-size:.78rem">
                                     <i class="bi bi-check2-all d-block mb-1" style="font-size:1.4rem;opacity:.3;color:#059669"></i>
-                                    <span style="color:#059669;font-weight:700">All bills settled!</span>
+                                    <span style="color:#059669;font-weight:700">All receipts paid!</span>
                                 </div>
                             }
                             @foreach (var (udg, udi) in unbilledDriverGroupsFull.Select((x,i)=>(x,i))) {
                                 @Html.Raw(DriverRow(udg.dg.Key, udg.items, udi, false))
                             }
-                            <!-- unbilled column footer -->
+                            <!-- approved column footer -->
                             @if (unbilledDriverGroupsFull.Any()) {
-                                <div style="display:grid;grid-template-columns:minmax(0,2fr) 44px 80px 90px;gap:0;align-items:center;padding:5px 12px;background:#fffbeb;border-top:2px solid #fde68a;font-size:.73rem;font-weight:800;color:#92400e">
-                                    <span><i class="bi bi-hourglass me-1"></i>@unbilledDriverGroupsFull.Count driver(s)</span>
+                                <div style="display:grid;grid-template-columns:minmax(0,2fr) 44px 80px 90px;gap:0;align-items:center;padding:5px 12px;background:#eff6ff;border-top:2px solid #bfdbfe;font-size:.73rem;font-weight:800;color:#1e40af">
+                                    <span><i class="bi bi-check2-circle me-1"></i>@unbilledDriverGroupsFull.Count driver(s)</span>
                                     <span style="text-align:center;color:#1d4ed8">@unbilledDriverGroupsFull.Sum(x=>x.items.Count)</span>
                                     <span style="text-align:right;color:#0891b2">@gUnbilledKg.ToString("N1")</span>
-                                    <span style="text-align:right;color:#d97706">@gUnbilledAmt.ToString("N0")</span>
+                                    <span style="text-align:right;color:#1d4ed8">@gUnbilledAmt.ToString("N0")</span>
                                 </div>
                             }
                         </div>
@@ -533,20 +527,15 @@
                 </div>
                 <div style="padding:10px 16px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
                     ${paid.length   ? `<span style="background:#d1fae5;color:#065f46;border-radius:20px;padding:2px 9px;font-size:.65rem;font-weight:700">✓${paid.length} Paid</span>`:''}
-                    ${billed.length ? `<span style="background:#dbeafe;color:#1e40af;border-radius:20px;padding:2px 9px;font-size:.65rem;font-weight:700">✓${billed.length} Billed</span>`:''}
-                    ${unpaid.length ? `<span style="background:#fef3c7;color:#92400e;border-radius:20px;padding:2px 9px;font-size:.65rem;font-weight:700">⏳${unpaid.length} Unpaid</span>`:''}
+                    ${(billed.length + unpaid.length) ? `<span style="background:#dbeafe;color:#1e40af;border-radius:20px;padding:2px 9px;font-size:.65rem;font-weight:700">✓${billed.length + unpaid.length} Approved</span>`:''}
                 </div>`;
 
             // Bills table
             const statusBadge = s => s==='PAID'
                 ? `<span style="background:#059669;color:#fff;border-radius:20px;padding:1px 8px;font-size:.62rem;font-weight:700">✓ PAID</span>`
-                : s==='BILLED'
-                ? `<span style="background:#1d4ed8;color:#fff;border-radius:20px;padding:1px 8px;font-size:.62rem;font-weight:700">✓ BILLED</span>`
-                : s==='APPROVED'
-                ? `<span style="background:#10b981;color:#fff;border-radius:20px;padding:1px 8px;font-size:.62rem;font-weight:700">✓ APPROVED</span>`
-                : `<span style="background:#f59e0b;color:#fff;border-radius:20px;padding:1px 8px;font-size:.62rem;font-weight:700">⏳ UNPAID</span>`;
+                : `<span style="background:#1d4ed8;color:#fff;border-radius:20px;padding:1px 8px;font-size:.62rem;font-weight:700">✓ APPROVED</span>`;
 
-            const rowBg = s => s==='PAID'||s==='BILLED' ? '' : s==='APPROVED' ? 'background:#eff6ff' : 'background:#fffbeb';
+            const rowBg = s => s==='PAID' ? '' : 'background:#eff6ff';
 
             const rows = drv.bills.map((b,i) => `
                 <tr style="${rowBg(b.status)};border-bottom:1px solid #f1f5f9">
@@ -627,10 +616,7 @@
 
             document.getElementById('tlModalSubtitle').textContent = `${period} · ${count} transport bill(s)`;
 
-            const statusColor = s =>
-                s==='PAID'     ? '#059669' :
-                s==='BILLED'   ? '#1d4ed8' :
-                s==='APPROVED' ? '#10b981' : '#d97706';
+            const statusColor = s => s === 'PAID' ? '#059669' : '#1d4ed8';
 
             const tableRows = rows.map((r,i) => `
                 <tr style="border-bottom:1px solid #e2e8f0">

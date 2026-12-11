@@ -95,16 +95,17 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     });
   }
 
-  List<OutsourceReceipt> get _filtered {
-    return widget.receipts.where((r) {
-      final matchesFilter = switch (_filter) {
+  bool _matchesStatus(OutsourceReceipt r, String filter) => switch (filter) {
         'Pending' => r.status.toLowerCase() == 'pending' || r.status.toLowerCase() == 'registered',
         'Verified' => r.isMahberatVerified && !r.isFinanceApproved,
         'Approved' => r.isFinanceApproved,
         'Rejected' => r.isRejected,
         _ => true,
       };
-      if (!matchesFilter) return false;
+
+  List<OutsourceReceipt> get _filtered {
+    return widget.receipts.where((r) {
+      if (!_matchesStatus(r, _filter)) return false;
 
       if (_fromDate != null || _toDate != null) {
         final d = _parseReceiptDate(r.date);
@@ -201,10 +202,13 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: ['All', 'Pending', 'Verified', 'Approved', 'Rejected'].map((f) {
               final selected = _filter == f;
+              final cnt = f == 'All'
+                  ? widget.receipts.length
+                  : widget.receipts.where((r) => _matchesStatus(r, f)).length;
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: Text(f),
+                  label: Text('$f ($cnt)'),
                   selected: selected,
                   onSelected: (_) => setState(() => _filter = f),
                 ),

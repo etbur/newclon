@@ -1680,8 +1680,8 @@ namespace CleaningManagmentSystem.Controllers
 
             string from = (string)req.status;
 
-            // Guard: only allow verification when receipt has been submitted
-            if (dto.Action == "Verify" && from != "ReceiptSubmitted")
+            // Guard: only allow verification when pickup is approved or receipt has been submitted
+            if (dto.Action == "Verify" && from != "ReceiptSubmitted" && from != "MahberatApprovedPickup")
             {
                 // If already verified, return success so the UI can update gracefully
                 if (from == "MahberatVerified" || from == "StaffApproved"

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
 import 'login_screen.dart';
 import 'home_tab.dart';
 import 'approvals_tab.dart';
@@ -28,10 +29,11 @@ class _MainScreenState extends State<MainScreen> {
     final u = Provider.of<AuthService>(context, listen: false).currentUser;
     if (u == null) return;
     final s = await ApiService.getTransportStats(u.id);
-    if (mounted)
+    if (mounted) {
       setState(
         () => _pendingCount = (s['receiptSubmitted'] as num?)?.toInt() ?? 0,
       );
+    }
   }
 
   void _logout() async {
@@ -45,9 +47,11 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = const Color(0xFF4F46E5);
     final screens = [
-      HomeTab(onRefreshBadge: _fetchBadge),
+      HomeTab(
+        onRefreshBadge: _fetchBadge,
+        onNavigateTab: (idx) => setState(() => _tab = idx),
+      ),
       ApprovalsTab(onRefreshBadge: _fetchBadge),
       TransportTab(onRefreshBadge: _fetchBadge),
       MoreTab(onLogout: _logout),
@@ -57,48 +61,45 @@ class _MainScreenState extends State<MainScreen> {
       body: IndexedStack(index: _tab, children: screens),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
+          border: const Border(top: BorderSide(color: AppColors.border)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 12,
-              offset: const Offset(0, -2),
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
             ),
           ],
         ),
         child: SafeArea(
-          child: SizedBox(
-            height: 62,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
               children: [
-                _ni(
-                  Icons.dashboard_outlined,
-                  Icons.dashboard,
-                  'Home',
-                  0,
-                  accent,
+                _navItem(
+                  icon: Icons.dashboard_outlined,
+                  activeIcon: Icons.dashboard_rounded,
+                  label: 'Home',
+                  index: 0,
                 ),
-                _nib(
-                  Icons.check_circle_outline,
-                  Icons.check_circle,
-                  'Approvals',
-                  1,
-                  accent,
-                  _pendingCount,
+                _navItem(
+                  icon: Icons.check_circle_outline_rounded,
+                  activeIcon: Icons.check_circle_rounded,
+                  label: 'Approvals',
+                  index: 1,
+                  badge: _pendingCount,
                 ),
-                _ni(
-                  Icons.local_shipping_outlined,
-                  Icons.local_shipping,
-                  'Transport',
-                  2,
-                  accent,
+                _navItem(
+                  icon: Icons.local_shipping_outlined,
+                  activeIcon: Icons.local_shipping_rounded,
+                  label: 'Transport',
+                  index: 2,
                 ),
-                _ni(
-                  Icons.grid_view_outlined,
-                  Icons.grid_view,
-                  'More',
-                  3,
-                  accent,
+                _navItem(
+                  icon: Icons.grid_view_outlined,
+                  activeIcon: Icons.grid_view_rounded,
+                  label: 'More',
+                  index: 3,
                 ),
               ],
             ),
@@ -108,84 +109,78 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _ni(IconData i, IconData si, String l, int idx, Color a) => Expanded(
-    child: GestureDetector(
-      onTap: () => setState(() => _tab = idx),
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            _tab == idx ? si : i,
-            color: _tab == idx ? a : Colors.grey,
-            size: 22,
+  Widget _navItem({
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required int index,
+    int badge = 0,
+  }) {
+    final active = _tab == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tab = index),
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.primary.withValues(alpha: 0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
           ),
-          const SizedBox(height: 2),
-          Text(
-            l,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: _tab == idx ? FontWeight.w700 : FontWeight.w500,
-              color: _tab == idx ? a : Colors.grey,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _nib(IconData i, IconData si, String l, int idx, Color a, int badge) =>
-      Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => _tab = idx),
-          behavior: HitTestBehavior.opaque,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Icon(
-                    _tab == idx ? si : i,
-                    color: _tab == idx ? a : Colors.grey,
+                    active ? activeIcon : icon,
+                    color: active ? AppColors.primary : AppColors.textMuted,
                     size: 22,
                   ),
                   if (badge > 0)
                     Positioned(
-                      top: -4,
-                      right: -8,
+                      top: -5,
+                      right: -10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
+                          horizontal: 5,
+                          vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.red,
+                          color: AppColors.error,
                           borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white, width: 1.5),
                         ),
                         child: Text(
-                          '$badge',
+                          badge > 99 ? '99+' : '$badge',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 9,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
-                l,
+                label,
                 style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: _tab == idx ? FontWeight.w700 : FontWeight.w500,
-                  color: _tab == idx ? a : Colors.grey,
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  color: active ? AppColors.primary : AppColors.textMuted,
                 ),
               ),
             ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }

@@ -580,13 +580,41 @@ main {
           <span class="badge bg-secondary-subtle text-secondary-emphasis"><i class="bi bi-person-fill me-1"></i>User: <strong>@userName</strong></span>
         </div>
         <div class="row g-3">
+          @Html.AntiForgeryToken()
           <div class="col-md-6">
             <label class="form-label fw-semibold">Pickup Location <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="pickup" placeholder="Enter pickup address"/>
+            <select class="form-select" id="pickup" onchange="onLocationSelect('pickup')">
+              <option value="">-- Select Pickup Location --</option>
+              @foreach (var loc in Model.PickupLocations)
+              {
+                var isDef = !string.IsNullOrWhiteSpace(Model.WeredaName) && string.Equals(loc, Model.WeredaName.Trim(), StringComparison.OrdinalIgnoreCase);
+                <option value="@loc" selected="@(isDef ? "selected" : null)">@loc</option>
+              }
+              <option value="__new__">+ Add New Pickup Location...</option>
+            </select>
+            <div id="pickupNewWrap" class="input-group input-group-sm mt-2" style="display:none">
+              <input type="text" class="form-control" id="pickupNewInput" placeholder="Type new pickup location..." />
+              <button type="button" class="btn btn-outline-primary" onclick="saveNewLocation('pickup')">
+                <i class="bi bi-plus-circle me-1"></i>Save
+              </button>
+            </div>
           </div>
           <div class="col-md-6">
             <label class="form-label fw-semibold">Destination <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="destination" placeholder="Enter destination"/>
+            <select class="form-select" id="destination" onchange="onLocationSelect('destination')">
+              <option value="">-- Select Destination --</option>
+              @foreach (var loc in Model.DestinationLocations)
+              {
+                <option value="@loc">@loc</option>
+              }
+              <option value="__new__">+ Add New Destination...</option>
+            </select>
+            <div id="destinationNewWrap" class="input-group input-group-sm mt-2" style="display:none">
+              <input type="text" class="form-control" id="destinationNewInput" placeholder="Type new destination..." />
+              <button type="button" class="btn btn-outline-primary" onclick="saveNewLocation('destination')">
+                <i class="bi bi-plus-circle me-1"></i>Save
+              </button>
+            </div>
           </div>
           <div class="col-md-6">
             <label class="form-label fw-semibold">Requested Date <span class="text-danger">*</span></label>
@@ -901,13 +929,13 @@ function applyFilter() {
 
 function renderActionBanner(data) {
   const div   = document.getElementById('actionRequired');
-  const items = data.filter(r => ['PickedUp','ReceiptSubmitted'].includes(r.status));
+  const items = data.filter(r => r.status === 'PickedUp');
   if (!items.length) { div.innerHTML = ''; return; }
   div.innerHTML = `
   <div class="act-alert mb-3">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
       <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
-      <span style="font-weight:800;font-size:.88rem;color:#78350f">Action Required — ${items.length} item(s) need your attention</span>
+      <span style="font-weight:800;font-size:.88rem;color:#78350f">Action Required — ${items.length} pickup(s) need your approval</span>
     </div>
     ${items.map(r=>`
     <div class="act-row">
@@ -919,10 +947,7 @@ function renderActionBanner(data) {
         <div style="margin-top:4px">${statusBadge(r.status)}</div>
       </div>
       <div class="act-row-btns" style="display:flex;gap:6px;flex-shrink:0">
-        ${r.status==='PickedUp'
-          ? `<button class="btn-act btn-act-teal" style="background:#0d9488;color:#fff" onclick="openPickup(${r.id},'${r.request_number}')"><i class="bi bi-box-seam"></i> Confirm Pickup</button>`:''}
-        ${r.status==='ReceiptSubmitted'
-          ? `<button class="btn-act btn-act-success" onclick="openReceipt(${r.id})"><i class="bi bi-receipt-cutoff"></i> Approve Receipt</button>`:''}
+        <button class="btn-act btn-act-teal" style="background:#0d9488;color:#fff" onclick="openPickup(${r.id},'${r.request_number}')"><i class="bi bi-box-seam"></i> Approve Pickup</button>
       </div>
     </div>`).join('')}
   </div>`;
@@ -1012,9 +1037,7 @@ function renderAll(data) {
                     <i class="bi bi-file-earmark-text"></i> Form
                   </button>
                   ${r.status==='PickedUp'
-                    ? `<button class="btn-act btn-act-success" onclick="openPickup(${r.id},'${r.request_number}')"><i class="bi bi-box-seam"></i> Pickup</button>` :''}
-                  ${r.status==='ReceiptSubmitted'
-                    ? `<button class="btn-act btn-act-success" onclick="openReceipt(${r.id})"><i class="bi bi-receipt-cutoff"></i> Approve Receipt</button>` :''}
+                    ? `<button class="btn-act btn-act-success" onclick="openPickup(${r.id},'${r.request_number}')"><i class="bi bi-box-seam"></i> Approve Pickup</button>` :''}
                   ${r.status==='MahberatApprovedPickup'
                     ? `<button class="btn-act" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff" onclick="sendApproveRequest(${r.id},'${r.request_number}')"><i class="bi bi-send-check"></i> Send Approve</button>` :''}
                   ${r.status==='MahberatVerified'
@@ -1134,10 +1157,69 @@ function renderAll(data) {
   el.innerHTML = html;
 }
 
+// ── location dropdown + inline create ─────────────────────
+function onLocationSelect(kind) {
+  const sel  = document.getElementById(kind);
+  const wrap = document.getElementById(kind + 'NewWrap');
+  const inp  = document.getElementById(kind + 'NewInput');
+  if (sel.value === '__new__') {
+    wrap.style.display = 'flex';
+    inp.focus();
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+async function saveNewLocation(kind) {
+  const sel  = document.getElementById(kind);
+  const wrap = document.getElementById(kind + 'NewWrap');
+  const inp  = document.getElementById(kind + 'NewInput');
+  const name = (inp.value || '').trim();
+  if (!name) { alert('Please enter a location name.'); inp.focus(); return ''; }
+
+  const tokenEl = document.querySelector('#newRequestModal input[name="__RequestVerificationToken"]');
+  const token   = tokenEl ? tokenEl.value : '';
+  try {
+    const res = await fetch('?handler=SaveLocation', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'RequestVerificationToken': token
+      },
+      body: JSON.stringify({ type: kind, name })
+    });
+    const d = await res.json();
+    if (!d.success) { alert(d.message || 'Could not save location'); return ''; }
+  } catch (e) {
+    console.warn('SaveLocation warning:', e);
+  }
+
+  let existing = Array.from(sel.options).find(o => o.value.toLowerCase() === name.toLowerCase() && o.value !== '__new__');
+  if (!existing) {
+    existing = document.createElement('option');
+    existing.value = name;
+    existing.textContent = name;
+    const newOpt = Array.from(sel.options).find(o => o.value === '__new__');
+    sel.insertBefore(existing, newOpt || null);
+  }
+  sel.value = existing.value;
+  inp.value = '';
+  wrap.style.display = 'none';
+  return existing.value;
+}
+
 // ── submit new request ────────────────────────────────────
 async function submitRequest() {
-  const pickup = document.getElementById('pickup').value.trim();
-  const dest   = document.getElementById('destination').value.trim();
+  let pickup = document.getElementById('pickup').value.trim();
+  if (pickup === '__new__') {
+    pickup = await saveNewLocation('pickup');
+    if (!pickup) return;
+  }
+  let dest = document.getElementById('destination').value.trim();
+  if (dest === '__new__') {
+    dest = await saveNewLocation('destination');
+    if (!dest) return;
+  }
   const date   = document.getElementById('reqDate').value;
   if (!pickup||!dest||!date){ alert('Please fill in Pickup, Destination and Date.'); return; }
   const r = await fetch(`${API}/requests`, {

@@ -39,9 +39,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public decimal Kilogram { get; set; }
 
         [BindProperty]
-        [Required(ErrorMessage = "Price per kg is required")]
-        [Range(0.01, double.MaxValue, ErrorMessage = "Price must be greater than 0")]
-        public decimal Price { get; set; }
+        public decimal Price { get; set; } = 0;
 
         [BindProperty]
         public string ReceiptNumber { get; set; } = "";
@@ -111,8 +109,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 .Select(g =>
                 {
                     var all      = g.ToList();
-                    var approved = all.Where(r => (string?)r.status == "Approved").ToList();
-                    var billed   = all.Where(r => (string?)r.status == "Billed").ToList();
+                    var approved = all.Where(r => (string?)r.status is "Approved" or "Billed").ToList();
+                    var billed   = new List<dynamic>();
                     var paid     = all.Where(r =>
                         (string?)r.status is "Paid" or "SubCityFinancePaid" or "Closed").ToList();
 
@@ -149,6 +147,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         [BindProperty(SupportsGet = true)] public decimal? ApprovedCost       { get; set; }
         public dynamic?  PrefilledRequest  { get; set; }
         public decimal   DefaultPricePerKg { get; set; } = 1.4m;
+        public decimal   SavedPenaltyFeePct { get; set; } = 0m;
+        public decimal   SavedServiceFeePct { get; set; } = 2m;
+        public decimal   SavedPenaltyEtb    { get; set; } = 0m;
 
         public OutsourceReceiptModel(IConfiguration configuration)
         {
@@ -163,6 +164,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
             if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
                 return RedirectToPage("/Login");
+
+            if (EditId > 0) return OnGetEdit();
 
             LoadData();
 
@@ -194,9 +197,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     if (PrefilledRequest != null)
                     {
                         Kilogram   = (decimal)(PrefilledRequest.actual_kilogram ?? 0m);
-                        Price      = ApprovedCost.HasValue && Kilogram > 0
-                                        ? Math.Round((decimal)ApprovedCost / Kilogram, 4)
-                                        : DefaultPricePerKg;
+                        Price      = 0;
                         Date       = PrefilledRequest.requested_date != null
                                         ? (DateTime)PrefilledRequest.requested_date : DateTime.Today;
                         TimeString = DateTime.Now.ToString("HH:mm");
@@ -251,9 +252,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         if (cId > 0) CompanyId = cId;
 
                         Kilogram   = (decimal)(rec.kilogram ?? 0m);
-                        Price      = ApprovedCost.HasValue && Kilogram > 0
-                                        ? Math.Round((decimal)ApprovedCost / Kilogram, 4)
-                                        : DefaultPricePerKg;
+                        Price      = 0;
                         Date       = rec.receipt_date != null
                                         ? (DateTime)rec.receipt_date : DateTime.Today;
                         TimeString = DateTime.Now.ToString("HH:mm");
@@ -285,6 +284,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
             if (!ModelState.IsValid)
             {
+                var errs = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m));
+                Message = "Please check required fields: " + string.Join("; ", errs);
+                IsSuccess = false;
                 LoadData();
                 return Page();
             }
@@ -314,6 +316,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                 using var connection = new MySqlConnection(_connectionString);
 
+                var pf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyFeePct'");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_ServiceFeePct'");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyEtb'");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var peVal)) SavedPenaltyEtb = peVal;
+
                 int targetOutsourceId = 0;
                 if (FromApproval == "true" && ApprovedReceiptId.HasValue && ApprovedReceiptId > 0)
                     targetOutsourceId = ApprovedReceiptId.Value;
@@ -325,7 +334,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 string finalRecNum = string.IsNullOrWhiteSpace(ReceiptNumber)
                     ? $"RCP-{DateTime.Now:yyyy}-{DateTime.Now:MMdd}-{new Random().Next(1000,9999)}"
                     : ReceiptNumber.Trim();
-                decimal totalAmt = Math.Round(Kilogram * Price, 2);
+                decimal totalAmt = 0m;
+                Price = 0m;
 
                 if (targetOutsourceId > 0)
                 {
@@ -337,7 +347,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                               driver_id = @DriverId, driver_name = @DriverName,
                               receipt_time = @ReceiptTime, receipt_date = @Date,
                               kilogram = @Kilogram, price = @Price, total_price = @TotalPrice,
-                              registered_by = @RegisteredBy, status = 'Billed',
+                              registered_by = @RegisteredBy, status = 'Approved',
                               receipt_number = COALESCE(NULLIF(TRIM(receipt_number), ''), @ReceiptNum),
                               approved_by = COALESCE(NULLIF(approved_by, ''), @RegisteredBy),
                               approved_at = COALESCE(approved_at, NOW()),
@@ -419,16 +429,15 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     {
                         using var conn2 = new MySqlConnection(_connectionString);
                         var txn       = $"TXN-{DateTime.Now:yyyyMMddHHmmss}";
-                        decimal total = Kilogram * Price;
                         conn2.Execute(@"
                             UPDATE transport_requests
-                            SET status='Paid', transport_cost=@Cost,
-                                staff_action_at=NOW(), paid_at=NOW(),
-                                transaction_number=@Txn,
+                            SET status='StaffApproved',
+                                staff_action_at=NOW(),
+                                transaction_number=COALESCE(NULLIF(transaction_number,''), @Txn),
                                 staff_name=@StaffName
                             WHERE id=@Id",
-                            new { Cost = total, Txn = txn, StaffName = userName, Id = ApprovedRequestId.Value });
-                        Message = $"Receipt registered and transport request marked as Paid (TXN: {txn}).";
+                            new { Txn = txn, StaffName = userName, Id = ApprovedRequestId.Value });
+                        Message = $"Outsource receipt registered (KG only). Pricing & payment handled at Agency level.";
                     }
                     catch (Exception ex2)
                     {
@@ -439,6 +448,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 WeredaId = CompanyId = VehicleId = DriverId = 0;
                 TimeString = ""; Date = default; Kilogram = 0; Price = 0;
                 EditId = 0; EditMode = null;
+
+                if (FromApproval == "true")
+                {
+                    return RedirectToPage("/Dashboard/Staff/Approvals", new { tab = "history" });
+                }
             }
             catch (Exception ex)
             {
@@ -494,6 +508,55 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }
             catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
             LoadData(); return Page();
+        }
+
+        // -- POST: Mark as Closed (Paid → Closed) ---------------------------------
+        public IActionResult OnPostMarkClosed(int id)
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                var current = conn.QueryFirstOrDefault<string>(
+                    "SELECT status FROM outsource_receipts WHERE id=@Id", new { Id = id });
+                if (current != "Paid" && current != "SubCityFinancePaid" && current != "Approved")
+                {
+                    Message = $"Receipt must be Paid before closing. Current status: '{current}'.";
+                    IsSuccess = false;
+                    LoadData(); return Page();
+                }
+                conn.Execute("UPDATE outsource_receipts SET status='Closed', updated_at=NOW() WHERE id=@Id", new { Id = id });
+                Message = "Receipt marked as Closed."; IsSuccess = true;
+            }
+            catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
+            LoadData(); return Page();
+        }
+
+        public IActionResult OnPostCloseSelected(string ids)
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            var idList = (ids ?? "").Split(',').Select(s => s.Trim()).Where(s => int.TryParse(s, out _)).Select(int.Parse).ToList();
+            if (!idList.Any()) { Message = "No receipts selected."; IsSuccess = false; LoadData(); return Page(); }
+            using var conn = new MySqlConnection(_connectionString);
+            int updated = conn.Execute(
+                "UPDATE outsource_receipts SET status='Closed', updated_at=NOW() WHERE id IN @Ids AND status IN ('Paid','SubCityFinancePaid')",
+                new { Ids = idList });
+            Message = updated > 0 ? $"{updated} receipt(s) closed successfully." : "No Paid receipts selected to close.";
+            IsSuccess = updated > 0;
+            LoadData(); return Page();
+        }
+
+        public IActionResult OnPostSaveFees([FromForm] decimal penaltyFeePct, [FromForm] decimal serviceFeePct, [FromForm] decimal penaltyEtb)
+        {
+            if (!IsAuthorized()) return new JsonResult(new { success = false, message = "Unauthorized" });
+            using var conn = new MySqlConnection(_connectionString);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            conn.Execute(@"
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Outsource_PenaltyFeePct', @V1) ON DUPLICATE KEY UPDATE setting_value = @V1;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Outsource_ServiceFeePct', @V2) ON DUPLICATE KEY UPDATE setting_value = @V2;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Outsource_PenaltyEtb', @V3) ON DUPLICATE KEY UPDATE setting_value = @V3;",
+                new { V1 = penaltyFeePct.ToString(inv), V2 = serviceFeePct.ToString(inv), V3 = penaltyEtb.ToString(inv) });
+            return new JsonResult(new { success = true });
         }
 
         // -- POST: Bill All Approved for a driver (bulk Approved → Billed) -------
@@ -580,6 +643,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             try
             {
                 using var connection = new MySqlConnection(_connectionString);
+
+                var pf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyFeePct'");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_ServiceFeePct'");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyEtb'");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var peVal)) SavedPenaltyEtb = peVal;
                 var receipt = connection.QueryFirstOrDefault(@"
                     SELECT id, wereda_id, company_id, vehicle_id, driver_id,
                            receipt_time, receipt_date, kilogram, price, receipt_number
@@ -630,6 +700,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     TimeSpan.TryParse(TimeString, out receiptTime);
 
                 using var connection = new MySqlConnection(_connectionString);
+
+                var pf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyFeePct'");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_ServiceFeePct'");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyEtb'");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var peVal)) SavedPenaltyEtb = peVal;
                 var rowsAffected = connection.Execute(
                     @"UPDATE outsource_receipts SET
                           wereda_id   = @WeredaId,   wereda_name  = @WeredaName,
@@ -648,8 +725,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         CompanyId,  CompanyName = GetCompanyName(CompanyId),
                         VehicleId,  PlateNumber = GetPlateNumber(VehicleId),
                         DriverId,   DriverName  = GetDriverName(DriverId),
-                        ReceiptTime = receiptTime, Date, Kilogram, Price,
-                        TotalPrice  = Math.Round(Kilogram * Price, 2),
+                        ReceiptTime = receiptTime, Date, Kilogram, Price = 0m,
+                        TotalPrice  = 0m,
                         ReceiptNum  = string.IsNullOrWhiteSpace(ReceiptNumber)
                             ? $"RCP-{DateTime.Now:yyyy}-{DateTime.Now:MMdd}-{new Random().Next(1000,9999)}"
                             : ReceiptNumber.Trim()
@@ -660,6 +737,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 WeredaId = CompanyId = VehicleId = DriverId = 0;
                 TimeString = ""; Date = default; Kilogram = 0; Price = 0;
                 EditId = 0; EditMode = null;
+
+                if (FromApproval == "true")
+                {
+                    return RedirectToPage("/Dashboard/Staff/Approvals", new { tab = "history" });
+                }
             }
             catch (Exception ex) { Message = $"Error updating receipt: {ex.Message}"; IsSuccess = false; }
 
@@ -678,6 +760,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             try
             {
                 using var connection = new MySqlConnection(_connectionString);
+
+                var pf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyFeePct'");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_ServiceFeePct'");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyEtb'");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var peVal)) SavedPenaltyEtb = peVal;
                 var status = connection.QueryFirstOrDefault<string>(
                     "SELECT status FROM outsource_receipts WHERE id=@Id", new { Id = id });
                 if (status?.ToLower() == "paid")
@@ -763,6 +852,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             try
             {
                 using var connection = new MySqlConnection(_connectionString);
+
+                var pf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyFeePct'");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_ServiceFeePct'");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = connection.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Outsource_PenaltyEtb'");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var peVal)) SavedPenaltyEtb = peVal;
 
                 Weredas = connection.Query<Wereda>(@"
                     SELECT id AS Id, name AS Name, description AS Description,

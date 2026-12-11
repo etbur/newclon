@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/shimmer_loader.dart';
+import '../widgets/empty_state.dart';
 
 class TransportTab extends StatefulWidget {
   final VoidCallback onRefreshBadge;
@@ -20,33 +23,33 @@ class _TransportTabState extends State<TransportTab> {
   static const _tabs = ['All', 'Pending', 'Active', 'Receipt', 'Paid'];
 
   static const _statusColors = {
-    'pendingdispatcher': Colors.grey,
-    'driverassigned': Colors.indigo,
-    'driveraccepted': Colors.blue,
-    'pickedup': Colors.purple,
-    'mahberatapprovedpickup': Colors.teal,
-    'receiptsubmitted': Colors.orange,
-    'mahberatverified': Colors.blue,
-    'staffapproved': Colors.teal,
-    'approved': Colors.teal,
-    'paid': Colors.green,
-    'closed': Colors.green,
-    'dispatcherrejected': Colors.red,
-    'driverrejected': Colors.red,
-    'rejected': Colors.red,
+    'pendingdispatcher': AppColors.textMuted,
+    'driverassigned': AppColors.primary,
+    'driveraccepted': AppColors.info,
+    'pickedup': AppColors.purple,
+    'mahberatapprovedpickup': AppColors.teal,
+    'receiptsubmitted': AppColors.warning,
+    'mahberatverified': AppColors.info,
+    'staffapproved': AppColors.teal,
+    'approved': AppColors.teal,
+    'paid': AppColors.success,
+    'closed': AppColors.success,
+    'dispatcherrejected': AppColors.error,
+    'driverrejected': AppColors.error,
+    'rejected': AppColors.error,
   };
 
   static const _statusLabels = {
     'pendingdispatcher': 'Pending Dispatcher',
     'driverassigned': 'Driver Assigned',
     'driveraccepted': 'Driver Accepted',
-    'pickedup': '🚛 Driver Picked Up — Confirm?',
-    'mahberatapprovedpickup': 'Pickup Confirmed ✓',
-    'receiptsubmitted': '📄 Receipt Submitted — Verify?',
-    'mahberatverified': 'Receipt Verified ✓',
+    'pickedup': 'Driver Picked Up — Confirm',
+    'mahberatapprovedpickup': 'Pickup Confirmed',
+    'receiptsubmitted': 'Receipt Submitted — Verify',
+    'mahberatverified': 'Receipt Verified',
     'staffapproved': 'Staff Approved',
     'approved': 'Approved',
-    'paid': 'Paid ✓',
+    'paid': 'Paid',
     'closed': 'Closed',
     'dispatcherrejected': 'Rejected',
     'rejected': 'Rejected',
@@ -671,27 +674,28 @@ class _TransportTabState extends State<TransportTab> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Transport Requests',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
+        title: const Text('Transport Requests'),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Refresh',
+            onPressed: _load,
+          ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 12),
             child: ElevatedButton.icon(
               onPressed: _showNewRequest,
-              icon: const Icon(Icons.add, size: 16),
+              icon: const Icon(Icons.add_rounded, size: 17),
               label: const Text(
                 'New',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+                  horizontal: 14,
+                  vertical: 8,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -702,13 +706,20 @@ class _TransportTabState extends State<TransportTab> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ShimmerCardList(count: 4, height: 132)
           : Column(
               children: [
                 // Action alerts
                 if (pickupCount > 0 || receiptCount > 0)
                   Container(
-                    color: Colors.orange.shade50,
+                    margin: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.warning.withValues(alpha: 0.35),
+                      ),
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
@@ -716,11 +727,11 @@ class _TransportTabState extends State<TransportTab> {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.notifications_active,
-                          color: Colors.orange,
+                          Icons.notifications_active_rounded,
+                          color: AppColors.warning,
                           size: 20,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             [
@@ -731,8 +742,8 @@ class _TransportTabState extends State<TransportTab> {
                             ].join(' • '),
                             style: const TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.orange,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
@@ -741,18 +752,18 @@ class _TransportTabState extends State<TransportTab> {
                   ),
                 // Status filter tabs
                 Container(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                      horizontal: 14,
+                      vertical: 10,
                     ),
                     child: Row(
                       children: _tabs.map((t) {
                         final sel = _filter == t;
                         final count = _stats[t] ?? 0;
-                        const a = Color(0xFF4F46E5);
+                        const a = AppColors.primary;
                         final isAlert =
                             (t == 'Active' && pickupCount > 0) ||
                             (t == 'Receipt' && receiptCount > 0);
@@ -761,7 +772,8 @@ class _TransportTabState extends State<TransportTab> {
                             setState(() => _filter = t);
                             _applyFilter();
                           },
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
                             margin: const EdgeInsets.only(right: 8),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -771,32 +783,34 @@ class _TransportTabState extends State<TransportTab> {
                               color: sel
                                   ? a
                                   : (isAlert
-                                        ? Colors.orange.shade50
-                                        : Colors.grey.shade100),
+                                      ? AppColors.warningBg
+                                      : AppColors.surfaceMuted),
                               borderRadius: BorderRadius.circular(20),
                               border: isAlert && !sel
-                                  ? Border.all(color: Colors.orange)
-                                  : null,
+                                  ? Border.all(color: AppColors.warning)
+                                  : (sel
+                                      ? null
+                                      : Border.all(color: AppColors.border)),
                             ),
                             child: Row(
                               children: [
                                 if (isAlert && !sel)
                                   const Icon(
                                     Icons.circle,
-                                    color: Colors.orange,
+                                    color: AppColors.warning,
                                     size: 8,
                                   ),
-                                if (isAlert && !sel) const SizedBox(width: 4),
+                                if (isAlert && !sel) const SizedBox(width: 5),
                                 Text(
                                   t,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                     color: sel
                                         ? Colors.white
                                         : (isAlert
-                                              ? Colors.orange.shade800
-                                              : Colors.grey.shade700),
+                                            ? AppColors.warning
+                                            : AppColors.textSecondary),
                                   ),
                                 ),
                                 if (count > 0) ...[
@@ -808,15 +822,15 @@ class _TransportTabState extends State<TransportTab> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: sel
-                                          ? Colors.white.withValues(alpha: 0.3)
-                                          : a.withValues(alpha: 0.15),
+                                          ? Colors.white.withValues(alpha: 0.25)
+                                          : a.withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
                                       '$count',
                                       style: TextStyle(
                                         fontSize: 10,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w800,
                                         color: sel ? Colors.white : a,
                                       ),
                                     ),
@@ -832,7 +846,7 @@ class _TransportTabState extends State<TransportTab> {
                 ),
                 // Search
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
                   child: TextField(
                     onChanged: (v) {
                       setState(() => _search = v);
@@ -840,37 +854,30 @@ class _TransportTabState extends State<TransportTab> {
                     },
                     decoration: InputDecoration(
                       hintText: 'Search request, route, driver...',
-                      hintStyle: const TextStyle(fontSize: 13),
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.grey.shade200),
+                      hintStyle: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      filled: true,
-                      fillColor: Colors.white,
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 19,
+                        color: AppColors.textMuted,
+                      ),
+                      fillColor: AppColors.surface,
                     ),
                   ),
                 ),
                 // List
                 Expanded(
                   child: _filtered.isEmpty
-                      ? const Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.local_shipping_outlined,
-                                size: 56,
-                                color: Colors.grey,
-                              ),
-                              SizedBox(height: 10),
-                              Text(
-                                'No requests found',
-                                style: TextStyle(color: Colors.grey),
-                              ),
-                            ],
-                          ),
+                      ? EmptyState(
+                          icon: Icons.local_shipping_outlined,
+                          title: 'No Transport Requests',
+                          subtitle: _filter == 'All'
+                              ? 'Tap "+ New" above to create a transport request.'
+                              : 'No requests match the "$_filter" filter.',
+                          actionLabel: 'Refresh',
+                          onAction: _load,
                         )
                       : RefreshIndicator(
                           onRefresh: _load,

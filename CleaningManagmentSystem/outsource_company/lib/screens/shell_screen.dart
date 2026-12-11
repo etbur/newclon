@@ -136,13 +136,30 @@ class _ShellScreenState extends State<ShellScreen> {
       ProfileTab(company: _company),
     ];
 
+    final themeNotifier = context.watch<ThemeNotifier>();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          titles[_tabIndex],
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              titles[_tabIndex],
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            if ((_company['company_name'] ?? '').toString().isNotEmpty)
+              Text(
+                _company['company_name'].toString(),
+                style: const TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w500),
+              ),
+          ],
         ),
         actions: [
+          IconButton(
+            icon: Icon(themeNotifier.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+            tooltip: themeNotifier.isDark ? 'Light Mode' : 'Dark Mode',
+            onPressed: themeNotifier.toggle,
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',

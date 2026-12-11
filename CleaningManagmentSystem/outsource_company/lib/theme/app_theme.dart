@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const Color primary = Color(0xFF4F46E5);
   static const Color primaryDark = Color(0xFF3730A3);
-  static const Color accent = Color(0xFF7C3AED);
+  static const Color accent = Color(0xFF0EA5E9);
+  static const Color emerald = Color(0xFF10B981);
   static const Color indigo = Color(0xFF4F46E5);
-  static const Color lightBg = Color(0xFFF3F4F8);
+  static const Color slate = Color(0xFF0F172A);
+  static const Color lightBg = Color(0xFFF4F6FB);
   static const Color darkBg = Color(0xFF0B1220);
   static const Color darkCard = Color(0xFF151F32);
 
   static const LinearGradient heroGradient = LinearGradient(
-    colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+    colors: [Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF4338CA)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -24,8 +26,40 @@ class AppTheme {
         appBarTheme: const AppBarTheme(
           centerTitle: false,
           elevation: 0,
-          backgroundColor: primary,
+          scrolledUnderElevation: 1,
+          backgroundColor: slate,
           foregroundColor: Colors.white,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: primary, width: 1.6),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: primary.withValues(alpha: 0.14),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              fontSize: 11,
+              fontWeight: states.contains(WidgetState.selected)
+                  ? FontWeight.w800
+                  : FontWeight.w600,
+              color: states.contains(WidgetState.selected)
+                  ? primary
+                  : const Color(0xFF64748B),
+            ),
+          ),
         ),
         cardTheme: CardThemeData(
           elevation: 0,
@@ -48,6 +82,22 @@ class AppTheme {
           elevation: 0,
           backgroundColor: darkCard,
           foregroundColor: Colors.white,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: darkCard,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFF26334D)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFF26334D)),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: darkCard,
+          indicatorColor: primary.withValues(alpha: 0.25),
         ),
         cardTheme: CardThemeData(
           elevation: 0,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
 import '../widgets/app_header.dart';
 
 class MoreTab extends StatelessWidget {
@@ -49,51 +50,61 @@ class MoreTab extends StatelessWidget {
           child: AppHeader(name: u?.name ?? '', subtitle: 'More Options'),
         ),
         SliverPadding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
           sliver: SliverGrid(
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 1.0,
+              childAspectRatio: 0.96,
             ),
             delegate: SliverChildBuilderDelegate((ctx, i) {
               final s = sections[i];
-              return GestureDetector(
-                onTap: s.onTap,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 8,
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: s.color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(13),
+              return Material(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  onTap: s.onTap,
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
                         ),
-                        child: Icon(s.icon, color: s.color, size: 24),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        s.label,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: s.color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(s.icon, color: s.color, size: 23),
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        Text(
+                          s.label,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -103,16 +114,18 @@ class MoreTab extends StatelessWidget {
         // Profile
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 8,
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -120,21 +133,26 @@ class MoreTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Profile',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    'Account',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       CircleAvatar(
-                        backgroundColor: const Color(
-                          0xFF4F46E5,
-                        ).withValues(alpha: 0.1),
+                        radius: 22,
+                        backgroundColor:
+                            AppColors.primary.withValues(alpha: 0.12),
                         child: Text(
                           (u?.name ?? 'W')[0].toUpperCase(),
                           style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF4F46E5),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
@@ -146,14 +164,18 @@ class MoreTab extends StatelessWidget {
                             Text(
                               u?.name ?? '',
                               style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
+                                color: AppColors.textPrimary,
                               ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               u?.role ?? '',
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey,
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
@@ -161,15 +183,22 @@ class MoreTab extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Divider(height: 20),
-                  GestureDetector(
+                  const Divider(height: 26, color: AppColors.border),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
                     onTap: () async {
                       final ok = await showDialog<bool>(
                         context: context,
                         builder: (_) => AlertDialog(
-                          title: const Text('Logout'),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          title: const Text(
+                            'Logout',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
                           content: const Text(
-                            'Are you sure you want to logout?',
+                            'Are you sure you want to sign out of your account?',
                           ),
                           actions: [
                             TextButton(
@@ -177,6 +206,9 @@ class MoreTab extends StatelessWidget {
                               child: const Text('Cancel'),
                             ),
                             ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.error,
+                              ),
                               onPressed: () => Navigator.pop(context, true),
                               child: const Text('Logout'),
                             ),
@@ -185,18 +217,39 @@ class MoreTab extends StatelessWidget {
                       );
                       if (ok == true) onLogout();
                     },
-                    child: const Row(
-                      children: [
-                        Icon(Icons.logout, color: Colors.red, size: 18),
-                        SizedBox(width: 10),
-                        Text(
-                          'Logout',
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.w600,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.errorBg,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.logout_rounded,
+                              color: AppColors.error,
+                              size: 18,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 12),
+                          const Text(
+                            'Sign Out',
+                            style: TextStyle(
+                              color: AppColors.error,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const Spacer(),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textMuted,
+                            size: 20,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

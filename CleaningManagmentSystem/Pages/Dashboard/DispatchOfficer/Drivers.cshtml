@@ -290,20 +290,18 @@
             <thead>
                 <tr>
                     <th style="width:36px">#</th>
-                    <th>Driver / Rep</th>
+                    <th>Driver</th>
                     <th>Category</th>
                     <th class="hide-sm">Phone</th>
-                    <th class="hide-sm">License</th>
                     <th>Assigned Vehicle</th>
-                    <th class="hide-sm">Company / Mahberat</th>
                     <th>Status</th>
-                    <th style="text-align:right">Actions</th>
+                    <th style="text-align:right">Vehicle Action</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!Model.Drivers.Any()) {
                 <tr class="empty-row">
-                    <td colspan="9" class="empty-cell">
+                    <td colspan="7" class="empty-cell">
                         <i class="bi bi-person-badge fs-2 d-block mb-2 opacity-25"></i>
                         No driver accounts found in this category.
                     </td>
@@ -396,16 +394,10 @@
                                         <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;@roleColor">
                                             @roleLabel
                                         </span>
-                                        @* HR registration badge *@
                                         @if (hasHr) {
                                             <span style="font-size:.62rem;font-weight:700;padding:1px 7px;border-radius:12px;background:#f5f3ff;color:#7c3aed"
                                                   title="HR Employee: @d.empCode — @d.empDept / @d.empPosition">
-                                                <i class="bi bi-person-badge-fill me-1"></i>HR: @d.empCode
-                                            </span>
-                                        } else {
-                                            <span style="font-size:.62rem;font-weight:600;padding:1px 7px;border-radius:12px;background:#fff1f2;color:#e11d48"
-                                                  title="No HR employee record linked. Create one in HR → Add Employee and link this user.">
-                                                <i class="bi bi-exclamation-circle me-1"></i>No HR Record
+                                                <i class="bi bi-person-badge-fill me-1"></i>@d.empCode
                                             </span>
                                         }
                                     </div>
@@ -420,24 +412,6 @@
                         <td class="hide-sm" style="color:#475569;font-size:.81rem">
                             @(string.IsNullOrEmpty((string?)d.phone) ? "—" : (string)d.phone)
                         </td>
-                        <td class="hide-sm">
-                            @if (!string.IsNullOrEmpty((string?)d.licenseNumber)) {
-                                <div style="font-size:.8rem;font-weight:600;color:#334155">@d.licenseNumber</div>
-                                @if (!string.IsNullOrEmpty((string?)d.licenseType)) {
-                                    <span class="lic-chip">@d.licenseType</span>
-                                }
-                                @if (!string.IsNullOrEmpty(licExpStr)) {
-                                    <div class="mt-1">
-                                        <span class="s-pill @(expiring ? "s-pill" : "") "
-                                              style="@(expiring ? "background:#fef3c7;color:#d97706" : "background:#f1f5f9;color:#64748b") ; font-size:.65rem;padding:1px 7px;border-radius:20px">
-                                            Exp: @licExpStr
-                                        </span>
-                                    </div>
-                                }
-                            } else {
-                                <span style="color:#cbd5e1">—</span>
-                            }
-                        </td>
                         <td>
                             @if (!string.IsNullOrEmpty((string?)d.assignedPlate)) {
                                 <span class="plate-tag">@d.assignedPlate</span>
@@ -447,20 +421,6 @@
                             } else {
                                 <span style="color:#94a3b8;font-style:italic;font-size:.79rem">Unassigned</span>
                             }
-                        </td>
-                        <td class="hide-sm">
-                            @if (!string.IsNullOrEmpty(linkedName)) {
-                                <span style="font-size:.78rem;font-weight:600;color:#0f172a">@linkedName</span>
-                            } else {
-                                <span style="color:#94a3b8;font-style:italic;font-size:.74rem">Not linked</span>
-                            }
-                            <br/>
-                            <button class="act-btn ab-assign mt-1"
-                                    style="font-size:.67rem;padding:2px 7px"
-                                    onclick="openLink(@d.id,'@jsName','@roleRaw','@linkedId')">
-                                <i class="bi bi-link-45deg"></i>
-                                <span>@(string.IsNullOrEmpty(linkedName) ? "Link" : "Change")</span>
-                            </button>
                         </td>
                         <td>
                             <span class="s-pill @(isActive ? "s-active" : "s-inactive")">

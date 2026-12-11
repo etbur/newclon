@@ -118,6 +118,15 @@ class DashboardTab extends StatelessWidget {
                     _heroStat('Waste Hauled', '${intFmt.format(totalKg)} kg (${totalTons.toStringAsFixed(2)} t)'),
                   ],
                 ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _heroChip(Icons.receipt_long_rounded, 'All Receipts', onOpenAllReceipts),
+                    _heroChip(Icons.local_shipping_rounded, 'Drivers (${driversCountLabel(driverCount)})', onOpenDrivers),
+                  ],
+                ),
               ],
             ),
           ),
@@ -279,6 +288,32 @@ class DashboardTab extends StatelessWidget {
       ),
     );
   }
+
+  static String driversCountLabel(int n) => '$n';
+
+  Widget _heroChip(IconData icon, String label, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      );
 
   Widget _heroStat(String label, String value) => Expanded(
         child: Container(

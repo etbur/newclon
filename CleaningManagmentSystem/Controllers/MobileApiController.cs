@@ -43,7 +43,7 @@ namespace CleaningManagmentSystem.Controllers
                       OR LOWER(TRIM(u.username)) = LOWER(TRIM(@Login)))
                     AND u.password = @Password
                     AND u.is_active = TRUE
-                    AND u.is_mobile = TRUE",
+                    AND (u.is_mobile = TRUE OR LOWER(TRIM(u.role)) LIKE '%driver%' OR LOWER(TRIM(u.role)) = 'cleaner')",
                 new { Login = request.Username, Password = request.Password });
 
             if (user == null)

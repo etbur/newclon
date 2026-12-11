@@ -26,6 +26,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
 
         // Request list
         public List<dynamic> Requests { get; set; } = new();
+        public List<string> PickupLocations { get; set; } = new();
+        public List<string> DestinationLocations { get; set; } = new();
 
         [BindProperty(SupportsGet = true)]
         public string? StatusFilter { get; set; }
@@ -95,7 +97,106 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
                 ORDER BY created_at DESC
                 LIMIT 200", param).ToList();
 
+            LoadLocationOptions(db, scope, param);
+
             return Page();
+        }
+
+        public class SaveLocationInput
+        {
+            public string Type { get; set; } = "pickup";
+            public string Name { get; set; } = "";
+        }
+
+        public IActionResult OnPostSaveLocation([FromBody] SaveLocationInput input)
+        {
+            var userId = HttpContext.Session.GetInt32("UserId") ?? 0;
+            if (userId <= 0) return new JsonResult(new { success = false, message = "Unauthorized" });
+
+            var locType = string.Equals(input?.Type, "destination", StringComparison.OrdinalIgnoreCase) ? "destination" : "pickup";
+            var locName = (input?.Name ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(locName))
+                return new JsonResult(new { success = false, message = "Location name is required" });
+
+            using var db = new MySqlConnection(_cs);
+            EnsureLocationTable(db);
+
+            var exists = db.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM transport_locations WHERE loc_type=@t AND LOWER(name)=LOWER(@n)",
+                new { t = locType, n = locName });
+
+            if (exists == 0)
+            {
+                db.Execute(
+                    "INSERT INTO transport_locations (loc_type, name, created_by_user_id) VALUES (@t, @n, @uid)",
+                    new { t = locType, n = locName, uid = userId });
+            }
+
+            return new JsonResult(new { success = true, name = locName, type = locType });
+        }
+
+        private void EnsureLocationTable(MySqlConnection db)
+        {
+            try
+            {
+                db.Execute(@"CREATE TABLE IF NOT EXISTS transport_locations (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    loc_type VARCHAR(30) NOT NULL,
+                    name VARCHAR(200) NOT NULL,
+                    created_by_user_id INT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )");
+            }
+            catch { }
+        }
+
+        private void LoadLocationOptions(MySqlConnection db, string scope, object param)
+        {
+            EnsureLocationTable(db);
+
+            var pickups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(WeredaName))
+                pickups.Add(WeredaName.Trim());
+
+            try
+            {
+                foreach (var n in db.Query<string>("SELECT name FROM transport_locations WHERE loc_type='pickup' AND name IS NOT NULL AND TRIM(name) <> ''"))
+                    pickups.Add(n.Trim());
+            }
+            catch { }
+
+            try
+            {
+                foreach (var n in db.Query<string>($"SELECT DISTINCT pickup_location FROM transport_requests {scope} AND pickup_location IS NOT NULL AND TRIM(pickup_location) <> ''", param))
+                    pickups.Add(n.Trim());
+            }
+            catch { }
+
+            try
+            {
+                foreach (var n in db.Query<string>("SELECT name FROM weredas WHERE name IS NOT NULL AND TRIM(name) <> ''"))
+                    pickups.Add(n.Trim());
+            }
+            catch { }
+
+            PickupLocations = pickups.OrderBy(x => x).ToList();
+
+            var dests = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var n in db.Query<string>("SELECT name FROM transport_locations WHERE loc_type='destination' AND name IS NOT NULL AND TRIM(name) <> ''"))
+                    dests.Add(n.Trim());
+            }
+            catch { }
+
+            try
+            {
+                foreach (var n in db.Query<string>($"SELECT DISTINCT destination FROM transport_requests {scope} AND destination IS NOT NULL AND TRIM(destination) <> ''", param))
+                    dests.Add(n.Trim());
+            }
+            catch { }
+
+            DestinationLocations = dests.OrderBy(x => x).ToList();
         }
 
         private void ResolveMahberat(int userId, string userName)
