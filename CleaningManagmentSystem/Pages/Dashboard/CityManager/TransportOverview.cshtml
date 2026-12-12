@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.Dashboard.CityManager.TransportOverviewModel
 @{
     Layout = "/Pages/Dashboard/CityManager/_CityManagerLayout.cshtml";
@@ -13,7 +13,6 @@
         "ReceiptSubmitted"    => "bg-secondary",
         "MahberatVerified"    => "bg-secondary",
         "StaffApproved"       => "bg-success",
-        "SubCityFinancePaid"  => "bg-primary",
         "Paid"                => "bg-primary",
         "AgencyFinalPayment"  => "bg-success",
         "Closed"              => "bg-dark",
@@ -53,7 +52,7 @@
             <option value="">— All Statuses —</option>
             @foreach (var st in new[]{"PendingDispatcher","DriverAssigned","DriverAccepted",
                 "PickedUp","MahberatApprovedPickup","ReceiptSubmitted","MahberatVerified",
-                "StaffApproved","SubCityFinancePaid","AgencyFinalPayment","Closed",
+                "StaffApproved","AgencyFinalPayment","Closed",
                 "DispatcherRejected","DriverRejected","StaffRejected"})
             {
                 @if (Model.Status == st) {

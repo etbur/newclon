@@ -115,7 +115,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     var approved = all.Where(r => (string?)r.status is "Approved" or "Billed").ToList();
                     var billed   = new List<dynamic>();
                     var paid     = all.Where(r =>
-                        (string?)r.status is "Paid" or "SubCityFinancePaid" or "Closed").ToList();
+                        (string?)r.status is "Paid" or "Closed").ToList();
 
                     decimal amt(List<dynamic> lst) => lst.Sum(r => (decimal)(r.total_price ?? 0m));
 
@@ -200,7 +200,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     if (PrefilledRequest != null)
                     {
                         Kilogram   = (decimal)(PrefilledRequest.actual_kilogram ?? 0m);
-                        Price      = 0;
+                        Price      = (ApprovedCost.HasValue && ApprovedCost.Value > 0)
+                                        ? (Kilogram > 0 ? Math.Round(ApprovedCost.Value / Kilogram, 4) : ApprovedCost.Value)
+                                        : 1.7m;
                         Date       = PrefilledRequest.requested_date != null
                                         ? (DateTime)PrefilledRequest.requested_date : DateTime.Today;
                         TimeString = DateTime.Now.ToString("HH:mm");
@@ -261,7 +263,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         if (cId > 0) CompanyId = cId;
 
                         Kilogram   = (decimal)(rec.kilogram ?? 0m);
-                        Price      = 0;
+                        decimal recPrice = 0m;
+                        try { recPrice = (decimal)(rec.price ?? 0m); } catch { }
+                        Price      = (ApprovedCost.HasValue && ApprovedCost.Value > 0) ? ApprovedCost.Value : (recPrice > 0 ? recPrice : 1.7m);
                         Date       = rec.receipt_date != null
                                         ? (DateTime)rec.receipt_date : DateTime.Today;
                         TimeString = DateTime.Now.ToString("HH:mm");
@@ -352,8 +356,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 string finalRecNum = string.IsNullOrWhiteSpace(ReceiptNumber)
                     ? $"RCP-{DateTime.Now:yyyy}-{DateTime.Now:MMdd}-{new Random().Next(1000,9999)}"
                     : ReceiptNumber.Trim();
-                decimal totalAmt = 0m;
-                Price = 0m;
+                decimal totalAmt = Math.Round(Kilogram * Price, 2);
 
                 if (targetOutsourceId > 0)
                 {
@@ -538,7 +541,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 using var conn = new MySqlConnection(_connectionString);
                 var current = conn.QueryFirstOrDefault<string>(
                     "SELECT status FROM outsource_receipts WHERE id=@Id", new { Id = id });
-                if (current != "Paid" && current != "SubCityFinancePaid" && current != "Approved")
+                if (current != "Paid" && current != "Approved")
                 {
                     Message = $"Receipt must be Paid before closing. Current status: '{current}'.";
                     IsSuccess = false;
@@ -558,7 +561,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (!idList.Any()) { Message = "No receipts selected."; IsSuccess = false; LoadData(); return Page(); }
             using var conn = new MySqlConnection(_connectionString);
             int updated = conn.Execute(
-                "UPDATE outsource_receipts SET status='Closed', updated_at=NOW() WHERE id IN @Ids AND status IN ('Paid','SubCityFinancePaid')",
+                "UPDATE outsource_receipts SET status='Closed', updated_at=NOW() WHERE id IN @Ids AND status IN ('Paid')",
                 new { Ids = idList });
             Message = updated > 0 ? $"{updated} receipt(s) closed successfully." : "No Paid receipts selected to close.";
             IsSuccess = updated > 0;
@@ -739,7 +742,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                           receipt_time = @ReceiptTime, receipt_date = @Date,
                           kilogram    = @Kilogram,   price        = @Price,
                           total_price = @TotalPrice,
-                          receipt_number = @ReceiptNum, updated_at = NOW()
+                          receipt_number = @ReceiptNum,
+                          status = CASE WHEN status = 'Billed' THEN 'Approved' ELSE status END,
+                          updated_at = NOW()
                       WHERE id = @EditId",
                     new
                     {
@@ -748,8 +753,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         CompanyId,  CompanyName = GetCompanyName(CompanyId),
                         VehicleId,  PlateNumber = GetPlateNumber(VehicleId),
                         DriverId,   DriverName  = GetDriverName(DriverId),
-                        ReceiptTime = receiptTime, Date, Kilogram, Price = 0m,
-                        TotalPrice  = 0m,
+                        ReceiptTime = receiptTime, Date, Kilogram, Price,
+                        TotalPrice  = Math.Round(Kilogram * Price, 2),
                         ReceiptNum  = string.IsNullOrWhiteSpace(ReceiptNumber)
                             ? $"RCP-{DateTime.Now:yyyy}-{DateTime.Now:MMdd}-{new Random().Next(1000,9999)}"
                             : ReceiptNumber.Trim()
@@ -987,7 +992,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                                      status, registered_at, receipt_number,
                                      image_url AS imageUrl
                               FROM outsource_receipts
-                              WHERE status IN ('Pending','Registered','Approved','Billed','Paid','SubCityFinancePaid','Closed')";
+                              WHERE status IN ('Pending','Registered','Approved','Billed','Paid','Closed')";
 
                 var parameters = new DynamicParameters();
 

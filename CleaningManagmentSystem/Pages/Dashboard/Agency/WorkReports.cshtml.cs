@@ -24,7 +24,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
 
         // Statuses relevant to Agency (active + completed)
         private static readonly string[] AgencyStatuses = {
-            "SubCityFinancePaid", "Paid",
+            "Paid",
             "AgencyFinalPayment", "Closed"
         };
 

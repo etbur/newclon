@@ -77,7 +77,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public decimal TotalKg            { get; set; }
         public decimal TotalTons          => Math.Round(TotalKg / 1000m, 2);
         public decimal TotalAmount        { get; set; }
-        public decimal TotalLandfillFee   => Math.Round(TotalKg * 0.02m, 2);
+        public decimal TotalLandfillFee   => Math.Round(TotalKg * OvLandfillRate, 2);
         public decimal TotalNetAmount     => Math.Round(TotalAmount - TotalLandfillFee, 2);
         public int     TotalApproved      { get; set; }
         public int     TotalPending       { get; set; }
@@ -121,6 +121,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public decimal MahTotalLandfill   { get; set; }
         public decimal MahTotalNet        { get; set; }
         public int     MahTotalMembers    { get; set; }
+        public decimal SavedPenaltyFeePct { get; set; } = 0m;
+        public decimal SavedServiceFeePct { get; set; } = 2m;
+        public decimal SavedPenaltyEtb    { get; set; } = 0m;
 
         // ── Vehicles ──────────────────────────────────────────────────────────
         public List<VehicleReportRow> VehicleList { get; set; } = new();
@@ -226,6 +229,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             SuccessMessage = TempData["Success"]?.ToString() ?? "";
             if (TempData["Error"] != null) ErrorMessage = TempData["Error"]!.ToString() ?? "";
             ActiveTab ??= "overview";
+            LoadSystemLandfillRate();
             LoadDropdowns();
 
             switch (ActiveTab)
@@ -247,6 +251,17 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             return Page();
         }
 
+        private void LoadSystemLandfillRate()
+        {
+            using var db = new MySqlConnection(_cs);
+            var lf = Services.SystemSettingsHelper.GetSubmissionAndLandfillSettings(db).LandfillFeePerKg;
+            OvLandfillRate  = lf;
+            WerLandfillRate = lf;
+            MahLandfillRate = lf;
+            OutLandfillRate = lf;
+            PriLandfillRate = lf;
+        }
+
         // ── CSV exports ───────────────────────────────────────────────────────
         public IActionResult OnPostExportCsv()
         {
@@ -259,15 +274,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             UseDateFilter   = string.Equals(Request.Form["UseDateFilter"], "true", StringComparison.OrdinalIgnoreCase);
             int.TryParse(Request.Form["FilterWeredaId"], out int w); FilterWeredaId = w > 0 ? w : null;
             int.TryParse(Request.Form["FilterMahberatId"], out int m); FilterMahberatId = m > 0 ? m : null;
+            LoadSystemLandfillRate();
             LoadReceipts();
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("#,Type,Receipt#,Wereda,Entity,Driver,Plate,Date,Time,KG,Rate,Gross Total (ETB),Landfill (0.02),Net (ETB),Registered By,Status");
+            sb.AppendLine($"#,Type,Receipt#,Wereda,Entity,Driver,Plate,Date,Time,KG,Rate,Gross Total (ETB),Landfill ({OvLandfillRate:0.###}),Net (ETB),Registered By,Status");
             int idx = 0;
             foreach (dynamic r in Receipts)
             {
                 idx++;
                 decimal kg = (decimal)(r.kilogram ?? 0m), pr = (decimal)(r.price ?? 0m), tot = (decimal)(r.total ?? 0m);
-                decimal lf = Math.Round(kg * 0.02m, 2), net = Math.Round(tot - lf, 2);
+                decimal lf = Math.Round(kg * OvLandfillRate, 2), net = Math.Round(tot - lf, 2);
                 sb.AppendLine($"{idx},\"{r.receiptType}\",\"{r.receiptNumber}\",\"{r.weredaName}\",\"{r.entityName}\",\"{r.driverName}\",\"{r.plateName}\",\"{r.receiptDate}\",\"{r.receiptTime}\",{kg:0.##},{pr:0.###},{tot:0.##},{lf:0.##},{net:0.##},\"{r.registeredBy}\",\"{r.status}\"");
             }
             sb.AppendLine($",Grand Total ({TotalCount}),,,,,,,,{TotalKg:0.##},,{TotalAmount:0.##},{TotalLandfillFee:0.##},{TotalNetAmount:0.##},,");
@@ -490,9 +506,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine($"\"የየካ ክ/ከተማ ክፍያ ማጠቃለያ ፎርማት - Yeka Sub-City Payment Summary ({nameCol})\"");
-            sb.AppendLine($"\"Period: {(UseDateFilter ? $"{StartDate} to {EndDate}" : "All Dates")} | Rate: {ratePerKg:0.###} ETB/kg | Landfill Fee: 0.02 ETB/kg\"");
+            LoadSystemLandfillRate();
+            sb.AppendLine($"\"Period: {(UseDateFilter ? $"{StartDate} to {EndDate}" : "All Dates")} | Rate: {ratePerKg:0.###} ETB/kg | Landfill Fee: {OvLandfillRate:0.###} ETB/kg\"");
             sb.AppendLine();
-            sb.AppendLine($"ተ.ቁ / #,ወረዳ / Wereda,{nameCol},የአባላት ብዛት / Members,ሳይት ስም / Site Name,የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ / KG,ምልልስ / Trips,ያልተጣራ ክፍያ (* {ratePerKg:0.###} ብር) / Gross,15% የተቀረጠ ገንዘብ / Penalty,የላንድፊል አገልግሎት ክፍያ (* 0.02) / Landfill,የተጣራ ክፍያ / Net Payment,ምርመራ / Remarks");
+            sb.AppendLine($"ተ.ቁ / #,ወረዳ / Wereda,{nameCol},የአባላት ብዛት / Members,ሳይት ስም / Site Name,የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ / KG,ምልልስ / Trips,ያልተጣራ ክፍያ (* {ratePerKg:0.###} ብር) / Gross,15% የተቀረጠ ገንዘብ / Penalty,የላንድፊል አገልግሎት ክፍያ (* {OvLandfillRate:0.###}) / Landfill,የተጣራ ክፍያ / Net Payment,ምርመራ / Remarks");
             int idx = 0;
             foreach (var r in rows)
             {
@@ -1209,6 +1226,42 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }).ToList();
         }
 
+        private void LoadMahberatFeeSettings(MySqlConnection db)
+        {
+            try
+            {
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                var pf = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyFeePct' LIMIT 1");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, inv, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_ServiceFeePct' LIMIT 1");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, inv, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyEtb' LIMIT 1");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, inv, out var peVal)) SavedPenaltyEtb = peVal;
+            }
+            catch { /* system_settings may not exist yet */ }
+        }
+
+        public async Task<IActionResult> OnPostSaveMahberatFeesAsync([FromForm] decimal penaltyFeePct, [FromForm] decimal serviceFeePct, [FromForm] decimal penaltyEtb)
+        {
+            if (!IsAuth())
+                return new JsonResult(new { success = false, message = "Unauthorized" });
+
+            using var db = new MySqlConnection(_cs);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            await db.ExecuteAsync(@"
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyFeePct', @V1) ON DUPLICATE KEY UPDATE setting_value = @V1;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_ServiceFeePct', @V2) ON DUPLICATE KEY UPDATE setting_value = @V2;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyEtb', @V3) ON DUPLICATE KEY UPDATE setting_value = @V3;",
+                new
+                {
+                    V1 = Math.Clamp(penaltyFeePct, 0m, 100m).ToString(inv),
+                    V2 = Math.Clamp(serviceFeePct, 0m, 100m).ToString(inv),
+                    V3 = Math.Max(0m, penaltyEtb).ToString(inv)
+                });
+
+            return new JsonResult(new { success = true });
+        }
+
         // ── Mahberats tab ─────────────────────────────────────────────────────
         private void LoadMahberatsTab()
         {
@@ -1217,6 +1270,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 using var db = new MySqlConnection(_cs);
                 EnsureSummaryColumns(db, "mahberats");
                 MahRatePerKg = GetDefaultRatePerKg(db);
+                LoadMahberatFeeSettings(db);
 
                 var p = new DynamicParameters();
                 string dateCondSr = "";

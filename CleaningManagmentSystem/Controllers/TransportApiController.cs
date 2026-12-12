@@ -344,11 +344,10 @@ namespace CleaningManagmentSystem.Controllers
                 outsourceReceiptPending = Get("OutsourceReceiptPending"),
                 receiptVerified      = Get("ReceiptVerified", "MahberatVerified"),
                 staffApproved        = Get("StaffApproved"),
-                subCityFinancePaid   = Get("SubCityFinancePaid"),
+                subCityFinancePaid   = 0,
                 agencyFinalPayment   = Get("AgencyFinalPayment"),
                 closed               = Get("Closed"),
-                // Legacy "Paid" counted under subCityFinancePaid for backwards compat
-                paid                 = Get("Paid", "SubCityFinancePaid"),
+                paid                 = Get("Paid"),
                 rejected             = Get("DispatcherRejected","DriverRejected","StaffRejected"),
                 total                = map.Values.Sum()
             });
@@ -1669,7 +1668,7 @@ namespace CleaningManagmentSystem.Controllers
                 WHERE tn.recipient_user_id = @Uid
                   AND tn.is_read = FALSE
                   AND (tn.notification_type IN ('Action', 'job_assigned', 'PickupApproved') OR tn.title LIKE '%Job Assigned%')
-                  AND tr.status IN ('ReceiptSubmitted', 'MahberatVerified', 'ReceiptVerified', 'StaffApproved', 'Approved', 'Billed', 'Paid', 'SubCityFinancePaid', 'AgencyFinalPayment', 'Closed', 'Completed', 'DriverRejected', 'DispatcherRejected', 'Cancelled', 'Rejected')",
+                  AND tr.status IN ('ReceiptSubmitted', 'MahberatVerified', 'ReceiptVerified', 'StaffApproved', 'Approved', 'Billed', 'Paid', 'AgencyFinalPayment', 'Closed', 'Completed', 'DriverRejected', 'DispatcherRejected', 'Cancelled', 'Rejected')",
                 new { Uid = userId });
         }
 
@@ -1691,8 +1690,7 @@ namespace CleaningManagmentSystem.Controllers
             if (dto.Action == "Verify" && from != "ReceiptSubmitted" && from != "MahberatApprovedPickup")
             {
                 // If already verified, return success so the UI can update gracefully
-                if (from == "MahberatVerified" || from == "StaffApproved"
-                    || from == "SubCityFinancePaid" || from == "AgencyFinalPayment"
+                if (from == "MahberatVerified" || from == "StaffApproved" || from == "AgencyFinalPayment"
                     || from == "Closed" || from == "Paid")
                     return Ok(new { success = true, message = "Already verified." });
                 return BadRequest(new { success = false, message = $"Cannot verify at this stage: {from}. Receipt must be submitted first." });
@@ -1853,7 +1851,7 @@ namespace CleaningManagmentSystem.Controllers
                 return Ok(new { success = true, message = "Already closed." });
 
             // Legacy guard: allow acting from SubCityFinancePaid or Paid
-            if (fromStatus != "SubCityFinancePaid" && fromStatus != "Paid"
+            if (fromStatus != "Paid"
                 && fromStatus != "AgencyFinalPayment")
             {
                 return BadRequest(new
@@ -1894,13 +1892,13 @@ namespace CleaningManagmentSystem.Controllers
             {
                 db.Execute(@"
                     UPDATE transport_requests
-                    SET status='SubCityFinancePaid',
+                    SET status='Paid',
                         agency_notes=@Notes,
                         updated_at=NOW()
                     WHERE id=@Id",
                     new { Notes = dto.Notes ?? "", Id = id });
 
-                Log(db, id, fromStatus, "SubCityFinancePaid", dto.AgencyUserId, dto.AgencyUserName ?? "", "Agency",
+                Log(db, id, fromStatus, "Paid", dto.AgencyUserId, dto.AgencyUserName ?? "", "Agency",
                     $"Agency returned for correction: {dto.Notes}");
             }
 
@@ -2001,7 +1999,7 @@ namespace CleaningManagmentSystem.Controllers
                     inProgress         = Get("DriverAssigned","DriverAccepted","PickedUp",
                                              "MahberatApprovedPickup","ReceiptSubmitted",
                                              "MahberatVerified","StaffApproved"),
-                    subCityFinancePaid = Get("SubCityFinancePaid", "Paid"),
+                    subCityFinancePaid = 0,
                     agencyFinalPayment = Get("AgencyFinalPayment"),
                     closed             = Get("Closed"),
                     rejected           = Get("DispatcherRejected","DriverRejected","StaffRejected"),

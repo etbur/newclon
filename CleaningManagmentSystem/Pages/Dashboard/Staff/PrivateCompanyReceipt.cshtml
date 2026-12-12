@@ -285,9 +285,6 @@
                     <button type="button" class="btn btn-outline-success rounded-pill px-3 me-auto" onclick="exportDDToExcel()" title="Export to Excel">
                         <i class="bi bi-file-earmark-excel me-1"></i>Export to Excel
                     </button>
-                    <button type="button" id="ddPayAllBtn" class="btn btn-success rounded-pill px-4" style="display:none">
-                        <i class="bi bi-cash-coin me-1"></i>Pay All Approved
-                    </button>
                     <button type="button" id="ddCloseAllBtn" class="btn btn-dark rounded-pill px-4" style="display:none">
                         <i class="bi bi-lock-fill me-1"></i>Close All Paid
                     </button>
@@ -721,7 +718,7 @@ var _ddReceipts = [], _ddFiltered = [];
 var _serverBase = '@(Request.Scheme)://@(Request.Host)';
 
 const STATUS_APPROVED = ['Approved', 'Billed'];
-const STATUS_PAID     = ['Paid','SubCityFinancePaid','Closed'];
+const STATUS_PAID     = ['Paid','Closed'];
 const STATUS_PENDING  = ['Pending','Registered'];
 
 function statusBadge(s) {
@@ -729,12 +726,11 @@ function statusBadge(s) {
         'Approved':           'bg-info text-dark',
         'Billed':             'bg-primary text-white',
         'Paid':               'bg-success text-white',
-        'SubCityFinancePaid': 'bg-success text-white',
         'Closed':             'bg-dark text-white',
         'Pending':            'bg-secondary text-white',
         'Rejected':           'bg-danger text-white'
     };
-    const label = (s === 'Paid' || s === 'SubCityFinancePaid')
+    const label = (s === 'Paid')
         ? 'Paid'
         : (s === 'Closed' ? 'Closed' : (s === 'Billed' ? 'Billed' : (s === 'Approved' ? 'Approved' : s)));
     return `<span class="badge ${map[s] || 'bg-secondary text-white'}">${label}</span>`;
@@ -781,16 +777,8 @@ function openDriverDetail(driverName, plate, jsonStr) {
          <span class="vr"></span>
          <span class="text-success fw-bold"><i class="bi bi-cash-coin me-1"></i>${paid.length} paid</span>`;
 
-    // Pay All Approved button
-    var payAllBtn = document.getElementById('ddPayAllBtn');
+    // Payment is processed at Agency level
     var approvedIds = approved.map(r => r.id);
-    if (approvedIds.length > 0) {
-        payAllBtn.style.display = '';
-        payAllBtn.innerHTML = `<i class="bi bi-cash-coin me-1"></i>Pay All Approved (${approvedIds.length})`;
-        payAllBtn.onclick = function() { payAllBilled(approvedIds); };
-    } else {
-        payAllBtn.style.display = 'none';
-    }
 
     // Close All Paid button
     var closeAllBtn = document.getElementById('ddCloseAllBtn');
@@ -1075,9 +1063,6 @@ function renderDDTable() {
         var billBtn = (r.status === 'Approved')
             ? `<button type="button" class="btn btn-sm btn-primary me-1" onclick="confirmBill(${r.id})"><i class="bi bi-receipt"></i> Bill</button>`
             : '';
-        var finBtn = (r.status === 'Billed')
-            ? `<a href="/Dashboard/Staff/MahberatPayment" class="btn btn-sm btn-outline-success me-1"><i class="bi bi-cash-coin"></i> Payment</a>`
-            : '';
         var invoiceBtn = `<a href="/Dashboard/Staff/Invoice?ids=${r.id}&type=Private${getDDFeeParams()}" target="_blank" class="btn btn-sm btn-outline-secondary me-1" title="Billing Statement"><i class="bi bi-file-earmark-pdf"></i> Statement</a>`;
         var pendingNote = isPending
             ? `<span class="badge bg-secondary me-1"><i class="bi bi-hourglass-split me-1"></i>Awaiting Approval</span>`
@@ -1100,7 +1085,7 @@ function renderDDTable() {
             <td class="text-end text-nowrap fw-semibold">${fmt(r.total)} ETB</td>
             <td class="text-nowrap">${imgCell}</td>
             <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
-            <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${finBtn}${invoiceBtn}</td>
+            <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${invoiceBtn}</td>
         </tr>`;
     }).join('');
 

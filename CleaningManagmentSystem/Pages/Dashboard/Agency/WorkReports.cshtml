@@ -1,11 +1,10 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.Dashboard.Agency.WorkReportsModel
 @{
     Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
     ViewData["Title"] = "Work Reports";
 
     string Badge(string s) => (s ?? "") switch {
-        "SubCityFinancePaid" => "bg-primary",
         "Paid"               => "bg-primary",
         "AgencyFinalPayment" => "bg-success",
         "Closed"             => "bg-dark",
@@ -46,10 +45,10 @@
     <div class="col-12 col-md-2">
         <select name="Status" class="form-select form-select-sm rounded-3">
             <option value="">— All Statuses —</option>
-            @if (Model.Status == "SubCityFinancePaid") {
-                <option value="SubCityFinancePaid" selected>SubCityFinancePaid (Pending)</option>
+            @if (Model.Status == "Paid") {
+                <option value="Paid" selected>Paid (Pending)</option>
             } else {
-                <option value="SubCityFinancePaid">SubCityFinancePaid (Pending)</option>
+                <option value="Paid">Paid (Pending)</option>
             }
             @if (Model.Status == "AgencyFinalPayment") {
                 <option value="AgencyFinalPayment" selected>AgencyFinalPayment</option>

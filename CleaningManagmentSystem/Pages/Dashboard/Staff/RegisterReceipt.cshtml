@@ -294,7 +294,7 @@
         var pendingList    = Model.RecentReceipts.Where(r => new[]{"Registered","Pending"}.Contains((string?)r.status ?? "")).ToList();
         var approvedList   = Model.RecentReceipts.Where(r => (string?)r.status == "Approved").ToList();
         var billedList     = Model.RecentReceipts.Where(r => (string?)r.status == "Billed").ToList();
-        var paidList       = Model.RecentReceipts.Where(r => new[]{"Paid","SubCityFinancePaid"}.Contains((string?)r.status ?? "")).ToList();
+        var paidList       = Model.RecentReceipts.Where(r => new[]{"Paid"}.Contains((string?)r.status ?? "")).ToList();
         var closedList     = Model.RecentReceipts.Where(r => (string?)r.status == "Closed").ToList();
         var totalKgAll     = Model.RecentReceipts.Sum(r => (decimal)(r.kilogram ?? 0m));
         var billedAmtAll   = billedList.Sum(r => (decimal)(r.total_price ?? 0m))
@@ -475,7 +475,10 @@
                                         kg             = (decimal)r.kilogram,
                                         price          = (decimal)(r.price        ?? 0m),
                                         total          = (decimal)r.total_price,
-                                        status         = (string?)r.status ?? ""
+                                        status         = (string?)r.status ?? "",
+                                        is_late        = Convert.ToInt32(r.is_late_submission ?? 0) == 1,
+                                        perm_letter    = (string?)r.mahberat_permission_letter ?? "",
+                                        approved_by    = (string?)r.approved_by ?? ""
                                     })
                                 );
                                 var rowWeredas   = string.Join(",", grp.Receipts.Select(r => ((string?)r.wereda_name  ?? "").ToLower()).Distinct());
@@ -574,15 +577,18 @@
     </div>
 
     <!-- ══ Paid / Approved Receipt Report Section ════════════════════ -->
-    @if (billedList.Any())
+    @{
+        var paReportList = billedList.Concat(paidList).Concat(closedList).ToList();
+    }
+    @if (paReportList.Any())
     {
-        var approvedRows = billedList.Where(r => ((string?)r.status ?? "") is "Billed" or "Approved").ToList();
-        var paidRows     = billedList.Where(r => ((string?)r.status ?? "") is "Paid" or "Closed" or "SubCityFinancePaid").ToList();
+        var approvedRows = paReportList.Where(r => ((string?)r.status ?? "") is "Billed" or "Approved").ToList();
+        var paidRows     = paReportList.Where(r => ((string?)r.status ?? "") is "Paid" or "Closed").ToList();
         decimal approvedAmt = approvedRows.Sum(r => (decimal)(r.total_price ?? 0m));
         decimal paidAmt     = paidRows.Sum(r => (decimal)(r.total_price ?? 0m));
-        decimal paTotalKgAll = billedList.Sum(r => (decimal)(r.kilogram ?? 0m));
+        decimal paTotalKgAll = paReportList.Sum(r => (decimal)(r.kilogram ?? 0m));
         decimal avgRateAll   = paTotalKgAll > 0 ? Math.Round(billedAmtAll / paTotalKgAll, 2) : 0m;
-        int anomalyCount    = billedList.Count(r => {
+        int anomalyCount    = paReportList.Count(r => {
             decimal kgVal  = (decimal)(r.kilogram ?? 0m);
             decimal amtVal = (decimal)(r.total_price ?? 0m);
             decimal rtVal  = kgVal > 0 ? amtVal / kgVal : 0m;
@@ -596,7 +602,7 @@
             </div>
             <div class="report-card glass-card">
                 <div class="report-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span><i class="bi bi-check-circle me-2"></i>@billedList.Count Paid / Approved Receipt(s)</span>
+                    <span><i class="bi bi-check-circle me-2"></i>@paReportList.Count Paid / Approved Receipt(s)</span>
                     <span>Total: @(billedAmtAll.ToString("N2")) ETB</span>
                 </div>
 
@@ -648,7 +654,7 @@
                     <!-- Status Chips + Live Search -->
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <div class="d-flex align-items-center gap-1 flex-wrap" id="paStatusChips">
-                            <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 pa-chip active" data-st="All" onclick="paSetStatus('All')">All (@billedList.Count)</button>
+                            <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 pa-chip active" data-st="All" onclick="paSetStatus('All')">All (@paReportList.Count)</button>
                             <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 pa-chip" data-st="Approved" onclick="paSetStatus('Approved')">Approved (@approvedRows.Count)</button>
                             <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 pa-chip" data-st="Paid" onclick="paSetStatus('Paid')">Paid (@paidRows.Count)</button>
                             @if (anomalyCount > 0)
@@ -683,12 +689,13 @@
                         </thead>
                         <tbody>
                             @{ int repIdx = 1; }
-                            @foreach (var r in billedList)
+                            @foreach (var r in paReportList)
                             {
                                 var rawSt = (string?)r.status ?? "";
-                                bool isPaidSt = rawSt is "Paid" or "Closed" or "SubCityFinancePaid";
+                                bool isPaidSt = rawSt is "Paid" or "Closed";
                                 bool isApprovedSt = rawSt is "Billed" or "Approved";
-                                var displaySt = isPaidSt ? "Paid" : (isApprovedSt ? "Approved" : rawSt);
+                                var filterSt = isPaidSt ? "Paid" : (isApprovedSt ? "Approved" : rawSt);
+                                var displaySt = isPaidSt ? "Paid" : rawSt;
                                 var stBadge = isPaidSt ? "bg-success" : (isApprovedSt ? "bg-primary" : "bg-secondary");
 
                                 decimal rKg    = (decimal)(r.kilogram ?? 0m);
@@ -708,7 +715,7 @@
                                 string searchStr = $"{rcpNo} {dateStr} {drvName} {plateNo} {werName} {mahName} {displaySt}".ToLower();
 
                                 <tr class="pa-row @(isAnomaly ? "table-danger bg-opacity-10" : "")"
-                                    data-status="@displaySt"
+                                    data-status="@filterSt"
                                     data-anomaly="@(isAnomaly ? "1" : "0")"
                                     data-kg="@rKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                     data-amt="@rAmt.ToString(System.Globalization.CultureInfo.InvariantCulture)"
@@ -716,6 +723,18 @@
                                     <td class="ps-3 text-muted small pa-num">@repIdx</td>
                                     <td>
                                         <span class="badge bg-light text-dark border" style="font-size:.75rem">@rcpNo</span>
+                                        @if (Convert.ToInt32(r.is_late_submission ?? 0) == 1)
+                                        {
+                                            <span class="badge bg-warning text-dark ms-1" style="font-size:.66rem" title="Late submission approved by Manager (@((string?)r.approved_by ?? "Manager"))">
+                                                <i class="bi bi-clock-history me-1"></i>Late · Mgr Approved
+                                            </span>
+                                            @if (!string.IsNullOrWhiteSpace((string?)r.mahberat_permission_letter))
+                                            {
+                                                <a href="@r.mahberat_permission_letter" target="_blank" class="badge bg-info-subtle text-info-emphasis border ms-1 text-decoration-none" style="font-size:.66rem" title="View Mahberat Permission Letter">
+                                                    <i class="bi bi-file-earmark-text"></i> Letter
+                                                </a>
+                                            }
+                                        }
                                         @if (isAnomaly)
                                         {
                                             <span class="badge bg-danger-subtle text-danger ms-1" style="font-size:.65rem" title="Abnormal rate or date"><i class="bi bi-exclamation-triangle-fill"></i></span>
@@ -753,21 +772,13 @@
                                                 onclick="paShowDetails(this)">
                                             <i class="bi bi-eye me-1"></i>Details
                                         </button>
-                                        @if (isApprovedSt)
-                                        {
-                                            <form method="post" asp-page-handler="MarkPaid" style="display:inline">
-                                                <input type="hidden" name="id" value="@r.id" />
-                                                <button type="submit"
-                                                        class="btn btn-sm btn-success rounded-pill px-2"
-                                                        style="font-size:.72rem"
-                                                        onclick="return confirm('Mark this receipt as Paid?')">
-                                                    <i class="bi bi-cash-coin me-1"></i>Mark Paid
-                                                </button>
-                                            </form>
-                                        }
-                                        else if (isPaidSt)
+                                        @if (isPaidSt)
                                         {
                                             <span class="text-success small"><i class="bi bi-check-circle-fill me-1"></i>Done</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small"><i class="bi bi-building me-1"></i>Agency Level</span>
                                         }
                                     </td>
                                 </tr>
@@ -781,7 +792,7 @@
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
-                                <td colspan="7" class="ps-3 fw-bold text-end" style="font-size:.82rem">TOTAL (<span id="paTotCount">@billedList.Count</span>)</td>
+                                <td colspan="7" class="ps-3 fw-bold text-end" style="font-size:.82rem">TOTAL (<span id="paTotCount">@paReportList.Count</span>)</td>
                                 <td class="text-end fw-bold small" id="paTotKg">@(paTotalKgAll.ToString("N2")) kg</td>
                                 <td class="text-end fw-bold text-success" id="paTotAmt">@(billedAmtAll.ToString("N2")) ETB</td>
                                 <td colspan="2"></td>
@@ -835,12 +846,7 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-light border-top">
-                    <form method="post" asp-page-handler="MarkPaid" id="paDetMarkPaidForm" class="d-none me-auto">
-                        <input type="hidden" name="id" id="paDetIdInput" />
-                        <button type="submit" class="btn btn-success btn-sm rounded-pill px-3" onclick="return confirm('Mark this receipt as Paid?')">
-                            <i class="bi bi-cash-coin me-1"></i>Mark Paid
-                        </button>
-                    </form>
+                    <span class="text-muted small me-auto"><i class="bi bi-info-circle me-1"></i>Payment is processed at Agency level</span>
                     <button type="button" class="btn btn-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
@@ -1388,7 +1394,7 @@ function applyLiveFilter() {
                     if (status === 'unbilled') return ['registered','pending'].includes(s);
                     if (status === 'approved') return s === 'approved';
                     if (status === 'billed')   return s === 'billed';
-                    if (status === 'paid')     return ['paid','subcityfinancepaid'].includes(s);
+                    if (status === 'paid')     return ['paid'].includes(s);
                     if (status === 'closed')   return s === 'closed';
                     return true;
                 });
@@ -1457,8 +1463,8 @@ function setQuickDate(range) {
 var _ddReceipts = [], _ddFiltered = [], _ddTab = 'all';
 var _ddDateStart = null, _ddDateEnd = null;
 
-const BILLED_STATUSES   = ['Approved','Billed','Paid','SubCityFinancePaid'];
-const UNBILLED_STATUSES = ['Registered','Pending'];
+const BILLED_STATUSES   = ['Billed','Paid'];
+const UNBILLED_STATUSES = ['Registered','Pending','Approved'];
 
 function statusBadge(s) {
     const map = {
@@ -1467,12 +1473,11 @@ function statusBadge(s) {
         'Pending'           : 'bg-warning text-dark',
         'Billed'            : 'bg-primary text-white',
         'Paid'              : 'bg-success',
-        'SubCityFinancePaid': 'bg-success',
         'Closed'            : 'bg-dark text-white',
         'Rejected'          : 'bg-danger',
         'MahberatRejected'  : 'bg-danger'
     };
-    const label = (s === 'Paid' || s === 'SubCityFinancePaid')
+    const label = (s === 'Paid')
         ? 'Paid'
         : (s === 'Closed' ? 'Closed' : (s === 'Billed' ? 'Billed' : (s === 'Approved' ? 'Approved' : (s === 'MahberatRejected' ? 'Rejected' : s))));
     return `<span class="badge rounded-pill ${map[s]||'bg-secondary'}" style="font-size:.72rem">${label}</span>`;
@@ -1508,7 +1513,7 @@ function openDriverDetail(driverName, plate, jsonStr) {
     var cntPending  = _ddReceipts.filter(r => ['Pending','Registered'].includes(r.status)).length;
     var cntApproved = _ddReceipts.filter(r => r.status === 'Approved').length;
     var cntBilled   = _ddReceipts.filter(r => r.status === 'Billed').length;
-    var cntPaid     = _ddReceipts.filter(r => ['Paid','SubCityFinancePaid'].includes(r.status)).length;
+    var cntPaid     = _ddReceipts.filter(r => ['Paid'].includes(r.status)).length;
     var cntClosed   = _ddReceipts.filter(r => r.status === 'Closed').length;
 
     document.getElementById('ddSummary').innerHTML =
@@ -1811,7 +1816,7 @@ function renderDDTable() {
     tbody.innerHTML = data.map(function(r) {
         var isApproved = (r.status === 'Approved');
         var isBilled   = (r.status === 'Billed');
-        var isPaid     = (r.status === 'Paid' || r.status === 'SubCityFinancePaid');
+        var isPaid     = (r.status === 'Paid');
         var isClosed   = (r.status === 'Closed');
         var canSelect  = !isClosed;
         var checkbox   = canSelect ? `<input type="checkbox" class="form-check-input dd-cb" name="selectedReceipts" value="${r.id}" data-status="${r.status}" onchange="updateDDBillBtn()">` : '';
@@ -1819,12 +1824,12 @@ function renderDDTable() {
             ? `<a href="/Dashboard/Staff/RegisterReceipt?handler=Edit&editId=${r.id}" class="btn btn-sm btn-warning rounded-pill me-1" title="Edit (incl. Price/KG)"><i class="bi bi-pencil"></i></a>` : '';
         var billBtn    = isApproved
             ? `<button type="button" class="btn btn-sm btn-primary rounded-pill me-1" onclick="submitRowAction('BillReceipt', ${r.id}, 'Bill receipt #' + ${r.id} + ' and send to Financial Mahberat Payment?')" title="Bill Receipt"><i class="bi bi-receipt me-1"></i>Bill</button>` : '';
-        var finLinkBtn = isBilled
-            ? `<a href="/Dashboard/Staff/MahberatPayment" class="btn btn-sm btn-outline-success rounded-pill me-1" title="Go to Financial Mahberat Payment"><i class="bi bi-cash-coin me-1"></i>Payment</a>` : '';
         var stmtBtn    = `<a href="/Dashboard/Staff/Invoice?ids=${r.id}&type=Mahberat${getDDFeeParams()}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill" title="Statement"><i class="bi bi-file-earmark-pdf"></i></a>`;
+        var lateTag    = r.is_late ? `<span class="badge bg-warning text-dark ms-1" style="font-size:.65rem" title="Late submission approved by ${r.approved_by || 'Manager'}"><i class="bi bi-clock-history me-1"></i>Late · Mgr</span>` : '';
+        var letterTag  = r.perm_letter ? `<a href="${r.perm_letter}" target="_blank" class="badge bg-info text-dark ms-1 text-decoration-none" style="font-size:.65rem" title="Mahberat Permission Letter"><i class="bi bi-file-earmark-text"></i></a>` : '';
         return `<tr class="${isClosed ? 'table-light text-muted' : ''}">
             <td class="text-nowrap">${checkbox}</td>
-            <td class="text-nowrap"><span class="badge bg-light text-dark border" style="font-size:.73rem">${r.receipt_number}</span></td>
+            <td class="text-nowrap"><span class="badge bg-light text-dark border" style="font-size:.73rem">${r.receipt_number}</span>${lateTag}${letterTag}</td>
             <td class="text-nowrap">${r.date}</td><td class="text-nowrap">${r.time}</td>
             <td class="text-nowrap">${r.wereda}</td><td class="text-nowrap">${r.mahberat}</td>
             <td class="text-nowrap"><strong>${r.plate||'—'}</strong></td>
@@ -1832,7 +1837,7 @@ function renderDDTable() {
             <td class="text-end text-nowrap">${fmtPrice(r.price)} ETB/kg</td>
             <td class="text-end text-nowrap fw-semibold">${fmtMoney(r.total)} ETB</td>
             <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
-            <td class="text-center text-nowrap">${editBtn}${billBtn}${finLinkBtn}${stmtBtn}</td>
+            <td class="text-center text-nowrap">${editBtn}${billBtn}${stmtBtn}</td>
         </tr>`;
     }).join('');
 
@@ -2350,14 +2355,6 @@ document.addEventListener('DOMContentLoaded', function () {
             photoWrap.innerHTML = '<a href="' + escHtml(firstImg) + '" target="_blank" title="Open full image"><img src="' + escHtml(firstImg) + '" style="max-height:200px;max-width:100%;border-radius:8px;object-fit:contain"/></a>';
         } else {
             photoWrap.innerHTML = '<span class="text-muted small">No photo attached</span>';
-        }
-
-        var mpForm = document.getElementById('paDetMarkPaidForm');
-        if (d.status === 'Approved') {
-            document.getElementById('paDetIdInput').value = d.id || '';
-            mpForm.classList.remove('d-none');
-        } else {
-            mpForm.classList.add('d-none');
         }
 
         new bootstrap.Modal(document.getElementById('paidApprovedDetailModal')).show();

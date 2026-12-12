@@ -50,7 +50,6 @@
                 "Approved"           => 2,
                 "Billed"             => 2,
                 "Paid"               => 3,
-                "SubCityFinancePaid" => 3,
                 "Closed"             => 3,
                 "FinalPaid"          => 3,
                 _                    => 1
@@ -83,7 +82,6 @@
             "Approved"            => 2,
             "Billed"              => 2,
             "Paid"                => 4,
-            "SubCityFinancePaid"  => 4,
             "Closed"              => 4,
             "FinalPaid"           => 4,
             _                     => 1
@@ -148,6 +146,21 @@
     <span class="badge bg-primary px-3 py-2">Level 2 — Staff</span>
 </div>
 
+@if (TempData["SuccessMessage"] is string okMsg && !string.IsNullOrEmpty(okMsg))
+{
+    <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@okMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["ErrorMessage"] is string errMsg && !string.IsNullOrEmpty(errMsg))
+{
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@errMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
 <!-- ── Tabs ── -->
 <ul class="nav gap-2 mb-4" role="tablist">
     <li class="nav-item">
@@ -210,6 +223,15 @@
             string notes = item.notes?.ToString() ?? "";
             string mNotes = item.mahberat_notes?.ToString() ?? "";
             bool hasTransportPath = rType == "Transport" || !string.IsNullOrWhiteSpace(dest) || !string.IsNullOrWhiteSpace(reqNum);
+            DateTime reqDt = DateTime.TryParse((string?)item.requestDate, out var parsedReq) ? parsedReq
+                           : (DateTime.TryParse((string?)item.date, out var parsedFallbackReq) ? parsedFallbackReq : DateTime.MinValue);
+            DateTime subDt = DateTime.TryParse((string?)item.submittedDate, out var parsedSub) ? parsedSub
+                           : (DateTime.TryParse((string?)item.date, out var parsedFallbackSub) ? parsedFallbackSub : DateTime.MinValue);
+            bool isLate = reqDt != DateTime.MinValue && subDt != DateTime.MinValue
+                          && CleaningManagmentSystem.Services.SystemSettingsHelper.IsLateSubmission(reqDt, subDt, Model.ClosingDayOfMonth);
+            string deadlineStr = reqDt != DateTime.MinValue
+                          ? CleaningManagmentSystem.Services.SystemSettingsHelper.GetClosingDeadline(reqDt, Model.ClosingDayOfMonth).ToString("yyyy-MM-dd")
+                          : $"Day {Model.ClosingDayOfMonth}";
 
             <div class="rcp-card">
                 <!-- Card Header -->
@@ -234,6 +256,12 @@
                             <span class="badge bg-light text-dark border"><i class="bi bi-receipt me-1"></i>Receipt: @rcpNum</span>
                         }
                         <span class="badge bg-secondary-subtle text-secondary border"><i class="bi bi-info-circle me-1"></i>@item.status</span>
+                        @if (isLate)
+                        {
+                            <span class="badge bg-danger text-white" title="Request: @reqDt.ToString("yyyy-MM-dd") | Closing: @deadlineStr | Submitted: @subDt.ToString("yyyy-MM-dd")">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Late (Cutoff @deadlineStr)
+                            </span>
+                        }
                     </div>
 
                     <div class="d-flex align-items-center gap-3 flex-wrap">
@@ -245,10 +273,20 @@
                             }
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-sm btn-success px-3 shadow-sm fw-semibold"
-                                    onclick="openApproveModal(@item.id, '@rType', @item.kilogram, '@item.weredaName', '@item.driverName')">
-                                <i class="bi bi-check-circle me-1"></i>Approve
-                            </button>
+                            @if (isLate)
+                            {
+                                <button type="button" class="btn btn-sm btn-warning text-dark px-3 shadow-sm fw-semibold"
+                                        onclick="openLateEscalateModal(@item.id, '@rType', @item.kilogram, '@item.weredaName', '@item.driverName', '@rDate')">
+                                    <i class="bi bi-file-earmark-arrow-up me-1"></i>Approve (Needs Manager)
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm btn-success px-3 shadow-sm fw-semibold"
+                                        onclick="openApproveModal(@item.id, '@rType', @item.kilogram, '@item.weredaName', '@item.driverName')">
+                                    <i class="bi bi-check-circle me-1"></i>Approve
+                                </button>
+                            }
                             <button type="button" class="btn btn-sm btn-outline-danger px-3 fw-semibold"
                                     data-id="@item.id"
                                     data-type="@rType"
@@ -438,6 +476,15 @@
             string notes = item.notes?.ToString() ?? "";
             string mNotes = item.mahberat_notes?.ToString() ?? "";
             bool hasTransportPath = rType == "Transport" || !string.IsNullOrWhiteSpace(dest) || !string.IsNullOrWhiteSpace(reqNum);
+            DateTime reqDt = DateTime.TryParse((string?)item.requestDate, out var parsedReq) ? parsedReq
+                           : (DateTime.TryParse((string?)item.date, out var parsedFallbackReq) ? parsedFallbackReq : DateTime.MinValue);
+            DateTime subDt = DateTime.TryParse((string?)item.submittedDate, out var parsedSub) ? parsedSub
+                           : (DateTime.TryParse((string?)item.date, out var parsedFallbackSub) ? parsedFallbackSub : DateTime.MinValue);
+            bool isLate = reqDt != DateTime.MinValue && subDt != DateTime.MinValue
+                          && CleaningManagmentSystem.Services.SystemSettingsHelper.IsLateSubmission(reqDt, subDt, Model.ClosingDayOfMonth);
+            string deadlineStr = reqDt != DateTime.MinValue
+                          ? CleaningManagmentSystem.Services.SystemSettingsHelper.GetClosingDeadline(reqDt, Model.ClosingDayOfMonth).ToString("yyyy-MM-dd")
+                          : $"Day {Model.ClosingDayOfMonth}";
 
             var sc = (item.status?.ToString()) switch {
                 "Approved"            => "bg-success",
@@ -446,7 +493,6 @@
                 "StaffRejected"       => "bg-danger",
                 "MahberatRejected"    => "bg-danger",
                 "Paid"                => "bg-success",
-                "SubCityFinancePaid"  => "bg-success",
                 "Closed"              => "bg-success",
                 "FinalPaid"           => "bg-success",
                 _                     => "bg-secondary"
@@ -613,6 +659,48 @@
     }
 </div>
 
+<!-- ══ Late Receipt Escalation Modal (Mahberat Permission Letter -> Manager) ══ -->
+<div class="modal fade" id="lateEscalateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header" style="background:linear-gradient(90deg,#d97706,#b45309);color:#fff">
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Late Receipt — Manager Approval Required</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-warning small mb-3">
+                    <i class="bi bi-calendar-x-fill me-1"></i>
+                    This receipt (<strong id="lateDateText"></strong>) was submitted after the monthly closing day (<strong>Day @Model.ClosingDayOfMonth</strong>).
+                    Please attach the <strong>Mahberat Permission Letter</strong> to send it to the Manager for final approval.
+                </div>
+                <div class="mb-3 p-3 bg-light rounded-3 small">
+                    <div><strong>Wereda:</strong> <span id="lateWereda"></span></div>
+                    <div><strong>Driver:</strong> <span id="lateDriver"></span> &nbsp;|&nbsp; <strong>KG:</strong> <span id="lateKg"></span></div>
+                </div>
+                <form method="post" asp-page-handler="EscalateLate" enctype="multipart/form-data">
+                    <input type="hidden" name="id" id="lateId" />
+                    <input type="hidden" name="receiptType" id="lateType" />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Mahberat Permission Letter <span class="text-danger">*</span></label>
+                        <input type="file" name="permissionLetter" class="form-control" accept="image/*,.pdf" required />
+                        <div class="form-text">Upload photo or PDF of the signed Mahberat permission letter.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Staff Note (optional)</label>
+                        <textarea name="escalationNotes" class="form-control" rows="2" placeholder="Reason or reference for Manager..."></textarea>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning text-dark fw-bold px-4">
+                            <i class="bi bi-send-check me-1"></i>Send to Manager Approval
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ══ Approve Modal ══ -->
 <div class="modal fade" id="approveModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -754,6 +842,16 @@
             new bootstrap.Modal(document.getElementById('rejectModal')).show();
         }
 
+        function openLateEscalateModal(id, type, kg, wereda, driver, rDate) {
+            document.getElementById('lateId').value = id;
+            document.getElementById('lateType').value = type;
+            document.getElementById('lateKg').textContent = kg;
+            document.getElementById('lateWereda').textContent = wereda;
+            document.getElementById('lateDriver').textContent = driver;
+            document.getElementById('lateDateText').textContent = rDate;
+            new bootstrap.Modal(document.getElementById('lateEscalateModal')).show();
+        }
+
         function openApproveModal(id, type, kg, wereda, driver) {
             document.getElementById('approveId').value = id;
             document.getElementById('approveType').value = type;
@@ -775,16 +873,7 @@
             }
 
             var priceInput = document.getElementById('approvePricePerKg');
-            if (type === 'Outsource') {
-                noteEl.innerHTML = '<i class="bi bi-building me-1"></i><strong>Outsource Receipt</strong> — Only KG is verified in this section. Price (ETB) is assigned at the <strong>Agency level</strong>.';
-                noteEl.style.display = 'block';
-                priceBox.style.display = 'none';
-                totalDisplayBox.style.display = 'none';
-                priceInput.min = '0';
-                priceInput.required = false;
-                priceInput.value = '0';
-                document.getElementById('approveTotal').value = '0';
-            } else if (type === 'Private') {
+            if (type === 'Private') {
                 noteEl.innerHTML = '<i class="bi bi-building me-1"></i><strong>Private Receipt</strong> — Price already set at registration. Click Approve to confirm.';
                 noteEl.style.display = 'block';
                 priceBox.style.display = 'none';

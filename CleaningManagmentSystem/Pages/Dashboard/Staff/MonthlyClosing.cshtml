@@ -7,6 +7,13 @@
 
 @section Styles {
 <style>
+@@page { size: landscape; margin: 8mm; }
+@@media print {
+    .no-print, .sidebar, .dashboard-navbar, .sidebar-backdrop, .btn, form { display: none !important; }
+    .main-content { margin-left: 0 !important; padding: 0 !important; }
+    .table-responsive { overflow: visible !important; }
+    table th, table td { font-size: 9px !important; padding: 3px 4px !important; }
+}
 /* ── Page shell ─────────────────────────────────────────── */
 .page-hero {
     background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
@@ -390,37 +397,10 @@
                         <i class="bi bi-list-ul text-primary me-2"></i>Receipts
                     </span>
                     <span class="badge bg-light text-secondary border ms-1">@Model.Receipts.Count record(s)</span>
-                    
-                    <!-- Selection-specific action buttons -->
-                    <div id="selectionActions" class="d-none d-flex gap-2 ms-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="billSelected()">
-                            <i class="bi bi-receipt me-1"></i>Bill Selected (<span class="sel-count">0</span>)
-                        </button>
-                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="approveSelected()">
-                            <i class="bi bi-check-circle-fill me-1"></i>Approve &amp; Pay (<span class="sel-count">0</span>)
-                        </button>
-                        <button type="button" class="btn btn-sm btn-invoice rounded-pill px-3" onclick="generateInvoice()">
-                            <i class="bi bi-file-earmark-text me-1"></i>Invoice / Statement (<span class="sel-count">0</span>)
-                        </button>
-                    </div>
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="exportToCsv()" title="Export current records to CSV">
                         <i class="bi bi-download me-1"></i>Export CSV
-                    </button>
-                    <button type="button" class="btn btn-danger rounded-pill px-4"
-                            onclick="billAndPayAll()"
-                            title="Bill all unbilled receipts and immediately mark them as Paid">
-                            <i class="bi bi-lightning-fill me-1"></i>Bill All &amp; Pay
-                    </button>
-                    <button type="button" class="btn btn-dark rounded-pill px-4" 
-                            onclick="closeMonth()">
-                        <i class="bi bi-check2-all me-1"></i>Close Month
-                    </button>
-                    <button type="button" class="btn btn-invoice rounded-pill px-4"
-                            onclick="generateMonthlyPaymentLetter()"
-                            title="Generate payment letter grouped by driver">
-                        <i class="bi bi-file-earmark-text me-1"></i>Monthly Payment Letter
                     </button>
                 </div>
             </div>
@@ -464,7 +444,6 @@
                         <table class="data-table" id="mahberatTable">
                             <thead>
                                 <tr>
-                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('mahberat')"></th>
                                     <th>Receipt #</th>
                                     <th>Date</th>
                                     <th>Driver</th>
@@ -475,7 +454,6 @@
                                     <th class="text-end">ETB/KG</th>
                                     <th class="text-end">Amount</th>
                                     <th class="text-center">Status</th>
-                                    <th class="text-center">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -485,19 +463,13 @@
                                         "Registered" or "Pending" => "badge-unbilled",
                                         "Billed" => "badge-billed",
                                         "MahberatApproved" or "Approved" => "badge-approved",
-                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        "Paid" or "Closed" => "badge-paid",
                                         _ => "badge-unbilled"
                                     };
                                     <tr data-id="@r.id" data-type="mahberat" data-status="@r.status"
                                         data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
-                                        <td>
-                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                            {
-                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="mahberat">
-                                            }
-                                        </td>
                                         <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
                                         <td>@r.receipt_date?.ToString("dd MMM")</td>
                                         <td>@r.driver_name</td>
@@ -508,35 +480,18 @@
                                         <td class="text-end text-muted small">@r.price.ToString("N2")</td>
                                         <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
                                         <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
-                                        <td class="text-center">
-                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
-                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                                {
-                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'mahberat')">Bill</button>
-                                                }
-                                                else if (r.status == "Billed")
-                                                {
-                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'mahberat')">Approve &amp; Pay</button>
-                                                }
-                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
-                                                {
-                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
-                                                }
-                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'mahberat')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
-                                            </div>
-                                        </td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot class="table-light">
                                 <tr>
-                                    <td colspan="7" class="fw-bold text-end">Subtotal</td>
+                                    <td colspan="6" class="fw-bold text-end">Subtotal</td>
                                     <td class="text-end fw-bold">@mahberatKg.ToString("N2") kg</td>
                                     <td class="text-end text-muted small">
                                         @(mahberatKg > 0 ? (mahberatAmt / mahberatKg).ToString("N2") : "—") avg
                                     </td>
                                     <td class="text-end fw-bold text-success">@mahberatAmt.ToString("N2") ETB</td>
-                                    <td colspan="2"></td>
+                                    <td></td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -582,7 +537,6 @@
                         <table class="data-table" id="outsourceTable">
                             <thead>
                                 <tr>
-                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('outsource')"></th>
                                     <th>Receipt #</th>
                                     <th>Date</th>
                                     <th>Driver</th>
@@ -592,7 +546,6 @@
                                     <th class="text-end">ETB/KG</th>
                                     <th class="text-end">Amount</th>
                                     <th class="text-center">Status</th>
-                                    <th class="text-center">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -602,19 +555,13 @@
                                         "Registered" or "Pending" => "badge-unbilled",
                                         "Billed" => "badge-billed",
                                         "MahberatApproved" or "Approved" => "badge-approved",
-                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        "Paid" or "Closed" => "badge-paid",
                                         _ => "badge-unbilled"
                                     };
                                     <tr data-id="@r.id" data-type="outsource" data-status="@r.status"
                                         data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
-                                        <td>
-                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                            {
-                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="outsource">
-                                            }
-                                        </td>
                                         <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
                                         <td>@r.receipt_date?.ToString("dd MMM")</td>
                                         <td>@r.driver_name</td>
@@ -624,29 +571,12 @@
                                         <td class="text-end text-muted small">@r.price.ToString("N2")</td>
                                         <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
                                         <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
-                                        <td class="text-center">
-                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
-                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                                {
-                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'outsource')">Bill</button>
-                                                }
-                                                else if (r.status == "Billed")
-                                                {
-                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'outsource')">Approve &amp; Pay</button>
-                                                }
-                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
-                                                {
-                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
-                                                }
-                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'outsource')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
-                                            </div>
-                                        </td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot class="table-light">
                                 <tr>
-                                    <td colspan="5" class="fw-bold text-end">Subtotal</td>
+                                    <td colspan="4" class="fw-bold text-end">Subtotal</td>
                                     <td class="text-end fw-bold">@outsourceKg.ToString("N2") kg</td>
                                     <td class="text-end text-muted small">
                                         @(outsourceKg > 0 ? (outsourceAmt / outsourceKg).ToString("N2") : "—") avg
@@ -698,7 +628,6 @@
                         <table class="data-table" id="privateTable">
                             <thead>
                                 <tr>
-                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('private')"></th>
                                     <th>Receipt #</th>
                                     <th>Date</th>
                                     <th>Driver</th>
@@ -708,7 +637,6 @@
                                     <th class="text-end">ETB/KG</th>
                                     <th class="text-end">Amount</th>
                                     <th class="text-center">Status</th>
-                                    <th class="text-center">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -718,19 +646,13 @@
                                         "Registered" or "Pending" => "badge-unbilled",
                                         "Billed" => "badge-billed",
                                         "MahberatApproved" or "Approved" => "badge-approved",
-                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        "Paid" or "Closed" => "badge-paid",
                                         _ => "badge-unbilled"
                                     };
                                     <tr data-id="@r.id" data-type="private" data-status="@r.status"
                                         data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
-                                        <td>
-                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                            {
-                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="private">
-                                            }
-                                        </td>
                                         <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
                                         <td>@r.receipt_date?.ToString("dd MMM")</td>
                                         <td>@r.driver_name</td>
@@ -740,29 +662,12 @@
                                         <td class="text-end text-muted small">@r.price.ToString("N2")</td>
                                         <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
                                         <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
-                                        <td class="text-center">
-                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
-                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                                {
-                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'private')">Bill</button>
-                                                }
-                                                else if (r.status == "Billed")
-                                                {
-                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'private')">Approve &amp; Pay</button>
-                                                }
-                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
-                                                {
-                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
-                                                }
-                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'private')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
-                                            </div>
-                                        </td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot class="table-light">
                                 <tr>
-                                    <td colspan="5" class="fw-bold text-end">Subtotal</td>
+                                    <td colspan="4" class="fw-bold text-end">Subtotal</td>
                                     <td class="text-end fw-bold">@privateKg.ToString("N2") kg</td>
                                     <td class="text-end text-muted small">
                                         @(privateKg > 0 ? (privateAmt / privateKg).ToString("N2") : "—") avg
@@ -786,7 +691,7 @@
             var directUnbilled = directReceipts.Count(r => r.status == "Registered" || r.status == "Pending");
             var directBilled = directReceipts.Count(r => r.status == "Billed");
             var directApproved = directReceipts.Count(r => r.status == "Approved" || r.status == "MahberatApproved");
-            var directPaid = directReceipts.Count(r => r.status == "Paid" || r.status == "SubCityFinancePaid");
+            var directPaid = directReceipts.Count(r => r.status == "Paid");
         }
         @if (directReceipts.Any() || Model.SelectedReceiptType == "all" || Model.SelectedReceiptType == "direct")
         {
@@ -816,7 +721,6 @@
                         <table class="data-table" id="directTable">
                             <thead>
                                 <tr>
-                                    <th style="width:40px"><input type="checkbox" class="form-check-input" onchange="toggleSelectAll('direct')"></th>
                                     <th>Request #</th>
                                     <th>Date</th>
                                     <th>Driver</th>
@@ -825,7 +729,6 @@
                                     <th class="text-end">KG</th>
                                     <th class="text-end">Amount</th>
                                     <th class="text-center">Status</th>
-                                    <th class="text-center">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -835,19 +738,13 @@
                                         "Registered" or "Pending" => "badge-unbilled",
                                         "Billed" => "badge-billed",
                                         "MahberatApproved" or "Approved" => "badge-approved",
-                                        "Paid" or "SubCityFinancePaid" or "Closed" => "badge-paid",
+                                        "Paid" or "Closed" => "badge-paid",
                                         _ => "badge-unbilled"
                                     };
                                     <tr data-id="@r.id" data-type="direct" data-status="@r.status"
                                         data-kg="@r.kilogram.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-price="@r.price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
                                         data-amount="@r.total_price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)">
-                                        <td>
-                                            @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                            {
-                                                <input type="checkbox" class="form-check-input receipt-checkbox" value="@r.id" data-type="direct">
-                                            }
-                                        </td>
                                         <td><span class="badge bg-light text-dark">@r.receipt_number</span></td>
                                         <td>@r.receipt_date?.ToString("dd MMM")</td>
                                         <td>@r.driver_name</td>
@@ -856,29 +753,12 @@
                                         <td class="text-end">@r.kilogram.ToString("N2")</td>
                                         <td class="text-end fw-semibold">@r.total_price.ToString("N2")</td>
                                         <td class="text-center"><span class="badge-status @statusClass">@r.status</span></td>
-                                        <td class="text-center">
-                                            <div class="d-inline-flex gap-1 align-items-center justify-content-center">
-                                                @if (r.status == "Registered" || r.status == "Pending" || r.status == "Approved" || r.status == "MahberatApproved")
-                                                {
-                                                    <button class="btn-action btn-bill" onclick="billSingle(@r.id, 'direct')">Bill</button>
-                                                }
-                                                else if (r.status == "Billed")
-                                                {
-                                                    <button class="btn-action btn-approve" onclick="approveSingle(@r.id, 'direct')">Approve &amp; Pay</button>
-                                                }
-                                                else if (r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
-                                                {
-                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Paid</span>
-                                                }
-                                                <button class="btn-action btn-invoice" onclick="viewInvoice(@r.id, 'direct')" title="View Invoice / Statement"><i class="bi bi-file-earmark-text"></i></button>
-                                            </div>
-                                        </td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot class="table-light">
                                 <tr>
-                                    <td colspan="5" class="fw-bold text-end">Subtotal</td>
+                                    <td colspan="4" class="fw-bold text-end">Subtotal</td>
                                     <td class="text-end fw-bold">@directKg.ToString("N2") kg</td>
                                     <td class="text-end fw-bold text-success">@directAmt.ToString("N2") ETB</td>
                                     <td colspan="2"></td>
@@ -911,7 +791,7 @@
         <!-- ══ Paid Receipt Summary ════════════════════════════════ -->
         @{
             var paidReceipts = Model.Receipts
-                .Where(r => r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed")
+                .Where(r => r.status == "Paid" || r.status == "Closed")
                 .OrderByDescending(r => r.receipt_date)
                 .ToList();
         }
@@ -1119,7 +999,7 @@ function buildReceiptBreakdown(ids) {
         if (!row) return;
 
         const status = row.dataset.status || '';
-        if (['Paid','Closed','SubCityFinancePaid'].includes(status)) return;
+        if (['Paid','Closed'].includes(status)) return;
 
         const type   = row.dataset.type || 'mahberat';
         const cat    = categories[type];
@@ -1358,7 +1238,7 @@ function buildDriverPaymentBreakdown(ids) {
         if (!row) return;
 
         const status = row.dataset.status || '';
-        if (['Paid','Closed','SubCityFinancePaid'].includes(status)) return;
+        if (['Paid','Closed'].includes(status)) return;
 
         const type   = row.dataset.type || 'mahberat';
         const kg     = parseFloat(row.dataset.kg    || '0');

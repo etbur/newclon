@@ -8,214 +8,605 @@
 }
 @section Styles {
 <style>
-    .settings-card {
-        border: none; border-radius: 16px;
-        box-shadow: 0 2px 16px rgba(0,0,0,0.07);
-        overflow: hidden; height: 100%;
+    :root {
+        --ms-surface: #ffffff;
+        --ms-bg-soft: #f8fafc;
+        --ms-border: #e2e8f0;
+        --ms-text: #0f172a;
+        --ms-muted: #64748b;
     }
-    .settings-card .card-header-section {
-        padding: 1rem 1.4rem 0.6rem; font-weight: 700;
-        font-size: 0.95rem; display: flex; align-items: center;
-        gap: 0.5rem; border-bottom: 1px solid rgba(0,0,0,0.06);
+
+    .ms-container {
+        max-width: 1180px;
+        margin: 0 auto;
     }
-    .section-pricing  .card-header-section { background: linear-gradient(90deg,#e3f2fd,#bbdefb); color:#1565c0; }
-    .section-user     .card-header-section { background: linear-gradient(90deg,#e8f5e9,#c8e6c9); color:#2e7d32; }
-    .section-password .card-header-section { background: linear-gradient(90deg,#fff3e0,#ffe0b2); color:#e65100; }
-    .section-system   .card-header-section { background: linear-gradient(90deg,#f3e5f5,#e1bee7); color:#6a1b9a; }
-    .stat-box { background: #f8f9fa; border-radius: 12px; padding: 1rem; text-align: center; }
+
+    .ms-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f766e 100%);
+        border-radius: 16px;
+        padding: 1.15rem 1.5rem;
+        color: #fff;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+        margin-bottom: 1rem;
+    }
+    .ms-hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #e2e8f0;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        margin-bottom: 0.4rem;
+    }
+
+    .ms-kpi-strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+    .ms-kpi-pill {
+        background: var(--ms-surface);
+        border: 1px solid var(--ms-border);
+        border-radius: 12px;
+        padding: 0.65rem 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .ms-kpi-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        flex-shrink: 0;
+    }
+    .ms-kpi-label {
+        font-size: 0.7rem;
+        color: var(--ms-muted);
+        font-weight: 600;
+        margin-bottom: 0.05rem;
+    }
+    .ms-kpi-val {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--ms-text);
+        line-height: 1.2;
+    }
+
+    .ms-filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 1rem;
+    }
+    .ms-filter-btn {
+        border: 1px solid var(--ms-border);
+        background: var(--ms-surface);
+        color: var(--ms-muted);
+        font-weight: 600;
+        font-size: 0.8rem;
+        padding: 0.4rem 0.85rem;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.18s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+    .ms-filter-btn:hover {
+        border-color: #94a3b8;
+        color: var(--ms-text);
+    }
+    .ms-filter-btn.active {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+
+    .ms-card {
+        background: var(--ms-surface);
+        border: 1px solid var(--ms-border);
+        border-radius: 14px;
+        box-shadow: 0 3px 14px rgba(15, 23, 42, 0.04);
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        overflow: hidden;
+    }
+    .ms-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+    }
+    .ms-card-head {
+        padding: 0.9rem 1.1rem 0.75rem;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+    }
+    .ms-icon-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        flex-shrink: 0;
+    }
+    .ms-card-title {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--ms-text);
+        margin: 0;
+    }
+    .ms-card-sub {
+        font-size: 0.74rem;
+        color: var(--ms-muted);
+        margin: 0.1rem 0 0;
+    }
+    .ms-card-body {
+        padding: 1rem 1.1rem 1.1rem;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    .ms-card-body form {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    .ms-form-footer {
+        margin-top: auto;
+        padding-top: 0.75rem;
+    }
+
+    .ms-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 0.3rem;
+    }
+    .ms-input-group .form-control,
+    .ms-input-group .form-select {
+        background-color: var(--ms-bg-soft);
+        border: 1px solid #cbd5e1;
+        color: var(--ms-text);
+        font-weight: 500;
+        font-size: 0.875rem;
+        padding: 0.45rem 0.7rem;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .ms-input-group .form-control:focus,
+    .ms-input-group .form-select:focus {
+        background-color: #ffffff;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+    }
+    .ms-input-group .input-group-text {
+        background-color: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.45rem 0.65rem;
+    }
+    .ms-help {
+        font-size: 0.73rem;
+        color: var(--ms-muted);
+        margin-top: 0.25rem;
+    }
+    .ms-btn {
+        border-radius: 10px;
+        font-weight: 600;
+        padding: 0.5rem 1rem;
+        font-size: 0.84rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        transition: all 0.15s ease;
+    }
+
+    /* Accent palettes */
+    .theme-blue .ms-icon-badge   { background: #eff6ff; color: #2563eb; }
+    .theme-green .ms-icon-badge  { background: #ecfdf5; color: #059669; }
+    .theme-rose .ms-icon-badge   { background: #fff1f2; color: #e11d48; }
+    .theme-teal .ms-icon-badge   { background: #f0fdfa; color: #0d9488; }
+    .theme-indigo .ms-icon-badge { background: #eef2ff; color: #4f46e5; }
+    .theme-amber .ms-icon-badge  { background: #fffbeb; color: #d97706; }
+
+    .ms-alert {
+        border: none;
+        border-radius: 14px;
+        padding: 0.9rem 1.2rem;
+        font-weight: 500;
+    }
 </style>
 }
 
-        <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-            <div>
-                <h4 class="fw-bold mb-1"><i class="bi bi-gear-fill text-primary me-2"></i>Manager Settings</h4>
-                <p class="text-muted small mb-0">Configure pricing, users and system defaults</p>
+<div class="ms-container">
+<!-- ── Hero Header ── -->
+<div class="ms-hero d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+        <div class="ms-hero-badge">
+            <i class="bi bi-sliders2"></i> System Configuration
+        </div>
+        <h3 class="fw-bold mb-1">Manager Settings</h3>
+        <p class="mb-0 opacity-75 small">Configure pricing rates, monthly receipt closing dates, late &amp; landfill penalties, and user accounts.</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(success))
+{
+    <div class="alert alert-success alert-dismissible fade show shadow-sm ms-alert mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@success
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm ms-alert mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@error
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- ── Quick Live Summary Strip ── -->
+<div class="ms-kpi-strip">
+    <div class="ms-kpi-pill">
+        <div class="ms-kpi-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-tag-fill"></i></div>
+        <div>
+            <div class="ms-kpi-label">Outsource Rate</div>
+            <div class="ms-kpi-val">@Model.DefaultPricePerKg.ToString("0.###") <span class="fs-6 fw-normal text-muted">ETB/KG</span></div>
+        </div>
+    </div>
+    <div class="ms-kpi-pill">
+        <div class="ms-kpi-icon" style="background:#ecfdf5;color:#059669;"><i class="bi bi-truck"></i></div>
+        <div>
+            <div class="ms-kpi-label">Transport Rate</div>
+            <div class="ms-kpi-val">@Model.DefaultTransportRatePerKg.ToString("0.###") <span class="fs-6 fw-normal text-muted">ETB/KG</span></div>
+        </div>
+    </div>
+    <div class="ms-kpi-pill">
+        <div class="ms-kpi-icon" style="background:#fff1f2;color:#e11d48;"><i class="bi bi-calendar-event"></i></div>
+        <div>
+            <div class="ms-kpi-label">Monthly Closing Day</div>
+            <div class="ms-kpi-val">Day @Model.ReceiptClosingDayOfMonth <span class="fs-6 fw-normal text-muted">/ mo</span></div>
+        </div>
+    </div>
+    <div class="ms-kpi-pill">
+        <div class="ms-kpi-icon" style="background:#f0fdfa;color:#0d9488;"><i class="bi bi-recycle"></i></div>
+        <div>
+            <div class="ms-kpi-label">Landfill Fee</div>
+            <div class="ms-kpi-val">@Model.LandfillFeePerKg.ToString("0.###") <span class="fs-6 fw-normal text-muted">ETB/KG</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Category Filter Pills ── -->
+<div class="ms-filter-bar" role="tablist">
+    <button type="button" class="ms-filter-btn active" onclick="filterSettings('all', this)">
+        <i class="bi bi-grid-fill"></i> All Settings
+    </button>
+    <button type="button" class="ms-filter-btn" onclick="filterSettings('pricing', this)">
+        <i class="bi bi-cash-coin"></i> Pricing &amp; Transport
+    </button>
+    <button type="button" class="ms-filter-btn" onclick="filterSettings('penalties', this)">
+        <i class="bi bi-calendar-x"></i> Closing &amp; Landfill
+    </button>
+    <button type="button" class="ms-filter-btn" onclick="filterSettings('users', this)">
+        <i class="bi bi-people-fill"></i> Users &amp; Security
+    </button>
+</div>
+
+<!-- ── Settings Cards Grid ── -->
+<div class="row g-3">
+    <!-- 1. Receipt Pricing -->
+    <div class="col-xl-4 col-md-6 ms-item" data-cat="pricing">
+        <div class="ms-card theme-blue">
+            <div class="ms-card-head">
+                <div class="ms-icon-badge"><i class="bi bi-cash-coin"></i></div>
+                <div>
+                    <h6 class="ms-card-title">Receipt Pricing (Mahberat / Outsource)</h6>
+                    <p class="ms-card-sub">Default rate applied when approving outsource receipts</p>
+                </div>
+            </div>
+            <div class="ms-card-body">
+                <form method="post" asp-page-handler="SavePricing">
+                    <div class="mb-3">
+                        <label class="ms-label">Default Price Per Kilogram</label>
+                        <div class="input-group ms-input-group">
+                            <span class="input-group-text"><i class="bi bi-tag-fill text-primary"></i></span>
+                            <input type="number" step="any" min="0.0001" class="form-control"
+                                   asp-for="DefaultPricePerKg" required />
+                            <span class="input-group-text">ETB / KG</span>
+                        </div>
+                        <div class="ms-help">Used as the default price when approving outsource receipts.</div>
+                    </div>
+                    <div class="ms-form-footer">
+                        <button type="submit" class="btn btn-primary ms-btn px-4">
+                            <i class="bi bi-check2-circle"></i> Save Pricing
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
+    </div>
 
-        @if (!string.IsNullOrEmpty(success))
-        {
-            <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
-                <i class="bi bi-check-circle-fill me-2"></i>@success
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        }
-        @if (!string.IsNullOrEmpty(error))
-        {
-            <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>@error
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        }
-
-        <!-- ── ROW 1: Pricing (left) | Transport Rate (right) ── -->
-        <div class="row g-4 mb-4">
-            <div class="col-lg-6">
-                <div class="card settings-card section-pricing">
-                    <div class="card-header-section">
-                        <i class="bi bi-cash-coin"></i> Receipt Pricing (Mahberat / Outsource)
-                    </div>
-                    <div class="card-body p-4">
-                        <form method="post" asp-page-handler="SavePricing">
-                            <label class="form-label fw-semibold">Default Price Per Kilogram</label>
-                            <div class="input-group mb-2">
-                                <span class="input-group-text bg-primary text-white"><i class="bi bi-tag-fill"></i></span>
-                                <input type="number" step="any" min="0.0001" class="form-control form-control-lg"
-                                       asp-for="DefaultPricePerKg" required />
-                                <span class="input-group-text fw-bold">ETB / KG</span>
-                            </div>
-                            <div class="form-text mb-3">Used as the default price when approving outsource receipts.</div>
-                            <button type="submit" class="btn btn-primary px-4">
-                                <i class="bi bi-save me-2"></i>Save Pricing
-                            </button>
-                        </form>
-                    </div>
+    <!-- 2. Transport Receipt Defaults -->
+    <div class="col-xl-4 col-md-6 ms-item" data-cat="pricing">
+        <div class="ms-card theme-green">
+            <div class="ms-card-head">
+                <div class="ms-icon-badge"><i class="bi bi-truck"></i></div>
+                <div>
+                    <h6 class="ms-card-title">Transport Receipt Defaults</h6>
+                    <p class="ms-card-sub">Fallback rate and weight for driver transport entries</p>
                 </div>
             </div>
-
-            <div class="col-lg-6">
-                <div class="card settings-card" style="border:none;border-radius:16px;box-shadow:0 2px 16px rgba(0,0,0,.07)">
-                    <div class="card-header-section" style="background:linear-gradient(90deg,#e8f5e9,#c8e6c9);color:#2e7d32;padding:1rem 1.4rem .6rem;font-weight:700;font-size:.95rem;display:flex;align-items:center;gap:.5rem;border-bottom:1px solid rgba(0,0,0,.06)">
-                        <i class="bi bi-truck"></i> Transport Receipt Defaults
-                    </div>
-                    <div class="card-body p-4">
-                        <form method="post" asp-page-handler="SaveTransportDefaults">
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Default Rate Per KG (Transport)</label>
-                                <div class="input-group mb-1">
-                                    <span class="input-group-text bg-success text-white"><i class="bi bi-currency-exchange"></i></span>
-                                    <input type="number" step="any" min="0" class="form-control"
-                                           asp-for="DefaultTransportRatePerKg" placeholder="e.g. 2.50" />
-                                    <span class="input-group-text fw-bold">ETB / KG</span>
-                                </div>
-                                <div class="form-text">Rate used to calculate total on transport receipts. Total = KG × Rate.</div>
+            <div class="ms-card-body">
+                <form method="post" asp-page-handler="SaveTransportDefaults">
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="ms-label">Default Rate Per KG</label>
+                            <div class="input-group ms-input-group">
+                                <input type="number" step="any" min="0" class="form-control"
+                                       asp-for="DefaultTransportRatePerKg" placeholder="e.g. 2.50" />
+                                <span class="input-group-text">ETB/KG</span>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Default KG (if driver leaves blank)</label>
-                                <div class="input-group mb-1">
-                                    <span class="input-group-text bg-success text-white"><i class="bi bi-box-seam"></i></span>
-                                    <input type="number" step="any" min="0" class="form-control"
-                                           asp-for="DefaultKg" placeholder="e.g. 100" />
-                                    <span class="input-group-text fw-bold">KG</span>
-                                </div>
-                                <div class="form-text">Used as the default KG value when the driver does not enter one.</div>
+                            <div class="ms-help">Total = KG &times; Rate.</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="ms-label">Default KG (if blank)</label>
+                            <div class="input-group ms-input-group">
+                                <input type="number" step="any" min="0" class="form-control"
+                                       asp-for="DefaultKg" placeholder="e.g. 100" />
+                                <span class="input-group-text">KG</span>
                             </div>
-                            <button type="submit" class="btn btn-success px-4">
-                                <i class="bi bi-save me-2"></i>Save Transport Defaults
-                            </button>
-                        </form>
+                            <div class="ms-help">Used when driver omits KG.</div>
+                        </div>
                     </div>
-                </div>
+                    <div class="ms-form-footer">
+                        <button type="submit" class="btn btn-success ms-btn px-4">
+                            <i class="bi bi-check2-circle"></i> Save Transport Defaults
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
+    </div>
 
-        <!-- ── ROW 2: Create User (left) | Reset Password (right) ── -->
-        <div class="row g-4">
-            <div class="col-lg-6">
-                <div class="card settings-card section-user">
-                    <div class="card-header-section">
-                        <i class="bi bi-person-plus-fill"></i> Create User Account
-                    </div>
-                    <div class="card-body p-4">
-                        <p class="text-muted small mb-3">
-                            <i class="bi bi-envelope-check me-1"></i>
-                            A random password will be auto-generated and emailed to the user.
-                        </p>
-                        <form method="post" asp-page-handler="CreateUser">
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-person"></i></span>
-                                    <input type="text" class="form-control" asp-for="NewUserName"
-                                           placeholder="e.g. John Doe" required />
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Email Address <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                                    <input type="email" class="form-control" asp-for="NewUserEmail"
-                                           placeholder="e.g. john@yeka.et" required />
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Role <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-shield"></i></span>
-                                    <select class="form-select" asp-for="NewUserRole">
-                                        <option value="staff">Staff</option>
-                                        <option value="manager">Manager</option>
-                                        <option value="driver">Driver</option>
-                                        <option value="cleaner">Cleaner</option>
-                                        <option value="wereda_mahberat">Wereda Mahberat</option>
-                                        <option value="dispatch_officer">Dispatch Officer</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="mb-4">
-                                <label class="form-label fw-semibold">Phone Number</label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-phone"></i></span>
-                                    <input type="text" class="form-control" asp-for="NewUserPhone"
-                                           placeholder="e.g. 0911000000" />
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-success w-100">
-                                <i class="bi bi-person-check me-2"></i>Create Account & Send Credentials
-                            </button>
-                        </form>
-                    </div>
+    <!-- 3. Receipt Submission Closing & Late Penalty -->
+    <div class="col-xl-4 col-md-6 ms-item" data-cat="penalties">
+        <div class="ms-card theme-rose">
+            <div class="ms-card-head">
+                <div class="ms-icon-badge"><i class="bi bi-calendar-x-fill"></i></div>
+                <div>
+                    <h6 class="ms-card-title">Receipt Submission Closing &amp; Late Penalty</h6>
+                    <p class="ms-card-sub">Monthly submission cutoff day and late submission deductions</p>
                 </div>
             </div>
-
-            <div class="col-lg-6">
-                <div class="card settings-card section-password">
-                    <div class="card-header-section">
-                        <i class="bi bi-key-fill"></i> Reset User Password
+            <div class="ms-card-body">
+                <form method="post" asp-page-handler="SaveSubmissionRules">
+                    <div class="mb-3">
+                        <label class="ms-label">Monthly Closing Date (Day of Month)</label>
+                        <div class="input-group ms-input-group">
+                            <span class="input-group-text"><i class="bi bi-calendar-event text-danger"></i></span>
+                            <input type="number" min="1" max="31" step="1" class="form-control"
+                                   asp-for="ReceiptClosingDayOfMonth" required />
+                            <span class="input-group-text">Day (1&ndash;31)</span>
+                        </div>
+                        <div class="ms-help">Receipts submitted after this day of the month are flagged as late.</div>
                     </div>
-                    <div class="card-body p-4">
-                        <p class="text-muted small mb-3">
-                            <i class="bi bi-shield-check me-1"></i>
-                            Enter the user's email and set a new password for their account.
-                        </p>
-                        <form method="post" asp-page-handler="ResetPassword">
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">User Email <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                                    <input type="email" class="form-control" asp-for="ResetEmail"
-                                           placeholder="User's email address" required />
-                                </div>
+                    <div class="row g-3 mb-2">
+                        <div class="col-sm-6">
+                            <label class="ms-label">Late Submission Penalty (%)</label>
+                            <div class="input-group ms-input-group">
+                                <input type="number" step="any" min="0" max="100" class="form-control"
+                                       asp-for="LateSubmissionPenaltyPct" placeholder="0" />
+                                <span class="input-group-text">%</span>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">New Password <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                                    <input type="password" class="form-control" asp-for="NewPassword"
-                                           id="resetPass" required />
-                                    <button class="btn btn-outline-secondary" type="button"
-                                            onclick="toggleVis('resetPass', this)"><i class="bi bi-eye"></i></button>
-                                </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="ms-label">Late Submission Penalty (ETB)</label>
+                            <div class="input-group ms-input-group">
+                                <input type="number" step="any" min="0" class="form-control"
+                                       asp-for="LateSubmissionPenaltyEtb" placeholder="0" />
+                                <span class="input-group-text">ETB</span>
                             </div>
-                            <div class="mb-4">
-                                <label class="form-label fw-semibold">Confirm Password <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
-                                    <input type="password" class="form-control" asp-for="ConfirmNewPassword"
-                                           id="confirmPass" oninput="checkMatch()" required />
-                                </div>
-                                <div id="matchMsg" class="form-text d-none text-danger mt-1">
-                                    <i class="bi bi-x-circle"></i> Passwords do not match
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-warning w-100 fw-bold text-dark">
-                                <i class="bi bi-arrow-clockwise me-2"></i>Reset Password
-                            </button>
-                        </form>
+                        </div>
                     </div>
-                </div>
+                    <div class="ms-form-footer">
+                        <button type="submit" class="btn text-white ms-btn px-4" style="background-color:#e11d48;">
+                            <i class="bi bi-check2-circle"></i> Save Submission &amp; Penalty Rules
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
+    </div>
+
+    <!-- 4. Landfill Fee & Penalty Management -->
+    <div class="col-xl-4 col-md-6 ms-item" data-cat="penalties">
+        <div class="ms-card theme-teal">
+            <div class="ms-card-head">
+                <div class="ms-icon-badge"><i class="bi bi-recycle"></i></div>
+                <div>
+                    <h6 class="ms-card-title">Landfill Fee &amp; Penalty Management</h6>
+                    <p class="ms-card-sub">Per-KG landfill service deduction and penalty rules</p>
+                </div>
+            </div>
+            <div class="ms-card-body">
+                <form method="post" asp-page-handler="SaveLandfillSettings">
+                    <div class="mb-3">
+                        <label class="ms-label">Landfill Fee Rate Per KG</label>
+                        <div class="input-group ms-input-group">
+                            <span class="input-group-text"><i class="bi bi-trash3-fill text-success"></i></span>
+                            <input type="number" step="any" min="0" class="form-control"
+                                   asp-for="LandfillFeePerKg" placeholder="0.02" required />
+                            <span class="input-group-text">ETB / KG</span>
+                        </div>
+                        <div class="ms-help">Deducted per KG across reports, payments, and mobile summaries (default: 0.02).</div>
+                    </div>
+                    <div class="row g-3 mb-2">
+                        <div class="col-sm-6">
+                            <label class="ms-label">Landfill Penalty (%)</label>
+                            <div class="input-group ms-input-group">
+                                <input type="number" step="any" min="0" max="100" class="form-control"
+                                       asp-for="LandfillPenaltyPct" placeholder="0" />
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="ms-label">Landfill Penalty (ETB)</label>
+                            <div class="input-group ms-input-group">
+                                <input type="number" step="any" min="0" class="form-control"
+                                       asp-for="LandfillPenaltyEtb" placeholder="0" />
+                                <span class="input-group-text">ETB</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ms-form-footer">
+                        <button type="submit" class="btn text-white ms-btn px-4" style="background-color:#0d9488;">
+                            <i class="bi bi-check2-circle"></i> Save Landfill Settings
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Create User Account -->
+    <div class="col-xl-4 col-md-6 ms-item" data-cat="users">
+        <div class="ms-card theme-indigo">
+            <div class="ms-card-head">
+                <div class="ms-icon-badge"><i class="bi bi-person-plus-fill"></i></div>
+                <div>
+                    <h6 class="ms-card-title">Create User Account</h6>
+                    <p class="ms-card-sub">Auto-generates a password and emails login credentials</p>
+                </div>
+            </div>
+            <div class="ms-card-body">
+                <form method="post" asp-page-handler="CreateUser">
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="ms-label">Full Name <span class="text-danger">*</span></label>
+                            <div class="input-group ms-input-group">
+                                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                                <input type="text" class="form-control" asp-for="NewUserName"
+                                       placeholder="e.g. John Doe" required />
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="ms-label">Email Address <span class="text-danger">*</span></label>
+                            <div class="input-group ms-input-group">
+                                <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                                <input type="email" class="form-control" asp-for="NewUserEmail"
+                                       placeholder="e.g. john@yeka.et" required />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="ms-label">Role <span class="text-danger">*</span></label>
+                            <div class="input-group ms-input-group">
+                                <span class="input-group-text"><i class="bi bi-shield"></i></span>
+                                <select class="form-select" asp-for="NewUserRole">
+                                    <option value="staff">Staff</option>
+                                    <option value="manager">Manager</option>
+                                    <option value="driver">Driver</option>
+                                    <option value="cleaner">Cleaner</option>
+                                    <option value="wereda_mahberat">Wereda Mahberat</option>
+                                    <option value="dispatch_officer">Dispatch Officer</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="ms-label">Phone Number</label>
+                            <div class="input-group ms-input-group">
+                                <span class="input-group-text"><i class="bi bi-phone"></i></span>
+                                <input type="text" class="form-control" asp-for="NewUserPhone"
+                                       placeholder="e.g. 0911000000" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ms-form-footer">
+                        <button type="submit" class="btn text-white ms-btn w-100" style="background-color:#4f46e5;">
+                            <i class="bi bi-person-check"></i> Create Account &amp; Send Credentials
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Reset User Password -->
+    <div class="col-xl-4 col-md-6 ms-item" data-cat="users">
+        <div class="ms-card theme-amber">
+            <div class="ms-card-head">
+                <div class="ms-icon-badge"><i class="bi bi-key-fill"></i></div>
+                <div>
+                    <h6 class="ms-card-title">Reset User Password</h6>
+                    <p class="ms-card-sub">Set a new password for an active user account</p>
+                </div>
+            </div>
+            <div class="ms-card-body">
+                <form method="post" asp-page-handler="ResetPassword">
+                    <div class="mb-3">
+                        <label class="ms-label">User Email <span class="text-danger">*</span></label>
+                        <div class="input-group ms-input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                            <input type="email" class="form-control" asp-for="ResetEmail"
+                                   placeholder="User's email address" required />
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-2">
+                        <div class="col-sm-6">
+                            <label class="ms-label">New Password <span class="text-danger">*</span></label>
+                            <div class="input-group ms-input-group">
+                                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                                <input type="password" class="form-control" asp-for="NewPassword"
+                                       id="resetPass" required />
+                                <button class="btn btn-outline-secondary" type="button"
+                                        onclick="toggleVis('resetPass', this)"><i class="bi bi-eye"></i></button>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="ms-label">Confirm Password <span class="text-danger">*</span></label>
+                            <div class="input-group ms-input-group">
+                                <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                                <input type="password" class="form-control" asp-for="ConfirmNewPassword"
+                                       id="confirmPass" oninput="checkMatch()" required />
+                            </div>
+                        </div>
+                    </div>
+                    <div id="matchMsg" class="form-text d-none text-danger mb-2">
+                        <i class="bi bi-x-circle"></i> Passwords do not match
+                    </div>
+                    <div class="ms-form-footer">
+                        <button type="submit" class="btn btn-warning ms-btn w-100 fw-bold text-dark">
+                            <i class="bi bi-arrow-clockwise"></i> Reset Password
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
 
 @section Scripts {
 <script>
@@ -234,6 +625,13 @@
         const p2 = document.getElementById('confirmPass').value;
         const msg = document.getElementById('matchMsg');
         msg.classList.toggle('d-none', p2.length === 0 || p1 === p2);
+    }
+    function filterSettings(cat, btn) {
+        document.querySelectorAll('.ms-filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.ms-item').forEach(el => {
+            el.style.display = (cat === 'all' || el.dataset.cat === cat) ? '' : 'none';
+        });
     }
 </script>
 }

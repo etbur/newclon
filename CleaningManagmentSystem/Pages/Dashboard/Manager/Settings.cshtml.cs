@@ -30,6 +30,22 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
         [BindProperty]
         public decimal DefaultKg { get; set; } = 100m;
 
+        // ── Receipt Submission & Closing Rules ──
+        [BindProperty]
+        public int ReceiptClosingDayOfMonth { get; set; } = 25;
+        [BindProperty]
+        public decimal LateSubmissionPenaltyPct { get; set; } = 0m;
+        [BindProperty]
+        public decimal LateSubmissionPenaltyEtb { get; set; } = 0m;
+
+        // ── Landfill Fee & Penalty ──
+        [BindProperty]
+        public decimal LandfillFeePerKg { get; set; } = 0.02m;
+        [BindProperty]
+        public decimal LandfillPenaltyPct { get; set; } = 0m;
+        [BindProperty]
+        public decimal LandfillPenaltyEtb { get; set; } = 0m;
+
         // ── Create User ──
         [BindProperty]
         public string NewUserName { get; set; } = "";
@@ -84,6 +100,26 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                 DefaultKg = kg;
             else if (kgVal != null && decimal.TryParse(kgVal, out kg))
                 DefaultKg = kg;
+
+            var settings = (await connection.QueryAsync<(string setting_key, string setting_value)>(
+                @"SELECT setting_key, setting_value FROM system_settings
+                  WHERE setting_key IN (
+                      'ReceiptClosingDayOfMonth', 'LateSubmissionPenaltyPct', 'LateSubmissionPenaltyEtb',
+                      'LandfillFeePerKg', 'LandfillPenaltyPct', 'LandfillPenaltyEtb'
+                  )")).ToDictionary(x => x.setting_key, x => x.setting_value);
+
+            if (TryParseInt(settings.GetValueOrDefault("ReceiptClosingDayOfMonth"), out var closingDay))
+                ReceiptClosingDayOfMonth = Math.Clamp(closingDay, 1, 31);
+            if (TryParseDecimal(settings.GetValueOrDefault("LateSubmissionPenaltyPct"), out var latePct))
+                LateSubmissionPenaltyPct = Math.Clamp(latePct, 0m, 100m);
+            if (TryParseDecimal(settings.GetValueOrDefault("LateSubmissionPenaltyEtb"), out var lateEtb))
+                LateSubmissionPenaltyEtb = Math.Max(0m, lateEtb);
+            if (TryParseDecimal(settings.GetValueOrDefault("LandfillFeePerKg"), out var lfFee))
+                LandfillFeePerKg = Math.Max(0m, lfFee);
+            if (TryParseDecimal(settings.GetValueOrDefault("LandfillPenaltyPct"), out var lfPct))
+                LandfillPenaltyPct = Math.Clamp(lfPct, 0m, 100m);
+            if (TryParseDecimal(settings.GetValueOrDefault("LandfillPenaltyEtb"), out var lfEtb))
+                LandfillPenaltyEtb = Math.Max(0m, lfEtb);
         }
 
         // ── Save Pricing ──
@@ -134,6 +170,71 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
 
             TempData["SuccessMessage"] = "Transport defaults saved successfully.";
             return RedirectToPage();
+        }
+
+        // ── Save Receipt Submission & Closing Rules ──
+        public async Task<IActionResult> OnPostSaveSubmissionRulesAsync()
+        {
+            using var connection = new MySqlConnection(_connectionString);
+            await EnsureSettingsTableExistsAsync(connection);
+
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var day = Math.Clamp(ReceiptClosingDayOfMonth, 1, 31);
+            var pct = Math.Clamp(LateSubmissionPenaltyPct, 0m, 100m);
+            var etb = Math.Max(0m, LateSubmissionPenaltyEtb);
+
+            await UpsertSettingsAsync(connection,
+                ("ReceiptClosingDayOfMonth", day.ToString(inv)),
+                ("LateSubmissionPenaltyPct", pct.ToString(inv)),
+                ("LateSubmissionPenaltyEtb", etb.ToString(inv)));
+
+            TempData["SuccessMessage"] = "Receipt submission closing date and late penalty rules saved successfully.";
+            return RedirectToPage();
+        }
+
+        // ── Save Landfill Fee & Penalty ──
+        public async Task<IActionResult> OnPostSaveLandfillSettingsAsync()
+        {
+            using var connection = new MySqlConnection(_connectionString);
+            await EnsureSettingsTableExistsAsync(connection);
+
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var fee = Math.Max(0m, LandfillFeePerKg);
+            var pct = Math.Clamp(LandfillPenaltyPct, 0m, 100m);
+            var etb = Math.Max(0m, LandfillPenaltyEtb);
+
+            await UpsertSettingsAsync(connection,
+                ("LandfillFeePerKg",   fee.ToString(inv)),
+                ("LandfillPenaltyPct", pct.ToString(inv)),
+                ("LandfillPenaltyEtb", etb.ToString(inv)));
+
+            TempData["SuccessMessage"] = "Landfill fee and penalty settings saved successfully.";
+            return RedirectToPage();
+        }
+
+        private static bool TryParseDecimal(string? raw, out decimal result)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) { result = 0m; return false; }
+            return decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out result)
+                || decimal.TryParse(raw, out result);
+        }
+
+        private static bool TryParseInt(string? raw, out int result)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) { result = 0; return false; }
+            return int.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out result);
+        }
+
+        private static async Task UpsertSettingsAsync(MySqlConnection connection, params (string Key, string Value)[] items)
+        {
+            foreach (var (key, val) in items)
+            {
+                await connection.ExecuteAsync(
+                    @"INSERT INTO system_settings (setting_key, setting_value)
+                      VALUES (@Key, @Val)
+                      ON DUPLICATE KEY UPDATE setting_value = @Val, updated_at = NOW()",
+                    new { Key = key, Val = val });
+            }
         }
 
         // ── Create User Account (auto-generate password & email it) ──

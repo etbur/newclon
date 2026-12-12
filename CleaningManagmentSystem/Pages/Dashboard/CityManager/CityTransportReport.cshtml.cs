@@ -106,7 +106,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                              or "MahberatApprovedPickup" or "ReceiptSubmitted"
                              or "MahberatVerified" or "StaffApproved")
                         TotalInProgress += cnt;
-                    else if (st is "SubCityFinancePaid" or "Paid")
+                    else if (st is "Paid")
                         TotalPaid += cnt;
                     else if (st is "AgencyFinalPayment" or "Closed")
                         TotalClosed += cnt;
@@ -126,7 +126,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                            SUM(CASE WHEN tr.status IN ('DriverAssigned','DriverAccepted','PickedUp',
                                'MahberatApprovedPickup','ReceiptSubmitted','MahberatVerified',
                                'StaffApproved') THEN 1 ELSE 0 END)                           AS in_progress,
-                           SUM(CASE WHEN tr.status IN ('SubCityFinancePaid','Paid') THEN 1 ELSE 0 END) AS paid,
+                           SUM(CASE WHEN tr.status IN ('Paid') THEN 1 ELSE 0 END) AS paid,
                            SUM(CASE WHEN tr.status IN ('AgencyFinalPayment','Closed') THEN 1 ELSE 0 END) AS closed,
                            SUM(CASE WHEN tr.status IN ('DispatcherRejected','DriverRejected',
                                'StaffRejected') THEN 1 ELSE 0 END)                           AS rejected,
@@ -163,7 +163,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                     SELECT tr.driver_name,
                            COALESCE(sc.name, '—') AS sub_city_name,
                            COUNT(*) AS total_trips,
-                           SUM(CASE WHEN tr.status IN ('SubCityFinancePaid','Paid',
+                           SUM(CASE WHEN tr.status IN ('Paid',
                                'AgencyFinalPayment','Closed') THEN 1 ELSE 0 END) AS done_trips,
                            COALESCE(SUM(tr.actual_kilogram), 0) AS total_kg,
                            COALESCE(SUM(tr.transport_cost),  0) AS total_cost

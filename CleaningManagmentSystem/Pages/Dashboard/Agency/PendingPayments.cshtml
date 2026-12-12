@@ -1,229 +1,468 @@
 @page
 @model CleaningManagmentSystem.Pages.Dashboard.Agency.PendingPaymentsModel
+@using System.Text.Json
 @{
     Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
-    ViewData["Title"] = "Pending Final Payments";
+    ViewData["Title"] = "Agency Finance & Payments";
     var agUserId = HttpContext.Session.GetInt32("UserId") ?? 0;
     var agName   = HttpContext.Session.GetString("UserName") ?? "Agency Officer";
+
+    var mahGroups = Model.MahberatItems
+        .GroupBy(m => (string)(m.mahberat_name ?? "Mahberat"), StringComparer.OrdinalIgnoreCase)
+        .Select(g => new {
+            Name         = g.Key,
+            Wereda       = g.Select(x => (string)(x.wereda_name ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+            Count        = g.Count(),
+            BilledIds    = g.Where(x => (string)(x.status ?? "") == "Billed").Select(x => (int)x.id).ToList(),
+            PaidCount    = g.Count(x => (string)(x.status ?? "") is "Paid" or "Closed"),
+            Kg           = g.Sum(x => (decimal)(x.kilogram ?? 0m)),
+            TransportFee = g.Sum(x => (decimal)(x.transport_fee ?? 0m)),
+            Gross        = g.Sum(x => (decimal)(x.gross_amount ?? 0m)),
+            Landfill     = g.Sum(x => (decimal)(x.landfill_fee ?? 0m)),
+            ServiceFee   = g.Sum(x => (decimal)(x.service_fee ?? 0m)),
+            Net          = g.Sum(x => (decimal)(x.total_amount ?? 0m)),
+            Items        = g.ToList()
+        })
+        .OrderByDescending(x => x.BilledIds.Count).ThenBy(x => x.Name)
+        .ToList();
+
+    var outGroups = Model.OutsourceItems
+        .GroupBy(o => (string)(o.company_name ?? "Outsource"), StringComparer.OrdinalIgnoreCase)
+        .Select(g => new {
+            Name         = g.Key,
+            Wereda       = g.Select(x => (string)(x.wereda_name ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+            Count        = g.Count(),
+            BilledIds    = g.Where(x => (string)(x.status ?? "") == "Billed").Select(x => (int)x.id).ToList(),
+            PaidCount    = g.Count(x => (string)(x.status ?? "") is "Paid" or "Closed"),
+            Kg           = g.Sum(x => (decimal)(x.kilogram ?? 0m)),
+            TransportFee = g.Sum(x => (decimal)(x.transport_fee ?? 0m)),
+            Gross        = g.Sum(x => (decimal)(x.gross_amount ?? 0m)),
+            Landfill     = g.Sum(x => (decimal)(x.landfill_fee ?? 0m)),
+            Net          = g.Sum(x => (decimal)(x.net_amount ?? 0m)),
+            Items        = g.ToList()
+        })
+        .OrderByDescending(x => x.BilledIds.Count).ThenBy(x => x.Name)
+        .ToList();
+
+    var priGroups = Model.PrivateItems
+        .GroupBy(p => (string)(p.company_name ?? "Private Company"), StringComparer.OrdinalIgnoreCase)
+        .Select(g => new {
+            Name         = g.Key,
+            Wereda       = g.Select(x => (string)(x.wereda_name ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+            Count        = g.Count(),
+            BilledIds    = g.Where(x => (string)(x.status ?? "") == "Billed").Select(x => (int)x.id).ToList(),
+            PaidCount    = g.Count(x => (string)(x.status ?? "") is "Paid" or "Closed"),
+            Kg           = g.Sum(x => (decimal)(x.kilogram ?? 0m)),
+            TransportFee = g.Sum(x => (decimal)(x.transport_fee ?? 0m)),
+            Gross        = g.Sum(x => (decimal)(x.gross_amount ?? 0m)),
+            Landfill     = g.Sum(x => (decimal)(x.landfill_fee ?? 0m)),
+            Net          = g.Sum(x => (decimal)(x.total_amount ?? 0m)),
+            Items        = g.ToList()
+        })
+        .OrderByDescending(x => x.BilledIds.Count).ThenBy(x => x.Name)
+        .ToList();
+
+    int totalBilledCount = mahGroups.Sum(x => x.BilledIds.Count)
+                         + priGroups.Sum(x => x.BilledIds.Count)
+                         + Model.PendingItems.Count;
+    decimal grandKg      = Model.MahberatTotalKg + Model.PrivateTotalKg
+                         + Model.PendingItems.Sum(r => (decimal)(r.actual_kilogram ?? 0m));
+    decimal grandGross   = Model.MahberatTotalGross + Model.PrivateTotalGross
+                         + Model.TotalPending;
+    decimal grandNet     = Model.MahberatTotalAmount + Model.PrivateTotalAmount
+                         + Model.TotalPending;
 }
 
 @section Styles {
 <style>
-    .pending-row{background:#fffbeb;}
-    .pending-row:hover{background:#fef3c7;}
-    .pay-btn{background:linear-gradient(135deg,#16a34a,#15803d);border:none;color:#fff;
-             border-radius:8px;padding:5px 14px;font-size:.75rem;font-weight:600;}
-    .pay-btn:hover{opacity:.88;color:#fff;}
-    .reject-btn{background:transparent;border:1px solid #dc2626;color:#dc2626;
-                border-radius:8px;padding:5px 12px;font-size:.75rem;font-weight:600;}
-    .reject-btn:hover{background:#dc2626;color:#fff;}
-    .modal-pay-hdr{background:linear-gradient(90deg,#16a34a,#15803d);color:#fff;border-radius:14px 14px 0 0;}
-    .modal-reject-hdr{background:linear-gradient(90deg,#dc2626,#b91c1c);color:#fff;border-radius:14px 14px 0 0;}
+    @@page { size: landscape; margin: 8mm; }
+    @@media print {
+        .no-print, .sidebar, .dashboard-navbar, .sidebar-backdrop, .modal-backdrop { display: none !important; }
+        .main-content { margin-left: 0 !important; padding: 0 !important; }
+        body.modal-open .main-content { display: none !important; }
+        body.modal-open .modal { position: static !important; overflow: visible !important; display: block !important; padding: 0 !important; }
+        body.modal-open .modal-dialog { position: static !important; margin: 0 !important; max-width: 100% !important; width: 100% !important; }
+        .table-responsive { overflow: visible !important; }
+        table th, table td { font-size: 9px !important; padding: 3px 4px !important; }
+    }
+    .ag-hero { background: linear-gradient(135deg, #0f172a, #1e293b); border-radius: 16px; color: #fff; padding: 20px 24px; }
+    .ag-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 18px; height: 100%; box-shadow: 0 2px 6px rgba(15,23,42,.04); }
+    .ag-kpi .lbl { font-size: .72rem; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: .04em; }
+    .ag-kpi .val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; }
+    .ag-tabs .nav-link { font-weight: 700; font-size: .85rem; color: #475569; border-radius: 10px; padding: 8px 16px; }
+    .ag-tabs .nav-link.active { background: #0f172a; color: #fff; }
+    .pay-btn { background: linear-gradient(135deg, #16a34a, #15803d); border: none; color: #fff; border-radius: 8px; padding: 5px 12px; font-size: .75rem; font-weight: 600; }
+    .pay-btn:hover { opacity: .9; color: #fff; }
+    .reject-btn { background: transparent; border: 1px solid #dc2626; color: #dc2626; border-radius: 8px; padding: 5px 12px; font-size: .75rem; font-weight: 600; }
+    .reject-btn:hover { background: #dc2626; color: #fff; }
+    .modal-pay-hdr { background: linear-gradient(90deg, #16a34a, #15803d); color: #fff; border-radius: 14px 14px 0 0; }
+    .modal-reject-hdr { background: linear-gradient(90deg, #dc2626, #b91c1c); color: #fff; border-radius: 14px 14px 0 0; }
+    @@media (min-width: 992px) {
+        #agGroupModal .modal-dialog:not(.modal-fullscreen) {
+            margin: 1rem 1rem 1rem 272px !important;
+            max-width: calc(100vw - 292px) !important;
+            width: calc(100vw - 292px) !important;
+        }
+    }
+    #agGroupModal.show { z-index: 2050 !important; }
+    #agGroupModal .modal-dialog.modal-fullscreen { margin: 0 !important; max-width: 100vw !important; width: 100vw !important; height: 100vh !important; }
 </style>
 }
 
 <div class="main-content p-3 p-md-4">
 <div class="container-fluid">
 
-<div class="d-flex align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
-    <div>
-        <h1 class="h4 fw-bold mb-0">
-            <i class="bi bi-hourglass-split me-2" style="color:#b45309"></i>Pending Final Payments
-        </h1>
-        <small class="text-muted">
-            @Model.PendingItems.Count request(s) awaiting agency final payment ·
-            Total: <strong class="text-success">@Model.TotalPending.ToString("N2") ETB</strong>
-        </small>
-    </div>
-</div>
-
-<!-- Filters -->
-<form method="get" class="row g-2 mb-4">
-    <div class="col-12 col-md-3">
-        <select name="SubCityId" class="form-select form-select-sm rounded-3">
-            <option value="">— All Sub-Cities —</option>
-            @foreach (var sc in Model.SubCities)
-            {
-                @if (Model.SubCityId == (int)sc.id) {
-                    <option value="@sc.id" selected>@sc.name</option>
-                } else {
-                    <option value="@sc.id">@sc.name</option>
-                }
-            }
-        </select>
-    </div>
-    <div class="col-6 col-md-2">
-        <input type="date" name="DateFrom" value="@Model.DateFrom"
-               class="form-control form-control-sm rounded-3"/>
-    </div>
-    <div class="col-6 col-md-2">
-        <input type="date" name="DateTo" value="@Model.DateTo"
-               class="form-control form-control-sm rounded-3"/>
-    </div>
-    <div class="col-6 col-md-1">
-        <button type="submit" class="btn btn-primary btn-sm rounded-3 w-100">
-            <i class="bi bi-search"></i>
-        </button>
-    </div>
-    <div class="col-6 col-md-1">
-        <a href="/Dashboard/Agency/PendingPayments" class="btn btn-outline-secondary btn-sm rounded-3 w-100">Clear</a>
-    </div>
-</form>
-
-<div class="card border-0 shadow-sm rounded-4">
-    <div class="card-body px-0 pb-0">
-        <div class="table-responsive">
-            <table class="table mb-0" style="font-size:.82rem">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-4">Request #</th>
-                        <th>Sub-City</th>
-                        <th>Route</th>
-                        <th>Driver</th>
-                        <th class="text-center">KG</th>
-                        <th class="text-end">Cost (ETB)</th>
-                        <th>Sub-City Finance</th>
-                        <th>Finance Date</th>
-                        <th class="text-end pe-3">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                @if (!Model.PendingItems.Any())
-                {
-                    <tr><td colspan="9" class="text-center text-muted py-5">
-                        <i class="bi bi-inbox fs-3 d-block mb-2 text-success"></i>
-                        All caught up — no pending final payments.
-                    </td></tr>
-                }
-                @foreach (var r in Model.PendingItems)
-                {
-                    decimal cost = (decimal)(r.transport_cost ?? 0m);
-                    <tr class="pending-row">
-                        <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">
-                            @r.request_number
-                        </td>
-                        <td>
-                            <span class="badge bg-primary" style="font-size:.6rem">@r.sub_city_code</span>
-                            <span class="ms-1 small">@r.sub_city_name</span>
-                        </td>
-                        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-                            title="@r.pickup_location → @r.destination">
-                            @r.pickup_location → @r.destination
-                        </td>
-                        <td class="small">@(string.IsNullOrEmpty((string?)r.driver_name)?"—":r.driver_name)</td>
-                        <td class="text-center">@(r.actual_kilogram!=null?((decimal)r.actual_kilogram).ToString("N1"):"—")</td>
-                        <td class="text-end fw-bold" style="color:#15803d">@cost.ToString("N2")</td>
-                        <td class="small text-muted">
-                            @(string.IsNullOrEmpty((string?)r.finance_staff_name)?"—":r.finance_staff_name)
-                        </td>
-                        <td class="small text-muted">
-                            @(r.paid_at!=null?((DateTime)r.paid_at).ToString("dd MMM yyyy"):"—")
-                        </td>
-                        <td class="text-end pe-3">
-                            <button class="pay-btn me-1"
-                                    onclick="openPayModal(@r.id,'@Html.Raw(((string?)r.request_number??"").Replace("'","\\'"  ))',@cost.ToString(System.Globalization.CultureInfo.InvariantCulture))">
-                                <i class="bi bi-cash-coin me-1"></i>Final Pay
-                            </button>
-                            <button class="reject-btn"
-                                    onclick="openRejectModal(@r.id,'@Html.Raw(((string?)r.request_number??"").Replace("'","\\'"))')">
-                                <i class="bi bi-arrow-return-left"></i>
-                            </button>
-                        </td>
-                    </tr>
-                }
-                </tbody>
-                @if (Model.PendingItems.Any())
-                {
-                    <tr style="background:#f0fdf4;font-weight:700">
-                        <td colspan="5" class="text-end ps-4" style="color:#15803d">Grand Total</td>
-                        <td class="text-end" style="color:#15803d">@Model.TotalPending.ToString("N2") ETB</td>
-                        <td colspan="3"></td>
-                    </tr>
-                }
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- Outsource Companies — Agency Rate & Payment -->
-<div class="card border-0 shadow-sm rounded-4 mt-4">
-    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <!-- Header -->
+    <div class="ag-hero mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div>
-            <h5 class="mb-0 fw-bold"><i class="bi bi-building me-2 text-primary"></i>Outsource Collections — Agency Pricing</h5>
-            <small class="text-muted">
-                @Model.OutsourceItems.Count receipt(s) · <strong>@Model.OutsourceTotalKg.ToString("N0") kg</strong> ·
-                Gross: <strong>@Model.OutsourceTotalGross.ToString("N2") ETB</strong> ·
-                Net: <strong class="text-success">@Model.OutsourceTotalNet.ToString("N2") ETB</strong>
-            </small>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-bank2 text-success me-2"></i>Agency Finance &amp; Payments</h1>
+            <div class="small text-white-50">
+                Unified KG-based payment center · Mahberat Rate: <strong>@Model.MahberatRate.ToString("0.###") ETB/kg</strong> ·
+                Landfill: <strong>@Model.LandfillRate.ToString("0.###") ETB/kg</strong>
+            </div>
         </div>
-        <form method="post" asp-page-handler="SaveOutsourceRate" class="d-flex align-items-center gap-2">
-            @Html.AntiForgeryToken()
-            <label class="small fw-semibold text-muted mb-0">Agency Rate (ETB/kg):</label>
-            <input type="number" step="0.001" min="0.01" name="ratePerKg" value="@Model.AgencyOutsourceRate.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm" style="width:105px" required />
-            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3">Save Rate</button>
-        </form>
-    </div>
-    <div class="card-body px-0 pb-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-4">Receipt #</th>
-                        <th>Company</th>
-                        <th>Wereda</th>
-                        <th>Driver / Plate</th>
-                        <th>Date</th>
-                        <th class="text-end">KG</th>
-                        <th class="text-end">Gross (@Model.AgencyOutsourceRate.ToString("0.###"))</th>
-                        <th class="text-end">Landfill (0.02)</th>
-                        <th class="text-end">Net Payable (ETB)</th>
-                        <th class="text-center">Status</th>
-                        <th class="text-end pe-3">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (!Model.OutsourceItems.Any())
-                    {
-                        <tr><td colspan="11" class="text-center py-4 text-muted">No outsource receipts found.</td></tr>
-                    }
-                    @foreach (var o in Model.OutsourceItems)
-                    {
-                        var st = (string)(o.status ?? "Pending");
-                        var isPaidOrClosed = st is "Paid" or "Closed" or "SubCityFinancePaid";
-                        <tr>
-                            <td class="ps-4" style="font-family:monospace;">@o.receipt_number</td>
-                            <td class="fw-semibold">@o.company_name</td>
-                            <td>@(string.IsNullOrWhiteSpace((string)(o.wereda_name ?? "")) ? "—" : o.wereda_name)</td>
-                            <td>@o.driver_name <small class="text-muted">@o.plate_number</small></td>
-                            <td>@o.receipt_date</td>
-                            <td class="text-end fw-semibold">@(((decimal)(o.kilogram ?? 0m)).ToString("N0"))</td>
-                            <td class="text-end">@(((decimal)(o.gross_amount ?? 0m)).ToString("N2"))</td>
-                            <td class="text-end text-danger">@(((decimal)(o.landfill_fee ?? 0m)).ToString("N2"))</td>
-                            <td class="text-end fw-bold text-success">@(((decimal)(o.net_amount ?? 0m)).ToString("N2"))</td>
-                            <td class="text-center"><span class="badge @(isPaidOrClosed ? "bg-success" : "bg-primary")">@st</span></td>
-                            <td class="text-end pe-3">
-                                @if (!isPaidOrClosed)
-                                {
-                                    <form method="post" asp-page-handler="MarkOutsourcePaid" class="d-inline" onsubmit="return confirm('Mark outsource receipt @o.receipt_number as Paid?');">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@o.id" />
-                                        <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Mark Paid</button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <span class="text-muted small"><i class="bi bi-check-circle-fill text-success me-1"></i>@st</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <div class="d-flex gap-2 no-print">
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Print Summary
+            </button>
         </div>
     </div>
-</div>
+
+    <!-- KPI Strip -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="ag-kpi">
+                <div class="lbl">Awaiting Agency Pay</div>
+                <div class="val text-primary">@totalBilledCount <span class="fs-6 fw-normal text-muted">item(s)</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="ag-kpi">
+                <div class="lbl">Total Collected KG</div>
+                <div class="val text-dark">@grandKg.ToString("N2") <span class="fs-6 fw-normal text-muted">kg</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="ag-kpi">
+                <div class="lbl">Total Gross (KG × Rate)</div>
+                <div class="val text-dark">@grandGross.ToString("N2") <span class="fs-6 fw-normal text-muted">ETB</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="ag-kpi">
+                <div class="lbl">Total Net Payable</div>
+                <div class="val text-success">@grandNet.ToString("N2") <span class="fs-6 fw-normal text-muted">ETB</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section Tabs -->
+    <ul class="nav nav-pills ag-tabs gap-2 mb-3 no-print" id="agTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabMahberat" type="button">
+                <i class="bi bi-people-fill me-1"></i>Mahberat
+                <span class="badge bg-success ms-1">@mahGroups.Sum(x => x.BilledIds.Count)</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabPrivate" type="button">
+                <i class="bi bi-briefcase-fill me-1"></i>Private Company
+                <span class="badge bg-info text-dark ms-1">@priGroups.Sum(x => x.BilledIds.Count)</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabTransport" type="button">
+                <i class="bi bi-truck me-1"></i>Direct Transport
+                <span class="badge bg-warning text-dark ms-1">@Model.PendingItems.Count</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+
+        <!-- ══ TAB 1: MAHBERAT ══ -->
+        <div class="tab-pane fade show active" id="tabMahberat">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2 text-success"></i>Mahberat Payments (Grouped by Mahberat)</h5>
+                        <small class="text-muted">
+                            @Model.MahberatItems.Count receipt(s) · <strong>@Model.MahberatTotalKg.ToString("N2") kg</strong> ·
+                            Gross: <strong>@Model.MahberatTotalGross.ToString("N2") ETB</strong> ·
+                            Net: <strong class="text-success">@Model.MahberatTotalAmount.ToString("N2") ETB</strong>
+                        </small>
+                    </div>
+                    <input type="text" class="form-control form-control-sm no-print" style="max-width:240px" placeholder="Search Mahberat or Wereda..." oninput="filterGroupRows('mahGroupBody', this.value)" />
+                </div>
+                <div class="card-body px-0 pb-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Mahberat</th>
+                                    <th>Wereda</th>
+                                    <th class="text-center">Receipts</th>
+                                    <th class="text-center">Pending / Paid</th>
+                                    <th class="text-end">Total KG</th>
+                                    <th class="text-end">Gross (@Model.MahberatRate.ToString("0.###"))</th>
+                                    <th class="text-end">Landfill (@Model.LandfillRate.ToString("0.###"))</th>
+                                    <th class="text-end">Service (@Model.ServiceFeePct.ToString("0.##")%)</th>
+                                    <th class="text-end">Net Payable (ETB)</th>
+                                    <th class="text-end pe-3 no-print">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mahGroupBody">
+                                @if (!mahGroups.Any())
+                                {
+                                    <tr><td colspan="10" class="text-center py-4 text-muted">No billed Mahberat receipts found.</td></tr>
+                                }
+                                @foreach (var g in mahGroups)
+                                {
+                                    var payload = JsonSerializer.Serialize(new {
+                                        title = g.Name,
+                                        subtitle = $"{g.Wereda} · {g.Count} receipt(s) · {g.Kg:N2} kg",
+                                        type = "Mahberat",
+                                        items = g.Items
+                                    });
+                                    <tr class="ag-grp-row" data-search="@($"{g.Name} {g.Wereda}".ToLower())">
+                                        <td class="ps-4 fw-bold text-primary" style="cursor:pointer" onclick='openGroupModal(@Html.Raw(payload))'>
+                                            @g.Name <i class="bi bi-eye ms-1 small"></i>
+                                        </td>
+                                        <td>@g.Wereda</td>
+                                        <td class="text-center"><span class="badge bg-secondary rounded-pill">@g.Count</span></td>
+                                        <td class="text-center">
+                                            @if (g.BilledIds.Count > 0) { <span class="badge bg-primary rounded-pill">@g.BilledIds.Count Billed</span> }
+                                            @if (g.PaidCount > 0) { <span class="badge bg-success rounded-pill">@g.PaidCount Paid</span> }
+                                        </td>
+                                        <td class="text-end fw-semibold">@g.Kg.ToString("N2") kg</td>
+                                        <td class="text-end text-muted">@g.TransportFee.ToString("N2")</td>
+                                        <td class="text-end">@g.Gross.ToString("N2")</td>
+                                        <td class="text-end text-danger">-@g.Landfill.ToString("N2")</td>
+                                        <td class="text-end text-danger">-@g.ServiceFee.ToString("N2")</td>
+                                        <td class="text-end fw-bold text-success">@g.Net.ToString("N2") ETB</td>
+                                        <td class="text-end pe-3 text-nowrap no-print">
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 me-1" onclick='openGroupModal(@Html.Raw(payload))'>
+                                                <i class="bi bi-list-ul me-1"></i>Trips
+                                            </button>
+                                            @if (g.BilledIds.Any())
+                                            {
+                                                <form method="post" asp-page-handler="MarkGroupPaid" class="d-inline" onsubmit="return confirm('Mark all @g.BilledIds.Count Billed receipt(s) for @g.Name as Paid?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="groupType" value="Mahberat" />
+                                                    <input type="hidden" name="ids" value="@string.Join(",", g.BilledIds)" />
+                                                    <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Pay All (@g.BilledIds.Count)</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ TAB 2: PRIVATE COMPANY ══ -->
+        <div class="tab-pane fade" id="tabPrivate">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-briefcase-fill me-2 text-info"></i>Private Company Payments</h5>
+                        <small class="text-muted">
+                            @Model.PrivateItems.Count receipt(s) · <strong>@Model.PrivateTotalKg.ToString("N2") kg</strong> ·
+                            Gross: <strong>@Model.PrivateTotalGross.ToString("N2") ETB</strong> ·
+                            Net: <strong class="text-success">@Model.PrivateTotalAmount.ToString("N2") ETB</strong>
+                        </small>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Company</th>
+                                    <th>Wereda</th>
+                                    <th class="text-center">Receipts</th>
+                                    <th class="text-center">Pending / Paid</th>
+                                    <th class="text-end">Total KG</th>
+                                    <th class="text-end">Gross (ETB)</th>
+                                    <th class="text-end">Landfill (@Model.LandfillRate.ToString("0.###"))</th>
+                                    <th class="text-end">Net Payable (ETB)</th>
+                                    <th class="text-end pe-3 no-print">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!priGroups.Any())
+                                {
+                                    <tr><td colspan="9" class="text-center py-4 text-muted">No billed Private Company receipts found.</td></tr>
+                                }
+                                @foreach (var g in priGroups)
+                                {
+                                    var payload = JsonSerializer.Serialize(new {
+                                        title = g.Name,
+                                        subtitle = $"{g.Wereda} · {g.Count} receipt(s) · {g.Kg:N2} kg",
+                                        type = "Private",
+                                        items = g.Items
+                                    });
+                                    <tr>
+                                        <td class="ps-4 fw-bold text-primary" style="cursor:pointer" onclick='openGroupModal(@Html.Raw(payload))'>
+                                            @g.Name <i class="bi bi-eye ms-1 small"></i>
+                                        </td>
+                                        <td>@g.Wereda</td>
+                                        <td class="text-center"><span class="badge bg-secondary rounded-pill">@g.Count</span></td>
+                                        <td class="text-center">
+                                            @if (g.BilledIds.Count > 0) { <span class="badge bg-primary rounded-pill">@g.BilledIds.Count Billed</span> }
+                                            @if (g.PaidCount > 0) { <span class="badge bg-success rounded-pill">@g.PaidCount Paid</span> }
+                                        </td>
+                                        <td class="text-end fw-semibold">@g.Kg.ToString("N2") kg</td>
+                                        <td class="text-end text-muted">@g.TransportFee.ToString("N2")</td>
+                                        <td class="text-end">@g.Gross.ToString("N2")</td>
+                                        <td class="text-end text-danger">-@g.Landfill.ToString("N2")</td>
+                                        <td class="text-end fw-bold text-success">@g.Net.ToString("N2") ETB</td>
+                                        <td class="text-end pe-3 text-nowrap no-print">
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 me-1" onclick='openGroupModal(@Html.Raw(payload))'>
+                                                <i class="bi bi-list-ul me-1"></i>Trips
+                                            </button>
+                                            @if (g.BilledIds.Any())
+                                            {
+                                                <form method="post" asp-page-handler="MarkGroupPaid" class="d-inline" onsubmit="return confirm('Mark all @g.BilledIds.Count Billed receipt(s) for @g.Name as Paid?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="groupType" value="Private" />
+                                                    <input type="hidden" name="ids" value="@string.Join(",", g.BilledIds)" />
+                                                    <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Pay All (@g.BilledIds.Count)</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ TAB 4: DIRECT TRANSPORT REQUESTS (DEDUPLICATED) ══ -->
+        <div class="tab-pane fade" id="tabTransport">
+            <form method="get" class="row g-2 mb-3 no-print">
+                <div class="col-12 col-md-3">
+                    <select name="SubCityId" class="form-select form-select-sm rounded-3">
+                        <option value="">— All Sub-Cities —</option>
+                        @foreach (var sc in Model.SubCities)
+                        {
+                            if (Model.SubCityId == (int)sc.id) { <option value="@sc.id" selected>@sc.name</option> }
+                            else { <option value="@sc.id">@sc.name</option> }
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2"><input type="date" name="DateFrom" value="@Model.DateFrom" class="form-control form-control-sm rounded-3"/></div>
+                <div class="col-6 col-md-2"><input type="date" name="DateTo" value="@Model.DateTo" class="form-control form-control-sm rounded-3"/></div>
+                <div class="col-6 col-md-1"><button type="submit" class="btn btn-primary btn-sm rounded-3 w-100"><i class="bi bi-search"></i></button></div>
+                <div class="col-6 col-md-1"><a href="/Dashboard/Agency/PendingPayments" class="btn btn-outline-secondary btn-sm rounded-3 w-100">Clear</a></div>
+            </form>
+
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body px-0 pb-0">
+                    <div class="table-responsive">
+                        <table class="table mb-0" style="font-size:.82rem">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Request #</th>
+                                    <th>Sub-City</th>
+                                    <th>Route</th>
+                                    <th>Driver</th>
+                                    <th class="text-center">KG</th>
+                                    <th class="text-end">Cost (ETB)</th>
+                                    <th>Sub-City Finance</th>
+                                    <th>Finance Date</th>
+                                    <th class="text-end pe-3 no-print">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            @if (!Model.PendingItems.Any())
+                            {
+                                <tr><td colspan="9" class="text-center text-muted py-5">
+                                    <i class="bi bi-check-circle fs-3 d-block mb-2 text-success"></i>
+                                    No unlinked transport requests awaiting agency payment.
+                                </td></tr>
+                            }
+                            @foreach (var r in Model.PendingItems)
+                            {
+                                decimal cost = (decimal)(r.transport_cost ?? 0m);
+                                <tr>
+                                    <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">@r.request_number</td>
+                                    <td><span class="badge bg-primary" style="font-size:.6rem">@r.sub_city_code</span> <span class="ms-1 small">@r.sub_city_name</span></td>
+                                    <td>@r.pickup_location → @r.destination</td>
+                                    <td class="small">@(string.IsNullOrEmpty((string?)r.driver_name)?"—":r.driver_name)</td>
+                                    <td class="text-center">@(r.actual_kilogram!=null?((decimal)r.actual_kilogram).ToString("N1"):"—")</td>
+                                    <td class="text-end fw-bold" style="color:#15803d">@cost.ToString("N2")</td>
+                                    <td class="small text-muted">@(string.IsNullOrEmpty((string?)r.finance_staff_name)?"—":r.finance_staff_name)</td>
+                                    <td class="small text-muted">@(r.paid_at!=null?((DateTime)r.paid_at).ToString("dd MMM yyyy"):"—")</td>
+                                    <td class="text-end pe-3 text-nowrap no-print">
+                                        <button class="pay-btn me-1" onclick="openPayModal(@r.id, '@r.request_number', @cost.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))">
+                                            <i class="bi bi-cash-coin me-1"></i>Final Pay
+                                        </button>
+                                        <button class="reject-btn" onclick="openRejectModal(@r.id, '@r.request_number')" title="Return to Sub-City Finance">
+                                            <i class="bi bi-arrow-return-left"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
 </div>
+</div>
+
+<!-- ══ Group Trips Modal ══ -->
+<div class="modal fade" id="agGroupModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" id="agGroupDialog">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" id="agGroupContent">
+            <div class="modal-header bg-dark text-white py-3 px-4">
+                <div>
+                    <h5 class="modal-title mb-0 fw-bold" id="agGrpTitle">Receipts</h5>
+                    <div class="small text-white-50" id="agGrpSub"></div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2 no-print">
+                    <button type="button" class="btn btn-sm btn-outline-info" id="agZoomBtn" onclick="toggleAgFullscreen()">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-light" onclick="window.print()">
+                        <i class="bi bi-printer me-1"></i>Print
+                    </button>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3 bg-light">
+                <div class="table-responsive bg-white rounded-3 border">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Receipt #</th>
+                                <th>Date</th>
+                                <th>Wereda / Route</th>
+                                <th>Driver / Plate</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Transport Fee</th>
+                                <th class="text-end">Gross</th>
+                                <th class="text-end">Landfill</th>
+                                <th class="text-end">Net Payable (ETB)</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end pe-3 no-print">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="agGrpBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- ══ Pay Modal ══ -->
@@ -302,6 +541,81 @@
 <script>
     var agencyUserId   = @agUserId;
     var agencyUserName = '@Html.Raw(agName.Replace("'","\\'"))';
+    var antiToken      = '@Html.AntiForgeryToken()';
+
+    function fmt2(n) { return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    function calcOsEstimate() {
+        var kg       = parseFloat(document.getElementById('estKg')?.value || '0') || 0;
+        var dist     = parseFloat(document.getElementById('estDist')?.value || '0') || 0;
+        var kgRate   = parseFloat(document.getElementById('osKgRate')?.value || '0') || 0;
+        var distRate = parseFloat(document.getElementById('osDistRate')?.value || '0') || 0;
+        var landfillRate = @Model.LandfillRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var kgAmt   = kg * kgRate;
+        var distAmt = dist * distRate;
+        var net     = kgAmt + distAmt;
+
+        var box = document.getElementById('osEstResult');
+        if (!box) return;
+        box.innerHTML =
+            `<span class="badge bg-light text-dark border">Load (KG) Price: <strong>${fmt2(kgAmt)}</strong> ETB</span>` +
+            `<span class="badge bg-light text-dark border">Distance Price: <strong>${fmt2(distAmt)}</strong> ETB</span>` +
+            `<span class="badge bg-success-subtle text-success border ms-auto">Est. Transport Cost: <strong>${fmt2(net)} ETB</strong></span>`;
+    }
+    document.addEventListener('DOMContentLoaded', calcOsEstimate);
+
+    function filterGroupRows(tbodyId, q) {
+        q = (q || '').toLowerCase().trim();
+        document.querySelectorAll('#' + tbodyId + ' .ag-grp-row').forEach(tr => {
+            tr.style.display = (!q || (tr.dataset.search || '').includes(q)) ? '' : 'none';
+        });
+    }
+
+    function toggleAgFullscreen() {
+        var dlg = document.getElementById('agGroupDialog');
+        var cnt = document.getElementById('agGroupContent');
+        var btn = document.getElementById('agZoomBtn');
+        var full = dlg.classList.toggle('modal-fullscreen');
+        cnt.classList.toggle('rounded-4', !full);
+        btn.innerHTML = full ? '<i class="bi bi-fullscreen-exit me-1"></i>Exit Zoom' : '<i class="bi bi-arrows-fullscreen me-1"></i>Full Screen';
+    }
+
+    function openGroupModal(grp) {
+        document.getElementById('agGrpTitle').textContent = grp.title || 'Receipts';
+        document.getElementById('agGrpSub').textContent   = grp.subtitle || '';
+        var handler = grp.type === 'Outsource' ? 'MarkOutsourcePaid' : (grp.type === 'Private' ? 'MarkPrivatePaid' : 'MarkMahberatPaid');
+        var tbody = document.getElementById('agGrpBody');
+        tbody.innerHTML = (grp.items || []).map(r => {
+            var st = r.status || 'Billed';
+            var isPaid = (st === 'Paid' || st === 'Closed');
+            var net = grp.type === 'Outsource' ? (r.net_amount || 0) : (r.total_amount || 0);
+            var action = !isPaid
+                ? `<form method="post" action="/Dashboard/Agency/PendingPayments?handler=${handler}" class="d-inline" onsubmit="return confirm('Mark ${r.receipt_number} as Paid?');">
+                       ${antiToken}
+                       <input type="hidden" name="id" value="${r.id}" />
+                       <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Mark Paid</button>
+                   </form>`
+                : `<span class="text-muted small"><i class="bi bi-check-circle-fill text-success me-1"></i>${st}</span>`;
+            var routeText = (r.pickup_location && r.destination && r.destination !== '—')
+                ? `${r.pickup_location} → ${r.destination}`
+                : (r.wereda_name || '—');
+            return `<tr>
+                <td class="ps-3" style="font-family:monospace">${r.receipt_number || ''}</td>
+                <td>${r.receipt_date || ''}</td>
+                <td>${routeText}</td>
+                <td>${r.driver_name || ''} <small class="text-muted">${r.plate_number || ''}</small></td>
+                <td class="text-end fw-semibold">${fmt2(r.kilogram)}</td>
+                <td class="text-end text-muted">${fmt2(r.transport_fee)}</td>
+                <td class="text-end">${fmt2(r.gross_amount)}</td>
+                <td class="text-end text-danger">-${fmt2(r.landfill_fee)}</td>
+                <td class="text-end fw-bold text-success">${fmt2(net)}</td>
+                <td class="text-center"><span class="badge ${isPaid ? 'bg-success' : 'bg-primary'}">${st}</span></td>
+                <td class="text-end pe-3 no-print">${action}</td>
+            </tr>`;
+        }).join('');
+        new bootstrap.Modal(document.getElementById('agGroupModal')).show();
+    }
 
     function openPayModal(id, reqNum, cost) {
         document.getElementById('payId').value           = id;

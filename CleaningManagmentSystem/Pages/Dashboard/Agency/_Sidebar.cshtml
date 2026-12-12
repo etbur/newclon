@@ -41,9 +41,13 @@
                href="/Dashboard/Agency/PendingPayments" title="Pending Final Payments">
                 <i class="bi bi-hourglass-split flex-shrink-0"></i>
                 <span class="nav-label ms-2">Pending Payments</span>
-                @{
-                    // Badge is populated by the Index page JS via session or a cookie
-                }
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Agency/OutsourcePricing")?"active":"")"
+               href="/Dashboard/Agency/OutsourcePricing" title="Outsource Pricing &amp; Routes">
+                <i class="bi bi-signpost-split flex-shrink-0"></i>
+                <span class="nav-label ms-2">Outsource Pricing</span>
             </a>
         </li>
         <li class="nav-item">

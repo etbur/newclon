@@ -48,7 +48,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                     int    cnt = (int)s.cnt;
                     decimal cost = (decimal)s.total_cost;
 
-                    if (st == "SubCityFinancePaid" || st == "Paid")
+                    if (st == "Paid")
                         PendingFinalPayment += cnt;
 
                     if (st == "Closed" || st == "AgencyFinalPayment")
@@ -80,7 +80,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                            sc.code AS sub_city_code
                     FROM transport_requests tr
                     LEFT JOIN sub_cities sc ON sc.id = tr.sub_city_id
-                    WHERE tr.status IN ('SubCityFinancePaid','Paid')
+                    WHERE tr.status IN ('Paid')
                     ORDER BY tr.updated_at DESC
                     LIMIT 200").ToList();
             }

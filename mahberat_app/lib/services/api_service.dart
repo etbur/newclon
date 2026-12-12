@@ -240,7 +240,7 @@ class ApiService {
           'Billed',
           'Paid',
           'Closed',
-          'SubCityFinancePaid',
+          'Paid',
         ];
         final filtered = data
             .where(

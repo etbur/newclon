@@ -208,7 +208,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
                         DATE_FORMAT(COALESCE(staff_action_at, mahberat_verified_at, paid_at, updated_at), '%Y-%m-%d %H:%i') as approvedAt
                     FROM transport_requests
                     WHERE (mahberat_user_id = @UserId OR mahberat_name = @UserName OR @UserId = 0)
-                      AND status IN ('Approved', 'StaffApproved', 'Paid', 'Billed', 'SubCityFinancePaid', 'MahberatVerified')
+                      AND status IN ('Approved', 'StaffApproved', 'Paid', 'Billed', 'MahberatVerified')
                       AND id NOT IN (SELECT COALESCE(transport_request_id, 0) FROM outsource_receipts WHERE transport_request_id IS NOT NULL)
 
                     UNION ALL
@@ -320,7 +320,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
                         COALESCE(receipt_number, '') as receiptNumber
                     FROM transport_requests
                     WHERE (mahberat_user_id = @UserId OR mahberat_name = @UserName OR @UserId = 0)
-                      AND (status IN ('StaffApproved', 'Paid', 'Billed', 'SubCityFinancePaid', 'MahberatVerified', 'Rejected'))
+                      AND (status IN ('StaffApproved', 'Paid', 'Billed', 'MahberatVerified', 'Rejected'))
 
                     UNION ALL
 

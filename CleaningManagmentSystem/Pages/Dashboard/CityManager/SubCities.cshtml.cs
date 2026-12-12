@@ -58,7 +58,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                              'MahberatApprovedPickup','ReceiptSubmitted',
                              'MahberatVerified','StaffApproved')
                             THEN 1 ELSE 0 END) AS tr_in_progress,
-                        SUM(CASE WHEN tr.status IN ('SubCityFinancePaid','Paid')
+                        SUM(CASE WHEN tr.status IN ('Paid')
                             THEN 1 ELSE 0 END) AS tr_finance_paid,
                         SUM(CASE WHEN tr.status IN ('AgencyFinalPayment','Closed')
                             THEN 1 ELSE 0 END) AS tr_closed,

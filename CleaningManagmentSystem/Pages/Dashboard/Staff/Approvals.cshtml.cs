@@ -26,6 +26,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public string SearchQuery { get; set; } = "";
 
         public decimal DefaultPricePerKg { get; set; } = 1.4m;
+        public int ClosingDayOfMonth { get; set; } = 25;
+        public decimal LatePenaltyPct { get; set; } = 0m;
+        public decimal LatePenaltyEtb { get; set; } = 0m;
 
         public int     TotalPending  { get; set; }
         public int     TotalApproved { get; set; }
@@ -45,6 +48,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }
             catch { }
 
+            var sysSettings = await SystemSettingsHelper.GetSubmissionAndLandfillSettingsAsync(conn);
+            ClosingDayOfMonth = sysSettings.ReceiptClosingDayOfMonth;
+            LatePenaltyPct    = sysSettings.LateSubmissionPenaltyPct;
+            LatePenaltyEtb    = sysSettings.LateSubmissionPenaltyEtb;
+
             var searchWhere = string.IsNullOrEmpty(SearchQuery) ? "" :
                 " AND (weredaName LIKE @Search OR driverName LIKE @Search " +
                 "OR vehicleName LIKE @Search OR mahberatName LIKE @Search " +
@@ -60,6 +68,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         sr.kilogram, sr.price,
                         ROUND(sr.kilogram * sr.price, 2) AS total,
                         DATE_FORMAT(sr.receipt_date, '%Y-%m-%d') AS date,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at, sr.receipt_date), '%Y-%m-%d'), DATE_FORMAT(sr.receipt_date, '%Y-%m-%d')) AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, sr.registered_at, sr.receipt_date), '%Y-%m-%d'), DATE_FORMAT(sr.receipt_date, '%Y-%m-%d')) AS submittedDate,
                         TIME_FORMAT(sr.receipt_time, '%H:%i:%s') AS time,
                         sr.status, sr.notes, sr.image_url AS imageUrl, sr.registered_at,
                         sr.mahberat_approved, sr.mahberat_approved_by,
@@ -82,6 +92,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         o.kilogram, 0 AS price,
                         0 AS total,
                         DATE_FORMAT(o.receipt_date, '%Y-%m-%d') AS date,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at, o.receipt_date), '%Y-%m-%d'), DATE_FORMAT(o.receipt_date, '%Y-%m-%d')) AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, o.registered_at, o.receipt_date), '%Y-%m-%d'), DATE_FORMAT(o.receipt_date, '%Y-%m-%d')) AS submittedDate,
                         TIME_FORMAT(o.receipt_time, '%H:%i:%s') AS time,
                         o.status, o.notes, o.image_url AS imageUrl, o.registered_at,
                         o.mahberat_approved, o.mahberat_approved_by,
@@ -107,6 +119,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         @Rate AS price,
                         COALESCE(NULLIF(tr.transport_cost, 0), ROUND(COALESCE(tr.actual_kilogram, 0) * @Rate, 2)) AS total,
                         COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, tr.mahberat_verified_at, tr.requested_date, tr.created_at), '%Y-%m-%d'), '') AS date,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%Y-%m-%d'), '') AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, tr.mahberat_verified_at, tr.created_at), '%Y-%m-%d'), '') AS submittedDate,
                         COALESCE(TIME_FORMAT(COALESCE(tr.receipt_submitted_at, tr.mahberat_verified_at, tr.created_at), '%H:%i:%s'), TIME_FORMAT(tr.requested_time, '%H:%i:%s'), '') AS time,
                         tr.status,
                         COALESCE(NULLIF(TRIM(tr.passenger_item_details),''), NULLIF(TRIM(tr.special_instructions),''), '') AS notes,
@@ -137,6 +151,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         kilogram, price,
                         ROUND(COALESCE(NULLIF(total_amount,0), kilogram*price), 2) AS total,
                         DATE_FORMAT(receipt_date, '%Y-%m-%d') AS date,
+                        COALESCE(DATE_FORMAT(receipt_date, '%Y-%m-%d'), '') AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(registered_at, receipt_date), '%Y-%m-%d'), '') AS submittedDate,
                         TIME_FORMAT(receipt_time, '%H:%i:%s') AS time,
                         status, notes, image_url AS imageUrl, registered_at,
                         1 AS mahberat_approved, '' AS mahberat_approved_by,
@@ -165,6 +181,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         sr.kilogram, sr.price,
                         ROUND(sr.kilogram * sr.price, 2) AS total,
                         DATE_FORMAT(sr.receipt_date, '%Y-%m-%d') AS date,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at, sr.receipt_date), '%Y-%m-%d'), DATE_FORMAT(sr.receipt_date, '%Y-%m-%d')) AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, sr.registered_at, sr.receipt_date), '%Y-%m-%d'), DATE_FORMAT(sr.receipt_date, '%Y-%m-%d')) AS submittedDate,
                         TIME_FORMAT(sr.receipt_time, '%H:%i:%s') AS time,
                         sr.status, sr.notes, sr.image_url AS imageUrl, sr.registered_at,
                         sr.mahberat_approved, sr.mahberat_notes,
@@ -186,6 +204,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         o.kilogram, 0 AS price,
                         0 AS total,
                         DATE_FORMAT(o.receipt_date, '%Y-%m-%d') AS date,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at, o.receipt_date), '%Y-%m-%d'), DATE_FORMAT(o.receipt_date, '%Y-%m-%d')) AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, o.registered_at, o.receipt_date), '%Y-%m-%d'), DATE_FORMAT(o.receipt_date, '%Y-%m-%d')) AS submittedDate,
                         TIME_FORMAT(o.receipt_time, '%H:%i:%s') AS time,
                         o.status, o.notes, o.image_url AS imageUrl, o.registered_at,
                         o.mahberat_approved, o.mahberat_notes,
@@ -210,6 +230,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         tr.transport_cost AS price,
                         COALESCE(tr.transport_cost, 0) AS total,
                         COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, tr.mahberat_verified_at, tr.requested_date, tr.created_at), '%Y-%m-%d'), '') AS date,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%Y-%m-%d'), '') AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(tr.receipt_submitted_at, tr.mahberat_verified_at, tr.created_at), '%Y-%m-%d'), '') AS submittedDate,
                         COALESCE(TIME_FORMAT(COALESCE(tr.receipt_submitted_at, tr.mahberat_verified_at, tr.created_at), '%H:%i:%s'), TIME_FORMAT(tr.requested_time, '%H:%i:%s'), '') AS time,
                         tr.status,
                         COALESCE(NULLIF(TRIM(tr.passenger_item_details),''), NULLIF(TRIM(tr.special_instructions),''), '') AS notes,
@@ -238,6 +260,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         kilogram, price,
                         ROUND(COALESCE(NULLIF(total_amount,0), kilogram*price), 2) AS total,
                         DATE_FORMAT(receipt_date, '%Y-%m-%d') AS date,
+                        COALESCE(DATE_FORMAT(receipt_date, '%Y-%m-%d'), '') AS requestDate,
+                        COALESCE(DATE_FORMAT(COALESCE(registered_at, receipt_date), '%Y-%m-%d'), '') AS submittedDate,
                         TIME_FORMAT(receipt_time, '%H:%i:%s') AS time,
                         status, notes, image_url AS imageUrl, registered_at,
                         1 AS mahberat_approved, '' AS mahberat_notes,
@@ -259,7 +283,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
             TotalPending  = PendingSubmissions.Count;
             TotalApproved = HistorySubmissions.Count(x =>
-                (string?)x.status is "Approved" or "Billed" or "Paid" or "SubCityFinancePaid" or "Closed" or "FinalPaid");
+                (string?)x.status is "Approved" or "Billed" or "Paid" or "Closed" or "FinalPaid");
             TotalRejected = HistorySubmissions.Count(x =>
                 (string?)x.status is "Rejected" or "MahberatRejected" or "StaffRejected");
             var today = DateTime.Today.ToString("yyyy-MM-dd");
@@ -338,7 +362,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                 if (isOutsourceTr)
                     return RedirectToPage("/Dashboard/Staff/OutsourceReceipt",
-                        new { fromApproval = "true", approvedRequestId = id, approvedCost = 0 });
+                        new { fromApproval = "true", approvedRequestId = id, approvedCost = totalCost });
 
                 if (isPrivateTr)
                     return RedirectToPage("/Dashboard/Staff/PrivateCompanyReceipt",
@@ -360,12 +384,71 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (receiptType == "Outsource")
             {
                 return RedirectToPage("/Dashboard/Staff/OutsourceReceipt",
-                    new { fromApproval = "true", approvedReceiptId = id, approvedCost = 0 });
+                    new { fromApproval = "true", approvedReceiptId = id, approvedCost = effectiveRate });
             }
 
             // ── Mahberat: defer DB approval until RegisterReceipt registration completes ──
             return RedirectToPage("/Dashboard/Staff/RegisterReceipt",
                 new { fromApproval = "true", approvedReceiptId = id, approvedType = receiptType, approvedCost = effectiveRate });
+        }
+
+        // ── ESCALATE LATE RECEIPT TO MANAGER (with Mahberat Permission Letter) ──
+        public async Task<IActionResult> OnPostEscalateLateAsync(
+            int id, string receiptType, IFormFile? permissionLetter, string? escalationNotes)
+        {
+            if (permissionLetter == null || permissionLetter.Length == 0)
+            {
+                TempData["ErrorMessage"] = "Please attach the Mahberat permission letter before sending a late receipt to the Manager.";
+                return RedirectToPage();
+            }
+
+            var allowedExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { ".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf" };
+            var ext = Path.GetExtension(permissionLetter.FileName);
+            if (string.IsNullOrWhiteSpace(ext) || !allowedExts.Contains(ext))
+            {
+                TempData["ErrorMessage"] = "Invalid file type for permission letter. Allowed: JPG, PNG, WEBP, GIF, PDF.";
+                return RedirectToPage();
+            }
+
+            var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "permission-letters");
+            Directory.CreateDirectory(uploadDir);
+            var fileName = $"perm_{receiptType}_{id}_{Guid.NewGuid():N}{ext}";
+            var fullPath = Path.Combine(uploadDir, fileName);
+            using (var stream = new FileStream(fullPath, FileMode.Create))
+            {
+                await permissionLetter.CopyToAsync(stream);
+            }
+            var relativePath = $"/uploads/permission-letters/{fileName}";
+
+            var userName = HttpContext.Session.GetString("UserName") ?? "Staff";
+            var notesTrimmed = string.IsNullOrWhiteSpace(escalationNotes) ? null : escalationNotes.Trim();
+
+            using var conn = new MySqlConnection(_connectionString);
+            await conn.OpenAsync();
+            await SystemSettingsHelper.EnsureEscalationColumnsAsync(conn);
+
+            var table = receiptType switch
+            {
+                "Outsource" => "outsource_receipts",
+                "Transport" => "transport_requests",
+                "Private"   => "private_company_receipts",
+                _           => "staff_receipts"
+            };
+
+            await conn.ExecuteAsync(
+                $@"UPDATE `{table}`
+                   SET status = 'PendingManagerApproval',
+                       mahberat_permission_letter = @Letter,
+                       staff_escalated_by = @By,
+                       staff_escalated_at = NOW(),
+                       staff_escalation_notes = @Notes,
+                       is_late_submission = 1
+                   WHERE id = @Id",
+                new { Id = id, Letter = relativePath, By = userName, Notes = notesTrimmed });
+
+            TempData["SuccessMessage"] = $"Late {receiptType} receipt #{id} with Mahberat permission letter sent to Manager Approvals for final approval.";
+            return RedirectToPage();
         }
 
         // ── REJECT ──────────────────────────────────────────────────

@@ -296,7 +296,6 @@
                     <button type="button" class="btn btn-outline-success rounded-pill px-3 me-auto" onclick="exportDDToExcel()" title="Export to Excel">
                         <i class="bi bi-file-earmark-excel me-1"></i>Export to Excel
                     </button>
-                    <button type="button" id="ddPayAllBtn"   class="btn btn-success rounded-pill px-4"            style="display:none"><i class="bi bi-cash-coin me-1"></i>Pay All Approved</button>
                     <button type="button" id="ddCloseAllBtn" class="btn btn-dark rounded-pill px-4"               style="display:none"><i class="bi bi-lock-fill me-1"></i>Close All Paid</button>
                     <button type="button" id="ddStatementBtn" class="btn btn-outline-dark rounded-pill px-4"      style="display:none"><i class="bi bi-file-earmark-pdf me-1"></i>Billing Statement</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -415,15 +414,15 @@
                         <span asp-validation-for="Kilogram" class="text-danger small"></span>
                     </div>
 
-                    <!-- Price assigned at Agency level -->
-                    <input type="hidden" asp-for="Price" id="osPrice" value="0" />
-                    <div class="col-12">
-                        <div class="alert alert-info border-0 py-2 px-3 mb-0 d-flex align-items-center gap-2 small">
-                            <i class="bi bi-building fs-5 text-primary"></i>
-                            <div>
-                                <strong>Outsource Pricing (Agency Level):</strong> Only <strong>Kilograms (KG)</strong> are registered here. Price per KG &amp; payment calculation are assigned at the <strong>Agency level</strong>.
-                            </div>
-                        </div>
+                    <!-- Price per KG & Total Preview -->
+                    <div class="col-md-6">
+                        <label asp-for="Price" class="form-label fw-semibold">Price per KG (ETB) <span class="text-danger">*</span></label>
+                        <input asp-for="Price" id="osPrice" type="number" step="any" min="0" class="form-control" oninput="osCalcTotal()" />
+                        <span asp-validation-for="Price" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Calculated Total (ETB)</label>
+                        <div class="form-control bg-light fw-bold text-success" id="osTotalPreview">0.00 ETB</div>
                     </div>
 
                     <!-- Receipt Image / File -->
@@ -706,7 +705,7 @@ function payAllBilled(ids) {
 var _ddReceipts = [], _ddFiltered = [];
 
 const STATUS_APPROVED = ['Approved', 'Billed'];
-const STATUS_PAID     = ['Paid','SubCityFinancePaid','Closed'];
+const STATUS_PAID     = ['Paid','Closed'];
 const STATUS_PENDING  = ['Pending','Registered'];
 
 function statusBadge(s) {
@@ -714,14 +713,13 @@ function statusBadge(s) {
         'Approved':           'bg-info text-dark',
         'Billed':             'bg-primary text-white',
         'Paid':               'bg-success text-white',
-        'SubCityFinancePaid': 'bg-success text-white',
         'Closed':             'bg-dark text-white',
         'Registered':         'bg-secondary text-white',
         'Pending':            'bg-secondary text-white',
         'Rejected':           'bg-danger text-white',
         'MahberatRejected':   'bg-danger text-white'
     };
-    const label = (s === 'Paid' || s === 'SubCityFinancePaid')
+    const label = (s === 'Paid')
         ? 'Paid'
         : (s === 'Closed' ? 'Closed' : (s === 'Billed' ? 'Billed' : (s === 'Approved' ? 'Approved' : (s === 'MahberatRejected' ? 'Rejected' : s))));
     return `<span class="badge ${map[s] || 'bg-secondary text-white'}">${label}</span>`;
@@ -768,16 +766,8 @@ function openDriverDetail(driverName, plate, jsonStr) {
          <span class="vr"></span>
          <span class="text-success fw-bold"><i class="bi bi-cash-coin me-1"></i>${paid.length} paid</span>`;
 
-    // Pay All button (Approved → Paid)
-    var payAllBtn = document.getElementById('ddPayAllBtn');
+    // Payment is processed at Agency level — Close All Paid button (Paid → Closed)
     var approvedIds = approved.map(r => r.id);
-    if (approvedIds.length > 0) {
-        payAllBtn.style.display = '';
-        payAllBtn.innerHTML = `<i class="bi bi-cash-coin me-1"></i>Pay All Approved (${approvedIds.length})`;
-        payAllBtn.onclick = function() { payAllBilled(approvedIds); };
-    } else {
-        payAllBtn.style.display = 'none';
-    }
 
     // Close All Paid button (Paid → Closed)
     var closeAllBtn = document.getElementById('ddCloseAllBtn');
@@ -1062,9 +1052,6 @@ function renderDDTable() {
         var billBtn = (r.status === 'Approved')
             ? `<button type="button" class="btn btn-sm btn-primary me-1" onclick="confirmBill(${r.id})"><i class="bi bi-receipt"></i> Bill</button>`
             : '';
-        var finBtn = (r.status === 'Billed')
-            ? `<a href="/Dashboard/Staff/OutsourcePayment" class="btn btn-sm btn-outline-success me-1"><i class="bi bi-cash-coin"></i> Payment</a>`
-            : '';
         var editBtn = (!STATUS_PAID.includes(r.status))
             ? `<a href="/Dashboard/Staff/OutsourceReceipt?handler=Edit&editId=${r.id}" class="btn btn-sm btn-warning me-1" title="Edit"><i class="bi bi-pencil"></i></a>`
             : '';
@@ -1073,12 +1060,10 @@ function renderDDTable() {
             ? `<span class="badge bg-secondary me-1"><i class="bi bi-hourglass-split me-1"></i>Awaiting Approval</span>`
             : '';
 
-        var priceCell = (r.price && r.price > 0)
-            ? `${fmtPrice(r.price)} ETB/kg`
-            : `<span class="badge bg-light text-info border">Agency Level</span>`;
-        var totalCell = (r.total && r.total > 0)
-            ? `${fmt(r.total)} ETB`
-            : `<span class="text-muted small">Agency Level</span>`;
+        var effPrice = (r.price && r.price > 0) ? r.price : 1.70;
+        var effTotal = (r.total && r.total > 0) ? r.total : ((r.kg || 0) * effPrice);
+        var priceCell = `${fmtPrice(effPrice)} ETB/kg`;
+        var totalCell = `${fmt(effTotal)} ETB`;
 
         return `<tr class="${isApproved ? '' : 'table-light text-muted'}">
             <td class="text-nowrap"><span class="badge bg-light text-dark border fw-bold" style="font-size:.75rem">${r.receipt_number}</span></td>
@@ -1091,13 +1076,17 @@ function renderDDTable() {
             <td class="text-end text-nowrap text-muted">${priceCell}</td>
             <td class="text-end text-nowrap fw-semibold">${totalCell}</td>
             <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
-            <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${finBtn}${invoiceBtn}</td>
+            <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${invoiceBtn}</td>
         </tr>`;
     }).join('');
 
     // Dynamic table footer with Total Trips, KG, and Amount
     var totKg = _ddFiltered.reduce((s, r) => s + (r.kg || 0), 0);
-    var totAmt = _ddFiltered.reduce((s, r) => s + (r.total || 0), 0);
+    var totAmt = _ddFiltered.reduce((s, r) => {
+        var ep = (r.price && r.price > 0) ? r.price : 1.70;
+        var et = (r.total && r.total > 0) ? r.total : ((r.kg || 0) * ep);
+        return s + et;
+    }, 0);
 
     if (tfoot) {
         tfoot.innerHTML = `
@@ -1141,9 +1130,17 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    @if (isEditMode) {
+    osCalcTotal();
+    @if (isEditMode || Model.FromApproval == "true") {
         <text>new bootstrap.Modal(document.getElementById('registerReceiptModal')).show();</text>
     }
 });
+
+function osCalcTotal() {
+    var kg = parseFloat(document.getElementById('osKg')?.value || '0') || 0;
+    var pr = parseFloat(document.getElementById('osPrice')?.value || '0') || 0;
+    var el = document.getElementById('osTotalPreview');
+    if (el) el.textContent = (kg * pr).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ETB';
+}
 </script>
 }

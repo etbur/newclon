@@ -15,7 +15,7 @@
     };
     string StatusLabel(string s) => s switch {
         "Billed" or "Approved" => "Approved",
-        "Paid" or "Closed" or "SubCityFinancePaid" => "Paid",
+        "Paid" or "Closed" => "Paid",
         _ => s
     };
     string StatusIcon(string s) => s switch {

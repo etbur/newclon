@@ -1175,6 +1175,42 @@ bool showPriceCols = tab != "outsource";
         }
     </div>
 
+    @if(tab == "mahberats"){
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 mb-3 rounded-3 border no-print" style="background:#f1f5f9;font-size:.82rem">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-receipt text-primary"></i>
+            <strong class="text-dark">Mahberat Fees &amp; Penalty:</strong>
+        </div>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div class="d-flex align-items-center gap-1">
+                <span class="text-muted small">Penalty Fee:</span>
+                <div class="input-group input-group-sm" style="width:90px">
+                    <input type="number" step="0.5" min="0" max="100" id="mahPenaltyFeeInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="recalcMahberatFees()" />
+                    <span class="input-group-text p-1">%</span>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+                <span class="text-muted small">Service Fee:</span>
+                <div class="input-group input-group-sm" style="width:90px">
+                    <input type="number" step="0.5" min="0" max="100" id="mahServiceFeeInput" class="form-control form-control-sm text-end" value="@Model.SavedServiceFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="recalcMahberatFees()" />
+                    <span class="input-group-text p-1">%</span>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+                <span class="text-muted small text-danger">Penalty:</span>
+                <div class="input-group input-group-sm" style="width:115px">
+                    <input type="number" step="10" min="0" id="mahPenaltyEtbInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="recalcMahberatFees()" />
+                    <span class="input-group-text p-1" style="font-size:.7rem">ETB</span>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="mahSaveFeesBtn" onclick="saveMahberatFees(this)">
+                <i class="bi bi-save me-1"></i>Save Fees
+            </button>
+        </div>
+        <div class="w-100 d-flex align-items-center gap-3 flex-wrap pt-1 border-top mt-1 small" id="mahFeesSummary" data-gross="@sumNet.ToString(System.Globalization.CultureInfo.InvariantCulture)"></div>
+    </div>
+    }
+
     <div class="table-responsive">
         <table class="mah-pay-table">
             <thead>
@@ -1743,6 +1779,51 @@ function switchTab(t){
     document.getElementById('tabInput').value=t;
     document.getElementById('tabForm').submit();
 }
+function recalcMahberatFees(){
+    var box = document.getElementById('mahFeesSummary');
+    if (!box) return;
+    var baseNet = parseFloat(box.dataset.gross || '0') || 0;
+    var pf = parseFloat(document.getElementById('mahPenaltyFeeInput')?.value || '0') || 0;
+    var sf = parseFloat(document.getElementById('mahServiceFeeInput')?.value || '0') || 0;
+    var pe = parseFloat(document.getElementById('mahPenaltyEtbInput')?.value || '0') || 0;
+    var pfAmt = Math.round(baseNet * (pf / 100) * 100) / 100;
+    var sfAmt = Math.round(baseNet * (sf / 100) * 100) / 100;
+    var finalNet = Math.round((baseNet - pfAmt - sfAmt - pe) * 100) / 100;
+    var fmt = function(n){ return (n || 0).toLocaleString('en-ET', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    box.innerHTML =
+        `<span class="text-dark"><strong>Base Net:</strong> ${fmt(baseNet)} ETB</span>` +
+        `<span class="badge bg-light text-danger border">Service Fee (${sf}%): -${fmt(sfAmt)} ETB</span>` +
+        (pfAmt > 0 ? `<span class="badge bg-light text-danger border">Penalty Fee (${pf}%): -${fmt(pfAmt)} ETB</span>` : '') +
+        (pe > 0 ? `<span class="badge bg-warning text-dark border">Penalty: -${fmt(pe)} ETB</span>` : '') +
+        `<span class="text-success fw-bold ms-auto">Net After Fees: ${fmt(finalNet)} ETB</span>`;
+}
+function saveMahberatFees(btn){
+    var pf = document.getElementById('mahPenaltyFeeInput')?.value || '0';
+    var sf = document.getElementById('mahServiceFeeInput')?.value || '2';
+    var pe = document.getElementById('mahPenaltyEtbInput')?.value || '0';
+    var fd = new FormData();
+    fd.append('penaltyFeePct', pf);
+    fd.append('serviceFeePct', sf);
+    fd.append('penaltyEtb', pe);
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+    fetch('/Dashboard/Staff/Reports?handler=SaveMahberatFees', { method: 'POST', body: fd })
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+            btn.disabled = false;
+            if (d && d.success) {
+                btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Saved';
+                setTimeout(function(){ btn.innerHTML = orig; }, 1800);
+            } else {
+                btn.innerHTML = orig;
+                alert('Failed to save fees.');
+            }
+        })
+        .catch(function(){ btn.disabled = false; btn.innerHTML = orig; alert('Error saving fees.'); });
+}
+document.addEventListener('DOMContentLoaded', recalcMahberatFees);
+
 function openEditSummaryMeta(entityType, id, name, members, site, penaltyPct, remarks){
     document.getElementById('metaEntityType').value = entityType;
     document.getElementById('metaEntityId').value = id;
