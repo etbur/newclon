@@ -1282,6 +1282,69 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             return Page();
         }
 
+        public async Task<IActionResult> OnPostBillReceiptAsync(int id)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return RedirectToPage("/Login");
+
+            using var conn = new MySqlConnection(_connectionString);
+            int updated = await conn.ExecuteAsync(
+                "UPDATE staff_receipts SET status = 'Billed', updated_at = NOW() WHERE id = @Id AND status = 'Approved'",
+                new { Id = id });
+            try
+            {
+                await conn.ExecuteAsync(
+                    "UPDATE transport_requests SET status = 'Billed', updated_at = NOW() WHERE id IN (SELECT transport_request_id FROM staff_receipts WHERE id = @Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                    new { Id = id });
+            }
+            catch { }
+
+            if (updated > 0)
+            {
+                TempData["PaymentMessage"] = $"Receipt #{id} billed and sent to Financial → Mahberat Payment.";
+                return RedirectToPage("/Dashboard/Staff/MahberatPayment");
+            }
+            Message = "Receipt must be Approved before billing.";
+            IsSuccess = false;
+            LoadData(); LoadDefaults();
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostBillSelectedAsync(string ids)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return RedirectToPage("/Login");
+
+            var idList = (ids ?? "").Split(',').Select(s => s.Trim()).Where(s => int.TryParse(s, out _)).Select(int.Parse).ToList();
+            if (!idList.Any()) { Message = "No receipts selected."; IsSuccess = false; LoadData(); LoadDefaults(); return Page(); }
+
+            using var conn = new MySqlConnection(_connectionString);
+            int updated = await conn.ExecuteAsync(
+                "UPDATE staff_receipts SET status = 'Billed', updated_at = NOW() WHERE id IN @Ids AND status = 'Approved'",
+                new { Ids = idList });
+            try
+            {
+                await conn.ExecuteAsync(
+                    "UPDATE transport_requests SET status = 'Billed', updated_at = NOW() WHERE id IN (SELECT transport_request_id FROM staff_receipts WHERE id IN @Ids AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                    new { Ids = idList });
+            }
+            catch { }
+
+            if (updated > 0)
+            {
+                TempData["PaymentMessage"] = $"{updated} receipt(s) billed and sent to Financial → Mahberat Payment.";
+                return RedirectToPage("/Dashboard/Staff/MahberatPayment");
+            }
+            Message = "No Approved receipts selected to bill.";
+            IsSuccess = false;
+            LoadData(); LoadDefaults();
+            return Page();
+        }
+
         public async Task<IActionResult> OnPostPaySelectedAsync(string ids)
         {
             var userName = HttpContext.Session.GetString("UserName");

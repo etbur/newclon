@@ -41,7 +41,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                 "SELECT id, name, code FROM sub_cities WHERE is_active=1 ORDER BY name").ToList(); }
             catch { }
 
-            var conditions = new List<string> { "tr.status IN ('SubCityFinancePaid','Paid')" };
+            var conditions = new List<string> { "tr.status IN ('Billed','SubCityFinancePaid','Paid')" };
             var param = new DynamicParameters();
 
             if (SubCityId.HasValue && SubCityId > 0)
@@ -120,6 +120,29 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                     ON DUPLICATE KEY UPDATE setting_value = @Val",
                     new { Val = ratePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             }
+            return RedirectToPage();
+        }
+
+        public IActionResult OnPostMarkOutsourcePaid(int id)
+        {
+            var role = HttpContext.Session.GetString("UserRole");
+            var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
+            if (string.IsNullOrEmpty(role) ||
+                (!RoleHelper.IsAgencyRole(role) && !RoleHelper.IsDevAdmin(role) && !role.Equals("superadmin", StringComparison.OrdinalIgnoreCase)))
+                return RedirectToPage("/Login");
+
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                db.Execute(
+                    "UPDATE outsource_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
+                    new { Id = id, By = userName });
+                db.Execute(
+                    "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                    new { Id = id });
+            }
+            catch { }
+
             return RedirectToPage();
         }
     }

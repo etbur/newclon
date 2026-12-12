@@ -6,6 +6,7 @@ using CleaningManagmentSystem.Models;
 
 namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 {
+    [IgnoreAntiforgeryToken]
     public class OutsourcePaymentModel : PageModel
     {
         private readonly string _cs;
@@ -53,6 +54,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
                 return RedirectToPage("/Login");
 
+            if (TempData["PaymentMessage"] is string pm && !string.IsNullOrEmpty(pm))
+            {
+                Message = pm;
+                IsSuccess = true;
+            }
             LoadRows();
             return Page();
         }
@@ -66,19 +72,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
             try
             {
-                using var conn = new MySqlConnection(_cs);
-                if (sourceTable == "transport_requests")
-                {
-                    conn.Execute(
-                        "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id=@Id",
-                        new { Id = id });
-                }
-                else if (sourceTable == "outsource_receipts")
-                {
-                    conn.Execute(
-                        "UPDATE outsource_receipts SET status='Paid', approved_by=@By, approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
-                        new { Id = id, By = userName });
-                }
+                ApplyStatusUpdate(sourceTable, id, "Paid", userName);
                 Message = $"Outsource record #{id} marked as Paid.";
                 IsSuccess = true;
             }
@@ -88,8 +82,109 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 IsSuccess = false;
             }
 
+            if (TempData["PaymentMessage"] is string pm && !string.IsNullOrEmpty(pm))
+            {
+                Message = pm;
+                IsSuccess = true;
+            }
             LoadRows();
             return Page();
+        }
+
+        public IActionResult OnPostMarkClosed(string sourceTable, int id)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return RedirectToPage("/Login");
+
+            try
+            {
+                ApplyStatusUpdate(sourceTable, id, "Closed", userName);
+                Message = $"Outsource record #{id} marked as Closed.";
+                IsSuccess = true;
+            }
+            catch (Exception ex)
+            {
+                Message = $"Error closing outsource record: {ex.Message}";
+                IsSuccess = false;
+            }
+
+            if (TempData["PaymentMessage"] is string pm && !string.IsNullOrEmpty(pm))
+            {
+                Message = pm;
+                IsSuccess = true;
+            }
+            LoadRows();
+            return Page();
+        }
+
+        public IActionResult OnPostUpdateStatus([FromForm] string sourceTable, [FromForm] int id, [FromForm] string targetStatus)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return new JsonResult(new { success = false, message = "Unauthorized" });
+
+            if (targetStatus != "Closed")
+                return new JsonResult(new { success = false, message = "Only Agency can mark receipts as Paid." });
+
+            try
+            {
+                ApplyStatusUpdate(sourceTable, id, targetStatus, userName);
+                return new JsonResult(new { success = true, status = targetStatus });
+            }
+            catch (Exception ex)
+            {
+                return new JsonResult(new { success = false, message = ex.Message });
+            }
+        }
+
+        private void ApplyStatusUpdate(string sourceTable, int id, string targetStatus, string userName)
+        {
+            using var conn = new MySqlConnection(_cs);
+            if (sourceTable == "transport_requests")
+            {
+                if (targetStatus == "Paid")
+                {
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id=@Id",
+                        new { Id = id });
+                    conn.Execute(
+                        "UPDATE outsource_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE transport_request_id=@Id",
+                        new { Id = id, By = userName });
+                }
+                else if (targetStatus == "Closed")
+                {
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id=@Id",
+                        new { Id = id });
+                    conn.Execute(
+                        "UPDATE outsource_receipts SET status='Closed', updated_at=NOW() WHERE transport_request_id=@Id",
+                        new { Id = id });
+                }
+            }
+            else if (sourceTable == "outsource_receipts")
+            {
+                if (targetStatus == "Paid")
+                {
+                    conn.Execute(
+                        "UPDATE outsource_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
+                        new { Id = id, By = userName });
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                        new { Id = id });
+                }
+                else if (targetStatus == "Closed")
+                {
+                    conn.Execute(
+                        "UPDATE outsource_receipts SET status='Closed', updated_at=NOW() WHERE id=@Id",
+                        new { Id = id });
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                        new { Id = id });
+                }
+            }
         }
 
         private void LoadRows()
@@ -128,7 +223,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 LEFT JOIN outsource_companies oc ON oc.id = orx.company_id
                 LEFT JOIN vehicles v ON v.id = orx.vehicle_id
                 LEFT JOIN users du ON du.id = orx.driver_id
-                WHERE 1=1 {dateWhereOr}";
+                WHERE orx.status IN ('Billed', 'Paid', 'SubCityFinancePaid', 'Closed') {dateWhereOr}";
 
             // 2. Only transport_requests picked by Outsource's own drivers (not general Mahberat drivers)
             var trSql = $@"
@@ -151,6 +246,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 LEFT JOIN outsource_companies oc ON oc.id = du.outsource_company_id
                 LEFT JOIN vehicles v ON v.id = tr.vehicle_id
                 WHERE (LOWER(TRIM(COALESCE(du.role, ''))) = 'outsource_driver' OR du.outsource_company_id IS NOT NULL)
+                  AND tr.status IN ('Billed', 'Paid', 'SubCityFinancePaid', 'Closed')
                   AND tr.id NOT IN (SELECT COALESCE(transport_request_id, 0) FROM outsource_receipts WHERE transport_request_id IS NOT NULL)
                   {dateWhereTr}";
 

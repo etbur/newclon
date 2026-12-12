@@ -177,16 +177,19 @@
                         <th class="text-end">Gross (@Model.AgencyOutsourceRate.ToString("0.###"))</th>
                         <th class="text-end">Landfill (0.02)</th>
                         <th class="text-end">Net Payable (ETB)</th>
-                        <th class="text-center pe-3">Status</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-end pe-3">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (!Model.OutsourceItems.Any())
                     {
-                        <tr><td colspan="10" class="text-center py-4 text-muted">No outsource receipts found.</td></tr>
+                        <tr><td colspan="11" class="text-center py-4 text-muted">No outsource receipts found.</td></tr>
                     }
                     @foreach (var o in Model.OutsourceItems)
                     {
+                        var st = (string)(o.status ?? "Pending");
+                        var isPaidOrClosed = st is "Paid" or "Closed" or "SubCityFinancePaid";
                         <tr>
                             <td class="ps-4" style="font-family:monospace;">@o.receipt_number</td>
                             <td class="fw-semibold">@o.company_name</td>
@@ -197,7 +200,21 @@
                             <td class="text-end">@(((decimal)(o.gross_amount ?? 0m)).ToString("N2"))</td>
                             <td class="text-end text-danger">@(((decimal)(o.landfill_fee ?? 0m)).ToString("N2"))</td>
                             <td class="text-end fw-bold text-success">@(((decimal)(o.net_amount ?? 0m)).ToString("N2"))</td>
-                            <td class="text-center pe-3"><span class="badge bg-info text-dark">@o.status</span></td>
+                            <td class="text-center"><span class="badge @(isPaidOrClosed ? "bg-success" : "bg-primary")">@st</span></td>
+                            <td class="text-end pe-3">
+                                @if (!isPaidOrClosed)
+                                {
+                                    <form method="post" asp-page-handler="MarkOutsourcePaid" class="d-inline" onsubmit="return confirm('Mark outsource receipt @o.receipt_number as Paid?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@o.id" />
+                                        <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Mark Paid</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small"><i class="bi bi-check-circle-fill text-success me-1"></i>@st</span>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

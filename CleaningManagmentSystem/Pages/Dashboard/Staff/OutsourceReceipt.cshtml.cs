@@ -498,7 +498,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     LoadData(); return Page();
                 }
                 conn.Execute("UPDATE outsource_receipts SET status='Billed' WHERE id=@Id", new { Id = id });
-                Message = "Receipt marked as Billed."; IsSuccess = true;
+                TempData["PaymentMessage"] = $"Outsource receipt #{id} billed and sent to Financial → Outsource Payment.";
+                return RedirectToPage("/Dashboard/Staff/OutsourcePayment");
             }
             catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
             LoadData(); return Page();
@@ -604,10 +605,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     updated += conn.Execute(
                         "UPDATE outsource_receipts SET status='Billed' WHERE id=@Id AND status='Approved'",
                         new { Id = id });
-                Message   = updated > 0
-                    ? $"{updated} receipt(s) marked as Billed."
-                    : "No Approved receipts found to bill (they may already be billed).";
-                IsSuccess = updated > 0;
+                if (updated > 0)
+                {
+                    TempData["PaymentMessage"] = $"{updated} outsource receipt(s) billed and sent to Financial → Outsource Payment.";
+                    return RedirectToPage("/Dashboard/Staff/OutsourcePayment");
+                }
+                Message   = "No Approved receipts found to bill (they may already be billed).";
+                IsSuccess = false;
             }
             catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
             LoadData(); return Page();

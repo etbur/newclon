@@ -449,7 +449,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     LoadData(); LoadDefaults(); return Page();
                 }
                 conn.Execute("UPDATE private_company_receipts SET status='Billed' WHERE id=@Id", new { Id = id });
-                Message = "Receipt marked as Billed."; IsSuccess = true;
+                TempData["PaymentMessage"] = $"Private company receipt #{id} billed and sent to Financial → Mahberat Payment.";
+                return RedirectToPage("/Dashboard/Staff/MahberatPayment");
             }
             catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
             LoadData(); LoadDefaults(); return Page();
@@ -547,8 +548,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     updated += conn.Execute(
                         "UPDATE private_company_receipts SET status='Billed' WHERE id=@Id AND status='Approved'",
                         new { Id = id });
-                Message   = updated > 0 ? $"{updated} receipt(s) marked as Billed." : "No Approved receipts to bill.";
-                IsSuccess = updated > 0;
+                if (updated > 0)
+                {
+                    TempData["PaymentMessage"] = $"{updated} private company receipt(s) billed and sent to Financial → Mahberat Payment.";
+                    return RedirectToPage("/Dashboard/Staff/MahberatPayment");
+                }
+                Message   = "No Approved receipts to bill.";
+                IsSuccess = false;
             }
             catch (Exception ex) { Message = $"Error: {ex.Message}"; IsSuccess = false; }
             LoadData(); LoadDefaults(); return Page();

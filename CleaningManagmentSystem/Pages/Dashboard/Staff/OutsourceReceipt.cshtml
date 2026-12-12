@@ -97,7 +97,7 @@
                     <label class="form-label fw-semibold small">Status</label>
                     <select class="form-select form-select-sm live-filter" id="lf-status">
                         <option value="">All</option>
-                        @foreach (var s in new[]{"Approved","Paid","Closed","Rejected"})
+                        @foreach (var s in new[]{"Pending","Approved","Billed","Paid","Closed","Rejected"})
                         { <option value="@s.ToLower()">@s</option> }
                     </select>
                 </div>
@@ -267,40 +267,6 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="d-flex gap-3 flex-wrap px-4 py-2 border-bottom bg-light" id="ddSummary" style="font-size:.85rem"></div>
-
-                <!-- Fees & Deductions rate controls -->
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-4 py-2 border-bottom" style="background:#f1f5f9;font-size:.82rem">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-receipt text-primary"></i>
-                        <strong class="text-dark">Fees &amp; Deductions:</strong>
-                    </div>
-                    <div class="d-flex align-items-center gap-3 flex-wrap">
-                        <div class="d-flex align-items-center gap-1">
-                            <span class="text-muted small">Penalty Fee:</span>
-                            <div class="input-group input-group-sm" style="width:90px">
-                                <input type="number" step="0.5" min="0" max="100" id="ddTaxRateInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="renderDDTable()" />
-                                <span class="input-group-text p-1">%</span>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <span class="text-muted small">Service Fee:</span>
-                            <div class="input-group input-group-sm" style="width:90px">
-                                <input type="number" step="0.5" min="0" max="100" id="ddFeeRateInput" class="form-control form-control-sm text-end" value="@Model.SavedServiceFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="renderDDTable()" />
-                                <span class="input-group-text p-1">%</span>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <span class="text-muted small text-danger">Penalty:</span>
-                            <div class="input-group input-group-sm" style="width:115px">
-                                <input type="number" step="10" min="0" id="ddPenaltyInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="renderDDTable()" />
-                                <span class="input-group-text p-1" style="font-size:.7rem">ETB</span>
-                            </div>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="saveDDFees(this)">
-                            <i class="bi bi-save me-1"></i>Save Fees
-                        </button>
-                    </div>
-                </div>
 
                 <div class="modal-body p-0">
                     <ul class="nav nav-tabs px-3 pt-2" id="ddTabs">
@@ -529,27 +495,23 @@
 </div>
 
 <!-- ═══ SHARED FORMS (hidden) ════════════════════════════════════════════════ -->
-<form id="_sharedBillForm" method="post" action="/Dashboard/Staff/OutsourceReceipt" style="display:none">
+<form id="_sharedBillForm" method="post" action="/Dashboard/Staff/OutsourceReceipt?handler=MarkBilled" style="display:none">
     @Html.AntiForgeryToken()
-    <input type="hidden" name="handler" value="MarkBilled" />
     <input type="hidden" name="id" id="_billReceiptId" value="" />
 </form>
 
-<form id="_sharedPayForm" method="post" action="/Dashboard/Staff/OutsourceReceipt" style="display:none">
+<form id="_sharedPayForm" method="post" action="/Dashboard/Staff/OutsourceReceipt?handler=MarkPaid" style="display:none">
     @Html.AntiForgeryToken()
-    <input type="hidden" name="handler" value="MarkPaid" />
     <input type="hidden" name="id" id="_payReceiptId" value="" />
 </form>
 
-<form id="_sharedBillAllForm" method="post" action="/Dashboard/Staff/OutsourceReceipt" style="display:none">
+<form id="_sharedBillAllForm" method="post" action="/Dashboard/Staff/OutsourceReceipt?handler=BillAll" style="display:none">
     @Html.AntiForgeryToken()
-    <input type="hidden" name="handler" value="BillAll" />
     <input type="hidden" name="ids" id="_billAllIds" value="" />
 </form>
 
-<form id="_sharedPayAllForm" method="post" action="/Dashboard/Staff/OutsourceReceipt" style="display:none">
+<form id="_sharedPayAllForm" method="post" action="/Dashboard/Staff/OutsourceReceipt?handler=PayAll" style="display:none">
     @Html.AntiForgeryToken()
-    <input type="hidden" name="handler" value="PayAll" />
     <input type="hidden" name="ids" id="_payAllIds" value="" />
 </form>
 
@@ -687,26 +649,6 @@ function closeAllPaid(ids) {
     f.submit();
 }
 
-function saveDDFees(btn) {
-    var fd = new FormData();
-    fd.append('penaltyFeePct', document.getElementById('ddTaxRateInput')?.value || '0');
-    fd.append('serviceFeePct', document.getElementById('ddFeeRateInput')?.value || '2');
-    fd.append('penaltyEtb', document.getElementById('ddPenaltyInput')?.value || '0');
-    var orig = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
-    fetch('/Dashboard/Staff/OutsourceReceipt?handler=SaveFees', { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(d => {
-            btn.disabled = false;
-            if (d && d.success) {
-                btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Saved';
-                setTimeout(() => { btn.innerHTML = orig; }, 1800);
-            } else { btn.innerHTML = orig; alert('Failed to save fees.'); }
-        })
-        .catch(() => { btn.disabled = false; btn.innerHTML = orig; alert('Error saving fees.'); });
-}
-
 document.getElementById('payConfirmBtn').addEventListener('click', function() {
     if (!_pendingPayId) return;
     bootstrap.Modal.getInstance(document.getElementById('payConfirmModal')).hide();
@@ -770,7 +712,7 @@ const STATUS_PENDING  = ['Pending','Registered'];
 function statusBadge(s) {
     const map = {
         'Approved':           'bg-info text-dark',
-        'Billed':             'bg-info text-dark',
+        'Billed':             'bg-primary text-white',
         'Paid':               'bg-success text-white',
         'SubCityFinancePaid': 'bg-success text-white',
         'Closed':             'bg-dark text-white',
@@ -781,7 +723,7 @@ function statusBadge(s) {
     };
     const label = (s === 'Paid' || s === 'SubCityFinancePaid')
         ? 'Paid'
-        : (s === 'Closed' ? 'Closed' : ((s === 'Billed' || s === 'Approved') ? 'Approved' : (s === 'MahberatRejected' ? 'Rejected' : s)));
+        : (s === 'Closed' ? 'Closed' : (s === 'Billed' ? 'Billed' : (s === 'Approved' ? 'Approved' : (s === 'MahberatRejected' ? 'Rejected' : s))));
     return `<span class="badge ${map[s] || 'bg-secondary text-white'}">${label}</span>`;
 }
 
@@ -815,26 +757,12 @@ function openDriverDetail(driverName, plate, jsonStr) {
     var paidAmt      = paid.reduce((s, r)        => s + (r.total || 0), 0);
     var totalAmt     = _ddReceipts.reduce((s, r) => s + (r.total || 0), 0);
 
-    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value || 0);
-    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value || 2);
-    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value || 0);
-
-    var feeAmt     = Math.round(totalAmt * (feeRate / 100) * 100) / 100;
-    var taxAmt     = Math.round(totalAmt * (taxRate / 100) * 100) / 100;
-    var grandTotal = Math.round((totalAmt - feeAmt - taxAmt - penalty) * 100) / 100;
-
     document.getElementById('ddSummary').innerHTML =
         `<span><i class="bi bi-truck me-1 text-primary"></i><strong>Total Trips:</strong> <span class="badge bg-primary rounded-pill px-2 py-1 ms-1">${totalTrips}</span></span>
          <span class="vr"></span>
          <span><i class="bi bi-boxes me-1 text-secondary"></i><strong>Total KG:</strong> <strong>${fmt(totalKg)}</strong> kg</span>
          <span class="vr"></span>
-         <span class="text-dark fw-bold"><i class="bi bi-calculator me-1 text-secondary"></i>Subtotal: ${fmt(totalAmt)} ETB</span>
-         <span class="vr"></span>
-         <span class="badge bg-light text-danger border"><i class="bi bi-gear me-1 text-muted"></i>Fee (${feeRate}%): -${fmt(feeAmt)}</span>
-         ${taxAmt > 0 ? `<span class="badge bg-light text-danger border"><i class="bi bi-receipt me-1 text-muted"></i>Penalty Fee (${taxRate}%): -${fmt(taxAmt)}</span>` : ''}
-         ${penalty > 0 ? `<span class="badge bg-warning text-dark border"><i class="bi bi-exclamation-triangle me-1"></i>Penalty: -${fmt(penalty)}</span>` : ''}
-         <span class="vr"></span>
-         <span class="text-success fw-bold"><i class="bi bi-cash-stack me-1"></i>Net Payable: ${fmt(grandTotal)} ETB</span>
+         <span class="text-success fw-bold"><i class="bi bi-cash-stack me-1"></i>Total Amount: ${fmt(totalAmt)} ETB</span>
          <span class="vr"></span>
          <span class="text-info fw-bold"><i class="bi bi-check-circle me-1"></i>${approved.length} approved</span>
          <span class="vr"></span>
@@ -879,10 +807,7 @@ function openDriverDetail(driverName, plate, jsonStr) {
 }
 
 function getDDFeeParams() {
-    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value || 0);
-    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value || 2);
-    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value || 0);
-    return '&taxRate=' + encodeURIComponent(taxRate) + '&serviceFeeRate=' + encodeURIComponent(feeRate) + '&penaltyAmount=' + encodeURIComponent(penalty);
+    return '';
 }
 
 function exportDDToExcel() {
@@ -894,15 +819,8 @@ function exportDDToExcel() {
 
     var driverName = document.getElementById('ddDriverName')?.textContent?.trim() || 'Driver';
     var plate = document.getElementById('ddPlate')?.textContent?.replace('🚛', '')?.trim() || '';
-    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value) || 0;
-    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value) || 0;
-    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value) || 0;
-
     var totKg = data.reduce((s, r) => s + (r.kg || 0), 0);
     var totAmt = data.reduce((s, r) => s + (r.total || 0), 0);
-    var feeAmt     = Math.round(totAmt * (feeRate / 100) * 100) / 100;
-    var taxAmt     = Math.round(totAmt * (taxRate / 100) * 100) / 100;
-    var grandTotal = Math.round((totAmt - feeAmt - taxAmt - penalty) * 100) / 100;
     var avgPrice   = totKg > 0 ? (totAmt / totKg) : 0;
 
     var cleanDriver = driverName.replace(/[^a-zA-Z0-9_\-]/g, '_');
@@ -947,18 +865,12 @@ function exportDDToExcel() {
     });
 
     sheetData.push([]); // blank separator
-    // Summary & Deductions rows
-    sheetData.push(['FINANCIAL SUMMARY & DEDUCTIONS', '', '', '', '', '', '', '', '', '']);
+    // Summary rows
+    sheetData.push(['FINANCIAL SUMMARY', '', '', '', '', '', '', '', '', '']);
     sheetData.push(['Total Trips:', data.length, '', '', '', '', '', '', '', '']);
     sheetData.push(['Total Weight (kg):', Number(totKg.toFixed(2)), '', '', '', '', '', '', '', '']);
     sheetData.push(['Average Price/KG (ETB):', Number(avgPrice.toFixed(4)), '', '', '', '', '', '', '', '']);
-    sheetData.push(['Gross Subtotal (ETB):', '', '', '', '', '', '', '', Number(totAmt.toFixed(2)), '']);
-    sheetData.push(['Service Fee (' + feeRate + '%):', '', '', '', '', '', '', '', -Number(feeAmt.toFixed(2)), 'Deduction (-)']);
-    sheetData.push(['Penalty Fee (' + taxRate + '%):', '', '', '', '', '', '', '', -Number(taxAmt.toFixed(2)), 'Deduction (-)']);
-    if (penalty > 0) {
-        sheetData.push(['Penalty (ETB):', '', '', '', '', '', '', '', -Number(penalty.toFixed(2)), 'Deduction (-)']);
-    }
-    sheetData.push(['Grand Total (Net Payable ETB):', '', '', '', '', '', '', '', Number(grandTotal.toFixed(2)), 'Net Payable']);
+    sheetData.push(['Total Amount (ETB):', '', '', '', '', '', '', '', Number(totAmt.toFixed(2)), '']);
 
     if (typeof XLSX !== 'undefined') {
         var wb = XLSX.utils.book_new();
@@ -1147,11 +1059,11 @@ function renderDDTable() {
         var isApproved = STATUS_APPROVED.includes(r.status);
         var isPending  = STATUS_PENDING.includes(r.status);
 
-        var payBtn = isApproved
-            ? `<button type="button" class="btn btn-sm btn-success me-1" onclick="confirmPay(${r.id})"><i class="bi bi-cash-coin"></i> Pay</button>`
+        var billBtn = (r.status === 'Approved')
+            ? `<button type="button" class="btn btn-sm btn-primary me-1" onclick="confirmBill(${r.id})"><i class="bi bi-receipt"></i> Bill</button>`
             : '';
-        var closeBtn = (r.status === 'Paid' || r.status === 'SubCityFinancePaid')
-            ? `<button type="button" class="btn btn-sm btn-dark me-1" onclick="confirmClose(${r.id})"><i class="bi bi-lock-fill"></i> Close</button>`
+        var finBtn = (r.status === 'Billed')
+            ? `<a href="/Dashboard/Staff/OutsourcePayment" class="btn btn-sm btn-outline-success me-1"><i class="bi bi-cash-coin"></i> Payment</a>`
             : '';
         var editBtn = (!STATUS_PAID.includes(r.status))
             ? `<a href="/Dashboard/Staff/OutsourceReceipt?handler=Edit&editId=${r.id}" class="btn btn-sm btn-warning me-1" title="Edit"><i class="bi bi-pencil"></i></a>`
@@ -1179,32 +1091,15 @@ function renderDDTable() {
             <td class="text-end text-nowrap text-muted">${priceCell}</td>
             <td class="text-end text-nowrap fw-semibold">${totalCell}</td>
             <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
-            <td class="text-center text-nowrap">${pendingNote}${editBtn}${payBtn}${closeBtn}${invoiceBtn}</td>
+            <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${finBtn}${invoiceBtn}</td>
         </tr>`;
     }).join('');
 
-    // Dynamic table footer with Subtotal, Deductions (Service Fee, Tax, Penalty), and Net Payable
+    // Dynamic table footer with Total Trips, KG, and Amount
     var totKg = _ddFiltered.reduce((s, r) => s + (r.kg || 0), 0);
     var totAmt = _ddFiltered.reduce((s, r) => s + (r.total || 0), 0);
 
-    var taxRate = parseFloat(document.getElementById('ddTaxRateInput')?.value) || 0;
-    var feeRate = parseFloat(document.getElementById('ddFeeRateInput')?.value) || 0;
-    var penalty = parseFloat(document.getElementById('ddPenaltyInput')?.value) || 0;
-
-    var feeAmt     = Math.round(totAmt * (feeRate / 100) * 100) / 100;
-    var taxAmt     = Math.round(totAmt * (taxRate / 100) * 100) / 100;
-    var grandTotal = Math.round((totAmt - feeAmt - taxAmt - penalty) * 100) / 100;
-
     if (tfoot) {
-        var penaltyRow = penalty > 0 ? `
-            <tr style="background:#fff7ed">
-                <td colspan="6" class="text-end py-1 text-danger fw-semibold" style="font-size:.82rem">Penalty (ETB):</td>
-                <td class="text-end py-1 text-muted">—</td>
-                <td class="text-end py-1 text-muted">—</td>
-                <td class="text-end py-1 fw-bold text-danger text-nowrap" style="font-size:.85rem">- ${fmt(penalty)} ETB</td>
-                <td colspan="2"></td>
-            </tr>` : '';
-
         tfoot.innerHTML = `
             <tr class="table-light" style="border-top:2px solid #cbd5e1;background:#f8fafc">
                 <td colspan="6" class="text-end py-2 fw-bold text-dark">
@@ -1215,34 +1110,8 @@ function renderDDTable() {
                     <i class="bi bi-boxes me-1 text-secondary"></i>${fmt(totKg)} kg
                 </td>
                 <td class="text-end py-2 text-muted">—</td>
-                <td class="text-end py-2 fw-bold text-dark text-nowrap" style="font-size:.88rem">
-                    Subtotal: ${fmt(totAmt)} ETB
-                </td>
-                <td colspan="2"></td>
-            </tr>
-            <tr style="background:#f8fafc">
-                <td colspan="6" class="text-end py-1 text-muted" style="font-size:.82rem">Service Fee (${feeRate}%):</td>
-                <td class="text-end py-1 text-muted">—</td>
-                <td class="text-end py-1 text-muted">—</td>
-                <td class="text-end py-1 fw-semibold text-danger text-nowrap" style="font-size:.85rem">- ${fmt(feeAmt)} ETB</td>
-                <td colspan="2"></td>
-            </tr>
-            <tr style="background:#f8fafc">
-                <td colspan="6" class="text-end py-1 text-muted" style="font-size:.82rem">Penalty Fee (${taxRate}%):</td>
-                <td class="text-end py-1 text-muted">—</td>
-                <td class="text-end py-1 text-muted">—</td>
-                <td class="text-end py-1 fw-semibold text-danger text-nowrap" style="font-size:.85rem">- ${fmt(taxAmt)} ETB</td>
-                <td colspan="2"></td>
-            </tr>
-            ${penaltyRow}
-            <tr style="background:#e0f2fe;border-top:1.5px solid #0284c7">
-                <td colspan="6" class="text-end py-2 fw-bold text-primary" style="font-size:.9rem">
-                    <i class="bi bi-check2-circle me-1"></i>Grand Total (Net Payable):
-                </td>
-                <td class="text-end py-2 text-muted">—</td>
-                <td class="text-end py-2 text-muted">—</td>
                 <td class="text-end py-2 fw-bold text-success text-nowrap" style="font-size:1rem">
-                    ${fmt(grandTotal)} ETB
+                    ${fmt(totAmt)} ETB
                 </td>
                 <td colspan="2"></td>
             </tr>`;

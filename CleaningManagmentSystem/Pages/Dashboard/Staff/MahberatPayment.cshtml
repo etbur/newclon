@@ -12,9 +12,14 @@
         .Select(g => {
             var kg = g.Sum(x => x.Kilogram);
             var gross = Math.Round(kg * ratePerKg, 2);
-            var penalty = 0m;
+            var hasOv = Model.MahberatFeeOverrides.TryGetValue(g.Key, out var ov);
+            var pfPct = hasOv ? ov!.PenaltyFeePct : Model.SavedPenaltyFeePct;
+            var sfPct = hasOv ? ov!.ServiceFeePct : Model.SavedServiceFeePct;
+            var peEtb = hasOv ? ov!.PenaltyEtb : Model.SavedPenaltyEtb;
+            var penalty = Math.Round(gross * (pfPct / 100m), 2) + peEtb;
+            var serviceFee = Math.Round(gross * (sfPct / 100m), 2);
             var landfill = Math.Round(kg * landfillRate, 2);
-            var net = Math.Round(gross - landfill - penalty, 2);
+            var net = Math.Round(gross - landfill - serviceFee - penalty, 2);
             return new {
                 Name = g.Key,
                 WeredaName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
@@ -24,7 +29,11 @@
                 DriverCount = g.Select(x => x.DriverName).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 TotalKg = kg,
                 GrossAmount = gross,
+                PenaltyFeePct = pfPct,
+                ServiceFeePct = sfPct,
+                PenaltyEtb = peEtb,
                 PenaltyAmount = penalty,
+                ServiceFeeAmount = serviceFee,
                 LandfillFee = landfill,
                 NetAmount = net,
                 TotalAmount = g.Sum(x => x.TotalAmount),
@@ -51,6 +60,7 @@
     var sumKg = mahberatGroups.Sum(x => x.TotalKg);
     var sumGross = mahberatGroups.Sum(x => x.GrossAmount);
     var sumPenalty = mahberatGroups.Sum(x => x.PenaltyAmount);
+    var sumServiceFee = mahberatGroups.Sum(x => x.ServiceFeeAmount);
     var sumLandfill = mahberatGroups.Sum(x => x.LandfillFee);
     var sumNet = mahberatGroups.Sum(x => x.NetAmount);
     var dateLabel = (!string.IsNullOrEmpty(Model.FromDate) || !string.IsNullOrEmpty(Model.ToDate))
@@ -121,6 +131,47 @@
             Landfill Fee: <strong>@landfillRate ETB/kg</strong>
         </div>
 
+        <!-- Main Table Fees & Deductions Controls -->
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 mb-3 rounded-3 border no-print" style="background:#f1f5f9;font-size:.82rem">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-sliders text-primary"></i>
+                <strong class="text-dark">Apply Fees:</strong>
+                <select id="tblTargetMahberat" class="form-select form-select-sm" style="width:auto;min-width:170px" onchange="onSelectTargetMahberat()">
+                    <option value="__ALL__">All Mahberats</option>
+                    @foreach (var g in mahberatGroups)
+                    {
+                        <option value="@g.Name">@g.Name (@g.WeredaName)</option>
+                    }
+                </select>
+            </div>
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <div class="d-flex align-items-center gap-1">
+                    <span class="text-muted small">Penalty Fee:</span>
+                    <div class="input-group input-group-sm" style="width:90px">
+                        <input type="number" step="0.5" min="0" max="100" id="tblPenaltyFeeInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="onMainFeeInput()" />
+                        <span class="input-group-text p-1">%</span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <span class="text-muted small">Service Fee:</span>
+                    <div class="input-group input-group-sm" style="width:90px">
+                        <input type="number" step="0.5" min="0" max="100" id="tblServiceFeeInput" class="form-control form-control-sm text-end" value="@Model.SavedServiceFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="onMainFeeInput()" />
+                        <span class="input-group-text p-1">%</span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <span class="text-muted small text-danger">Penalty:</span>
+                    <div class="input-group input-group-sm" style="width:115px">
+                        <input type="number" step="10" min="0" id="tblPenaltyEtbInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="onMainFeeInput()" />
+                        <span class="input-group-text p-1" style="font-size:.7rem">ETB</span>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="tblSaveFeesBtn" onclick="saveMainTableFees(this)">
+                    <i class="bi bi-save me-1"></i>Save Fees
+                </button>
+            </div>
+        </div>
+
         <div class="table-responsive">
             <table class="mah-pay-table">
                 <thead>
@@ -132,18 +183,19 @@
                         <th style="min-width:105px">ሳይት ስም</th>
                         <th style="min-width:110px">የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ</th>
                         <th style="width:65px">ምልልስ</th>
-                        <th style="min-width:125px">ያልተጣራ ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * @ratePerKg ብር)</th>
-                        <th style="min-width:125px">በመደበኛ ጽዳት ችግር ምክንያት 15% የተቀረጠ ገንዘብ በብር (የቅጣት ካለ)</th>
-                        <th style="min-width:120px">የላንድፊል አገልግሎት ክፍያ<br/>(የተሰበሰበ ደረቅ ቆሻሻ በኪ.ግ * @landfillRate)</th>
-                        <th style="min-width:130px">የተጣራ ክፍያ<br/>(ያልተጣራ ክፍያ - የላንድፊል አገልግሎት ክፍያ - የጽዳት ቅጣት)</th>
-                        <th style="min-width:95px">ምርመራ</th>
+                        <th style="min-width:120px">ያልተጣራ ክፍያ<br/>(ኪ.ግ * @ratePerKg ብር)</th>
+                        <th style="min-width:120px">ቅጣት<br/>(Penalty Fee % + ETB)</th>
+                        <th style="min-width:110px">የአገልግሎት ክፍያ<br/>(Service Fee %)</th>
+                        <th style="min-width:110px">የላንድፊል ክፍያ<br/>(ኪ.ግ * @landfillRate)</th>
+                        <th style="min-width:125px">የተጣራ ክፍያ<br/>(Net Payable)</th>
+                        <th style="min-width:90px">ምርመራ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (!mahberatGroups.Any())
                     {
                         <tr>
-                            <td colspan="12" class="text-center py-4 text-muted">No Mahberat payment records found.</td>
+                            <td colspan="13" class="text-center py-4 text-muted">No Mahberat payment records found.</td>
                         </tr>
                     }
                     else
@@ -153,7 +205,11 @@
                         {
                             sn++;
                             var jsonPayload = JsonSerializer.Serialize(g);
-                            <tr class="mg-row" data-name="@($"{g.Name} {g.WeredaName}".ToLower())">
+                            <tr class="mg-row"
+                                data-name="@($"{g.Name} {g.WeredaName}".ToLower())"
+                                data-mahberat="@g.Name"
+                                data-gross="@g.GrossAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                data-landfill="@g.LandfillFee.ToString(System.Globalization.CultureInfo.InvariantCulture)">
                                 <td class="text-center fw-semibold">@sn</td>
                                 <td class="text-center">@g.WeredaName</td>
                                 <td class="fw-semibold">
@@ -167,9 +223,10 @@
                                 <td class="text-end fw-semibold">@g.TotalKg.ToString("N0")</td>
                                 <td class="text-center fw-semibold">@g.TotalTrips</td>
                                 <td class="text-end">@g.GrossAmount.ToString("N2")</td>
-                                <td class="text-end @(g.PenaltyAmount > 0 ? "text-danger fw-semibold" : "")">@(g.PenaltyAmount > 0 ? g.PenaltyAmount.ToString("N2") : "0")</td>
-                                <td class="text-end">@(g.LandfillFee > 0 ? g.LandfillFee.ToString("N2") : "0")</td>
-                                <td class="text-end fw-bold text-success">@g.NetAmount.ToString("N2")</td>
+                                <td class="text-end mg-penalty @(g.PenaltyAmount > 0 ? "text-danger fw-semibold" : "")">@(g.PenaltyAmount > 0 ? g.PenaltyAmount.ToString("N2") : "0.00")</td>
+                                <td class="text-end mg-service @(g.ServiceFeeAmount > 0 ? "text-danger" : "")">@(g.ServiceFeeAmount > 0 ? g.ServiceFeeAmount.ToString("N2") : "0.00")</td>
+                                <td class="text-end">@(g.LandfillFee > 0 ? g.LandfillFee.ToString("N2") : "0.00")</td>
+                                <td class="text-end fw-bold text-success mg-net">@g.NetAmount.ToString("N2")</td>
                                 <td class="small text-muted">@g.Remarks</td>
                             </tr>
                         }
@@ -188,9 +245,10 @@
                             </td>
                             <td class="text-center">@sumTrips.ToString("N0")</td>
                             <td class="text-end">@sumGross.ToString("N2")</td>
-                            <td class="text-end">@sumPenalty.ToString("N2")</td>
+                            <td class="text-end text-danger" id="sumPenaltyCell">@sumPenalty.ToString("N2")</td>
+                            <td class="text-end text-danger" id="sumServiceCell">@sumServiceFee.ToString("N2")</td>
                             <td class="text-end">@sumLandfill.ToString("N2")</td>
-                            <td class="text-end text-success">@sumNet.ToString("N2")</td>
+                            <td class="text-end text-success" id="sumNetCell">@sumNet.ToString("N2")</td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -221,6 +279,41 @@
                 <!-- Modal Summary KPI Strip -->
                 <div class="row g-2 mb-3" id="mdKpiStrip"></div>
 
+                <!-- Fees & Deductions rate controls (applied to selected Mahberat) -->
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 mb-3 rounded-3 border bg-white no-print" style="font-size:.82rem">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-receipt text-primary"></i>
+                        <strong class="text-dark">Fees &amp; Deductions:</strong>
+                    </div>
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="text-muted small">Penalty Fee:</span>
+                            <div class="input-group input-group-sm" style="width:90px">
+                                <input type="number" step="0.5" min="0" max="100" id="mdPenaltyFeeInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="applyMahberatFees()" />
+                                <span class="input-group-text p-1">%</span>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="text-muted small">Service Fee:</span>
+                            <div class="input-group input-group-sm" style="width:90px">
+                                <input type="number" step="0.5" min="0" max="100" id="mdServiceFeeInput" class="form-control form-control-sm text-end" value="@Model.SavedServiceFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="applyMahberatFees()" />
+                                <span class="input-group-text p-1">%</span>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="text-muted small text-danger">Penalty:</span>
+                            <div class="input-group input-group-sm" style="width:115px">
+                                <input type="number" step="10" min="0" id="mdPenaltyEtbInput" class="form-control form-control-sm text-end" value="@Model.SavedPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture)" oninput="applyMahberatFees()" />
+                                <span class="input-group-text p-1" style="font-size:.7rem">ETB</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="mdSaveFeesBtn" onclick="saveMahberatModalFees(this)">
+                            <i class="bi bi-save me-1"></i>Save Fees
+                        </button>
+                    </div>
+                    <div class="w-100 d-flex align-items-center gap-2 flex-wrap pt-2 border-top mt-1 small" id="mdFeeBreakdown"></div>
+                </div>
+
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-person-badge me-1"></i>ሹፌሮች / Drivers in this Mahberat</span>
                     <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="selectDriverCard(null)">Show All Drivers</button>
@@ -233,7 +326,9 @@
                             <span class="fw-bold text-dark" id="mdTripsHeader">All Trips</span>
                             <div class="btn-group btn-group-sm" role="group">
                                 <button type="button" class="btn btn-dark md-st-btn" data-st="all" onclick="setMdStatus('all',this)">All</button>
+                                <button type="button" class="btn btn-outline-secondary md-st-btn" data-st="billed" onclick="setMdStatus('billed',this)">Billed</button>
                                 <button type="button" class="btn btn-outline-secondary md-st-btn" data-st="paid" onclick="setMdStatus('paid',this)">Paid</button>
+                                <button type="button" class="btn btn-outline-secondary md-st-btn" data-st="closed" onclick="setMdStatus('closed',this)">Closed</button>
                                 <button type="button" class="btn btn-outline-secondary md-st-btn" data-st="open" onclick="setMdStatus('open',this)">Open</button>
                             </div>
                         </div>
@@ -254,6 +349,7 @@
                                     <th class="text-end">Price/KG</th>
                                     <th class="text-end">Amount (ETB)</th>
                                     <th>Status</th>
+                                    <th class="text-end no-print">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="mdTripsBody"></tbody>
@@ -270,6 +366,101 @@ var _currentMahberat = null;
 var _selectedDriver  = null;
 var _mdStatusFilter  = 'all';
 var _allRowsForExport = @Html.Raw(JsonSerializer.Serialize(Model.Rows));
+var _globalFees = {
+    pf: @Model.SavedPenaltyFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    sf: @Model.SavedServiceFeePct.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    pe: @Model.SavedPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture)
+};
+var _mahberatOverrides = @Html.Raw(JsonSerializer.Serialize(Model.MahberatFeeOverrides));
+
+function getFeesForMahberat(name) {
+    if (name && _mahberatOverrides) {
+        var k = Object.keys(_mahberatOverrides).find(x => x.toLowerCase() === name.toLowerCase());
+        if (k) {
+            var o = _mahberatOverrides[k];
+            return { pf: Number(o.PenaltyFeePct || 0), sf: Number(o.ServiceFeePct || 0), pe: Number(o.PenaltyEtb || 0) };
+        }
+    }
+    return { pf: _globalFees.pf, sf: _globalFees.sf, pe: _globalFees.pe };
+}
+
+function onSelectTargetMahberat() {
+    var target = document.getElementById('tblTargetMahberat')?.value || '__ALL__';
+    var f = (target === '__ALL__') ? _globalFees : getFeesForMahberat(target);
+    document.getElementById('tblPenaltyFeeInput').value = f.pf;
+    document.getElementById('tblServiceFeeInput').value = f.sf;
+    document.getElementById('tblPenaltyEtbInput').value = f.pe;
+}
+
+function onMainFeeInput() {
+    var target = document.getElementById('tblTargetMahberat')?.value || '__ALL__';
+    var pf = parseFloat(document.getElementById('tblPenaltyFeeInput')?.value || '0') || 0;
+    var sf = parseFloat(document.getElementById('tblServiceFeeInput')?.value || '0') || 0;
+    var pe = parseFloat(document.getElementById('tblPenaltyEtbInput')?.value || '0') || 0;
+    if (target === '__ALL__') {
+        _globalFees = { pf: pf, sf: sf, pe: pe };
+        _mahberatOverrides = {};
+    } else {
+        _mahberatOverrides[target] = { PenaltyFeePct: pf, ServiceFeePct: sf, PenaltyEtb: pe };
+    }
+    recalcMainTable();
+}
+
+function recalcMainTable() {
+    var fmt2 = function(n) { return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var sumPen = 0, sumSrv = 0, sumNet = 0;
+    document.querySelectorAll('tr.mg-row').forEach(function(tr) {
+        var name = tr.dataset.mahberat || '';
+        var gross = parseFloat(tr.dataset.gross || '0') || 0;
+        var landfill = parseFloat(tr.dataset.landfill || '0') || 0;
+        var f = getFeesForMahberat(name);
+        var pen = Math.round(gross * (f.pf / 100) * 100) / 100 + f.pe;
+        var srv = Math.round(gross * (f.sf / 100) * 100) / 100;
+        var net = Math.round((gross - landfill - srv - pen) * 100) / 100;
+        sumPen += pen; sumSrv += srv; sumNet += net;
+
+        var penCell = tr.querySelector('.mg-penalty');
+        var srvCell = tr.querySelector('.mg-service');
+        var netCell = tr.querySelector('.mg-net');
+        if (penCell) {
+            penCell.textContent = fmt2(pen);
+            penCell.className = 'text-end mg-penalty ' + (pen > 0 ? 'text-danger fw-semibold' : '');
+        }
+        if (srvCell) {
+            srvCell.textContent = fmt2(srv);
+            srvCell.className = 'text-end mg-service ' + (srv > 0 ? 'text-danger' : '');
+        }
+        if (netCell) netCell.textContent = fmt2(net);
+    });
+    var sp = document.getElementById('sumPenaltyCell'); if (sp) sp.textContent = fmt2(sumPen);
+    var ss = document.getElementById('sumServiceCell'); if (ss) ss.textContent = fmt2(sumSrv);
+    var sn = document.getElementById('sumNetCell');     if (sn) sn.textContent = fmt2(sumNet);
+}
+
+function saveMainTableFees(btn) {
+    var target = document.getElementById('tblTargetMahberat')?.value || '__ALL__';
+    var pf = document.getElementById('tblPenaltyFeeInput')?.value || '0';
+    var sf = document.getElementById('tblServiceFeeInput')?.value || '2';
+    var pe = document.getElementById('tblPenaltyEtbInput')?.value || '0';
+    var fd = new FormData();
+    fd.append('targetMahberat', target);
+    fd.append('penaltyFeePct', pf);
+    fd.append('serviceFeePct', sf);
+    fd.append('penaltyEtb', pe);
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+    fetch('/Dashboard/Staff/MahberatPayment?handler=SaveFees', { method: 'POST', body: fd })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            btn.disabled = false;
+            if (d && d.success) {
+                btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Saved';
+                setTimeout(function() { btn.innerHTML = orig; }, 1800);
+            } else { btn.innerHTML = orig; alert('Failed to save fees.'); }
+        })
+        .catch(function() { btn.disabled = false; btn.innerHTML = orig; alert('Error saving fees.'); });
+}
 
 function filterMahberatGroups() {
     var q = (document.getElementById('mpSearch').value || '').trim().toLowerCase();
@@ -286,17 +477,79 @@ function openMahberatModal(grp) {
         b.className = b.dataset.st === 'all' ? 'btn btn-dark md-st-btn' : 'btn btn-outline-secondary md-st-btn';
     });
     document.getElementById('mdTitle').innerHTML = '<i class="bi bi-building text-success me-2"></i>' + grp.Name + ' (' + grp.WeredaName + ')';
-    document.getElementById('mdSubtitle').textContent = grp.TotalTrips + ' trip(s) · ' + grp.DriverCount + ' driver(s) · ' + Number(grp.TotalKg).toLocaleString() + ' kg · Net ETB ' + Number(grp.NetAmount).toLocaleString(undefined,{minimumFractionDigits:2});
-    document.getElementById('mdKpiStrip').innerHTML = `
-        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ምልልስ / Trips</div><div class="fw-bold fs-6">${grp.TotalTrips}</div></div></div>
-        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ጠቅላላ ኪ.ግ / Total KG</div><div class="fw-bold fs-6 text-primary">${Number(grp.TotalKg).toLocaleString()}</div></div></div>
-        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ያልተጣራ / Gross (1.7)</div><div class="fw-bold fs-6">ETB ${Number(grp.GrossAmount).toLocaleString(undefined,{minimumFractionDigits:2})}</div></div></div>
-        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">የተጣራ / Net Payable</div><div class="fw-bold fs-6 text-success">ETB ${Number(grp.NetAmount).toLocaleString(undefined,{minimumFractionDigits:2})}</div></div></div>`;
+    var f = getFeesForMahberat(grp.Name);
+    document.getElementById('mdPenaltyFeeInput').value = f.pf;
+    document.getElementById('mdServiceFeeInput').value = f.sf;
+    document.getElementById('mdPenaltyEtbInput').value = f.pe;
+    applyMahberatFees();
     document.getElementById('mdExportBtn').onclick = function() { exportSingleMahberatCsv(grp); };
     document.getElementById('mdTripSearch').value = '';
     renderDriverCards();
     renderMdTrips();
     new bootstrap.Modal(document.getElementById('mahberatDetailModal')).show();
+}
+
+function getMahberatFeeCalc(grp) {
+    var gross = Number(grp.GrossAmount || 0);
+    var landfill = Number(grp.LandfillFee || 0);
+    var pf = parseFloat(document.getElementById('mdPenaltyFeeInput')?.value || '0') || 0;
+    var sf = parseFloat(document.getElementById('mdServiceFeeInput')?.value || '0') || 0;
+    var pe = parseFloat(document.getElementById('mdPenaltyEtbInput')?.value || '0') || 0;
+    var pfAmt = Math.round(gross * (pf / 100) * 100) / 100;
+    var sfAmt = Math.round(gross * (sf / 100) * 100) / 100;
+    var netAfterFees = Math.round((gross - landfill - sfAmt - pfAmt - pe) * 100) / 100;
+    return { pf: pf, sf: sf, pe: pe, pfAmt: pfAmt, sfAmt: sfAmt, landfill: landfill, netAfterFees: netAfterFees };
+}
+
+function applyMahberatFees() {
+    if (!_currentMahberat) return;
+    var grp = _currentMahberat;
+    var calc = getMahberatFeeCalc(grp);
+    _mahberatOverrides[grp.Name] = { PenaltyFeePct: calc.pf, ServiceFeePct: calc.sf, PenaltyEtb: calc.pe };
+    recalcMainTable();
+    var fmt2 = function(n) { return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+    document.getElementById('mdSubtitle').textContent = grp.TotalTrips + ' trip(s) · ' + grp.DriverCount + ' driver(s) · ' + Number(grp.TotalKg).toLocaleString() + ' kg · Net ETB ' + fmt2(calc.netAfterFees);
+    document.getElementById('mdKpiStrip').innerHTML = `
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ምልልስ / Trips</div><div class="fw-bold fs-6">${grp.TotalTrips}</div></div></div>
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ጠቅላላ ኪ.ግ / Total KG</div><div class="fw-bold fs-6 text-primary">${Number(grp.TotalKg).toLocaleString()}</div></div></div>
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ያልተጣራ / Gross (1.7)</div><div class="fw-bold fs-6">ETB ${fmt2(grp.GrossAmount)}</div></div></div>
+        <div class="col-6 col-md-3"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">የተጣራ / Net Payable</div><div class="fw-bold fs-6 text-success">ETB ${fmt2(calc.netAfterFees)}</div></div></div>`;
+
+    document.getElementById('mdFeeBreakdown').innerHTML =
+        `<span><strong>Landfill (0.02/kg):</strong> -ETB ${fmt2(calc.landfill)}</span>` +
+        `<span class="badge bg-light text-danger border">Service Fee (${calc.sf}%): -ETB ${fmt2(calc.sfAmt)}</span>` +
+        (calc.pfAmt > 0 ? `<span class="badge bg-light text-danger border">Penalty Fee (${calc.pf}%): -ETB ${fmt2(calc.pfAmt)}</span>` : '') +
+        (calc.pe > 0 ? `<span class="badge bg-warning text-dark border">Penalty: -ETB ${fmt2(calc.pe)}</span>` : '') +
+        `<span class="ms-auto fw-bold text-success">Final Net Payable: ETB ${fmt2(calc.netAfterFees)}</span>`;
+}
+
+function saveMahberatModalFees(btn) {
+    if (!_currentMahberat) return;
+    var pf = document.getElementById('mdPenaltyFeeInput')?.value || '0';
+    var sf = document.getElementById('mdServiceFeeInput')?.value || '2';
+    var pe = document.getElementById('mdPenaltyEtbInput')?.value || '0';
+    var fd = new FormData();
+    fd.append('targetMahberat', _currentMahberat.Name);
+    fd.append('penaltyFeePct', pf);
+    fd.append('serviceFeePct', sf);
+    fd.append('penaltyEtb', pe);
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+    fetch('/Dashboard/Staff/MahberatPayment?handler=SaveFees', { method: 'POST', body: fd })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            btn.disabled = false;
+            if (d && d.success) {
+                btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Saved';
+                setTimeout(function() { btn.innerHTML = orig; }, 1800);
+            } else {
+                btn.innerHTML = orig;
+                alert('Failed to save fees.');
+            }
+        })
+        .catch(function() { btn.disabled = false; btn.innerHTML = orig; alert('Error saving fees.'); });
 }
 
 function setMdStatus(st, btn) {
@@ -348,7 +601,9 @@ function renderMdTrips() {
         if (_selectedDriver && d.DriverName.toLowerCase() !== _selectedDriver.toLowerCase()) return;
         d.Items.forEach(function(it) {
             var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(it.Status);
-            if (_mdStatusFilter === 'paid' && !isPaid) return;
+            if (_mdStatusFilter === 'billed' && it.Status !== 'Billed') return;
+            if (_mdStatusFilter === 'paid' && !['Paid','SubCityFinancePaid'].includes(it.Status)) return;
+            if (_mdStatusFilter === 'closed' && it.Status !== 'Closed') return;
             if (_mdStatusFilter === 'open' && isPaid) return;
             items.push(it);
         });
@@ -361,12 +616,21 @@ function renderMdTrips() {
     document.getElementById('mdTripsHeader').textContent = (_selectedDriver ? _selectedDriver + ' — ' : 'All Drivers — ') + items.length + ' trip(s)';
     var tbody = document.getElementById('mdTripsBody');
     if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">No trips found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" class="text-center text-muted py-4">No trips found.</td></tr>';
         return;
     }
     tbody.innerHTML = items.map(function(r, i) {
-        var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(r.Status);
+        var st = r.Status || '';
+        var badgeCls = st === 'Closed' ? 'bg-secondary' : (st === 'Paid' || st === 'SubCityFinancePaid') ? 'bg-success' : st === 'Billed' ? 'bg-primary' : st === 'Approved' ? 'bg-info text-dark' : 'bg-warning text-dark';
         var isOut  = (r.DriverRole || '').toLowerCase() === 'outsource_driver';
+        var actionHtml = '';
+        if (st === 'Closed') {
+            actionHtml = '<span class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Closed</span>';
+        } else if (st === 'Paid' || st === 'SubCityFinancePaid') {
+            actionHtml = `<button type="button" class="btn btn-xs btn-dark rounded-pill px-2 py-0" style="font-size:.72rem" onclick='updateMdRowStatus(${JSON.stringify(r.SourceTable)}, ${r.Id}, "Closed", this)'><i class="bi bi-check2-all me-1"></i>Close</button>`;
+        } else {
+            actionHtml = '<span class="badge bg-light text-primary border" style="font-size:.7rem"><i class="bi bi-hourglass-split me-1"></i>Awaiting Agency Pay</span>';
+        }
         return `<tr>
             <td class="text-muted">${i+1}</td>
             <td class="text-nowrap"><strong>${r.Date}</strong><div class="small text-muted">${r.Time}</div></td>
@@ -378,9 +642,39 @@ function renderMdTrips() {
             <td class="text-end text-nowrap fw-semibold">${Number(r.Kilogram).toLocaleString()} kg</td>
             <td class="text-end text-nowrap text-muted">${r.PricePerKg > 0 ? Number(r.PricePerKg).toFixed(2) : '—'}</td>
             <td class="text-end text-nowrap fw-bold text-success">${Number(r.TotalAmount).toLocaleString(undefined,{minimumFractionDigits:2})}</td>
-            <td><span class="badge ${isPaid ? 'bg-success' : 'bg-primary'}">${r.Status}</span></td>
+            <td><span class="badge ${badgeCls}">${st}</span></td>
+            <td class="text-end text-nowrap no-print">${actionHtml}</td>
         </tr>`;
     }).join('');
+}
+
+function updateMdRowStatus(sourceTable, id, targetStatus, btn) {
+    var fd = new FormData();
+    fd.append('sourceTable', sourceTable);
+    fd.append('id', id);
+    fd.append('targetStatus', targetStatus);
+    if (btn) { btn.disabled = true; }
+    fetch('/Dashboard/Staff/MahberatPayment?handler=UpdateStatus', { method: 'POST', body: fd })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d && d.success) {
+                if (_currentMahberat && _currentMahberat.Drivers) {
+                    _currentMahberat.Drivers.forEach(function(dr) {
+                        dr.Items.forEach(function(it) {
+                            if (it.Id === id && it.SourceTable === sourceTable) it.Status = targetStatus;
+                        });
+                    });
+                }
+                (_allRowsForExport || []).forEach(function(it) {
+                    if (it.Id === id && it.SourceTable === sourceTable) it.Status = targetStatus;
+                });
+                renderMdTrips();
+            } else {
+                if (btn) btn.disabled = false;
+                alert((d && d.message) || 'Failed to update status.');
+            }
+        })
+        .catch(function() { if (btn) btn.disabled = false; alert('Error updating status.'); });
 }
 
 function exportRowsToCsv(rows, fileName) {

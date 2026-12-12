@@ -226,8 +226,20 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (idArray.Any())
             {
                 using var connection = new MySqlConnection(_connectionString);
+                var idListStr = string.Join(",", idArray);
                 await connection.ExecuteAsync(
-                    $"UPDATE {table} SET status = 'Billed' WHERE id IN ({string.Join(",", idArray)})");
+                    $"UPDATE {table} SET status = 'Billed' WHERE id IN ({idListStr})");
+
+                // Keep linked transport_requests in sync with Billed status
+                if (table == "staff_receipts" || table == "outsource_receipts" || table == "private_company_receipts")
+                {
+                    try
+                    {
+                        await connection.ExecuteAsync(
+                            $"UPDATE transport_requests SET status = 'Billed', updated_at = NOW() WHERE id IN (SELECT transport_request_id FROM {table} WHERE id IN ({idListStr}) AND transport_request_id IS NOT NULL AND transport_request_id > 0)");
+                    }
+                    catch { }
+                }
             }
 
             return RedirectToPage("/Dashboard/Staff/Invoice", new { ids = ids, type = type, taxRate = taxRate, serviceFeeRate = serviceFeeRate, penaltyAmount = penaltyAmount });

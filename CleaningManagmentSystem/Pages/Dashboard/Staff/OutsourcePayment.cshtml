@@ -198,7 +198,9 @@
                             <span class="fw-bold text-dark" id="opTripsHeader">All Trips</span>
                             <div class="btn-group btn-group-sm" role="group">
                                 <button type="button" class="btn btn-dark op-st-btn" data-st="all" onclick="setOpStatus('all',this)">All</button>
+                                <button type="button" class="btn btn-outline-secondary op-st-btn" data-st="billed" onclick="setOpStatus('billed',this)">Billed</button>
                                 <button type="button" class="btn btn-outline-secondary op-st-btn" data-st="paid" onclick="setOpStatus('paid',this)">Paid</button>
+                                <button type="button" class="btn btn-outline-secondary op-st-btn" data-st="closed" onclick="setOpStatus('closed',this)">Closed</button>
                                 <button type="button" class="btn btn-outline-secondary op-st-btn" data-st="open" onclick="setOpStatus('open',this)">Open</button>
                             </div>
                         </div>
@@ -217,6 +219,7 @@
                                     <th>Trip Mode</th>
                                     <th class="text-end">KG</th>
                                     <th>Status</th>
+                                    <th class="text-end no-print">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="opTripsBody"></tbody>
@@ -293,7 +296,9 @@ function renderOpTrips() {
         if (_selOpDrv && d.DriverName.toLowerCase() !== _selOpDrv.toLowerCase()) return;
         d.Items.forEach(function(it) {
             var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(it.Status);
-            if (_opStFilter === 'paid' && !isPaid) return;
+            if (_opStFilter === 'billed' && it.Status !== 'Billed') return;
+            if (_opStFilter === 'paid' && !['Paid','SubCityFinancePaid'].includes(it.Status)) return;
+            if (_opStFilter === 'closed' && it.Status !== 'Closed') return;
             if (_opStFilter === 'open' && isPaid) return;
             items.push(it);
         });
@@ -303,9 +308,18 @@ function renderOpTrips() {
     }
     document.getElementById('opTripsHeader').textContent = (_selOpDrv ? _selOpDrv + ' — ' : 'All Drivers — ') + items.length + ' trip(s)';
     var tbody = document.getElementById('opTripsBody');
-    if (!items.length) { tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No trips found.</td></tr>'; return; }
+    if (!items.length) { tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">No trips found.</td></tr>'; return; }
     tbody.innerHTML = items.map(function(r, i) {
-        var isPaid = ['Paid','Closed','SubCityFinancePaid'].includes(r.Status);
+        var st = r.Status || '';
+        var badgeCls = st === 'Closed' ? 'bg-secondary' : (st === 'Paid' || st === 'SubCityFinancePaid') ? 'bg-success' : st === 'Billed' ? 'bg-primary' : st === 'Approved' ? 'bg-info text-dark' : 'bg-warning text-dark';
+        var actionHtml = '';
+        if (st === 'Closed') {
+            actionHtml = '<span class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Closed</span>';
+        } else if (st === 'Paid' || st === 'SubCityFinancePaid') {
+            actionHtml = `<button type="button" class="btn btn-xs btn-dark rounded-pill px-2 py-0" style="font-size:.72rem" onclick='updateOpRowStatus(${JSON.stringify(r.SourceTable)}, ${r.Id}, "Closed", this)'><i class="bi bi-check2-all me-1"></i>Close</button>`;
+        } else {
+            actionHtml = '<span class="badge bg-light text-primary border" style="font-size:.7rem"><i class="bi bi-hourglass-split me-1"></i>Awaiting Agency Pay</span>';
+        }
         return `<tr>
             <td class="text-muted">${i+1}</td>
             <td class="text-nowrap"><strong>${r.Date}</strong><div class="small text-muted">${r.Time}</div></td>
@@ -315,9 +329,39 @@ function renderOpTrips() {
             <td class="fw-semibold">${r.DriverName}</td>
             <td><span class="badge bg-light text-secondary border">${r.TripMode}</span></td>
             <td class="text-end text-nowrap fw-bold text-primary">${Number(r.Kilogram).toLocaleString()} kg</td>
-            <td><span class="badge ${isPaid ? 'bg-success' : 'bg-primary'}">${r.Status}</span></td>
+            <td><span class="badge ${badgeCls}">${st}</span></td>
+            <td class="text-end text-nowrap no-print">${actionHtml}</td>
         </tr>`;
     }).join('');
+}
+
+function updateOpRowStatus(sourceTable, id, targetStatus, btn) {
+    var fd = new FormData();
+    fd.append('sourceTable', sourceTable);
+    fd.append('id', id);
+    fd.append('targetStatus', targetStatus);
+    if (btn) { btn.disabled = true; }
+    fetch('/Dashboard/Staff/OutsourcePayment?handler=UpdateStatus', { method: 'POST', body: fd })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d && d.success) {
+                if (_curOp && _curOp.Drivers) {
+                    _curOp.Drivers.forEach(function(dr) {
+                        dr.Items.forEach(function(it) {
+                            if (it.Id === id && it.SourceTable === sourceTable) it.Status = targetStatus;
+                        });
+                    });
+                }
+                (_allOpRows || []).forEach(function(it) {
+                    if (it.Id === id && it.SourceTable === sourceTable) it.Status = targetStatus;
+                });
+                renderOpTrips();
+            } else {
+                if (btn) btn.disabled = false;
+                alert((d && d.message) || 'Failed to update status.');
+            }
+        })
+        .catch(function() { if (btn) btn.disabled = false; alert('Error updating status.'); });
 }
 
 function exportOpRows(rows, fileName) {

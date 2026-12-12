@@ -6,6 +6,7 @@ using CleaningManagmentSystem.Models;
 
 namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 {
+    [IgnoreAntiforgeryToken]
     public class MahberatPaymentModel : PageModel
     {
         private readonly string _cs;
@@ -43,6 +44,17 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         [BindProperty(SupportsGet = true)] public string? ToDate { get; set; }
         public string? Message { get; set; }
         public bool IsSuccess { get; set; }
+        public decimal SavedPenaltyFeePct { get; set; } = 0m;
+        public decimal SavedServiceFeePct { get; set; } = 2m;
+        public decimal SavedPenaltyEtb    { get; set; } = 0m;
+
+        public class FeeSetting
+        {
+            public decimal PenaltyFeePct { get; set; }
+            public decimal ServiceFeePct { get; set; }
+            public decimal PenaltyEtb    { get; set; }
+        }
+        public Dictionary<string, FeeSetting> MahberatFeeOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
         public int TotalTrips => Rows.Count;
         public decimal TotalKg => Rows.Sum(r => r.Kilogram);
@@ -57,8 +69,86 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
                 return RedirectToPage("/Login");
 
+            if (TempData["PaymentMessage"] is string pm && !string.IsNullOrEmpty(pm))
+            {
+                Message = pm;
+                IsSuccess = true;
+            }
+            LoadFeeSettings();
             LoadRows();
             return Page();
+        }
+
+        private void LoadFeeSettings()
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_cs);
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                var pf = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyFeePct' LIMIT 1");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, inv, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_ServiceFeePct' LIMIT 1");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, inv, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = conn.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyEtb' LIMIT 1");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, inv, out var peVal)) SavedPenaltyEtb = peVal;
+
+                var overrides = conn.Query<(string setting_key, string setting_value)>(
+                    "SELECT setting_key, setting_value FROM system_settings WHERE setting_key LIKE 'MahberatFee_%'");
+                foreach (var ov in overrides)
+                {
+                    var name = ov.setting_key.Substring("MahberatFee_".Length);
+                    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(ov.setting_value)) continue;
+                    try
+                    {
+                        var parsed = System.Text.Json.JsonSerializer.Deserialize<FeeSetting>(ov.setting_value);
+                        if (parsed != null) MahberatFeeOverrides[name] = parsed;
+                    }
+                    catch { }
+                }
+            }
+            catch { /* system_settings may not exist yet */ }
+        }
+
+        public async Task<IActionResult> OnPostSaveFeesAsync([FromForm] string? targetMahberat, [FromForm] decimal penaltyFeePct, [FromForm] decimal serviceFeePct, [FromForm] decimal penaltyEtb)
+        {
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (!RoleHelper.IsStaffRole(userRole))
+                return new JsonResult(new { success = false, message = "Unauthorized" });
+
+            using var conn = new MySqlConnection(_cs);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var pf = Math.Clamp(penaltyFeePct, 0m, 100m);
+            var sf = Math.Clamp(serviceFeePct, 0m, 100m);
+            var pe = Math.Max(0m, penaltyEtb);
+
+            if (!string.IsNullOrWhiteSpace(targetMahberat) && targetMahberat != "__ALL__")
+            {
+                var key = "MahberatFee_" + targetMahberat.Trim();
+                var json = System.Text.Json.JsonSerializer.Serialize(new FeeSetting
+                {
+                    PenaltyFeePct = pf,
+                    ServiceFeePct = sf,
+                    PenaltyEtb = pe
+                });
+                await conn.ExecuteAsync(
+                    "INSERT INTO system_settings (setting_key, setting_value) VALUES (@K, @V) ON DUPLICATE KEY UPDATE setting_value = @V;",
+                    new { K = key, V = json });
+            }
+            else
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyFeePct', @V1) ON DUPLICATE KEY UPDATE setting_value = @V1;
+                    INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_ServiceFeePct', @V2) ON DUPLICATE KEY UPDATE setting_value = @V2;
+                    INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyEtb', @V3) ON DUPLICATE KEY UPDATE setting_value = @V3;",
+                    new
+                    {
+                        V1 = pf.ToString(inv),
+                        V2 = sf.ToString(inv),
+                        V3 = pe.ToString(inv)
+                    });
+            }
+
+            return new JsonResult(new { success = true });
         }
 
         public IActionResult OnPostMarkPaid(string sourceTable, int id)
@@ -70,19 +160,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
             try
             {
-                using var conn = new MySqlConnection(_cs);
-                if (sourceTable == "transport_requests")
-                {
-                    conn.Execute(
-                        "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id=@Id",
-                        new { Id = id });
-                }
-                else if (sourceTable == "staff_receipts")
-                {
-                    conn.Execute(
-                        "UPDATE staff_receipts SET status='Paid', approved_by=@By, approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
-                        new { Id = id, By = userName });
-                }
+                ApplyStatusUpdate(sourceTable, id, "Paid", userName);
                 Message = $"Record #{id} marked as Paid.";
                 IsSuccess = true;
             }
@@ -92,8 +170,111 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 IsSuccess = false;
             }
 
+            if (TempData["PaymentMessage"] is string pm && !string.IsNullOrEmpty(pm))
+            {
+                Message = pm;
+                IsSuccess = true;
+            }
+            LoadFeeSettings();
             LoadRows();
             return Page();
+        }
+
+        public IActionResult OnPostMarkClosed(string sourceTable, int id)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return RedirectToPage("/Login");
+
+            try
+            {
+                ApplyStatusUpdate(sourceTable, id, "Closed", userName);
+                Message = $"Record #{id} marked as Closed.";
+                IsSuccess = true;
+            }
+            catch (Exception ex)
+            {
+                Message = $"Error closing record: {ex.Message}";
+                IsSuccess = false;
+            }
+
+            if (TempData["PaymentMessage"] is string pm && !string.IsNullOrEmpty(pm))
+            {
+                Message = pm;
+                IsSuccess = true;
+            }
+            LoadFeeSettings();
+            LoadRows();
+            return Page();
+        }
+
+        public IActionResult OnPostUpdateStatus([FromForm] string sourceTable, [FromForm] int id, [FromForm] string targetStatus)
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(userName) || !RoleHelper.IsStaffRole(userRole))
+                return new JsonResult(new { success = false, message = "Unauthorized" });
+
+            if (targetStatus != "Closed")
+                return new JsonResult(new { success = false, message = "Only Agency can mark receipts as Paid." });
+
+            try
+            {
+                ApplyStatusUpdate(sourceTable, id, targetStatus, userName);
+                return new JsonResult(new { success = true, status = targetStatus });
+            }
+            catch (Exception ex)
+            {
+                return new JsonResult(new { success = false, message = ex.Message });
+            }
+        }
+
+        private void ApplyStatusUpdate(string sourceTable, int id, string targetStatus, string userName)
+        {
+            using var conn = new MySqlConnection(_cs);
+            if (sourceTable == "transport_requests")
+            {
+                if (targetStatus == "Paid")
+                {
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id=@Id",
+                        new { Id = id });
+                    conn.Execute(
+                        "UPDATE staff_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE transport_request_id=@Id",
+                        new { Id = id, By = userName });
+                }
+                else if (targetStatus == "Closed")
+                {
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id=@Id",
+                        new { Id = id });
+                    conn.Execute(
+                        "UPDATE staff_receipts SET status='Closed', updated_at=NOW() WHERE transport_request_id=@Id",
+                        new { Id = id });
+                }
+            }
+            else if (sourceTable == "staff_receipts")
+            {
+                if (targetStatus == "Paid")
+                {
+                    conn.Execute(
+                        "UPDATE staff_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
+                        new { Id = id, By = userName });
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM staff_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                        new { Id = id });
+                }
+                else if (targetStatus == "Closed")
+                {
+                    conn.Execute(
+                        "UPDATE staff_receipts SET status='Closed', updated_at=NOW() WHERE id=@Id",
+                        new { Id = id });
+                    conn.Execute(
+                        "UPDATE transport_requests SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM staff_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                        new { Id = id });
+                }
+            }
         }
 
         private void LoadRows()
@@ -140,6 +321,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 LEFT JOIN users du ON du.id = tr.driver_user_id
                 LEFT JOIN vehicles v ON v.id = tr.vehicle_id
                 WHERE (tr.mahberat_id IS NOT NULL OR tr.mahberat_user_id IS NOT NULL OR NULLIF(TRIM(tr.mahberat_name), '') IS NOT NULL)
+                  AND tr.status IN ('Billed', 'Paid', 'SubCityFinancePaid', 'Closed')
                   {dateWhereTr}";
 
             // Standalone Mahberat receipts
@@ -165,6 +347,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 LEFT JOIN vehicles v ON v.id = sr.vehicle_id
                 LEFT JOIN users du ON du.id = sr.driver_id
                 WHERE (sr.transport_request_id IS NULL OR sr.transport_request_id = 0)
+                  AND sr.status IN ('Billed', 'Paid', 'SubCityFinancePaid', 'Closed')
                   {dateWhereSr}";
 
             var param = new { FromDate, ToDate };
