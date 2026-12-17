@@ -412,7 +412,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         driver_id = @did, driver_name = @dn,
                         receipt_time = @rt, receipt_date = @dt,
                         kilogram = @kg, price = @pr, total_amount = @tot,
-                        notes = @notes, receipt_number = COALESCE(NULLIF(TRIM(@rnum), ''), receipt_number)
+                        notes = @notes, receipt_number = COALESCE(NULLIF(TRIM(@rnum), ''), receipt_number),
+                        status = CASE WHEN status = 'Billed' THEN 'Approved' ELSE status END
                     WHERE id = @Id",
                     new {
                         Id = EditId,
@@ -489,7 +490,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 using var conn = new MySqlConnection(_connectionString);
                 var current = conn.QueryFirstOrDefault<string>(
                     "SELECT status FROM private_company_receipts WHERE id=@Id", new { Id = id });
-                if (current != "Paid" && current != "SubCityFinancePaid" && current != "Approved")
+                if (current != "Paid" && current != "Approved")
                 {
                     Message = $"Receipt must be Paid before closing. Current status: '{current}'.";
                     IsSuccess = false;
@@ -509,7 +510,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (!idList.Any()) { Message = "No receipts selected."; IsSuccess = false; LoadData(); LoadDefaults(); return Page(); }
             using var conn = new MySqlConnection(_connectionString);
             int updated = conn.Execute(
-                "UPDATE private_company_receipts SET status='Closed' WHERE id IN @Ids AND status IN ('Paid','SubCityFinancePaid')",
+                "UPDATE private_company_receipts SET status='Closed' WHERE id IN @Ids AND status IN ('Paid')",
                 new { Ids = idList });
             Message = updated > 0 ? $"{updated} receipt(s) closed successfully." : "No Paid receipts selected to close.";
             IsSuccess = updated > 0;

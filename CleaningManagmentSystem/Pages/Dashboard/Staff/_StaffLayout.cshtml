@@ -3,12 +3,23 @@
 }
 
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+<div id="staffNavLoader"></div>
 
 <!-- Desktop Navbar -->
 <nav class="navbar navbar-dark dashboard-navbar fixed-top">
     <div class="container-fluid">
-        <a class="navbar-brand" href="/Dashboard/Staff/Index" data-i18n="nav_brand"><img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" /> Yeka Cleaning</a>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-light d-md-none" type="button" onclick="toggleSidebar()" aria-label="Toggle Menu">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            <a class="navbar-brand" href="/Dashboard/Staff/Index" data-i18n="nav_brand"><img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" /> Yeka Cleaning</a>
+        </div>
         <div class="nav-user">
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2 px-lg-3 d-none d-md-inline-flex align-items-center gap-1"
+                    id="staffFullModeBtn" onclick="toggleStaffFullMode()" title="Toggle Full-Width Mode">
+                <i class="bi bi-arrows-fullscreen" id="staffFullModeIcon"></i>
+                <span class="d-none d-lg-inline" id="staffFullModeLabel">Full Mode</span>
+            </button>
             <!-- Google Translate: EN · AM · OM · TI · SO -->
             <div class="gt-nav-wrap me-2"><div id="google_translate_element"></div>
             </div>
@@ -73,19 +84,54 @@
 </nav>
 
 <!-- Mobile Sidebar (Hamburger) -->
-<nav id="sidebarMenu" class="sidebar d-lg-none">
+<nav id="sidebarMenu" class="sidebar d-md-none">
     @await Html.PartialAsync("/Pages/Dashboard/Staff/sidebar.cshtml")
 </nav>
 
 <!-- Desktop Sidebar -->
-<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+<nav class="d-none d-md-block sidebar staff-desktop-sidebar" style="transform:none;">
     @await Html.PartialAsync("/Pages/Dashboard/Staff/sidebar.cshtml")
 </nav>
 
 <!-- Main Content -->
-<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
+<main class="staff-main px-3 px-md-4 py-4" id="staffMain">
     @RenderBody()
 </main>
+
+<style>
+    #staffNavLoader {
+        position: fixed; top: 60px; left: 0; height: 3px; width: 0;
+        background: linear-gradient(90deg, #38bdf8, #fcd34d, #10b981);
+        z-index: 2000; opacity: 0; transition: width .25s ease, opacity .2s ease;
+        pointer-events: none;
+    }
+    #staffNavLoader.active { opacity: 1; }
+    #staffMain.staff-loading { opacity: .55; transition: opacity .15s ease; pointer-events: none; }
+    .staff-main {
+        margin-top: 12px;
+        width: 100%;
+        min-height: calc(100vh - 60px);
+        transition: margin-left .25s ease, width .25s ease;
+    }
+    .staff-desktop-sidebar .nav-link, #sidebarMenu .nav-link {
+        font-size: .74rem;
+        padding: 5px 14px;
+        gap: 0 !important;
+        color: rgba(255,255,255,.84);
+    }
+    .staff-desktop-sidebar .nav-link i, #sidebarMenu .nav-link i {
+        font-size: .9rem;
+        width: 18px;
+        text-align: center;
+    }
+    @@media (min-width: 768px) {
+        #sidebarBackdrop { display: none !important; }
+        .staff-main { margin-left: 195px; width: calc(100% - 195px); }
+        body.sidebar-collapsed .staff-main { margin-left: 62px; width: calc(100% - 62px); }
+        body.staff-full-mode .staff-desktop-sidebar { display: none !important; }
+        body.staff-full-mode .staff-main { margin-left: 0 !important; width: 100% !important; }
+    }
+</style>
 
 <script>
     function toggleSidebar() {
@@ -94,11 +140,250 @@
     }
     document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(link) {
         link.addEventListener('click', function() {
-            if (window.innerWidth < 992) toggleSidebar();
+            if (window.innerWidth < 768) toggleSidebar();
         });
     });
+
+    (function () {
+        var isFull = localStorage.getItem('staffFullMode') === '1';
+        function syncFull(f) {
+            document.body.classList.toggle('staff-full-mode', f);
+            var ic = document.getElementById('staffFullModeIcon');
+            var lb = document.getElementById('staffFullModeLabel');
+            var btn = document.getElementById('staffFullModeBtn');
+            if (ic) ic.className = f ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+            if (lb) lb.textContent = f ? 'Exit Full' : 'Full Mode';
+            if (btn) {
+                btn.classList.toggle('btn-light', f);
+                btn.classList.toggle('text-dark', f);
+                btn.classList.toggle('btn-outline-light', !f);
+            }
+        }
+        syncFull(isFull);
+        window.toggleStaffFullMode = function () {
+            var next = !document.body.classList.contains('staff-full-mode');
+            syncFull(next);
+            localStorage.setItem('staffFullMode', next ? '1' : '0');
+        };
+
+        // Preserve Staff sidebar scroll position
+        var sbScroll = document.querySelector('.staff-desktop-sidebar .sidebar-scroll');
+        if (sbScroll) {
+            var savedTop = parseInt(sessionStorage.getItem('staffSbScroll') || '0', 10);
+            if (savedTop > 0) sbScroll.scrollTop = savedTop;
+            sbScroll.addEventListener('scroll', function () {
+                sessionStorage.setItem('staffSbScroll', String(sbScroll.scrollTop));
+            }, { passive: true });
+        }
+
+        // Single-load SPA navigation for Staff & Profile
+        var loader = document.getElementById('staffNavLoader');
+        var mainEl = document.getElementById('staffMain');
+        var navToken = 0;
+        var navAbortController = null;
+
+        function setLoader(pct, active) {
+            if (!loader) return;
+            loader.classList.toggle('active', !!active);
+            loader.style.width = pct + '%';
+        }
+
+        function updateStaffActive(targetUrl) {
+            var path = new URL(targetUrl, window.location.origin).pathname.toLowerCase();
+            document.querySelectorAll('.sidebar a.nav-link').forEach(function (a) {
+                var href = (a.getAttribute('href') || '').toLowerCase();
+                if (!href || href.startsWith('/login') || href === '#') return;
+                var isDash = (href === '/dashboard/staff' || href === '/dashboard/staff/index');
+                var active = isDash
+                    ? (path === '/dashboard/staff' || path === '/dashboard/staff/index')
+                    : path.startsWith(href);
+                a.classList.toggle('active', active);
+            });
+        }
+
+        function runScriptsSequentially(scriptEls, myToken, done) {
+            var idx = 0;
+            var domReadyQueue = [];
+            var origAdd = document.addEventListener.bind(document);
+            var finished = false;
+            document.addEventListener = function (type, fn, opts) {
+                if (type === 'DOMContentLoaded' && typeof fn === 'function') {
+                    domReadyQueue.push(fn);
+                    return;
+                }
+                return origAdd(type, fn, opts);
+            };
+            function finish() {
+                if (finished) return;
+                finished = true;
+                document.addEventListener = origAdd;
+                if (myToken === navToken) {
+                    domReadyQueue.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+                }
+                if (done) done();
+            }
+            function next() {
+                if (myToken !== navToken) { finish(); return; }
+                if (idx >= scriptEls.length) { finish(); return; }
+                var srcEl = scriptEls[idx++];
+                var s = document.createElement('script');
+                if (srcEl.src) {
+                    if (typeof window.Chart !== 'undefined' && srcEl.src.indexOf('chart.js') !== -1) { next(); return; }
+                    if (Array.from(document.scripts).some(function (ex) { return ex.src === srcEl.src; })) { next(); return; }
+                    var advanced = false;
+                    var advanceOnce = function () {
+                        if (advanced) return;
+                        advanced = true;
+                        clearTimeout(srcTimer);
+                        next();
+                    };
+                    var srcTimer = setTimeout(advanceOnce, 3500);
+                    s.src = srcEl.src;
+                    s.onload = advanceOnce;
+                    s.onerror = advanceOnce;
+                    document.body.appendChild(s);
+                } else {
+                    s.className = 'staff-dynamic-script';
+                    s.textContent = srcEl.textContent || '';
+                    try { document.body.appendChild(s); } catch (e) { console.error(e); }
+                    next();
+                }
+            }
+            try { next(); } catch (e) { console.error(e); finish(); }
+        }
+
+        function extractBetween(html, startMarker, endMarker) {
+            var sIdx = html.indexOf(startMarker);
+            var eIdx = html.indexOf(endMarker);
+            if (sIdx === -1 || eIdx === -1 || eIdx <= sIdx) return '';
+            return html.slice(sIdx + startMarker.length, eIdx);
+        }
+
+        async function navigateStaff(url, pushState) {
+            var myToken = ++navToken;
+            if (navAbortController) {
+                try { navAbortController.abort(); } catch (e) {}
+            }
+            navAbortController = new AbortController();
+            var timeoutId = setTimeout(function () {
+                try { navAbortController.abort(); } catch (e) {}
+            }, 12000);
+
+            setLoader(35, true);
+            if (mainEl) mainEl.classList.add('staff-loading');
+
+            try {
+                var res = await fetch(url, {
+                    headers: { 'X-Requested-With': 'StaffSpa' },
+                    signal: navAbortController.signal
+                });
+                clearTimeout(timeoutId);
+                if (myToken !== navToken) return;
+                if (!res.ok || (res.redirected && res.url.toLowerCase().includes('/login'))) {
+                    window.location.href = url;
+                    return;
+                }
+                setLoader(75, true);
+                var html = await res.text();
+                if (myToken !== navToken) return;
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var newMain = doc.getElementById('staffMain');
+                if (!newMain || !mainEl) {
+                    window.location.href = url;
+                    return;
+                }
+
+                document.querySelectorAll('.modal.show').forEach(function (m) {
+                    try {
+                        var inst = window.bootstrap && bootstrap.Modal.getInstance(m);
+                        if (inst) inst.dispose();
+                    } catch (e) {}
+                    m.classList.remove('show');
+                });
+                document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+                document.body.classList.remove('modal-open');
+                document.body.style.overflow = '';
+                document.body.style.paddingRight = '';
+
+                document.querySelectorAll('style.staff-dynamic-style').forEach(function (el) { el.remove(); });
+                doc.querySelectorAll('style').forEach(function (stEl) {
+                    if (newMain.contains(stEl)) return;
+                    var txt = stEl.textContent || '';
+                    if (!txt.trim() || txt.indexOf('#staffNavLoader') !== -1 || txt.indexOf('.sb-lbl') !== -1) return;
+                    var ns = document.createElement('style');
+                    ns.className = 'staff-dynamic-style';
+                    ns.textContent = txt;
+                    document.head.appendChild(ns);
+                });
+
+                document.querySelectorAll('script.staff-dynamic-script').forEach(function (el) { el.remove(); });
+                document.title = doc.title || document.title;
+                mainEl.innerHTML = newMain.innerHTML;
+                mainEl.scrollTop = 0;
+                window.scrollTo(0, 0);
+
+                if (pushState) history.pushState({ staffSpa: true, url: url }, '', url);
+                updateStaffActive(url);
+
+                var scripts = Array.from(mainEl.querySelectorAll('script'));
+                var secScriptHtml = extractBetween(html, '<!-- staff-page-scripts-start -->', '<!-- staff-page-scripts-end -->');
+                if (secScriptHtml.trim()) {
+                    var tmpSec = document.createElement('div');
+                    tmpSec.innerHTML = secScriptHtml;
+                    scripts = scripts.concat(Array.from(tmpSec.querySelectorAll('script')));
+                }
+
+                runScriptsSequentially(scripts, myToken, function () {
+                    if (myToken !== navToken) return;
+                    setLoader(100, true);
+                    setTimeout(function () { if (myToken === navToken) setLoader(0, false); }, 180);
+                    if (mainEl) mainEl.classList.remove('staff-loading');
+                    if (window.innerWidth < 768) {
+                        var menu = document.getElementById('sidebarMenu');
+                        var bd = document.getElementById('sidebarBackdrop');
+                        if (menu && menu.classList.contains('show')) {
+                            menu.classList.remove('show');
+                            if (bd) bd.classList.remove('show');
+                        }
+                    }
+                });
+            } catch (err) {
+                clearTimeout(timeoutId);
+                if (err && err.name === 'AbortError' && myToken !== navToken) return;
+                if (mainEl) mainEl.classList.remove('staff-loading');
+                setLoader(0, false);
+                window.location.href = url;
+            }
+        }
+
+        window.navigateStaff = navigateStaff;
+
+        document.addEventListener('click', function (e) {
+            var link = e.target.closest('.sidebar a.nav-link, .dashboard-navbar a.navbar-brand, .dashboard-navbar .dropdown-item');
+            if (!link) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.target === '_blank' || link.getAttribute('data-bs-toggle')) return;
+            var href = link.getAttribute('href');
+            if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.toLowerCase().includes('/login')) return;
+            if (href.startsWith('/Dashboard/Staff') || href.startsWith('/Dashboard/Profile')) {
+                e.preventDefault();
+                navigateStaff(href, true);
+            }
+        });
+
+        window.addEventListener('popstate', function () {
+            navigateStaff(window.location.pathname + window.location.search, false);
+        });
+        window.addEventListener('pageshow', function () {
+            if (mainEl) mainEl.classList.remove('staff-loading');
+            setLoader(0, false);
+        });
+    })();
 </script>
+<!-- staff-page-styles-start -->
 @await RenderSectionAsync("Styles", required: false)
+<!-- staff-page-styles-end -->
+<!-- staff-page-scripts-start -->
 @await RenderSectionAsync("Scripts", required: false)
+<!-- staff-page-scripts-end -->
 
 

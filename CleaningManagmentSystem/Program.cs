@@ -1,5 +1,7 @@
 using System.IO;
+using System.IO.Compression;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.ResponseCompression;
 using CleaningManagmentSystem.Services;
 using Dapper;
 using Microsoft.AspNetCore.DataProtection;
@@ -49,6 +51,17 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.ConfigureFilter(new Microsoft.AspNetCore.Mvc.IgnoreAntiforgeryTokenAttribute());
 });
 builder.Services.AddControllers();
+builder.Services.AddMemoryCache();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+    options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+    options.Level = CompressionLevel.Fastest);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<RealtimeNotificationService>();
 builder.Services.AddSingleton<EmailService>();
@@ -636,6 +649,16 @@ if (!string.IsNullOrEmpty(connectionString))
         // Weredas, Mahberats, Outsource Companies, Private Companies, Vehicles seeding removed — managed via admin dashboard.
 
         // -- Seed: price_per_kg removed — managed via admin dashboard.
+
+        // ── Performance indexes for high-traffic queries ──────────────────────
+        await SafeExec(_db, "CREATE INDEX idx_tn_user_read_created ON transport_notifications (recipient_user_id, is_read, created_at)");
+        await SafeExec(_db, "CREATE INDEX idx_tr_status_created ON transport_requests (status, created_at)");
+        await SafeExec(_db, "CREATE INDEX idx_tr_subcity_created ON transport_requests (sub_city_id, created_at)");
+        await SafeExec(_db, "CREATE INDEX idx_tr_driver_status ON transport_requests (driver_user_id, status)");
+        await SafeExec(_db, "CREATE INDEX idx_sr_status_mahberat ON staff_receipts (status, mahberat_approved)");
+        await SafeExec(_db, "CREATE INDEX idx_or_status ON outsource_receipts (status)");
+        await SafeExec(_db, "CREATE INDEX idx_pcr_status ON private_company_receipts (status)");
+        await SafeExec(_db, "CREATE INDEX idx_posts_pub_sort ON posts (status, is_pinned, created_at)");
     }
     catch (Exception ex)
     {
@@ -657,6 +680,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseResponseCompression();
+
 var staticFileOptions = new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
@@ -665,6 +690,19 @@ var staticFileOptions = new StaticFileOptions
         ctx.Context.Response.Headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS";
         ctx.Context.Response.Headers["Access-Control-Allow-Headers"] = "*";
         ctx.Context.Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
+
+        var reqPath = ctx.Context.Request.Path.Value ?? "";
+        if (reqPath.StartsWith("/lib/", StringComparison.OrdinalIgnoreCase) ||
+            reqPath.StartsWith("/images/", StringComparison.OrdinalIgnoreCase) ||
+            reqPath.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=604800";
+        }
+        else if (reqPath.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ||
+                 reqPath.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=86400";
+        }
     }
 };
 app.UseStaticFiles(staticFileOptions);

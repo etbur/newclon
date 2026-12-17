@@ -44,7 +44,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
         public int TotalTrips => Rows.Count;
         public decimal TotalKg => Rows.Sum(r => r.Kilogram);
-        public int PaidCount => Rows.Count(r => r.Status is "Paid" or "Closed" or "SubCityFinancePaid");
+        public int PaidCount => Rows.Count(r => r.Status is "Paid" or "Closed");
         public int OpenCount => Rows.Count - PaidCount;
 
         public IActionResult OnGet()
@@ -211,8 +211,12 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        DATE_FORMAT(COALESCE(orx.receipt_date, orx.registered_at), '%Y-%m-%d') AS Date,
                        COALESCE(TIME_FORMAT(orx.receipt_time, '%H:%i'), '—') AS Time,
                        COALESCE(NULLIF(TRIM(orx.company_name), ''), oc.company_name, 'Outsource Company') AS CompanyName,
-                       COALESCE(NULLIF(TRIM(orx.wereda_name), ''), 'Wereda') AS WeredaName,
-                       COALESCE(NULLIF(TRIM(orx.wereda_name), ''), 'Outsource Receipt') AS Route,
+                       COALESCE(NULLIF(TRIM(orx.wereda_name), ''), tr.pickup_location, 'Wereda') AS WeredaName,
+                       CASE
+                           WHEN NULLIF(TRIM(tr.pickup_location), '') IS NOT NULL AND NULLIF(TRIM(tr.destination), '') IS NOT NULL
+                           THEN CONCAT(tr.pickup_location, ' → ', tr.destination)
+                           ELSE COALESCE(NULLIF(TRIM(orx.wereda_name), ''), 'Outsource Receipt')
+                       END AS Route,
                        COALESCE(NULLIF(TRIM(orx.plate_number), ''), v.plate_number, '—') AS VehiclePlate,
                        COALESCE(v.vehicle_type, 'Vehicle') AS VehicleType,
                        COALESCE(NULLIF(TRIM(orx.driver_name), ''), du.name, 'Driver') AS DriverName,
@@ -221,9 +225,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        CAST(COALESCE(orx.kilogram, 0) AS DECIMAL(18,2)) AS Kilogram
                 FROM outsource_receipts orx
                 LEFT JOIN outsource_companies oc ON oc.id = orx.company_id
+                LEFT JOIN transport_requests tr ON tr.id = orx.transport_request_id
                 LEFT JOIN vehicles v ON v.id = orx.vehicle_id
                 LEFT JOIN users du ON du.id = orx.driver_id
-                WHERE orx.status IN ('Billed', 'Paid', 'SubCityFinancePaid', 'Closed') {dateWhereOr}";
+                WHERE orx.status = 'Billed' {dateWhereOr}";
 
             // 2. Only transport_requests picked by Outsource's own drivers (not general Mahberat drivers)
             var trSql = $@"
@@ -246,7 +251,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 LEFT JOIN outsource_companies oc ON oc.id = du.outsource_company_id
                 LEFT JOIN vehicles v ON v.id = tr.vehicle_id
                 WHERE (LOWER(TRIM(COALESCE(du.role, ''))) = 'outsource_driver' OR du.outsource_company_id IS NOT NULL)
-                  AND tr.status IN ('Billed', 'Paid', 'SubCityFinancePaid', 'Closed')
+                  AND tr.status = 'Billed'
                   AND tr.id NOT IN (SELECT COALESCE(transport_request_id, 0) FROM outsource_receipts WHERE transport_request_id IS NOT NULL)
                   {dateWhereTr}";
 

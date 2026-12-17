@@ -134,7 +134,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 {
                     var all     = g.ToList();
                     var billed  = all.Where(r =>
-                        (string?)r.status is "Billed" or "Paid" or "SubCityFinancePaid" or "Closed").ToList();
+                        (string?)r.status is "Billed" or "Paid" or "Closed").ToList();
                     var unbilled= all.Where(r =>
                         (string?)r.status is "Registered" or "Approved" or "Pending").ToList();
 
@@ -661,6 +661,12 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     }
                 }
 
+                var sysSettings = Services.SystemSettingsHelper.GetSubmissionAndLandfillSettings(connection);
+                if (Date != default && Services.SystemSettingsHelper.IsLateSubmission(Date, DateTime.Today, sysSettings.ReceiptClosingDayOfMonth))
+                {
+                    Message += $" Note: Receipt date ({Date:yyyy-MM-dd}) is after the monthly closing day ({sysSettings.ReceiptClosingDayOfMonth}); late submission penalty ({sysSettings.LateSubmissionPenaltyPct:0.##}% / {sysSettings.LateSubmissionPenaltyEtb:0.##} ETB) applies.";
+                }
+
                 // Reset form fields
                 WeredaId = 0;
                 MahberatId = 0;
@@ -831,6 +837,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                           total_price = @TotalPrice,
                           receipt_number = @ReceiptNum,
                           image_url = @ImageUrl,
+                          status = CASE WHEN status = 'Billed' THEN 'Approved' ELSE status END,
                           updated_at = NOW()
                       WHERE id = @EditId"
                     : @"UPDATE staff_receipts SET 
@@ -848,6 +855,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                           price = @Price,
                           total_price = @TotalPrice,
                           receipt_number = @ReceiptNum,
+                          status = CASE WHEN status = 'Billed' THEN 'Approved' ELSE status END,
                           updated_at = NOW()
                       WHERE id = @EditId";
 
@@ -883,6 +891,12 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 {
                     Message = "Receipt not found or no changes made.";
                     IsSuccess = false;
+                }
+
+                var sysSettings = Services.SystemSettingsHelper.GetSubmissionAndLandfillSettings(connection);
+                if (Date != default && Services.SystemSettingsHelper.IsLateSubmission(Date, DateTime.Today, sysSettings.ReceiptClosingDayOfMonth))
+                {
+                    Message += $" Note: Receipt date ({Date:yyyy-MM-dd}) is after the monthly closing day ({sysSettings.ReceiptClosingDayOfMonth}); late submission penalty ({sysSettings.LateSubmissionPenaltyPct:0.##}% / {sysSettings.LateSubmissionPenaltyEtb:0.##} ETB) applies.";
                 }
 
                 // Reset form fields
@@ -1377,7 +1391,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
             using var conn = new MySqlConnection(_connectionString);
             int updated = await conn.ExecuteAsync(
-                "UPDATE staff_receipts SET status = 'Closed', updated_at = NOW() WHERE id IN @Ids AND status IN ('Paid', 'SubCityFinancePaid')",
+                "UPDATE staff_receipts SET status = 'Closed', updated_at = NOW() WHERE id IN @Ids AND status IN ('Paid')",
                 new { Ids = idList });
             await conn.ExecuteAsync(@"
                 UPDATE transport_requests tr
@@ -1621,13 +1635,18 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 ViewData["Vehicles"] = vehicles;
                 ViewData["Drivers"] = drivers;
 
+                Services.SystemSettingsHelper.EnsureEscalationColumnsAsync(connection).GetAwaiter().GetResult();
+
                 // Load recent receipts with optional filters
                 var query = @"SELECT id, wereda_name, mahberat_name, plate_number, driver_name,
                                        receipt_date, receipt_time, kilogram, price,
                                        kilogram * price AS total_price, status, registered_at,
-                                       receipt_number
+                                       receipt_number,
+                                       COALESCE(is_late_submission, 0) AS is_late_submission,
+                                       mahberat_permission_letter,
+                                       approved_by
                                 FROM staff_receipts
-                                WHERE status IN ('Registered', 'Approved', 'Pending', 'Billed', 'Paid', 'SubCityFinancePaid', 'Closed')";
+                                WHERE status IN ('Registered', 'Approved', 'Pending', 'Billed', 'Paid', 'Closed')";
 
                 var parameters = new DynamicParameters();
 

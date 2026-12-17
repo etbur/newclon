@@ -77,7 +77,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public decimal TotalKg            { get; set; }
         public decimal TotalTons          => Math.Round(TotalKg / 1000m, 2);
         public decimal TotalAmount        { get; set; }
-        public decimal TotalLandfillFee   => Math.Round(TotalKg * 0.02m, 2);
+        public decimal TotalLandfillFee   => Math.Round(TotalKg * OvLandfillRate, 2);
         public decimal TotalNetAmount     => Math.Round(TotalAmount - TotalLandfillFee, 2);
         public int     TotalApproved      { get; set; }
         public int     TotalPending       { get; set; }
@@ -121,6 +121,12 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public decimal MahTotalLandfill   { get; set; }
         public decimal MahTotalNet        { get; set; }
         public int     MahTotalMembers    { get; set; }
+        public decimal SavedPenaltyFeePct { get; set; } = 0m;
+        public decimal SavedServiceFeePct { get; set; } = 2m;
+        public decimal SavedPenaltyEtb    { get; set; } = 0m;
+        public decimal LandfillPenaltyPct { get; set; } = 0m;
+        public decimal LandfillPenaltyEtb { get; set; } = 0m;
+        public Dictionary<string, MahberatPaymentModel.FeeSetting> MahberatFeeOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
         // ── Vehicles ──────────────────────────────────────────────────────────
         public List<VehicleReportRow> VehicleList { get; set; } = new();
@@ -226,6 +232,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             SuccessMessage = TempData["Success"]?.ToString() ?? "";
             if (TempData["Error"] != null) ErrorMessage = TempData["Error"]!.ToString() ?? "";
             ActiveTab ??= "overview";
+            LoadSystemLandfillRate();
             LoadDropdowns();
 
             switch (ActiveTab)
@@ -247,6 +254,17 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             return Page();
         }
 
+        private void LoadSystemLandfillRate()
+        {
+            using var db = new MySqlConnection(_cs);
+            var lf = Services.SystemSettingsHelper.GetSubmissionAndLandfillSettings(db).LandfillFeePerKg;
+            OvLandfillRate  = lf;
+            WerLandfillRate = lf;
+            MahLandfillRate = lf;
+            OutLandfillRate = lf;
+            PriLandfillRate = lf;
+        }
+
         // ── CSV exports ───────────────────────────────────────────────────────
         public IActionResult OnPostExportCsv()
         {
@@ -259,15 +277,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             UseDateFilter   = string.Equals(Request.Form["UseDateFilter"], "true", StringComparison.OrdinalIgnoreCase);
             int.TryParse(Request.Form["FilterWeredaId"], out int w); FilterWeredaId = w > 0 ? w : null;
             int.TryParse(Request.Form["FilterMahberatId"], out int m); FilterMahberatId = m > 0 ? m : null;
+            LoadSystemLandfillRate();
             LoadReceipts();
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("#,Type,Receipt#,Wereda,Entity,Driver,Plate,Date,Time,KG,Rate,Gross Total (ETB),Landfill (0.02),Net (ETB),Registered By,Status");
+            sb.AppendLine($"#,Type,Receipt#,Wereda,Entity,Driver,Plate,Date,Time,KG,Rate,Gross Total (ETB),Landfill ({OvLandfillRate:0.###}),Net (ETB),Registered By,Status");
             int idx = 0;
             foreach (dynamic r in Receipts)
             {
                 idx++;
                 decimal kg = (decimal)(r.kilogram ?? 0m), pr = (decimal)(r.price ?? 0m), tot = (decimal)(r.total ?? 0m);
-                decimal lf = Math.Round(kg * 0.02m, 2), net = Math.Round(tot - lf, 2);
+                decimal lf = Math.Round(kg * OvLandfillRate, 2), net = Math.Round(tot - lf, 2);
                 sb.AppendLine($"{idx},\"{r.receiptType}\",\"{r.receiptNumber}\",\"{r.weredaName}\",\"{r.entityName}\",\"{r.driverName}\",\"{r.plateName}\",\"{r.receiptDate}\",\"{r.receiptTime}\",{kg:0.##},{pr:0.###},{tot:0.##},{lf:0.##},{net:0.##},\"{r.registeredBy}\",\"{r.status}\"");
             }
             sb.AppendLine($",Grand Total ({TotalCount}),,,,,,,,{TotalKg:0.##},,{TotalAmount:0.##},{TotalLandfillFee:0.##},{TotalNetAmount:0.##},,");
@@ -490,9 +509,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine($"\"የየካ ክ/ከተማ ክፍያ ማጠቃለያ ፎርማት - Yeka Sub-City Payment Summary ({nameCol})\"");
-            sb.AppendLine($"\"Period: {(UseDateFilter ? $"{StartDate} to {EndDate}" : "All Dates")} | Rate: {ratePerKg:0.###} ETB/kg | Landfill Fee: 0.02 ETB/kg\"");
+            LoadSystemLandfillRate();
+            sb.AppendLine($"\"Period: {(UseDateFilter ? $"{StartDate} to {EndDate}" : "All Dates")} | Rate: {ratePerKg:0.###} ETB/kg | Landfill Fee: {OvLandfillRate:0.###} ETB/kg\"");
             sb.AppendLine();
-            sb.AppendLine($"ተ.ቁ / #,ወረዳ / Wereda,{nameCol},የአባላት ብዛት / Members,ሳይት ስም / Site Name,የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ / KG,ምልልስ / Trips,ያልተጣራ ክፍያ (* {ratePerKg:0.###} ብር) / Gross,15% የተቀረጠ ገንዘብ / Penalty,የላንድፊል አገልግሎት ክፍያ (* 0.02) / Landfill,የተጣራ ክፍያ / Net Payment,ምርመራ / Remarks");
+            sb.AppendLine($"ተ.ቁ / #,ወረዳ / Wereda,{nameCol},የአባላት ብዛት / Members,ሳይት ስም / Site Name,የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ / KG,ምልልስ / Trips,ያልተጣራ ክፍያ (* {ratePerKg:0.###} ብር) / Gross,15% የተቀረጠ ገንዘብ / Penalty,የላንድፊል አገልግሎት ክፍያ (* {OvLandfillRate:0.###}) / Landfill,የተጣራ ክፍያ / Net Payment,ምርመራ / Remarks");
             int idx = 0;
             foreach (var r in rows)
             {
@@ -1209,6 +1229,68 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             }).ToList();
         }
 
+        private void LoadMahberatFeeSettings(MySqlConnection db)
+        {
+            try
+            {
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                var pf = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyFeePct' LIMIT 1");
+                if (decimal.TryParse(pf, System.Globalization.NumberStyles.Any, inv, out var pfVal)) SavedPenaltyFeePct = pfVal;
+                var sf = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_ServiceFeePct' LIMIT 1");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, inv, out var sfVal)) SavedServiceFeePct = sfVal;
+                var pe = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyEtb' LIMIT 1");
+                if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, inv, out var peVal)) SavedPenaltyEtb = peVal;
+
+                var sysSettings = Services.SystemSettingsHelper.GetSubmissionAndLandfillSettings(db);
+                LandfillPenaltyPct = sysSettings.LandfillPenaltyPct;
+                LandfillPenaltyEtb = sysSettings.LandfillPenaltyEtb;
+
+                var ovJson = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_FeeOverrides' LIMIT 1");
+                if (!string.IsNullOrWhiteSpace(ovJson))
+                {
+                    var parsed = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, MahberatPaymentModel.FeeSetting>>(ovJson);
+                    if (parsed != null)
+                        MahberatFeeOverrides = new Dictionary<string, MahberatPaymentModel.FeeSetting>(parsed, StringComparer.OrdinalIgnoreCase);
+                }
+
+                var overrides = db.Query<(string setting_key, string setting_value)>(
+                    "SELECT setting_key, setting_value FROM system_settings WHERE setting_key LIKE 'MahberatFee_%'");
+                foreach (var ov in overrides)
+                {
+                    var name = ov.setting_key.Substring("MahberatFee_".Length);
+                    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(ov.setting_value)) continue;
+                    try
+                    {
+                        var parsed = System.Text.Json.JsonSerializer.Deserialize<MahberatPaymentModel.FeeSetting>(ov.setting_value);
+                        if (parsed != null) MahberatFeeOverrides[name] = parsed;
+                    }
+                    catch { }
+                }
+            }
+            catch { /* system_settings may not exist yet */ }
+        }
+
+        public async Task<IActionResult> OnPostSaveMahberatFeesAsync([FromForm] decimal penaltyFeePct, [FromForm] decimal serviceFeePct, [FromForm] decimal penaltyEtb)
+        {
+            if (!IsAuth())
+                return new JsonResult(new { success = false, message = "Unauthorized" });
+
+            using var db = new MySqlConnection(_cs);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            await db.ExecuteAsync(@"
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyFeePct', @V1) ON DUPLICATE KEY UPDATE setting_value = @V1;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_ServiceFeePct', @V2) ON DUPLICATE KEY UPDATE setting_value = @V2;
+                INSERT INTO system_settings (setting_key, setting_value) VALUES ('Mahberat_PenaltyEtb', @V3) ON DUPLICATE KEY UPDATE setting_value = @V3;",
+                new
+                {
+                    V1 = Math.Clamp(penaltyFeePct, 0m, 100m).ToString(inv),
+                    V2 = Math.Clamp(serviceFeePct, 0m, 100m).ToString(inv),
+                    V3 = Math.Max(0m, penaltyEtb).ToString(inv)
+                });
+
+            return new JsonResult(new { success = true });
+        }
+
         // ── Mahberats tab ─────────────────────────────────────────────────────
         private void LoadMahberatsTab()
         {
@@ -1217,22 +1299,27 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 using var db = new MySqlConnection(_cs);
                 EnsureSummaryColumns(db, "mahberats");
                 MahRatePerKg = GetDefaultRatePerKg(db);
+                LoadMahberatFeeSettings(db);
 
                 var p = new DynamicParameters();
                 string dateCondSr = "";
+                string dateCondOr = "";
                 if (UseDateFilter)
                 {
                     p.Add("S", StartDate);
                     p.Add("E", EndDate);
-                    dateCondSr = "AND sr.receipt_date BETWEEN @S AND @E";
+                    dateCondSr = "AND DATE(COALESCE(sr.receipt_date, sr.registered_at)) BETWEEN @S AND @E";
+                    dateCondOr = "AND DATE(COALESCE(o.receipt_date, o.registered_at)) BETWEEN @S AND @E";
                 }
 
                 string wfMah = "";
                 string wfUnmatched = "";
+                string wfOut = "";
                 if (FilterWeredaId.HasValue && FilterWeredaId.Value > 0)
                 {
                     wfMah = "WHERE m.wereda_id = @WId";
                     wfUnmatched = "AND sr.wereda_id = @WId";
+                    wfOut = "AND o.wereda_id = @WId";
                     p.Add("WId", FilterWeredaId.Value);
                 }
 
@@ -1259,7 +1346,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                     SELECT 0 AS id,
                            COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), 'Wereda Mahberat') AS name,
-                           COALESCE(NULLIF(TRIM(sr.wereda_name), ''), '-') AS wereda_name,
+                           COALESCE(NULLIF(MIN(NULLIF(TRIM(sr.wereda_name), '')), ''), '-') AS wereda_name,
                            0 AS member_count,
                            '' AS site_name,
                            0 AS cleaning_penalty_pct,
@@ -1274,10 +1361,92 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                       {dateCondSr}
                       AND (sr.status IS NULL OR sr.status NOT IN ('Rejected', 'MahberatRejected'))
                       {wfUnmatched}
-                    GROUP BY COALESCE(NULLIF(TRIM(sr.wereda_name), ''), '-'),
-                             COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), 'Wereda Mahberat')", p).ToList();
+                    GROUP BY COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), 'Wereda Mahberat')", p).ToList();
 
-                var list = BuildSummaryRows(rows, MahRatePerKg, MahLandfillRate)
+                // Include Outsource Driver Pickup receipts (outsource_receipts) just like MahberatPayment
+                var outPickupRows = db.Query<dynamic>($@"
+                    SELECT COALESCE(m.id, dm.id, 0) AS mah_id,
+                           COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, dm.name, NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(o.company_name), ''), 'Wereda Mahberat') AS name,
+                           COALESCE(NULLIF(MIN(NULLIF(TRIM(o.wereda_name), '')), ''), NULLIF(MIN(NULLIF(TRIM(tr.pickup_location), '')), ''), '-') AS wereda_name,
+                           COUNT(DISTINCT o.id) AS trips,
+                           COALESCE(SUM(o.kilogram), 0) AS total_kg
+                    FROM outsource_receipts o
+                    LEFT JOIN transport_requests tr ON tr.id = o.transport_request_id
+                    LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = COALESCE(o.mahberat_user_id, tr.mahberat_user_id)
+                    LEFT JOIN users du ON du.id = COALESCE(o.driver_id, tr.driver_user_id)
+                    LEFT JOIN mahberats dm ON dm.id = du.mahberat_id
+                    WHERE (o.status IS NULL OR o.status NOT IN ('Rejected', 'MahberatRejected'))
+                      {dateCondOr}
+                      {wfOut}
+                    GROUP BY COALESCE(m.id, dm.id, 0),
+                             COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, dm.name, NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(o.company_name), ''), 'Wereda Mahberat')", p).ToList();
+
+                var mergedRows = rows.Select(r => (dynamic)new
+                {
+                    id = (int)Convert.ToInt32(r.id),
+                    name = (string)(Convert.ToString(r.name) ?? ""),
+                    wereda_name = (string)(Convert.ToString(r.wereda_name) ?? ""),
+                    member_count = (int)Convert.ToInt32(r.member_count ?? 0),
+                    site_name = (string)(Convert.ToString(r.site_name) ?? ""),
+                    cleaning_penalty_pct = (decimal)Convert.ToDecimal(r.cleaning_penalty_pct ?? 0m),
+                    remarks = (string)(Convert.ToString(r.remarks) ?? ""),
+                    is_active = (bool)Convert.ToBoolean(r.is_active ?? true),
+                    trips = (int)Convert.ToInt32(r.trips ?? 0),
+                    total_kg = (decimal)Convert.ToDecimal(r.total_kg ?? 0m)
+                }).ToList();
+
+                foreach (var op in outPickupRows)
+                {
+                    int opId = Convert.ToInt32(op.mah_id ?? 0);
+                    string opName = Convert.ToString(op.name) ?? "";
+                    string opWereda = Convert.ToString(op.wereda_name) ?? "-";
+                    int opTrips = Convert.ToInt32(op.trips ?? 0);
+                    decimal opKg = Convert.ToDecimal(op.total_kg ?? 0m);
+                    if (opTrips <= 0 && opKg <= 0m) continue;
+
+                    int idx = mergedRows.FindIndex(x =>
+                        (opId > 0 && (int)x.id == opId) ||
+                        string.Equals((string)x.name, opName, StringComparison.OrdinalIgnoreCase));
+                    if (idx >= 0)
+                    {
+                        var cur = mergedRows[idx];
+                        string curRem = (string)cur.remarks;
+                        string rem = string.IsNullOrWhiteSpace(curRem)
+                            ? "Includes Outsource pickup"
+                            : (curRem.Contains("Outsource", StringComparison.OrdinalIgnoreCase) ? curRem : curRem + " + Outsource pickup");
+                        mergedRows[idx] = new
+                        {
+                            id = (int)cur.id,
+                            name = (string)cur.name,
+                            wereda_name = (string)cur.wereda_name,
+                            member_count = (int)cur.member_count,
+                            site_name = (string)cur.site_name,
+                            cleaning_penalty_pct = (decimal)cur.cleaning_penalty_pct,
+                            remarks = rem,
+                            is_active = (bool)cur.is_active,
+                            trips = (int)cur.trips + opTrips,
+                            total_kg = (decimal)cur.total_kg + opKg
+                        };
+                    }
+                    else
+                    {
+                        mergedRows.Add(new
+                        {
+                            id = opId,
+                            name = opName,
+                            wereda_name = opWereda,
+                            member_count = 0,
+                            site_name = "",
+                            cleaning_penalty_pct = 0m,
+                            remarks = "Includes Outsource pickup",
+                            is_active = true,
+                            trips = opTrips,
+                            total_kg = opKg
+                        });
+                    }
+                }
+
+                var list = BuildSummaryRows(mergedRows, MahRatePerKg, MahLandfillRate)
                     .OrderBy(x => ExtractWeredaSortKey(x.WeredaName))
                     .ThenBy(x => x.WeredaName)
                     .ThenBy(x => x.Name)
@@ -1926,7 +2095,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 var tripRaw = db.Query<dynamic>($@"
                     SELECT or2.id,
                            COALESCE(NULLIF(TRIM(or2.wereda_name), ''), w.name, '') AS wereda_name,
-                           COALESCE(NULLIF(TRIM(or2.company_name), ''), oc.company_name, 'Outsource') AS company_name,
+                           COALESCE(NULLIF(TRIM(or2.company_name), ''), NULLIF(TRIM(oc.company_name), ''), 'Outsource') AS company_name,
                            COALESCE(NULLIF(TRIM(trq.mahberat_name), ''), NULLIF(TRIM(mb.name), ''), '') AS mahberat_name,
                            COALESCE(TRIM(or2.plate_number), '') AS plate_no,
                            COALESCE(TRIM(or2.driver_name), '') AS driver_name,

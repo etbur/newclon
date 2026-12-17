@@ -9,7 +9,6 @@
         "Pending"            => "bg-warning text-dark",
         "Approved"           => "bg-success",
         "Paid"               => "bg-primary",
-        "SubCityFinancePaid" => "bg-primary",
         "FinalPaid"          => "bg-success",
         "Billed"             => "bg-info text-dark",
         "Rejected"           => "bg-danger",
@@ -220,7 +219,7 @@
     <div class="col-6 col-md-2">
         <select name="Status" class="form-select form-select-sm rounded-3">
             <option value="">— All Statuses —</option>
-            @foreach (var s in new[]{"Registered","Pending","Approved","Paid","SubCityFinancePaid","FinalPaid","Billed","Rejected"})
+            @foreach (var s in new[]{"Registered","Pending","Approved","Paid","FinalPaid","Billed","Rejected"})
             {
                 @if (Model.Status == s) {
                     <option value="@s" selected>@s</option>

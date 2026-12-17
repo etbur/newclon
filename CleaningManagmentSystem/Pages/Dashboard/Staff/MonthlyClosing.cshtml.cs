@@ -40,14 +40,14 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public int UnbilledCount => Receipts.Count(r => r.status == "Registered" || r.status == "Pending");
         public int BilledCount   => Receipts.Count(r => r.status == "Billed");
         public int ApprovedCount => Receipts.Count(r => r.status == "Approved" || r.status == "MahberatApproved");
-        public int PaidCount     => Receipts.Count(r => r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed");
+        public int PaidCount     => Receipts.Count(r => r.status == "Paid" || r.status == "Closed");
 
         public decimal TotalKg        => Receipts.Sum(r => (decimal)r.kilogram);
         public decimal TotalAmount    => Receipts.Sum(r => (decimal)r.total_price);
         public decimal UnbilledAmount => Receipts.Where(r => r.status == "Registered" || r.status == "Pending").Sum(r => (decimal)r.total_price);
         public decimal BilledAmount   => Receipts.Where(r => r.status == "Billed").Sum(r => (decimal)r.total_price);
         public decimal ApprovedAmount => Receipts.Where(r => r.status == "Approved" || r.status == "MahberatApproved").Sum(r => (decimal)r.total_price);
-        public decimal PaidAmount     => Receipts.Where(r => r.status == "Paid" || r.status == "SubCityFinancePaid" || r.status == "Closed").Sum(r => (decimal)r.total_price);
+        public decimal PaidAmount     => Receipts.Where(r => r.status == "Paid" || r.status == "Closed").Sum(r => (decimal)r.total_price);
 
         public class ReceiptSummary
         {
@@ -125,7 +125,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                             id,
                             COALESCE(receipt_number, CONCAT('RCPT-', id)) AS receipt_number,
                             'mahberat'                                     AS receipt_type,
-                            COALESCE(receipt_date, created_at)             AS receipt_date,
+                            COALESCE(receipt_date, registered_at)            AS receipt_date,
                             driver_name,
                             plate_number,
                             wereda_name,
@@ -135,8 +135,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                             ROUND(COALESCE(kilogram, 0) * COALESCE(price, 0), 2) AS total_price,
                             COALESCE(status,'Registered')                  AS status
                         FROM staff_receipts
-                        WHERE DATE(COALESCE(receipt_date, created_at)) BETWEEN @FromDate AND @ToDate
-                        ORDER BY COALESCE(receipt_date, created_at) DESC";
+                        WHERE DATE(COALESCE(receipt_date, registered_at)) BETWEEN @FromDate AND @ToDate
+                          AND status IN ('Paid', 'Closed')
+                        ORDER BY COALESCE(receipt_date, registered_at) DESC";
                     Receipts = conn.Query<ReceiptSummary>(sql, dateParams).ToList();
                 }
                 catch { Receipts = new List<ReceiptSummary>(); }
@@ -163,6 +164,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                             COALESCE(status,'Registered')                 AS status
                         FROM outsource_receipts
                         WHERE DATE(COALESCE(receipt_date, created_at)) BETWEEN @FromDate AND @ToDate
+                          AND status IN ('Paid', 'Closed')
                         ORDER BY COALESCE(receipt_date, created_at) DESC";
                     var rows = conn.Query<ReceiptSummary>(sql, dateParams).ToList();
                     Receipts.AddRange(rows);
@@ -191,6 +193,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                             COALESCE(status,'Registered')                 AS status
                         FROM private_company_receipts
                         WHERE DATE(COALESCE(receipt_date, created_at)) BETWEEN @FromDate AND @ToDate
+                          AND status IN ('Paid', 'Closed')
                         ORDER BY COALESCE(receipt_date, created_at) DESC";
                     var rows = conn.Query<ReceiptSummary>(sql, dateParams).ToList();
                     Receipts.AddRange(rows);
@@ -219,15 +222,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                                  ELSE 0 END                               AS price,
                             COALESCE(transport_cost, 0)                   AS total_price,
                             CASE
+                                WHEN status = 'Closed'           THEN 'Closed'
                                 WHEN status = 'Paid'             THEN 'Paid'
-                                WHEN status = 'Closed'           THEN 'Paid'
-                                WHEN status = 'StaffApproved'    THEN 'Approved'
-                                WHEN status = 'MahberatVerified' THEN 'MahberatApproved'
-                                WHEN status = 'ReceiptSubmitted' THEN 'Billed'
-                                ELSE 'Registered'
+                                ELSE status
                             END AS status
                         FROM transport_requests
                         WHERE DATE(COALESCE(receipt_submitted_at, requested_date, created_at)) BETWEEN @FromDate AND @ToDate
+                          AND status IN ('Paid', 'Closed')
                         ORDER BY COALESCE(receipt_submitted_at, requested_date, created_at) DESC";
                     var rows = conn.Query<ReceiptSummary>(sql, dateParams).ToList();
                     Receipts.AddRange(rows);

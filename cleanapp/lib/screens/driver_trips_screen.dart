@@ -227,7 +227,8 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
       bool changed = false;
       final kg = result['kg'] as double?;
       if (kg != null) {
-        _kgCtrl.text = kg.toStringAsFixed(1); changed = true;
+        _kgCtrl.text = kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(2);
+        changed = true;
       }
       final rcpNo = result['receiptNumber']?.toString().trim() ?? '';
       if (rcpNo.isNotEmpty) {
@@ -248,7 +249,7 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
       if (changed && mounted) setState(() {});
       if (result.isNotEmpty && mounted) {
         final parts = <String>[];
-        if (kg != null) parts.add('KG: ${kg.toStringAsFixed(1)}');
+        if (kg != null) parts.add('KG: ${kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(2)}');
         if (rcpNo.isNotEmpty) parts.add('Receipt/Site #: $rcpNo');
         if (parts.isNotEmpty) _snack('Scanned: ${parts.join(' · ')} (editable)', color: AppColors.primary);
       }
@@ -398,6 +399,7 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _TransportReceiptSheet(
         trip: trip, user: user, api: _api,
@@ -622,8 +624,11 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
     final r    = tp.cardRadius;
     final user = Provider.of<AuthService>(context, listen: false).currentUser;
 
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
+      padding: EdgeInsets.fromLTRB(16, 20, 16, 40 + bottomInset),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const BouncingScrollPhysics(),
       child: Form(
         key: _formKey,
@@ -754,45 +759,6 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
 
           const SizedBox(height: 14),
 
-          // ── Section: Weight & Value ───────────────────────
-          _SectionCard(
-            title: 'Weight & Value',
-            icon: Icons.scale_rounded,
-            accent: accent, isDark: isDark, r: r,
-            child: Column(children: [
-              // KG input
-              TextFormField(
-                controller: _kgCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: TextStyle(
-                    fontWeight: FontWeight.w700, fontSize: 16,
-                    color: isDark ? Colors.white : AppColors.textPrimary),
-                decoration: _inputDec('Kilograms collected', Icons.scale_rounded, accent, isDark),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Enter the weight in KG';
-                  if (double.tryParse(v) == null) return 'Enter a valid number';
-                  if ((double.tryParse(v) ?? 0) <= 0) return 'Weight must be greater than 0';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-
-              // Receipt number
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _rcpNoCtrl,
-                textCapitalization: TextCapitalization.characters,
-                style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : AppColors.textPrimary),
-                decoration: _inputDec('Receipt / Waybill No. (optional)',
-                    Icons.receipt_outlined, accent, isDark),
-              ),
-            ]),
-          ).animate().fadeIn(delay: 120.ms).slideY(begin: -0.06),
-
-          const SizedBox(height: 14),
-
           // ── Section: Photos & Evidence ────────────────────
           _SectionCard(
             title: 'Photos & Evidence',
@@ -832,8 +798,46 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
                   onTap: _extracting ? null : _pickImages,
                 )),
               ]),
+            ]),
+          ).animate().fadeIn(delay: 120.ms).slideY(begin: -0.06),
 
+          const SizedBox(height: 14),
+
+          // ── Section: Weight & Value ───────────────────────
+          _SectionCard(
+            title: 'Weight & Value',
+            icon: Icons.scale_rounded,
+            accent: accent, isDark: isDark, r: r,
+            child: Column(children: [
+              // KG input
+              TextFormField(
+                controller: _kgCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, fontSize: 16,
+                    color: isDark ? Colors.white : AppColors.textPrimary),
+                decoration: _inputDec('Kilograms collected', Icons.scale_rounded, accent, isDark),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return 'Enter the weight in KG';
+                  if (double.tryParse(v) == null) return 'Enter a valid number';
+                  if ((double.tryParse(v) ?? 0) <= 0) return 'Weight must be greater than 0';
+                  return null;
+                },
+              ),
               const SizedBox(height: 14),
+
+              // Receipt number
+              TextFormField(
+                controller: _rcpNoCtrl,
+                textCapitalization: TextCapitalization.characters,
+                style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : AppColors.textPrimary),
+                decoration: _inputDec('Receipt / Waybill No. (optional)',
+                    Icons.receipt_outlined, accent, isDark),
+              ),
+              const SizedBox(height: 14),
+
               // Notes
               TextFormField(
                 controller: _notesCtrl,
@@ -1439,9 +1443,13 @@ class _TripCard extends StatelessWidget {
               Text(trip['request_number'] ?? 'TR-?',
                   style: const TextStyle(color: Colors.white,
                       fontWeight: FontWeight.w800, fontSize: 13)),
-              if ((trip['mahberat_name'] ?? '').isNotEmpty)
-                Text(trip['mahberat_name'],
-                    style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              if (((trip['mahberat_user_name'] ?? trip['mahberat_name']) ?? '').toString().trim().isNotEmpty)
+                Text(
+                  ((trip['mahberat_user_name'] ?? '').toString().trim().isNotEmpty &&
+                          trip['receipt_mahberat_id'] == null)
+                      ? trip['mahberat_user_name'].toString()
+                      : (trip['mahberat_name'] ?? trip['mahberat_user_name'] ?? '').toString(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
             ])),
             // Status badge
             Container(
@@ -1846,6 +1854,14 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
   final _driverCtrl   = TextEditingController();
   final _notesCtrl    = TextEditingController();
   final _rcpNoCtrl    = TextEditingController();
+  final _kgFocus      = FocusNode();
+  final _pickupFocus  = FocusNode();
+  final _rcpNoFocus   = FocusNode();
+  final _notesFocus   = FocusNode();
+  final _kgKey        = GlobalKey();
+  final _pickupKey    = GlobalKey();
+  final _rcpNoKey     = GlobalKey();
+  final _notesKey     = GlobalKey();
   int? _selWereda, _selMahberat;
   final List<XFile> _photos = [];
   bool _loading = false, _extracting = false;
@@ -1854,10 +1870,156 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
   void initState() {
     super.initState();
     _kgCtrl.addListener(() => setState(() {}));
+    _kgFocus.addListener(() {
+      if (_kgFocus.hasFocus) _scrollFieldIntoView(_kgKey);
+    });
+    _pickupFocus.addListener(() {
+      if (_pickupFocus.hasFocus) _scrollFieldIntoView(_pickupKey);
+    });
+    _rcpNoFocus.addListener(() {
+      if (_rcpNoFocus.hasFocus) _scrollFieldIntoView(_rcpNoKey);
+    });
+    _notesFocus.addListener(() {
+      if (_notesFocus.hasFocus) _scrollFieldIntoView(_notesKey);
+    });
     _autoFill();
   }
 
+  void _scrollFieldIntoView(GlobalKey key) {
+    Future.delayed(const Duration(milliseconds: 260), () {
+      if (!mounted) return;
+      final ctx = key.currentContext;
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(
+          ctx,
+          alignment: 0.25,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
   int? _toInt(dynamic v) => v is int ? v : int.tryParse(v?.toString() ?? '');
+
+  int? _matchWeredaByPickup(String pickup) {
+    final p = pickup.toLowerCase().trim();
+    if (p.isEmpty) return null;
+
+    var w = widget.weredas.firstWhere(
+        (w) => w['name'].toString().toLowerCase().trim() == p,
+        orElse: () => {});
+    if (w.isEmpty) {
+      w = widget.weredas.firstWhere(
+          (w) {
+            final wn = w['name'].toString().toLowerCase().trim();
+            return wn.isNotEmpty && (p.contains(wn) || wn.contains(p));
+          },
+          orElse: () => {});
+    }
+    if (w.isEmpty) {
+      final pNums = RegExp(r'\d+').allMatches(p).map((m) => m.group(0)!).toList();
+      if (pNums.length == 1) {
+        final pNum = int.tryParse(pNums.first);
+        if (pNum != null) {
+          w = widget.weredas.firstWhere(
+              (w) {
+                final wn = w['name'].toString();
+                final wNums = RegExp(r'\d+').allMatches(wn).map((m) => m.group(0)!).toList();
+                return wNums.length == 1 && int.tryParse(wNums.first) == pNum;
+              },
+              orElse: () => {});
+        }
+      }
+    }
+    return w.isNotEmpty ? _toInt(w['id']) : null;
+  }
+
+  int? _matchMahberatByName(String rawName) {
+    final target = rawName.toLowerCase().trim();
+    if (target.isEmpty) return null;
+
+    String norm(String s) => s
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
+
+    const noise = {
+      'and', 'h', 's', 'mahber', 'mahberat', 'maheber', 'mahaber', 'wereda', 'woreda'
+    };
+    List<String> tokens(String s) => norm(s)
+        .split(' ')
+        .where((t) => t.isNotEmpty && !noise.contains(t))
+        .toList();
+
+    final tNorm = norm(target);
+    for (final m in widget.mahberats) {
+      final cNorm = norm((m['name'] ?? '').toString());
+      if (cNorm.isNotEmpty &&
+          (cNorm == tNorm || cNorm.contains(tNorm) || tNorm.contains(cNorm))) {
+        return _toInt(m['id']);
+      }
+    }
+
+    final tTokens = tokens(target);
+    if (tTokens.isEmpty) return null;
+
+    int levenshtein(String s, String t) {
+      final d = List.generate(s.length + 1, (i) => List<int>.filled(t.length + 1, 0));
+      for (var i = 0; i <= s.length; i++) {
+        d[i][0] = i;
+      }
+      for (var j = 0; j <= t.length; j++) {
+        d[0][j] = j;
+      }
+      for (var i = 1; i <= s.length; i++) {
+        for (var j = 1; j <= t.length; j++) {
+          final cost = s.codeUnitAt(i - 1) == t.codeUnitAt(j - 1) ? 0 : 1;
+          final a = d[i - 1][j] + 1;
+          final b = d[i][j - 1] + 1;
+          final c = d[i - 1][j - 1] + cost;
+          d[i][j] = a < b ? (a < c ? a : c) : (b < c ? b : c);
+        }
+      }
+      return d[s.length][t.length];
+    }
+
+    double sumBest(List<String> src, List<String> dst) {
+      var total = 0.0;
+      for (final s in src) {
+        var best = 0.0;
+        for (final d in dst) {
+          final maxLen = s.length > d.length ? s.length : d.length;
+          if (maxLen == 0) continue;
+          final sim = 1.0 - levenshtein(s, d) / maxLen;
+          if (sim > best) best = sim;
+        }
+        total += best;
+      }
+      return total / src.length;
+    }
+
+    Map<String, dynamic>? bestRow;
+    var bestScore = 0.0;
+    var secondScore = 0.0;
+    for (final m in widget.mahberats) {
+      final cTokens = tokens((m['name'] ?? '').toString());
+      if (cTokens.isEmpty) continue;
+      final score = (sumBest(tTokens, cTokens) + sumBest(cTokens, tTokens)) / 2.0;
+      if (score > bestScore) {
+        secondScore = bestScore;
+        bestScore = score;
+        bestRow = m;
+      } else if (score > secondScore) {
+        secondScore = score;
+      }
+    }
+
+    if (bestRow != null && bestScore >= 0.68 && (bestScore - secondScore) >= 0.12) {
+      return _toInt(bestRow['id']);
+    }
+    return null;
+  }
 
   void _autoFill() {
     final t = widget.trip;
@@ -1873,9 +2035,9 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
     }
 
     // 1. Mahberat (resolve first so it can also help infer Wereda)
-    final mid = _toInt(t['mahberat_id']);
-    if (mid != null && widget.mahberats.any((m) => _toInt(m['id']) == mid)) {
-      _selMahberat = mid;
+    final rcpMid = _toInt(t['receipt_mahberat_id']);
+    if (rcpMid != null && widget.mahberats.any((m) => _toInt(m['id']) == rcpMid)) {
+      _selMahberat = rcpMid;
     } else {
       final muid = _toInt(t['mahberat_user_id']);
       if (muid != null) {
@@ -1884,31 +2046,44 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
             orElse: () => {});
         if (byUid.isNotEmpty) _selMahberat = _toInt(byUid['id']);
       }
+      // Prefer matching the actual requestor name before falling back to mahberat_id
       if (_selMahberat == null) {
-        final mName = (t['mahberat_name'] ?? t['mahberat_user_name'] ?? '')
-            .toString()
-            .toLowerCase()
-            .trim();
+        final reqName = (t['mahberat_user_name'] ?? '').toString().trim();
+        if (reqName.isNotEmpty) {
+          _selMahberat = _matchMahberatByName(reqName);
+        }
+      }
+      if (_selMahberat == null) {
+        final mid = _toInt(t['mahberat_id']);
+        if (mid != null && widget.mahberats.any((m) => _toInt(m['id']) == mid)) {
+          _selMahberat = mid;
+        }
+      }
+      if (_selMahberat == null) {
+        final mName = (t['mahberat_name'] ?? '').toString().trim();
         if (mName.isNotEmpty) {
-          final m = widget.mahberats.firstWhere(
-              (m) => m['name'].toString().toLowerCase().trim() == mName,
-              orElse: () => {});
-          if (m.isNotEmpty) _selMahberat = _toInt(m['id']);
+          _selMahberat = _matchMahberatByName(mName);
         }
       }
     }
 
-    // 2. Wereda (from trip, linked mahberat, or pickup_location)
-    final wid = _toInt(t['wereda_id'] ?? t['receipt_wereda_id']);
-    if (wid != null && widget.weredas.any((w) => _toInt(w['id']) == wid)) {
-      _selWereda = wid;
-    } else {
-      final wName = (t['wereda_name'] ?? '').toString().toLowerCase().trim();
-      if (wName.isNotEmpty) {
-        final m = widget.weredas.firstWhere(
-            (w) => w['name'].toString().toLowerCase().trim() == wName,
-            orElse: () => {});
-        if (m.isNotEmpty) _selWereda = _toInt(m['id']);
+    // 2. Wereda (prefer pickup_location when receipt hasn't been filed yet, then trip/mahberat)
+    final pickup = (t['pickup_location'] ?? '').toString().toLowerCase().trim();
+    if (rcpMid == null && pickup.isNotEmpty) {
+      _selWereda = _matchWeredaByPickup(pickup);
+    }
+    if (_selWereda == null) {
+      final wid = _toInt(t['wereda_id'] ?? t['receipt_wereda_id']);
+      if (wid != null && widget.weredas.any((w) => _toInt(w['id']) == wid)) {
+        _selWereda = wid;
+      } else {
+        final wName = (t['wereda_name'] ?? '').toString().toLowerCase().trim();
+        if (wName.isNotEmpty) {
+          final m = widget.weredas.firstWhere(
+              (w) => w['name'].toString().toLowerCase().trim() == wName,
+              orElse: () => {});
+          if (m.isNotEmpty) _selWereda = _toInt(m['id']);
+        }
       }
     }
     if (_selWereda == null && _selMahberat != null) {
@@ -1933,32 +2108,8 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
         }
       }
     }
-    if (_selWereda == null) {
-      final pickup = (t['pickup_location'] ?? '').toString().toLowerCase().trim();
-      if (pickup.isNotEmpty) {
-        var w = widget.weredas.firstWhere(
-            (w) {
-              final wn = w['name'].toString().toLowerCase().trim();
-              return wn == pickup || pickup.contains(wn) || wn.contains(pickup);
-            },
-            orElse: () => {});
-        if (w.isEmpty) {
-          final pNumMatch = RegExp(r'\d+').firstMatch(pickup);
-          if (pNumMatch != null) {
-            final pNum = int.tryParse(pNumMatch.group(0)!);
-            if (pNum != null) {
-              w = widget.weredas.firstWhere(
-                  (w) {
-                    final wn = w['name'].toString();
-                    final wNumMatch = RegExp(r'\d+').firstMatch(wn);
-                    return wNumMatch != null && int.tryParse(wNumMatch.group(0)!) == pNum;
-                  },
-                  orElse: () => {});
-            }
-          }
-        }
-        if (w.isNotEmpty) _selWereda = _toInt(w['id']);
-      }
+    if (_selWereda == null && pickup.isNotEmpty) {
+      _selWereda = _matchWeredaByPickup(pickup);
     }
 
     // 3. Pickup Location & Driver info
@@ -1978,6 +2129,8 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
   void dispose() {
     _kgCtrl.dispose(); _pickupCtrl.dispose(); _driverCtrl.dispose();
     _notesCtrl.dispose(); _rcpNoCtrl.dispose();
+    _kgFocus.dispose(); _pickupFocus.dispose();
+    _rcpNoFocus.dispose(); _notesFocus.dispose();
     super.dispose();
   }
 
@@ -2003,7 +2156,8 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
       bool changed = false;
       final kg = r['kg'] as double?;
       if (kg != null) {
-        _kgCtrl.text = kg.toStringAsFixed(1); changed = true;
+        _kgCtrl.text = kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(2);
+        changed = true;
       }
       final rcpNo = r['receiptNumber']?.toString().trim() ?? '';
       if (rcpNo.isNotEmpty) {
@@ -2016,16 +2170,25 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
         }
       }
       if (changed && mounted) setState(() {});
-      if (mounted && (kg != null || rcpNo.isNotEmpty)) {
-        final parts = <String>[];
-        if (kg != null) parts.add('KG: ${kg.toStringAsFixed(1)}');
-        if (rcpNo.isNotEmpty) parts.add('Receipt/Site #: $rcpNo');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Scanned: ${parts.join(' · ')} (you can edit)'),
-            backgroundColor: AppColors.primary,
-          ),
-        );
+      if (mounted) {
+        if (kg != null || rcpNo.isNotEmpty) {
+          final parts = <String>[];
+          if (kg != null) parts.add('KG: ${kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(2)}');
+          if (rcpNo.isNotEmpty) parts.add('Receipt/Site #: $rcpNo');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Scanned: ${parts.join(' · ')} (you can edit)'),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Photo attached, but could not auto-read KG / Receipt #. Please enter manually.'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
       }
     } catch (_) {}
     finally { if (mounted) setState(() => _extracting = false); }
@@ -2100,26 +2263,31 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final trip   = widget.trip;
-    final autoFilled = _selWereda != null || _selMahberat != null || _pickupCtrl.text.trim().isNotEmpty;
+    final isDark      = Theme.of(context).brightness == Brightness.dark;
+    final trip        = widget.trip;
+    final autoFilled  = _selWereda != null || _selMahberat != null || _pickupCtrl.text.trim().isNotEmpty;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.93, minChildSize: 0.5, maxChildSize: 0.97,
-      builder: (_, ctrl) => Container(
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: DraggableScrollableSheet(
+        initialChildSize: bottomInset > 0 ? 0.98 : 0.93,
+        minChildSize: 0.45,
+        maxChildSize: 0.98,
+        builder: (_, ctrl) => Container(
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : const Color(0xFFF5F3FF),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
         child: Column(children: [
           // Handle
-          Container(margin: const EdgeInsets.symmetric(vertical: 10),
+          Container(margin: EdgeInsets.symmetric(vertical: bottomInset > 0 ? 6 : 10),
               width: 44, height: 4,
               decoration: BoxDecoration(
                   color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4))),
 
-          // Header
+          // Header (compact while keyboard is open so form fields stay visible)
           Container(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, bottomInset > 0 ? 10 : 16),
             decoration: const BoxDecoration(
               gradient: AppColors.premiumGradient,
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
@@ -2134,19 +2302,22 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                       color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                 ])),
               ]),
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 6, children: [
-                _chip(Icons.person_outline_rounded, widget.user.name),
-                _chip(Icons.local_shipping_outlined,
-                    widget.user.vehicleName ?? 'No Vehicle'),
-                _chip(Icons.location_on_outlined, trip['pickup_location'] ?? ''),
-                _chip(Icons.flag_outlined, trip['destination'] ?? ''),
-              ]),
+              if (bottomInset == 0) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  _chip(Icons.person_outline_rounded, widget.user.name),
+                  _chip(Icons.local_shipping_outlined,
+                      widget.user.vehicleName ?? 'No Vehicle'),
+                  _chip(Icons.location_on_outlined, trip['pickup_location'] ?? ''),
+                  _chip(Icons.flag_outlined, trip['destination'] ?? ''),
+                ]),
+              ],
             ])),
 
           // Form
           Expanded(child: SingleChildScrollView(
             controller: ctrl,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             child: Form(
               key: _formKey,
@@ -2178,74 +2349,7 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                   ])),
                 const SizedBox(height: 20),
 
-                // KG field
-                _FieldLabel('Actual Weight Collected *'),
-                TextFormField(
-                  controller: _kgCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16,
-                      color: isDark ? Colors.white : AppColors.textPrimary),
-                  decoration: _dec('Kilograms (KG)', Icons.scale_rounded),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Enter actual KG';
-                    if (double.tryParse(v) == null) return 'Enter a valid number';
-                    if ((double.tryParse(v) ?? 0) <= 0) return 'Must be > 0';
-                    return null;
-                  }),
-
-                const SizedBox(height: 18),
-
-                // Location
-                _FieldLabel('Collection Location *'),
-                if (autoFilled) ...[
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.green.shade200)),
-                    child: Row(children: [
-                      Icon(Icons.auto_fix_high_rounded, size: 14, color: Colors.green.shade700),
-                      const SizedBox(width: 6),
-                      Text('Auto-filled from transport request',
-                          style: TextStyle(fontSize: 11,
-                              color: Colors.green.shade700, fontWeight: FontWeight.w600)),
-                    ])),
-                ],
-                _StyledDropdown<int>(
-                  label: 'Wereda', icon: Icons.map_outlined,
-                  value: _selWereda, accent: AppColors.primary, isDark: isDark,
-                  items: widget.weredas.map((w) => DropdownMenuItem<int>(
-                      value: w['id'] as int, child: Text(w['name'].toString()))).toList(),
-                  onChanged: (v) => setState(() => _selWereda = v),
-                  validator: (v) => v == null ? 'Required' : null),
-                const SizedBox(height: 12),
-                _StyledDropdown<int>(
-                  label: 'Mahberat', icon: Icons.groups_outlined,
-                  value: _selMahberat, accent: AppColors.primary, isDark: isDark,
-                  items: widget.mahberats.map((m) => DropdownMenuItem<int>(
-                      value: m['id'] as int, child: Text(m['name'].toString()))).toList(),
-                  onChanged: (v) => setState(() => _selMahberat = v),
-                  validator: (v) => v == null ? 'Required' : null),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _pickupCtrl,
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14,
-                      color: isDark ? Colors.white : AppColors.textPrimary),
-                  decoration: _dec('Pickup Location', Icons.location_on_outlined),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _driverCtrl,
-                  readOnly: true,
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14,
-                      color: isDark ? Colors.white70 : AppColors.textSecondary),
-                  decoration: _dec('Driver / Vehicle', Icons.badge_outlined),
-                ),
-                const SizedBox(height: 18),
-
-                // Photos (mandatory)
+                // Photos (mandatory — before KG so OCR scan auto-fills KG & Receipt #)
                 _FieldLabel('Receipt Photos * (mandatory)'),
                 if (_photos.isNotEmpty) ...[
                   _PhotoGrid(images: _photos, extracting: _extracting,
@@ -2294,13 +2398,90 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                       accent: AppColors.primary, isDark: isDark,
                       onTap: _extracting ? null : _pickGallery)),
                 ]),
+                const SizedBox(height: 18),
+
+                // KG field
+                _FieldLabel('Actual Weight Collected *'),
+                TextFormField(
+                  key: _kgKey,
+                  controller: _kgCtrl,
+                  focusNode: _kgFocus,
+                  scrollPadding: const EdgeInsets.only(bottom: 140),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16,
+                      color: isDark ? Colors.white : AppColors.textPrimary),
+                  decoration: _dec('Kilograms (KG)', Icons.scale_rounded),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return 'Enter actual KG';
+                    if (double.tryParse(v) == null) return 'Enter a valid number';
+                    if ((double.tryParse(v) ?? 0) <= 0) return 'Must be > 0';
+                    return null;
+                  }),
+
+                const SizedBox(height: 18),
+
+                // Location
+                _FieldLabel('Collection Location *'),
+                if (autoFilled) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.green.shade200)),
+                    child: Row(children: [
+                      Icon(Icons.auto_fix_high_rounded, size: 14, color: Colors.green.shade700),
+                      const SizedBox(width: 6),
+                      Text('Auto-filled from transport request',
+                          style: TextStyle(fontSize: 11,
+                              color: Colors.green.shade700, fontWeight: FontWeight.w600)),
+                    ])),
+                ],
+                _StyledDropdown<int>(
+                  label: 'Wereda', icon: Icons.map_outlined,
+                  value: _selWereda, accent: AppColors.primary, isDark: isDark,
+                  items: widget.weredas.map((w) => DropdownMenuItem<int>(
+                      value: w['id'] as int, child: Text(w['name'].toString()))).toList(),
+                  onChanged: (v) => setState(() => _selWereda = v),
+                  validator: (v) => v == null ? 'Required' : null),
+                const SizedBox(height: 12),
+                _StyledDropdown<int>(
+                  label: 'Mahberat', icon: Icons.groups_outlined,
+                  value: _selMahberat, accent: AppColors.primary, isDark: isDark,
+                  items: widget.mahberats.map((m) => DropdownMenuItem<int>(
+                      value: m['id'] as int, child: Text(m['name'].toString()))).toList(),
+                  onChanged: (v) => setState(() => _selMahberat = v),
+                  validator: (v) => v == null ? 'Required' : null),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: _pickupKey,
+                  controller: _pickupCtrl,
+                  focusNode: _pickupFocus,
+                  scrollPadding: const EdgeInsets.only(bottom: 140),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14,
+                      color: isDark ? Colors.white : AppColors.textPrimary),
+                  decoration: _dec('Pickup Location', Icons.location_on_outlined),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _driverCtrl,
+                  readOnly: true,
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14,
+                      color: isDark ? Colors.white70 : AppColors.textSecondary),
+                  decoration: _dec('Driver / Vehicle', Icons.badge_outlined),
+                ),
                 const SizedBox(height: 16),
 
                 // Receipt / Site No + Notes
                 _FieldLabel('Receipt / Site Number *'),
                 TextFormField(
+                  key: _rcpNoKey,
                   controller: _rcpNoCtrl,
+                  focusNode: _rcpNoFocus,
+                  textInputAction: TextInputAction.next,
                   textCapitalization: TextCapitalization.characters,
+                  scrollPadding: const EdgeInsets.only(bottom: 140),
                   decoration: _dec('e.g. RCP-2026-001 or Site #', Icons.receipt_outlined),
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) return 'Enter receipt / site number';
@@ -2310,7 +2491,11 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                 const SizedBox(height: 14),
                 _FieldLabel('Notes (optional)'),
                 TextFormField(
-                  controller: _notesCtrl, maxLines: 3,
+                  key: _notesKey,
+                  controller: _notesCtrl,
+                  focusNode: _notesFocus,
+                  maxLines: 3,
+                  scrollPadding: const EdgeInsets.only(bottom: 140),
                   decoration: _dec('Additional notes', Icons.notes_rounded)),
                 const SizedBox(height: 28),
 
@@ -2324,6 +2509,7 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
             ),
           )),
         ]),
+      ),
       ),
     );
   }

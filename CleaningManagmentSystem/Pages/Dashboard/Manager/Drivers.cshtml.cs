@@ -393,6 +393,54 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             return RedirectToPage();
         }
 
+        public IActionResult OnPostDeleteDriver(int userId)
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                var drv = db.QueryFirstOrDefault<dynamic>(
+                    $"SELECT id, name, email FROM users WHERE id = @Id AND role IN ({RoleHelper.DriverRolesSqlIn})",
+                    new { Id = userId });
+                if (drv == null)
+                {
+                    TempData["Error"] = "Driver not found.";
+                    return RedirectToPage();
+                }
+
+                string email = (Convert.ToString(drv.email) ?? "").Trim();
+                int tripCount = 0;
+                try
+                {
+                    tripCount = db.ExecuteScalar<int>(
+                        "SELECT COUNT(*) FROM transport_requests WHERE driver_id = @Id",
+                        new { Id = userId });
+                }
+                catch { }
+
+                if (tripCount > 0)
+                {
+                    db.Execute("UPDATE users SET is_active = 0, updated_at = NOW() WHERE id = @Id", new { Id = userId });
+                    if (!string.IsNullOrEmpty(email))
+                        db.Execute("UPDATE drivers SET is_active = 0, updated_at = NOW() WHERE LOWER(TRIM(email)) = LOWER(@E)", new { E = email });
+                    TempData["Error"] = $"Driver '{drv.name}' has {tripCount} transport record(s) and cannot be permanently deleted; marked as Inactive instead.";
+                    return RedirectToPage();
+                }
+
+                try { db.Execute("UPDATE vehicles SET driver_id = NULL WHERE driver_id = @Id", new { Id = userId }); } catch { }
+                if (!string.IsNullOrEmpty(email))
+                    try { db.Execute("DELETE FROM drivers WHERE LOWER(TRIM(email)) = LOWER(@E)", new { E = email }); } catch { }
+                db.Execute("DELETE FROM users WHERE id = @Id", new { Id = userId });
+
+                TempData["Success"] = $"Driver '{drv.name}' permanently deleted.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Could not delete driver: " + ex.Message;
+            }
+            return RedirectToPage();
+        }
+
         private void Load()
         {
             try

@@ -91,7 +91,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                     else if (st is "DriverAssigned" or "DriverAccepted" or "PickedUp"
                              or "MahberatApprovedPickup" or "ReceiptSubmitted"
                              or "MahberatVerified" or "StaffApproved") TrInProgress += cnt;
-                    else if (st is "SubCityFinancePaid" or "Paid") TrFinancePaid += cnt;
+                    else if (st is "Paid") TrFinancePaid += cnt;
                     else if (st is "AgencyFinalPayment" or "Closed") TrClosed += cnt;
                     else if (st is "DispatcherRejected" or "DriverRejected" or "StaffRejected") TrRejected += cnt;
                 }
@@ -106,7 +106,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                            COALESCE(SUM(kilogram),0) AS kg,
                            COALESCE(SUM(kilogram*price),0) AS amount,
                            SUM(CASE WHEN status='Approved' THEN 1 ELSE 0 END) AS approved,
-                           SUM(CASE WHEN status IN ('Paid','SubCityFinancePaid','Billed') THEN 1 ELSE 0 END) AS paid,
+                           SUM(CASE WHEN status IN ('Paid','Billed') THEN 1 ELSE 0 END) AS paid,
                            SUM(CASE WHEN status='Rejected' THEN 1 ELSE 0 END) AS rejected
                     FROM staff_receipts
                     WHERE receipt_date BETWEEN @f AND @t",
@@ -133,7 +133,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                            SUM(CASE WHEN tr.status IN ('DriverAssigned','DriverAccepted','PickedUp',
                                'MahberatApprovedPickup','ReceiptSubmitted','MahberatVerified','StaffApproved')
                                THEN 1 ELSE 0 END) AS in_progress,
-                           SUM(CASE WHEN tr.status IN ('SubCityFinancePaid','Paid') THEN 1 ELSE 0 END) AS finance_paid,
+                           SUM(CASE WHEN tr.status IN ('Paid') THEN 1 ELSE 0 END) AS finance_paid,
                            SUM(CASE WHEN tr.status IN ('AgencyFinalPayment','Closed') THEN 1 ELSE 0 END) AS closed,
                            COALESCE(SUM(tr.transport_cost),0) AS total_cost
                     FROM sub_cities sc

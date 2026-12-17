@@ -182,7 +182,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.SuperAdmin
                     TotalSubCities = db.QuerySingleOrDefault<int>(
                         "SELECT COUNT(*) FROM sub_cities WHERE is_active=1");
                     PendingAgencyPayment = db.QuerySingleOrDefault<int>(
-                        $"SELECT COUNT(*) FROM transport_requests WHERE status IN ('SubCityFinancePaid','Paid'){scW}", scP);
+                        $"SELECT COUNT(*) FROM transport_requests WHERE status IN ('Paid'){scW}", scP);
                     ClosedRequests = db.QuerySingleOrDefault<int>(
                         $"SELECT COUNT(*) FROM transport_requests WHERE status IN ('Closed','AgencyFinalPayment'){scW}", scP);
                 }

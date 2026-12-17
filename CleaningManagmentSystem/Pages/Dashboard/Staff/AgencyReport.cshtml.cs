@@ -212,7 +212,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 TotalRejected = Receipts.Count(r => r.Status == "Rejected");
 
                 // Billed amounts: Approved, Billed, Paid, SubCityFinancePaid, Closed
-                var billedStatuses = new[] { "Approved", "Billed", "Paid", "SubCityFinancePaid", "Closed" };
+                var billedStatuses = new[] { "Approved", "Billed", "Paid", "Closed" };
                 TotalBilled   = Receipts.Where(r => billedStatuses.Contains(r.Status)).Sum(r => r.Total);
                 TotalUnbilled = Receipts.Where(r => !billedStatuses.Contains(r.Status)).Sum(r => r.Total);
 

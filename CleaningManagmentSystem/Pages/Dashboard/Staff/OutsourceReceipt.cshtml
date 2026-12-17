@@ -243,11 +243,29 @@
     <!-- ══ Driver Detail Modal ══ -->
     <style>
         @@media (min-width: 992px) {
-            #driverDetailModal .modal-dialog {
-                margin: 1.25rem 1.25rem 1.25rem 272px !important;
-                max-width: calc(100vw - 292px) !important;
-                width: calc(100vw - 292px) !important;
+            #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem 1.25rem 1.25rem 195px !important;
+                max-width: calc(100vw - 215px) !important;
+                width: calc(100vw - 215px) !important;
+                transition: margin-left .25s ease, width .25s ease, max-width .25s ease;
             }
+            body.sidebar-collapsed #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem 1.25rem 1.25rem 76px !important;
+                max-width: calc(100vw - 96px) !important;
+                width: calc(100vw - 96px) !important;
+            }
+            body.staff-full-mode #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem auto !important;
+                max-width: calc(100vw - 40px) !important;
+                width: calc(100vw - 40px) !important;
+            }
+        }
+        #driverDetailModal.show { z-index: 2050 !important; }
+        #driverDetailModal .modal-dialog.modal-fullscreen {
+            margin: 0 !important;
+            max-width: 100vw !important;
+            width: 100vw !important;
+            height: 100vh !important;
         }
         @@media (max-width: 991.98px) {
             #driverDetailModal .modal-dialog {
@@ -263,6 +281,12 @@
                     <div>
                         <h5 class="modal-title mb-0"><i class="bi bi-person-circle me-2"></i><span id="ddDriverName"></span></h5>
                         <small class="opacity-75" id="ddPlate"></small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                                onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                            <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                        </button>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
@@ -283,6 +307,7 @@
                                     <th class="text-end">KG</th>
                                     <th class="text-end">Price/KG</th>
                                     <th class="text-end">Total (ETB)</th>
+                                    <th>Image</th>
                                     <th class="text-center">Status</th>
                                     <th class="text-center">Actions</th>
                                 </tr>
@@ -296,7 +321,6 @@
                     <button type="button" class="btn btn-outline-success rounded-pill px-3 me-auto" onclick="exportDDToExcel()" title="Export to Excel">
                         <i class="bi bi-file-earmark-excel me-1"></i>Export to Excel
                     </button>
-                    <button type="button" id="ddPayAllBtn"   class="btn btn-success rounded-pill px-4"            style="display:none"><i class="bi bi-cash-coin me-1"></i>Pay All Approved</button>
                     <button type="button" id="ddCloseAllBtn" class="btn btn-dark rounded-pill px-4"               style="display:none"><i class="bi bi-lock-fill me-1"></i>Close All Paid</button>
                     <button type="button" id="ddStatementBtn" class="btn btn-outline-dark rounded-pill px-4"      style="display:none"><i class="bi bi-file-earmark-pdf me-1"></i>Billing Statement</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -415,15 +439,15 @@
                         <span asp-validation-for="Kilogram" class="text-danger small"></span>
                     </div>
 
-                    <!-- Price assigned at Agency level -->
-                    <input type="hidden" asp-for="Price" id="osPrice" value="0" />
-                    <div class="col-12">
-                        <div class="alert alert-info border-0 py-2 px-3 mb-0 d-flex align-items-center gap-2 small">
-                            <i class="bi bi-building fs-5 text-primary"></i>
-                            <div>
-                                <strong>Outsource Pricing (Agency Level):</strong> Only <strong>Kilograms (KG)</strong> are registered here. Price per KG &amp; payment calculation are assigned at the <strong>Agency level</strong>.
-                            </div>
-                        </div>
+                    <!-- Price per KG & Total Preview -->
+                    <div class="col-md-6">
+                        <label asp-for="Price" class="form-label fw-semibold">Price per KG (ETB) <span class="text-danger">*</span></label>
+                        <input asp-for="Price" id="osPrice" type="number" step="any" min="0" class="form-control" oninput="osCalcTotal()" />
+                        <span asp-validation-for="Price" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Calculated Total (ETB)</label>
+                        <div class="form-control bg-light fw-bold text-success" id="osTotalPreview">0.00 ETB</div>
                     </div>
 
                     <!-- Receipt Image / File -->
@@ -705,23 +729,22 @@ function payAllBilled(ids) {
 // ══ Driver Detail Popup ══════════════════════════════════════════════════════
 var _ddReceipts = [], _ddFiltered = [];
 
-const STATUS_APPROVED = ['Approved', 'Billed'];
-const STATUS_PAID     = ['Paid','SubCityFinancePaid','Closed'];
-const STATUS_PENDING  = ['Pending','Registered'];
+var STATUS_APPROVED = ['Approved', 'Billed'];
+var STATUS_PAID     = ['Paid','Closed'];
+var STATUS_PENDING  = ['Pending','Registered'];
 
 function statusBadge(s) {
     const map = {
         'Approved':           'bg-info text-dark',
         'Billed':             'bg-primary text-white',
         'Paid':               'bg-success text-white',
-        'SubCityFinancePaid': 'bg-success text-white',
         'Closed':             'bg-dark text-white',
         'Registered':         'bg-secondary text-white',
         'Pending':            'bg-secondary text-white',
         'Rejected':           'bg-danger text-white',
         'MahberatRejected':   'bg-danger text-white'
     };
-    const label = (s === 'Paid' || s === 'SubCityFinancePaid')
+    const label = (s === 'Paid')
         ? 'Paid'
         : (s === 'Closed' ? 'Closed' : (s === 'Billed' ? 'Billed' : (s === 'Approved' ? 'Approved' : (s === 'MahberatRejected' ? 'Rejected' : s))));
     return `<span class="badge ${map[s] || 'bg-secondary text-white'}">${label}</span>`;
@@ -768,16 +791,8 @@ function openDriverDetail(driverName, plate, jsonStr) {
          <span class="vr"></span>
          <span class="text-success fw-bold"><i class="bi bi-cash-coin me-1"></i>${paid.length} paid</span>`;
 
-    // Pay All button (Approved → Paid)
-    var payAllBtn = document.getElementById('ddPayAllBtn');
+    // Payment is processed at Agency level — Close All Paid button (Paid → Closed)
     var approvedIds = approved.map(r => r.id);
-    if (approvedIds.length > 0) {
-        payAllBtn.style.display = '';
-        payAllBtn.innerHTML = `<i class="bi bi-cash-coin me-1"></i>Pay All Approved (${approvedIds.length})`;
-        payAllBtn.onclick = function() { payAllBilled(approvedIds); };
-    } else {
-        payAllBtn.style.display = 'none';
-    }
 
     // Close All Paid button (Paid → Closed)
     var closeAllBtn = document.getElementById('ddCloseAllBtn');
@@ -803,7 +818,8 @@ function openDriverDetail(driverName, plate, jsonStr) {
     } else { stmtBtn.style.display = 'none'; }
     document.querySelectorAll('#ddTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.ddTab === 'all'));
     ddSwitchTab('all');
-    new bootstrap.Modal(document.getElementById('driverDetailModal')).show();
+    var modalEl = document.getElementById('driverDetailModal');
+    if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 function getDDFeeParams() {
@@ -1051,7 +1067,7 @@ function renderDDTable() {
     var tbody = document.getElementById('ddTableBody');
     var tfoot = document.getElementById('ddTableFoot');
     if (!_ddFiltered.length) {
-        tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">No receipts in this category</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" class="text-center text-muted py-4">No receipts in this category</td></tr>';
         if (tfoot) tfoot.innerHTML = '';
         return;
     }
@@ -1062,9 +1078,6 @@ function renderDDTable() {
         var billBtn = (r.status === 'Approved')
             ? `<button type="button" class="btn btn-sm btn-primary me-1" onclick="confirmBill(${r.id})"><i class="bi bi-receipt"></i> Bill</button>`
             : '';
-        var finBtn = (r.status === 'Billed')
-            ? `<a href="/Dashboard/Staff/OutsourcePayment" class="btn btn-sm btn-outline-success me-1"><i class="bi bi-cash-coin"></i> Payment</a>`
-            : '';
         var editBtn = (!STATUS_PAID.includes(r.status))
             ? `<a href="/Dashboard/Staff/OutsourceReceipt?handler=Edit&editId=${r.id}" class="btn btn-sm btn-warning me-1" title="Edit"><i class="bi bi-pencil"></i></a>`
             : '';
@@ -1073,12 +1086,14 @@ function renderDDTable() {
             ? `<span class="badge bg-secondary me-1"><i class="bi bi-hourglass-split me-1"></i>Awaiting Approval</span>`
             : '';
 
-        var priceCell = (r.price && r.price > 0)
-            ? `${fmtPrice(r.price)} ETB/kg`
-            : `<span class="badge bg-light text-info border">Agency Level</span>`;
-        var totalCell = (r.total && r.total > 0)
-            ? `${fmt(r.total)} ETB`
-            : `<span class="text-muted small">Agency Level</span>`;
+        var effPrice = (r.price && r.price > 0) ? r.price : 1.70;
+        var effTotal = (r.total && r.total > 0) ? r.total : ((r.kg || 0) * effPrice);
+        var priceCell = `${fmtPrice(effPrice)} ETB/kg`;
+        var totalCell = `${fmt(effTotal)} ETB`;
+        var firstImg  = (r.image_url || '').split(',')[0].trim();
+        var imgCell   = firstImg
+            ? `<a href="${firstImg}" target="_blank" title="View Receipt Image"><img src="${firstImg}" style="height:30px;width:38px;object-fit:cover;border-radius:4px;border:1px solid #dee2e6" onerror="this.onerror=null;this.outerHTML='<span class=\\'badge bg-light text-secondary border\\'>Image</span>'"/></a>`
+            : '<span class="text-muted small">—</span>';
 
         return `<tr class="${isApproved ? '' : 'table-light text-muted'}">
             <td class="text-nowrap"><span class="badge bg-light text-dark border fw-bold" style="font-size:.75rem">${r.receipt_number}</span></td>
@@ -1090,14 +1105,19 @@ function renderDDTable() {
             <td class="text-end text-nowrap">${fmt(r.kg)} kg</td>
             <td class="text-end text-nowrap text-muted">${priceCell}</td>
             <td class="text-end text-nowrap fw-semibold">${totalCell}</td>
+            <td class="text-nowrap">${imgCell}</td>
             <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
-            <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${finBtn}${invoiceBtn}</td>
+            <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${invoiceBtn}</td>
         </tr>`;
     }).join('');
 
     // Dynamic table footer with Total Trips, KG, and Amount
     var totKg = _ddFiltered.reduce((s, r) => s + (r.kg || 0), 0);
-    var totAmt = _ddFiltered.reduce((s, r) => s + (r.total || 0), 0);
+    var totAmt = _ddFiltered.reduce((s, r) => {
+        var ep = (r.price && r.price > 0) ? r.price : 1.70;
+        var et = (r.total && r.total > 0) ? r.total : ((r.kg || 0) * ep);
+        return s + et;
+    }, 0);
 
     if (tfoot) {
         tfoot.innerHTML = `
@@ -1113,7 +1133,7 @@ function renderDDTable() {
                 <td class="text-end py-2 fw-bold text-success text-nowrap" style="font-size:1rem">
                     ${fmt(totAmt)} ETB
                 </td>
-                <td colspan="2"></td>
+                <td colspan="3"></td>
             </tr>`;
     }
 }
@@ -1125,25 +1145,39 @@ document.addEventListener('DOMContentLoaded', function() {
         el.addEventListener('input',  applyLiveFilter);
     });
 
-    document.querySelectorAll('.driver-row').forEach(function(row) {
-        row.addEventListener('click', function(e) {
-            if (e.target.closest('.btn-details')) return;
-            var receiptsJson = row.dataset.receipts;
-            if (receiptsJson) openDriverDetail(row.dataset.driver, row.dataset.plate, receiptsJson);
+    if (!window.__staffReceiptDelegatedClick) {
+        window.__staffReceiptDelegatedClick = true;
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.btn-details');
+            if (btn) {
+                e.stopPropagation();
+                var receiptsJson = btn.dataset.receipts;
+                if (receiptsJson && typeof openDriverDetail === 'function') {
+                    openDriverDetail(btn.dataset.driver, btn.dataset.plate, receiptsJson);
+                }
+                return;
+            }
+            var row = e.target.closest('.driver-row');
+            if (row && !e.target.closest('button, a, input, select')) {
+                var rJson = row.dataset.receipts;
+                if (rJson && typeof openDriverDetail === 'function') {
+                    openDriverDetail(row.dataset.driver, row.dataset.plate, rJson);
+                }
+            }
         });
-    });
+    }
 
-    document.querySelectorAll('.btn-details').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            var receiptsJson = btn.dataset.receipts;
-            if (receiptsJson) openDriverDetail(btn.dataset.driver, btn.dataset.plate, receiptsJson);
-        });
-    });
-
-    @if (isEditMode) {
+    osCalcTotal();
+    @if (isEditMode || Model.FromApproval == "true") {
         <text>new bootstrap.Modal(document.getElementById('registerReceiptModal')).show();</text>
     }
 });
+
+function osCalcTotal() {
+    var kg = parseFloat(document.getElementById('osKg')?.value || '0') || 0;
+    var pr = parseFloat(document.getElementById('osPrice')?.value || '0') || 0;
+    var el = document.getElementById('osTotalPreview');
+    if (el) el.textContent = (kg * pr).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ETB';
+}
 </script>
 }

@@ -62,6 +62,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard
             var srole = HttpContext.Session.GetString("UserRole") ?? "";
             if (sid == null) return RedirectToPage("/Login");
 
+            var normRole = CleaningManagmentSystem.Models.RoleHelper.NormalizeRole(srole).ToLowerInvariant();
             SessionUserId   = sid.Value;
             SessionUserRole = srole;
 
@@ -69,10 +70,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard
             int targetId = sid.Value; // default: own profile
             if (userId.HasValue && userId.Value != sid.Value)
             {
-                // Only HR and Manager can view other users
-                if (srole is "hr" or "superadmin")
+                // Only HR, SuperAdmin/DevAdmin, and Manager can view other users
+                if (normRole is "hr" or "cityhr" or "superadmin" or "devadmin" or "subcityadmin")
                     { Mode = ViewMode.HrManage; targetId = userId.Value; }
-                else if (srole == "manager")
+                else if (normRole is "manager" or "citymanager" or "agency_manager")
                     { Mode = ViewMode.ManagerView; targetId = userId.Value; }
                 else
                     return RedirectToPage("/Dashboard/Profile"); // strip param — own only
@@ -91,8 +92,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard
             var srole = HttpContext.Session.GetString("UserRole") ?? "";
             if (sid == null) return RedirectToPage("/Login");
 
-            // Only HR can edit others; everyone can edit themselves
-            int editId = targetUserId > 0 && srole is "hr" or "superadmin"
+            var normRole = CleaningManagmentSystem.Models.RoleHelper.NormalizeRole(srole).ToLowerInvariant();
+            // Only HR/Admin can edit others; everyone can edit themselves
+            int editId = targetUserId > 0 && normRole is "hr" or "cityhr" or "superadmin" or "devadmin" or "subcityadmin"
                 ? targetUserId : sid.Value;
 
             try

@@ -381,6 +381,25 @@
                         </td>
                         <td class="text-end text-nowrap">
                             <button type="button"
+                                    class="btn btn-sm btn-outline-info rounded-pill px-2 py-1 me-1"
+                                    title="View Driver Details"
+                                    data-name="@d.Name"
+                                    data-email="@d.Email"
+                                    data-phone="@(string.IsNullOrEmpty(d.Phone) ? "—" : d.Phone)"
+                                    data-role="@roleLabel"
+                                    data-cat="@catDisplay"
+                                    data-linked="@(string.IsNullOrEmpty(d.LinkedName) ? "Not linked" : d.LinkedName)"
+                                    data-subcity="@(string.IsNullOrEmpty(d.SubCityName) ? "—" : d.SubCityName)"
+                                    data-vehicle="@(string.IsNullOrEmpty(d.VehiclePlate) ? "Unassigned" : d.VehiclePlate + (string.IsNullOrEmpty(d.VehicleType) ? "" : " (" + d.VehicleType + ")"))"
+                                    data-lic-num="@(string.IsNullOrEmpty(d.LicenseNumber) ? "—" : d.LicenseNumber)"
+                                    data-lic-type="@(string.IsNullOrEmpty(d.LicenseType) ? "—" : d.LicenseType)"
+                                    data-lic-exp="@(string.IsNullOrEmpty(licExpVal) ? "—" : licExpVal)"
+                                    data-emp-code="@(string.IsNullOrEmpty(d.EmpCode) ? "No HR Record" : d.EmpCode)"
+                                    data-status="@(d.IsActive ? "Active" : "Inactive")"
+                                    onclick="openDriverDetailModal(this)">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            <button type="button"
                                     class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 me-1"
                                     title="Edit Driver Details"
                                     data-user-id="@d.UserId"
@@ -401,13 +420,22 @@
                                     onclick="openEditDriverModal(this)">
                                 <i class="bi bi-pencil-square me-1"></i>Edit
                             </button>
-                            <form method="post" asp-page-handler="ToggleStatus" class="d-inline">
+                            <form method="post" asp-page-handler="ToggleStatus" class="d-inline me-1">
                                 <input type="hidden" name="userId" value="@d.UserId" />
                                 <button type="submit"
                                         class="btn btn-sm @(d.IsActive ? "btn-outline-secondary" : "btn-outline-success") rounded-pill px-2 py-1"
                                         title="@(d.IsActive ? "Deactivate Driver" : "Activate Driver")"
                                         onclick="return confirm('@(d.IsActive ? "Deactivate" : "Activate") driver @d.Name.Replace("'", "\\'")?');">
                                     <i class="bi @(d.IsActive ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                </button>
+                            </form>
+                            <form method="post" asp-page-handler="DeleteDriver" class="d-inline">
+                                <input type="hidden" name="userId" value="@d.UserId" />
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1"
+                                        title="Delete Driver"
+                                        onclick="return confirm('Permanently delete driver @d.Name.Replace("'", "\\'")? Drivers with transport history will be marked Inactive instead.');">
+                                    <i class="bi bi-trash"></i>
                                 </button>
                             </form>
                         </td>
@@ -426,6 +454,39 @@
                 </tr>
             </tbody>
         </table>
+    </div>
+</div>
+
+<!-- ── Driver Details Modal ──────────────────────────────────────────────── -->
+<div class="modal fade" id="driverDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:520px">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header bg-dark text-white rounded-top-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="ddName">Driver Details</h5>
+                    <div class="small text-white-50" id="ddEmail"></div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3 small">
+                    <div class="col-6"><div class="text-muted">Phone</div><div class="fw-semibold" id="ddPhone"></div></div>
+                    <div class="col-6"><div class="text-muted">Status</div><div class="fw-semibold" id="ddStatus"></div></div>
+                    <div class="col-6"><div class="text-muted">Category</div><div class="fw-semibold" id="ddCat"></div></div>
+                    <div class="col-6"><div class="text-muted">Role</div><div class="fw-semibold" id="ddRole"></div></div>
+                    <div class="col-6"><div class="text-muted">Company / Mahberat</div><div class="fw-semibold" id="ddLinked"></div></div>
+                    <div class="col-6"><div class="text-muted">Sub-City</div><div class="fw-semibold" id="ddSubCity"></div></div>
+                    <div class="col-6"><div class="text-muted">Assigned Vehicle</div><div class="fw-semibold" id="ddVehicle"></div></div>
+                    <div class="col-6"><div class="text-muted">HR Employee Code</div><div class="fw-semibold" id="ddEmpCode"></div></div>
+                    <div class="col-4"><div class="text-muted">License #</div><div class="fw-semibold" id="ddLicNum"></div></div>
+                    <div class="col-4"><div class="text-muted">License Type</div><div class="fw-semibold" id="ddLicType"></div></div>
+                    <div class="col-4"><div class="text-muted">License Expiry</div><div class="fw-semibold" id="ddLicExp"></div></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -796,6 +857,23 @@ function clearSearch() {
         applyFilters();
         input.focus();
     }
+}
+
+function openDriverDetailModal(btn) {
+    document.getElementById('ddName').textContent    = btn.dataset.name || 'Driver Details';
+    document.getElementById('ddEmail').textContent   = btn.dataset.email || '';
+    document.getElementById('ddPhone').textContent   = btn.dataset.phone || '—';
+    document.getElementById('ddStatus').textContent  = btn.dataset.status || '—';
+    document.getElementById('ddCat').textContent     = btn.dataset.cat || '—';
+    document.getElementById('ddRole').textContent    = btn.dataset.role || '—';
+    document.getElementById('ddLinked').textContent  = btn.dataset.linked || '—';
+    document.getElementById('ddSubCity').textContent = btn.dataset.subcity || '—';
+    document.getElementById('ddVehicle').textContent = btn.dataset.vehicle || '—';
+    document.getElementById('ddEmpCode').textContent = btn.dataset.empCode || '—';
+    document.getElementById('ddLicNum').textContent  = btn.dataset.licNum || '—';
+    document.getElementById('ddLicType').textContent = btn.dataset.licType || '—';
+    document.getElementById('ddLicExp').textContent  = btn.dataset.licExp || '—';
+    new bootstrap.Modal(document.getElementById('driverDetailModal')).show();
 }
 
 function resetAllFilters() {

@@ -1,0 +1,570 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Agency.ReportsModel
+@using System.Text.Json
+@{
+    Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
+    ViewData["Title"] = "Management Reports & Analytics";
+
+    var streamLabels  = JsonSerializer.Serialize(Model.StreamSummaries.Select(s => s.Stream));
+    var streamNets    = JsonSerializer.Serialize(Model.StreamSummaries.Select(s => s.NetPayable));
+    var streamPaid    = JsonSerializer.Serialize(Model.StreamSummaries.Select(s => s.PaidAmount));
+    var streamBilled  = JsonSerializer.Serialize(Model.StreamSummaries.Select(s => s.NetPayable - s.PaidAmount));
+    var trendLabels   = JsonSerializer.Serialize(Model.MonthlyTrend.Select(t => t.MonthLabel));
+    var trendNets     = JsonSerializer.Serialize(Model.MonthlyTrend.Select(t => t.NetAmount));
+    var trendKgs      = JsonSerializer.Serialize(Model.MonthlyTrend.Select(t => t.Kg));
+    var top8          = Model.TopEntities.Take(8).ToList();
+    var topLabels     = JsonSerializer.Serialize(top8.Select(e => e.Name));
+    var topNets       = JsonSerializer.Serialize(top8.Select(e => e.NetAmount));
+    var scLabels      = JsonSerializer.Serialize(Model.SubCityBreakdown.Select(s => (string)(s.sub_city_name ?? "Unassigned")));
+    var scCosts       = JsonSerializer.Serialize(Model.SubCityBreakdown.Select(s => (decimal)(s.total_cost ?? 0m)));
+}
+
+@section Styles {
+<style>
+    @@page { size: landscape; margin: 10mm; }
+    @@media print {
+        .no-print, .sidebar, .dashboard-navbar, .sidebar-backdrop { display: none !important; }
+        .agency-main { margin-left: 0 !important; width: 100% !important; padding: 0 !important; }
+    }
+    .rep-hero { background: linear-gradient(135deg, #0f172a, #1e293b); border-radius: 16px; color: #fff; padding: 20px 24px; }
+    .rep-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; height: 100%; box-shadow: 0 2px 6px rgba(15,23,42,.04); }
+    .rep-kpi .lbl { font-size: .7rem; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: .04em; }
+    .rep-kpi .val { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+    .rep-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 2px 8px rgba(15,23,42,.04); }
+</style>
+}
+
+<div class="container-fluid px-0">
+
+    <!-- Header -->
+    <div class="rep-hero mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-bar-chart-line-fill text-warning me-2"></i>Agency Management Reports &amp; Analytics</h1>
+            <div class="small text-white-50">
+                Executive reconciliation across Mahberat, Private Company, Outsource &amp; Direct Transport ·
+                Period: <strong>@Model.DateFrom</strong> to <strong>@Model.DateTo</strong>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="toggleAgencyFullMode()">
+                <i class="bi bi-arrows-fullscreen me-1"></i>Full Mode
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="exportManagementCsv()">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Print Report
+            </button>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <form method="get" class="row g-2 mb-4 align-items-end no-print">
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1">From Date</label>
+            <input type="date" name="DateFrom" value="@Model.DateFrom" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1">To Date</label>
+            <input type="date" name="DateTo" value="@Model.DateTo" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold mb-1">Sub-City (Transport)</label>
+            <select name="SubCityId" class="form-select form-select-sm rounded-3">
+                <option value="">— All Sub-Cities —</option>
+                @foreach (var sc in Model.SubCities)
+                {
+                    if (Model.SubCityId == (int)sc.id) { <option value="@sc.id" selected>@sc.name</option> }
+                    else { <option value="@sc.id">@sc.name</option> }
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <button type="submit" class="btn btn-primary btn-sm rounded-3 w-100"><i class="bi bi-funnel me-1"></i>Apply Filter</button>
+        </div>
+        <div class="col-6 col-md-1">
+            <a href="/Dashboard/Agency/Reports" class="btn btn-outline-secondary btn-sm rounded-3 w-100">Reset</a>
+        </div>
+    </form>
+
+    <!-- KPI Strip -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="rep-kpi">
+                <div class="lbl">Transactions</div>
+                <div class="val text-primary">@Model.TotalTransactions.ToString("N0")</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="rep-kpi">
+                <div class="lbl">Collected KG</div>
+                <div class="val text-dark">@Model.TotalKg.ToString("N2") <span class="small fw-normal text-muted">kg</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="rep-kpi">
+                <div class="lbl">Gross Amount</div>
+                <div class="val text-dark">@Model.TotalGross.ToString("N2") <span class="small fw-normal text-muted">ETB</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="rep-kpi">
+                <div class="lbl">Deductions (LF+Svc)</div>
+                <div class="val text-danger">-@((Model.TotalLandfill + Model.TotalServiceFee).ToString("N2"))</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="rep-kpi">
+                <div class="lbl">Paid by Agency</div>
+                <div class="val text-success">@Model.TotalPaidAmount.ToString("N2") <span class="small fw-normal text-muted">ETB</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="rep-kpi">
+                <div class="lbl">Remaining Billed</div>
+                <div class="val text-warning">@Model.TotalBilledAmount.ToString("N2") <span class="small fw-normal text-muted">ETB</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 1: Stream Pie/Bar + 6-Month Trend Line/Combo -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-5">
+            <div class="rep-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill text-primary me-2"></i>Net Payable by Stream</h6>
+                        <small class="text-muted">Share of total @Model.TotalNetPayable.ToString("N0") ETB</small>
+                    </div>
+                    <div class="btn-group btn-group-sm no-print">
+                        <button type="button" class="btn btn-dark active" onclick="switchStreamChart('doughnut', this)">Doughnut</button>
+                        <button type="button" class="btn btn-outline-dark" onclick="switchStreamChart('pie', this)">Pie</button>
+                        <button type="button" class="btn btn-outline-dark" onclick="switchStreamChart('bar', this)">Bar</button>
+                    </div>
+                </div>
+                <div style="height:260px;position:relative">
+                    <canvas id="streamPieChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="rep-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow text-success me-2"></i>6-Month Collection &amp; Payable Trend</h6>
+                        <small class="text-muted">Unified Mahberat, Private &amp; Outsource monthly flow</small>
+                    </div>
+                    <div class="btn-group btn-group-sm no-print">
+                        <button type="button" class="btn btn-dark active" onclick="switchTrendChart('combo', this)">Bar + Line</button>
+                        <button type="button" class="btn btn-outline-dark" onclick="switchTrendChart('line', this)">Area Line</button>
+                    </div>
+                </div>
+                <div style="height:260px;position:relative">
+                    <canvas id="monthlyTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 2: Paid vs Billed Stacked + Top Payees & Sub-City Share -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-4">
+            <div class="rep-card p-3 h-100">
+                <h6 class="fw-bold mb-1"><i class="bi bi-bar-chart-steps text-info me-2"></i>Paid vs Remaining Billed</h6>
+                <small class="text-muted d-block mb-3">Settlement progress by stream (ETB)</small>
+                <div style="height:240px;position:relative">
+                    <canvas id="paidVsBilledChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="rep-card p-3 h-100">
+                <h6 class="fw-bold mb-1"><i class="bi bi-trophy-fill text-warning me-2"></i>Top 8 Payees (ETB)</h6>
+                <small class="text-muted d-block mb-3">Highest net payable entities</small>
+                <div style="height:240px;position:relative">
+                    <canvas id="topEntitiesChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="rep-card p-3 h-100">
+                <h6 class="fw-bold mb-1"><i class="bi bi-diagram-3-fill text-primary me-2"></i>Sub-City Cost Share</h6>
+                <small class="text-muted d-block mb-3">Direct &amp; linked transport distribution</small>
+                <div style="height:240px;position:relative">
+                    <canvas id="subCityPieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stream Reconciliation Table -->
+    <div class="rep-card mb-4">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-layers-fill text-info me-2"></i>Payment Stream Reconciliation</h6>
+            <span class="small text-muted">Landfill: <strong>@Model.TotalLandfill.ToString("N2") ETB</strong> · Service Fee: <strong>@Model.TotalServiceFee.ToString("N2") ETB</strong></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="streamTable" style="font-size:.83rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Payment Stream</th>
+                        <th class="text-center">Billed (Pending)</th>
+                        <th class="text-center">Paid / Closed</th>
+                        <th class="text-end">Total KG</th>
+                        <th class="text-end">Gross (ETB)</th>
+                        <th class="text-end">Deductions (ETB)</th>
+                        <th class="text-end">Net Payable (ETB)</th>
+                        <th class="text-end pe-3">Paid Amount (ETB)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.StreamSummaries)
+                    {
+                        <tr>
+                            <td class="ps-3 fw-bold">@s.Stream</td>
+                            <td class="text-center"><span class="badge bg-primary rounded-pill">@s.BilledCount</span></td>
+                            <td class="text-center"><span class="badge bg-success rounded-pill">@s.PaidCount</span></td>
+                            <td class="text-end">@s.TotalKg.ToString("N2") kg</td>
+                            <td class="text-end">@s.Gross.ToString("N2")</td>
+                            <td class="text-end text-danger">-@s.Deductions.ToString("N2")</td>
+                            <td class="text-end fw-bold">@s.NetPayable.ToString("N2")</td>
+                            <td class="text-end pe-3 fw-bold text-success">@s.PaidAmount.ToString("N2")</td>
+                        </tr>
+                    }
+                    <tr class="table-light fw-bold">
+                        <td class="ps-3">Grand Total</td>
+                        <td class="text-center">@Model.StreamSummaries.Sum(x => x.BilledCount)</td>
+                        <td class="text-center">@Model.StreamSummaries.Sum(x => x.PaidCount)</td>
+                        <td class="text-end">@Model.TotalKg.ToString("N2") kg</td>
+                        <td class="text-end">@Model.TotalGross.ToString("N2")</td>
+                        <td class="text-end text-danger">-@((Model.TotalLandfill + Model.TotalServiceFee).ToString("N2"))</td>
+                        <td class="text-end">@Model.TotalNetPayable.ToString("N2")</td>
+                        <td class="text-end pe-3 text-success">@Model.TotalPaidAmount.ToString("N2")</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Bottom Row: Top Payees + Sub-City Breakdown -->
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="rep-card h-100">
+                <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-trophy-fill text-warning me-2"></i>Top Payees (Mahberat, Private, Outsource)</h6>
+                    <input type="text" class="form-control form-control-sm no-print" style="max-width:200px" placeholder="Search entity..." oninput="filterEntityRows(this.value)" />
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="entityTable" style="font-size:.81rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Entity</th>
+                                <th>Type</th>
+                                <th>Wereda / Route</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end">Total KG</th>
+                                <th class="text-end pe-3">Net (ETB)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="entityBody">
+                            @if (!Model.TopEntities.Any())
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-4">No entity records in this period.</td></tr>
+                            }
+                            @foreach (var e in Model.TopEntities)
+                            {
+                                <tr class="ent-row" data-search="@($"{e.Name} {e.Category} {e.Wereda}".ToLower())">
+                                    <td class="ps-3 fw-semibold">@e.Name</td>
+                                    <td><span class="badge bg-light text-dark border">@e.Category</span></td>
+                                    <td class="small text-muted">@e.Wereda</td>
+                                    <td class="text-center">
+                                        @if (e.BilledCount > 0) { <span class="badge bg-primary rounded-pill">@e.BilledCount Billed</span> }
+                                        @if (e.PaidCount > 0) { <span class="badge bg-success rounded-pill">@e.PaidCount Paid</span> }
+                                    </td>
+                                    <td class="text-end">@e.TotalKg.ToString("N2")</td>
+                                    <td class="text-end pe-3 fw-bold text-success">@e.NetAmount.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="rep-card h-100">
+                <div class="p-3 border-bottom">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3-fill text-primary me-2"></i>Sub-City Transport Summary</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.81rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Sub-City</th>
+                                <th class="text-center">Trips</th>
+                                <th class="text-center">Pending / Closed</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end pe-3">Cost (ETB)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.SubCityBreakdown.Any())
+                            {
+                                <tr><td colspan="5" class="text-center text-muted py-4">No sub-city transport records in this period.</td></tr>
+                            }
+                            @foreach (var sc in Model.SubCityBreakdown)
+                            {
+                                <tr>
+                                    <td class="ps-3 fw-semibold">
+                                        <span class="badge bg-primary me-1" style="font-size:.6rem">@sc.sub_city_code</span>@sc.sub_city_name
+                                    </td>
+                                    <td class="text-center">@sc.total_trips</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-warning text-dark">@sc.pending_count</span> /
+                                        <span class="badge bg-success">@sc.closed_count</span>
+                                    </td>
+                                    <td class="text-end">@(((decimal)(sc.total_kg ?? 0m)).ToString("N1"))</td>
+                                    <td class="text-end pe-3 fw-bold text-success">@(((decimal)(sc.total_cost ?? 0m)).ToString("N2"))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+<script>
+    function filterEntityRows(q) {
+        q = (q || '').toLowerCase().trim();
+        document.querySelectorAll('#entityBody .ent-row').forEach(tr => {
+            tr.style.display = (!q || (tr.dataset.search || '').includes(q)) ? '' : 'none';
+        });
+    }
+
+    function exportManagementCsv() {
+        var tables = [
+            { title: 'PAYMENT STREAM RECONCILIATION', el: document.getElementById('streamTable') },
+            { title: 'TOP PAYEES', el: document.getElementById('entityTable') }
+        ];
+        var lines = [];
+        tables.forEach(t => {
+            if (!t.el) return;
+            lines.push('"' + t.title + '"');
+            Array.from(t.el.querySelectorAll('tr')).filter(r => r.style.display !== 'none').forEach(r => {
+                var cells = Array.from(r.querySelectorAll('th,td')).map(c => '"' + (c.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"');
+                lines.push(cells.join(','));
+            });
+            lines.push('');
+        });
+        var blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'agency-management-report-' + new Date().toISOString().slice(0,10) + '.csv';
+        a.click();
+    }
+
+    var _streamChart = null;
+    var _trendChart  = null;
+    var _palette = ['#10b981', '#0ea5e9', '#f59e0b', '#6366f1', '#ec4899', '#14b8a6', '#f97316', '#8b5cf6'];
+
+    function fmtNum(v) { return Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
+
+    function setGroupBtnActive(btn) {
+        if (!btn || !btn.parentElement) return;
+        btn.parentElement.querySelectorAll('button').forEach(b => {
+            b.classList.remove('btn-dark', 'active');
+            b.classList.add('btn-outline-dark');
+        });
+        btn.classList.remove('btn-outline-dark');
+        btn.classList.add('btn-dark', 'active');
+    }
+
+    function renderStreamChart(type) {
+        var ctx = document.getElementById('streamPieChart');
+        if (!ctx || typeof Chart === 'undefined') return;
+        if (_streamChart) _streamChart.destroy();
+        var sLabels = @Html.Raw(streamLabels);
+        var sVals   = @Html.Raw(streamNets);
+        var isPie   = (type === 'pie' || type === 'doughnut');
+        _streamChart = new Chart(ctx, {
+            type: type,
+            data: {
+                labels: sLabels,
+                datasets: [{
+                    label: 'Net Payable (ETB)',
+                    data: sVals,
+                    backgroundColor: ['#10b981', '#0ea5e9', '#f59e0b', '#6366f1'],
+                    borderWidth: isPie ? 2 : 0,
+                    borderColor: '#fff',
+                    borderRadius: isPie ? 0 : 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: type === 'doughnut' ? '62%' : 0,
+                plugins: {
+                    legend: {
+                        display: isPie,
+                        position: 'bottom',
+                        labels: { usePointStyle: true, padding: 14, font: { size: 11, weight: '600' } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(c) {
+                                var total = c.dataset.data.reduce((a, b) => a + Number(b || 0), 0);
+                                var val = Number(c.raw || 0);
+                                var pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                                return ` ${c.label}: ${fmtNum(val)} ETB (${pct}%)`;
+                            }
+                        }
+                    }
+                },
+                scales: isPie ? {} : { y: { beginAtZero: true } }
+            }
+        });
+    }
+
+    function switchStreamChart(type, btn) {
+        setGroupBtnActive(btn);
+        renderStreamChart(type);
+    }
+
+    function renderTrendChart(mode) {
+        var ctx = document.getElementById('monthlyTrendChart');
+        if (!ctx || typeof Chart === 'undefined') return;
+        if (_trendChart) _trendChart.destroy();
+        var tLabels = @Html.Raw(trendLabels);
+        var tNets   = @Html.Raw(trendNets);
+        var tKgs    = @Html.Raw(trendKgs);
+        var isLine  = (mode === 'line');
+        _trendChart = new Chart(ctx, {
+            type: isLine ? 'line' : 'bar',
+            data: {
+                labels: tLabels,
+                datasets: [
+                    {
+                        label: 'Net Payable (ETB)',
+                        data: tNets,
+                        yAxisID: 'y',
+                        backgroundColor: isLine ? 'rgba(16,185,129,0.16)' : 'rgba(16,185,129,0.82)',
+                        borderColor: '#10b981',
+                        borderWidth: 2,
+                        fill: isLine,
+                        tension: 0.38,
+                        borderRadius: isLine ? 0 : 8
+                    },
+                    {
+                        label: 'Collected KG',
+                        data: tKgs,
+                        yAxisID: 'y1',
+                        type: 'line',
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37,99,235,0.12)',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#2563eb',
+                        fill: false,
+                        tension: 0.38
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { size: 11, weight: '600' } } }
+                },
+                scales: {
+                    y:  { type: 'linear', position: 'left', beginAtZero: true, title: { display: true, text: 'ETB' } },
+                    y1: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: 'KG' } }
+                }
+            }
+        });
+    }
+
+    function switchTrendChart(mode, btn) {
+        setGroupBtnActive(btn);
+        renderTrendChart(mode);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof Chart === 'undefined') return;
+        Chart.defaults.font.family = "'Inter', 'Segoe UI', sans-serif";
+
+        renderStreamChart('doughnut');
+        renderTrendChart('combo');
+
+        var pvbCtx = document.getElementById('paidVsBilledChart');
+        if (pvbCtx) {
+            new Chart(pvbCtx, {
+                type: 'bar',
+                data: {
+                    labels: @Html.Raw(streamLabels),
+                    datasets: [
+                        { label: 'Paid (ETB)', data: @Html.Raw(streamPaid), backgroundColor: '#10b981', borderRadius: 6 },
+                        { label: 'Remaining Billed (ETB)', data: @Html.Raw(streamBilled), backgroundColor: '#f59e0b', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { size: 11 } } } },
+                    scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+                }
+            });
+        }
+
+        var topCtx = document.getElementById('topEntitiesChart');
+        if (topCtx) {
+            new Chart(topCtx, {
+                type: 'bar',
+                data: {
+                    labels: @Html.Raw(topLabels),
+                    datasets: [{
+                        label: 'Net (ETB)',
+                        data: @Html.Raw(topNets),
+                        backgroundColor: _palette,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true } }
+                }
+            });
+        }
+
+        var scCtx = document.getElementById('subCityPieChart');
+        if (scCtx) {
+            new Chart(scCtx, {
+                type: 'pie',
+                data: {
+                    labels: @Html.Raw(scLabels),
+                    datasets: [{
+                        data: @Html.Raw(scCosts),
+                        backgroundColor: _palette,
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+    });
+</script>
+}

@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = "/Pages/Shared/_RootLayout.cshtml";
 }
 
@@ -7,9 +7,14 @@
 <!-- Desktop Navbar -->
 <nav class="navbar navbar-dark dashboard-navbar fixed-top">
     <div class="container-fluid">
-        <a class="navbar-brand" href="/Dashboard/CityManager/Index">
-            <i class="bi bi-building-fill-gear"></i> Addis Ababa City
-        </a>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-light d-md-none" type="button" onclick="toggleSidebar()" aria-label="Toggle Menu">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            <a class="navbar-brand" href="/Dashboard/CityManager/Index">
+                <i class="bi bi-building-fill-gear"></i> Addis Ababa City
+            </a>
+        </div>
         <div class="nav-user">
             <div class="gt-nav-wrap me-2"><div id="google_translate_element"></div></div>
             @{ var _cmPhoto = Context.Session.GetString("UserPhoto") ?? ""; }
@@ -66,7 +71,7 @@
 </nav>
 
 <!-- Mobile Sidebar -->
-<nav id="sidebarMenu" class="sidebar d-lg-none">
+<nav id="sidebarMenu" class="sidebar d-md-none">
     @await Html.PartialAsync("/Pages/Dashboard/CityManager/_Sidebar.cshtml")
 </nav>
 
@@ -87,7 +92,7 @@
     }
     document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(link) {
         link.addEventListener('click', function() {
-            if (window.innerWidth < 992) toggleSidebar();
+            if (window.innerWidth < 768) toggleSidebar();
         });
     });
 </script>

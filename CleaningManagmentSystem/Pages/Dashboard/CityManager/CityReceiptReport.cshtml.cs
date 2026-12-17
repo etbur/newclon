@@ -109,7 +109,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                                COALESCE(SUM(kilogram),0)         AS kg,
                                COALESCE(SUM(kilogram*price),0)   AS amt,
                                SUM(CASE WHEN status='Approved' THEN 1 ELSE 0 END) AS approved,
-                               SUM(CASE WHEN status IN ('Paid','SubCityFinancePaid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
+                               SUM(CASE WHEN status IN ('Paid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
                                SUM(CASE WHEN status='Rejected' THEN 1 ELSE 0 END) AS rejected
                         FROM staff_receipts {mWhere}", p);
                     if (r != null)
@@ -134,7 +134,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                                COALESCE(SUM(kilogram),0)         AS kg,
                                COALESCE(SUM(kilogram*price),0)   AS amt,
                                SUM(CASE WHEN status='Approved' THEN 1 ELSE 0 END) AS approved,
-                               SUM(CASE WHEN status IN ('Paid','SubCityFinancePaid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
+                               SUM(CASE WHEN status IN ('Paid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
                                SUM(CASE WHEN status='Rejected' THEN 1 ELSE 0 END) AS rejected
                         FROM outsource_receipts {oWhere}", p);
                     if (r != null)
@@ -159,7 +159,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                                COALESCE(SUM(kilogram),0)         AS kg,
                                COALESCE(SUM(kilogram*price),0)   AS amt,
                                SUM(CASE WHEN status='Approved' THEN 1 ELSE 0 END) AS approved,
-                               SUM(CASE WHEN status IN ('Paid','SubCityFinancePaid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
+                               SUM(CASE WHEN status IN ('Paid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
                                SUM(CASE WHEN status='Rejected' THEN 1 ELSE 0 END) AS rejected
                         FROM private_company_receipts {prWhere}", p);
                     if (r != null)
@@ -189,7 +189,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                            COALESCE(SUM(sr.kilogram*sr.price),0) AS total_amount,
                            SUM(CASE WHEN sr.status IN ('Registered','Pending') THEN 1 ELSE 0 END)  AS registered,
                            SUM(CASE WHEN sr.status='Approved'  THEN 1 ELSE 0 END)                  AS approved,
-                           SUM(CASE WHEN sr.status IN ('Paid','SubCityFinancePaid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
+                           SUM(CASE WHEN sr.status IN ('Paid','Billed','FinalPaid') THEN 1 ELSE 0 END) AS paid,
                            SUM(CASE WHEN sr.status='Rejected'  THEN 1 ELSE 0 END)                  AS rejected
                     FROM sub_cities sc
                     LEFT JOIN staff_receipts sr

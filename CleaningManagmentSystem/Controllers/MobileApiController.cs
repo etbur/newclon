@@ -825,7 +825,7 @@ namespace CleaningManagmentSystem.Controllers
                     WHERE tn.recipient_user_id = @UserId
                       AND tn.is_read = 0
                       AND (tn.notification_type IN ('Action', 'job_assigned', 'PickupApproved') OR tn.title LIKE '%Job Assigned%')
-                      AND tr.status IN ('ReceiptSubmitted', 'MahberatVerified', 'ReceiptVerified', 'StaffApproved', 'Approved', 'Billed', 'Paid', 'SubCityFinancePaid', 'AgencyFinalPayment', 'Closed', 'Completed', 'DriverRejected', 'DispatcherRejected', 'Cancelled', 'Rejected')",
+                      AND tr.status IN ('ReceiptSubmitted', 'MahberatVerified', 'ReceiptVerified', 'StaffApproved', 'Approved', 'Billed', 'Paid', 'AgencyFinalPayment', 'Closed', 'Completed', 'DriverRejected', 'DispatcherRejected', 'Cancelled', 'Rejected')",
                     new { UserId = userId });
 
                 var notifs = await connection.QueryAsync(
@@ -1301,6 +1301,8 @@ namespace CleaningManagmentSystem.Controllers
             int cid = company != null ? Convert.ToInt32(company.id) : 0;
             string cname = company != null ? (Convert.ToString(company.company_name) ?? "") : "";
 
+            var sysSettings = await Services.SystemSettingsHelper.GetSubmissionAndLandfillSettingsAsync(connection);
+
             var receipts = await connection.QueryAsync<dynamic>(
                 @"SELECT os.id,
                          COALESCE(NULLIF(TRIM(os.receipt_number), ''), CONCAT('OS-', LPAD(os.id,4,'0'))) AS receipt_number,
@@ -1313,7 +1315,7 @@ namespace CleaningManagmentSystem.Controllers
                          COALESCE(os.kilogram, 0) AS kilogram,
                          COALESCE(os.price, 0) AS price,
                          ROUND(COALESCE(os.kilogram, 0) * COALESCE(NULLIF(os.price, 0), 2.018), 2) AS total_amount,
-                         ROUND(COALESCE(os.kilogram, 0) * 0.02, 2) AS landfill_fee,
+                         ROUND(COALESCE(os.kilogram, 0) * @LandfillRate, 2) AS landfill_fee,
                          COALESCE(NULLIF(os.status, ''), 'Pending') AS status,
                          COALESCE(os.notes, '') AS notes,
                          COALESCE(os.image_url, '') AS image_url,
@@ -1329,7 +1331,7 @@ namespace CleaningManagmentSystem.Controllers
                      OR os.driver_id = @UserId
                      OR os.driver_id IN (SELECT id FROM users WHERE outsource_company_id = @Cid AND @Cid > 0)
                   ORDER BY os.receipt_date DESC, os.id DESC",
-                new { UserId = userId, Cid = cid, Cname = cname });
+                new { UserId = userId, Cid = cid, Cname = cname, LandfillRate = sysSettings.LandfillFeePerKg });
             return Ok(receipts);
         }
 
@@ -1429,10 +1431,12 @@ namespace CleaningManagmentSystem.Controllers
                     !r.Status.Equals("Rejected", StringComparison.OrdinalIgnoreCase) &&
                     !r.Status.Equals("MahberatRejected", StringComparison.OrdinalIgnoreCase)).ToList();
 
+                var sysSettings = await Services.SystemSettingsHelper.GetSubmissionAndLandfillSettingsAsync(db);
                 decimal totalKg = valid.Sum(r => r.Kilogram);
                 decimal gross = Math.Round(totalKg * rate, 2);
-                decimal landfill = Math.Round(totalKg * 0.02m, 2);
-                decimal net = Math.Round(gross - landfill, 2);
+                decimal landfill = Math.Round(totalKg * sysSettings.LandfillFeePerKg, 2);
+                decimal landfillPenalty = Services.SystemSettingsHelper.ComputeLandfillPenalty(landfill, sysSettings);
+                decimal net = Math.Round(gross - landfill - landfillPenalty, 2);
 
                 int pendingCnt = receipts.Count(r => r.Status is "Pending" or "Registered");
                 int mahVerifiedCnt = receipts.Count(r => r.MahberatApproved == 1 && r.Status is "Pending" or "Registered");

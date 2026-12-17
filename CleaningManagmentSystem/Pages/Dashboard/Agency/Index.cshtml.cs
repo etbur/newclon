@@ -18,6 +18,21 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
         public int TotalSubCities       { get; set; }
         public decimal TotalAmountPaid  { get; set; }  // sum of transport_cost on Closed
 
+        // Unified Receipt Streams (Mahberat, Private, Outsource)
+        public int MahberatBilledCount  { get; set; }
+        public decimal MahberatBilledNet{ get; set; }
+        public int MahberatPaidCount    { get; set; }
+        public decimal MahberatPaidNet  { get; set; }
+
+        public int PrivateBilledCount   { get; set; }
+        public decimal PrivateBilledNet { get; set; }
+        public int PrivatePaidCount     { get; set; }
+        public decimal PrivatePaidNet   { get; set; }
+
+        public int OutsourceBilledCount { get; set; }
+        public decimal OutsourceBilledKg{ get; set; }
+        public int OutsourcePaidCount   { get; set; }
+
         public List<dynamic> PendingItems { get; set; } = new();
         public List<dynamic> RecentClosed { get; set; } = new();
 
@@ -48,7 +63,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                     int    cnt = (int)s.cnt;
                     decimal cost = (decimal)s.total_cost;
 
-                    if (st == "SubCityFinancePaid" || st == "Paid")
+                    if (st == "Paid")
                         PendingFinalPayment += cnt;
 
                     if (st == "Closed" || st == "AgencyFinalPayment")
@@ -66,6 +81,65 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
             }
             catch { }
 
+            // ── Unified Receipt Streams (Mahberat / Private / Outsource) ──────
+            try
+            {
+                decimal mahRate = 1.7m, landfillRate = 0.02m, servicePct = 1m;
+                var sysSettings = Services.SystemSettingsHelper.GetSubmissionAndLandfillSettings(db);
+                landfillRate = sysSettings.LandfillFeePerKg;
+
+                var mr = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key='DefaultPricePerKg' LIMIT 1");
+                if (decimal.TryParse(mr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var mVal) && mVal > 0) mahRate = mVal;
+
+                var sf = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key='Mahberat_ServiceFeePct' LIMIT 1");
+                if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var sVal) && sVal >= 0) servicePct = sVal;
+
+                var mahRows = db.Query<dynamic>(@"
+                    SELECT status, COUNT(*) AS cnt,
+                           ROUND(SUM((COALESCE(kilogram,0)*@MahRate) - (COALESCE(kilogram,0)*@Landfill) - (COALESCE(kilogram,0)*@MahRate*(@Svc/100))), 2) AS net
+                    FROM staff_receipts
+                    WHERE status IN ('Billed','Paid','Closed')
+                    GROUP BY status", new { MahRate = mahRate, Landfill = landfillRate, Svc = servicePct }).ToList();
+                foreach (var r in mahRows)
+                {
+                    string st = (string)(r.status ?? "");
+                    int cnt = (int)(r.cnt ?? 0);
+                    decimal net = (decimal)(r.net ?? 0m);
+                    if (st == "Billed") { MahberatBilledCount += cnt; MahberatBilledNet += net; }
+                    else { MahberatPaidCount += cnt; MahberatPaidNet += net; }
+                }
+
+                var priRows = db.Query<dynamic>(@"
+                    SELECT status, COUNT(*) AS cnt,
+                           ROUND(SUM((COALESCE(kilogram,0)*COALESCE(NULLIF(price,0),@MahRate)) - (COALESCE(kilogram,0)*@Landfill)), 2) AS net
+                    FROM private_company_receipts
+                    WHERE status IN ('Billed','Paid','Closed')
+                    GROUP BY status", new { MahRate = mahRate, Landfill = landfillRate }).ToList();
+                foreach (var r in priRows)
+                {
+                    string st = (string)(r.status ?? "");
+                    int cnt = (int)(r.cnt ?? 0);
+                    decimal net = (decimal)(r.net ?? 0m);
+                    if (st == "Billed") { PrivateBilledCount += cnt; PrivateBilledNet += net; }
+                    else { PrivatePaidCount += cnt; PrivatePaidNet += net; }
+                }
+
+                var outRows = db.Query<dynamic>(@"
+                    SELECT status, COUNT(*) AS cnt, COALESCE(SUM(kilogram),0) AS kg
+                    FROM outsource_receipts
+                    WHERE status IN ('Billed','Paid','Closed')
+                    GROUP BY status").ToList();
+                foreach (var r in outRows)
+                {
+                    string st = (string)(r.status ?? "");
+                    int cnt = (int)(r.cnt ?? 0);
+                    decimal kg = (decimal)(r.kg ?? 0m);
+                    if (st == "Billed") { OutsourceBilledCount += cnt; OutsourceBilledKg += kg; }
+                    else { OutsourcePaidCount += cnt; }
+                }
+            }
+            catch { }
+
             // ── Pending items (SubCityFinancePaid) ────────────────────────────
             try
             {
@@ -80,7 +154,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                            sc.code AS sub_city_code
                     FROM transport_requests tr
                     LEFT JOIN sub_cities sc ON sc.id = tr.sub_city_id
-                    WHERE tr.status IN ('SubCityFinancePaid','Paid')
+                    WHERE tr.status IN ('Paid')
                     ORDER BY tr.updated_at DESC
                     LIMIT 200").ToList();
             }

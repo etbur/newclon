@@ -59,7 +59,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                            SUM(CASE WHEN sr.status='Registered' THEN 1 ELSE 0 END) AS registered,
                            SUM(CASE WHEN sr.status='Pending'    THEN 1 ELSE 0 END) AS pending,
                            SUM(CASE WHEN sr.status='Approved'   THEN 1 ELSE 0 END) AS approved,
-                           SUM(CASE WHEN sr.status IN ('Paid','SubCityFinancePaid') THEN 1 ELSE 0 END) AS paid,
+                           SUM(CASE WHEN sr.status IN ('Paid') THEN 1 ELSE 0 END) AS paid,
                            SUM(CASE WHEN sr.status='FinalPaid'  THEN 1 ELSE 0 END) AS final_paid,
                            SUM(CASE WHEN sr.status='Rejected'   THEN 1 ELSE 0 END) AS rejected
                     FROM sub_cities sc

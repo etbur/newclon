@@ -26,7 +26,6 @@
             "StaffApproved"     => 2,
             "Billed"            => 3,
             "Paid"              => 4,
-            "SubCityFinancePaid"=> 4,
             "MahberatRejected"  => 1,
             "Rejected"          => 2,
             _                   => 1
@@ -377,7 +376,6 @@
                                     string statusStr = (r.status ?? "").ToString();
                                     string badgeClass = statusStr switch {
                                         "Paid" => "bg-success",
-                                        "SubCityFinancePaid" => "bg-success",
                                         "StaffApproved" => "bg-info text-dark",
                                         "Billed" => "bg-primary",
                                         "MahberatVerified" => "bg-warning text-dark",

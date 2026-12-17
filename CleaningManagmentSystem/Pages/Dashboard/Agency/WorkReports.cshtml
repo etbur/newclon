@@ -1,11 +1,10 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.Dashboard.Agency.WorkReportsModel
 @{
     Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
     ViewData["Title"] = "Work Reports";
 
     string Badge(string s) => (s ?? "") switch {
-        "SubCityFinancePaid" => "bg-primary",
         "Paid"               => "bg-primary",
         "AgencyFinalPayment" => "bg-success",
         "Closed"             => "bg-dark",
@@ -13,10 +12,9 @@
     };
 }
 
-<div class="main-content p-3 p-md-4">
-<div class="container-fluid">
+<div class="container-fluid px-0">
 
-<div class="d-flex align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
+<div class="d-flex justify-content-between align-items-center pt-1 pb-3 mb-4 border-bottom flex-wrap gap-2">
     <div>
         <h1 class="h4 fw-bold mb-0">
             <i class="bi bi-file-earmark-text me-2 text-secondary"></i>Work Reports
@@ -26,6 +24,9 @@
             <strong class="text-success">@Model.TotalCost.ToString("N2") ETB</strong>
         </small>
     </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="window.print()">
+        <i class="bi bi-printer me-1"></i>Print
+    </button>
 </div>
 
 <!-- Filters -->
@@ -46,10 +47,10 @@
     <div class="col-12 col-md-2">
         <select name="Status" class="form-select form-select-sm rounded-3">
             <option value="">— All Statuses —</option>
-            @if (Model.Status == "SubCityFinancePaid") {
-                <option value="SubCityFinancePaid" selected>SubCityFinancePaid (Pending)</option>
+            @if (Model.Status == "Paid") {
+                <option value="Paid" selected>Paid (Pending)</option>
             } else {
-                <option value="SubCityFinancePaid">SubCityFinancePaid (Pending)</option>
+                <option value="Paid">Paid (Pending)</option>
             }
             @if (Model.Status == "AgencyFinalPayment") {
                 <option value="AgencyFinalPayment" selected>AgencyFinalPayment</option>
@@ -140,5 +141,4 @@
     </div>
 </div>
 
-</div>
 </div>

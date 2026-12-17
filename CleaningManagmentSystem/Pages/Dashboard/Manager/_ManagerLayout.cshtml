@@ -1,4 +1,4 @@
-﻿@{
+@{
     var userName = Context.Session.GetString("UserName") ?? "Manager";
 }
 <!DOCTYPE html>
@@ -7,6 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Manager - Yeka Cleaning</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/dashboard.css" />
@@ -33,7 +34,7 @@
            The inner .sidebar-scroll div handles actual scrolling.           */
         .mgr-sidebar {
             position: fixed; top: 56px; bottom: 0; left: 0;
-            width: 230px;
+            width: 200px;
             background: linear-gradient(180deg, #2E86AB, #A23B72);
             overflow: visible;
             z-index: 900;
@@ -45,7 +46,7 @@
             overflow-y: auto; overflow-x: hidden;
         }
         @@media (max-width: 991px) {
-            .mgr-sidebar { transform: translateX(-230px); overflow: hidden; }
+            .mgr-sidebar { transform: translateX(-200px); overflow: hidden; }
             .mgr-sidebar.open { transform: translateX(0); }
         }
         .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 850; }
@@ -53,10 +54,12 @@
 
         /* -- Main content -- */
         .mgr-main {
-            margin-left: 230px;
+            margin-left: 200px;
             margin-top: 56px !important;   /* always sit below the 56px fixed navbar */
             padding: 16px 18px 24px !important;
             min-height: calc(100vh - 56px);
+            min-width: 0;
+            overflow-x: hidden;
             transition: margin-left .25s;
         }
         @@media (max-width: 991px) { .mgr-main { margin-left: 0; } }
@@ -64,12 +67,12 @@
         /* -- Sidebar nav links -- */
         .mgr-sidebar .nav-link {
             color: rgba(255,255,255,.82);
-            padding: 10px 18px;
+            padding: 8px 16px;
             display: flex; align-items: center;
             border-radius: 0;
             transition: background .15s, color .15s;
             text-decoration: none;
-            font-size: .88rem;
+            font-size: .76rem;
             white-space: nowrap;
         }
         .mgr-sidebar .nav-link:hover,
@@ -77,7 +80,7 @@
             color: #fff;
             background: rgba(255,255,255,.16);
         }
-        .mgr-sidebar .nav-link i { font-size: 1.05rem; width: 20px; text-align: center; flex-shrink: 0; }
+        .mgr-sidebar .nav-link i { font-size: .92rem; width: 18px; text-align: center; flex-shrink: 0; }
         .mgr-sidebar .nav-label  { overflow: hidden; }
 
         /* section group labels */
@@ -93,35 +96,57 @@
         /* hide every text element */
         body.sb-collapsed .nav-label,
         body.sb-collapsed .sidebar-brand-text,
-        body.sb-collapsed .sb-section  { display: none !important; }
+        body.sb-collapsed .sb-section,
+        body.sb-collapsed .mgr-sidebar .badge { display: none !important; }
         /* centre icons */
         body.sb-collapsed .mgr-sidebar .nav-link { justify-content: center; padding: 12px 0; }
         body.sb-collapsed .mgr-sidebar .sidebar-logo-area { justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; }
+        /* Full Mode */
+        body.mgr-full-mode .mgr-sidebar { display: none !important; }
+        body.mgr-full-mode .mgr-main { margin-left: 0 !important; }
+        /* Top progress bar for instant sidebar navigation */
+        #mgrNavLoader {
+            position: fixed; top: 56px; left: 0; height: 3px; width: 0;
+            background: linear-gradient(90deg, #38bdf8, #fcd34d, #10b981);
+            z-index: 2000; opacity: 0; transition: width .25s ease, opacity .2s ease;
+            pointer-events: none;
+        }
+        #mgrNavLoader.active { opacity: 1; }
+        #mgrMain.mgr-loading { opacity: .55; transition: opacity .15s ease; pointer-events: none; }
     </style>
+    <!-- mgr-page-styles-start -->
     @await RenderSectionAsync("Styles", required: false)
-    <!-- FOUC prevention: apply collapsed state before first paint -->
+    <!-- mgr-page-styles-end -->
+    <!-- FOUC prevention: apply collapsed & full-mode state before first paint -->
     <script>
         (function(){
             document.documentElement.setAttribute('data-layout','mgr');
             if(localStorage.getItem('mgrSbCollapsed')==='1'){
                 document.documentElement.setAttribute('data-sb','collapsed');
             }
+            if(localStorage.getItem('mgrFullMode')==='1'){
+                document.documentElement.setAttribute('data-mgr-full','1');
+            }
         })();
     </script>
     <style>
         /* Collapsed state applied before body renders — prevents width flash */
-        html[data-sb=collapsed] .mgr-sidebar { width: 58px !important; }
-        html[data-sb=collapsed] .mgr-main    { margin-left: 58px !important; }
+        html[data-sb=collapsed] .mgr-sidebar { width: 58px !important; transition: none !important; }
+        html[data-sb=collapsed] .mgr-main    { margin-left: 58px !important; transition: none !important; }
         html[data-sb=collapsed] .nav-label,
         html[data-sb=collapsed] .sidebar-brand-text,
-        html[data-sb=collapsed] .sb-section  { display: none !important; }
+        html[data-sb=collapsed] .sb-section,
+        html[data-sb=collapsed] .mgr-sidebar .badge { display: none !important; }
         html[data-sb=collapsed] .mgr-sidebar .nav-link { justify-content: center !important; padding: 12px 0 !important; }
         html[data-sb=collapsed] .mgr-sidebar .sidebar-logo-area { justify-content: center !important; padding-left:0 !important; padding-right:0 !important; }
+        html[data-mgr-full="1"] .mgr-sidebar { display: none !important; }
+        html[data-mgr-full="1"] .mgr-main    { margin-left: 0 !important; }
     </style>
 </head>
 <body class="mgr-page">
 
 <div class="sidebar-overlay" id="sOverlay" onclick="closeSidebar()"></div>
+<div id="mgrNavLoader"></div>
 
 <!-- Navbar -->
 <nav class="mgr-nav">
@@ -131,6 +156,12 @@
         @{ var _mgrPhoto = Context.Session.GetString("UserPhoto") ?? ""; }
         @{ var _mgrRole  = Context.Session.GetString("UserRole")  ?? "Manager"; }
         @{ var _mgrInit  = (userName.Length > 0 ? userName[0].ToString().ToUpper() : "M"); }
+        <!-- Full Mode -->
+        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2 px-lg-3 d-none d-lg-inline-flex align-items-center gap-1"
+                id="mgrFullModeBtn" onclick="toggleMgrFullMode()" title="Toggle Full-Width Mode">
+            <i class="bi bi-arrows-fullscreen" id="mgrFullModeIcon"></i>
+            <span id="mgrFullModeLabel">Full Mode</span>
+        </button>
         <!-- Google Translate -->
         <div class="gt-nav-wrap me-2"><div id="google_translate_element"></div></div>
         <div class="dropdown">
@@ -200,7 +231,8 @@
 
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script src="~/js/translation.js"></script>
+<script src="~/js/translation.js" defer></script>
+<script src="~/js/sidebar-responsive.js" defer></script>
 <script>
 function openSidebar()  {
     document.getElementById('mgrSidebar').classList.add('open');
@@ -211,12 +243,33 @@ function closeSidebar() {
     document.getElementById('sOverlay').classList.remove('open');
 }
 
-// Desktop collapse — single authoritative function, no FOUC
+// Desktop collapse & scroll persistence — single authoritative script, no FOUC
 (function () {
     var c = localStorage.getItem('mgrSbCollapsed') === '1';
-    // Move state from <html data-sb> (set in <head>) to body class
     if (c) document.body.classList.add('sb-collapsed');
-    document.documentElement.removeAttribute('data-sb'); // cleanup, body class now in control
+    document.documentElement.removeAttribute('data-sb');
+
+    var isFull = localStorage.getItem('mgrFullMode') === '1';
+    function syncFullMode(f) {
+        document.body.classList.toggle('mgr-full-mode', f);
+        document.documentElement.removeAttribute('data-mgr-full');
+        var ic = document.getElementById('mgrFullModeIcon');
+        var lb = document.getElementById('mgrFullModeLabel');
+        var btn = document.getElementById('mgrFullModeBtn');
+        if (ic) ic.className = f ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+        if (lb) lb.textContent = f ? 'Exit Full' : 'Full Mode';
+        if (btn) {
+            btn.classList.toggle('btn-light', f);
+            btn.classList.toggle('text-dark', f);
+            btn.classList.toggle('btn-outline-light', !f);
+        }
+    }
+    syncFullMode(isFull);
+    window.toggleMgrFullMode = function () {
+        var next = !document.body.classList.contains('mgr-full-mode');
+        syncFullMode(next);
+        localStorage.setItem('mgrFullMode', next ? '1' : '0');
+    };
 
     function syncIcon(collapsed) {
         var ic = document.getElementById('sidebarToggleIcon');
@@ -230,10 +283,225 @@ function closeSidebar() {
         syncIcon(col);
     };
     window.toggleDesktopSidebar = window.toggleSidebarCollapse;
-    window.toggleSidebar = openSidebar; // mobile fallback
+    window.toggleSidebar = openSidebar;
+
+    // Preserve Manager sidebar scroll position across page clicks
+    var sbScroll = document.querySelector('.mgr-sidebar .sidebar-scroll');
+    if (sbScroll) {
+        var savedTop = parseInt(sessionStorage.getItem('mgrSbScroll') || '0', 10);
+        if (savedTop > 0) sbScroll.scrollTop = savedTop;
+        sbScroll.addEventListener('scroll', function () {
+            sessionStorage.setItem('mgrSbScroll', String(sbScroll.scrollTop));
+        }, { passive: true });
+        sbScroll.querySelectorAll('a.nav-link').forEach(function (a) {
+            a.addEventListener('click', function () {
+                sessionStorage.setItem('mgrSbScroll', String(sbScroll.scrollTop));
+            });
+        });
+    }
 })();
 </script>
+<!-- mgr-page-scripts-start -->
 @await RenderSectionAsync("Scripts", required: false)
+<!-- mgr-page-scripts-end -->
+
+<script>
+// ── Instant SPA-style sidebar navigation (keeps navbar & sidebar loaded once) ──
+(function () {
+    var loader = document.getElementById('mgrNavLoader');
+    var mainEl = document.getElementById('mgrMain');
+    var navToken = 0;
+    var navAbortController = null;
+
+    function setLoader(pct, active) {
+        if (!loader) return;
+        loader.classList.toggle('active', !!active);
+        loader.style.width = pct + '%';
+    }
+
+    function updateSidebarActive(targetUrl) {
+        var path = new URL(targetUrl, window.location.origin).pathname.toLowerCase();
+        document.querySelectorAll('.mgr-sidebar a.nav-link').forEach(function (a) {
+            var href = (a.getAttribute('href') || '').toLowerCase();
+            if (!href || href.startsWith('/login')) return;
+            var isDash = (href === '/dashboard/manager');
+            var active = isDash
+                ? (path === '/dashboard/manager' || path === '/dashboard/manager/index')
+                : path.startsWith(href);
+            a.classList.toggle('active', active);
+        });
+    }
+
+    function runScriptsSequentially(scriptEls, myToken, done) {
+        var idx = 0;
+        var domReadyQueue = [];
+        var origAdd = document.addEventListener.bind(document);
+        var finished = false;
+        document.addEventListener = function (type, fn, opts) {
+            if (type === 'DOMContentLoaded' && typeof fn === 'function') {
+                domReadyQueue.push(fn);
+                return;
+            }
+            return origAdd(type, fn, opts);
+        };
+
+        function finish() {
+            if (finished) return;
+            finished = true;
+            document.addEventListener = origAdd;
+            if (myToken === navToken) {
+                domReadyQueue.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+            }
+            if (done) done();
+        }
+
+        function next() {
+            if (myToken !== navToken) { finish(); return; }
+            if (idx >= scriptEls.length) { finish(); return; }
+            var srcEl = scriptEls[idx++];
+            var s = document.createElement('script');
+            if (srcEl.src) {
+                var already = Array.from(document.scripts).some(function (ex) { return ex.src === srcEl.src; });
+                if (already) { next(); return; }
+                var advanced = false;
+                var advanceOnce = function () {
+                    if (advanced) return;
+                    advanced = true;
+                    clearTimeout(srcTimer);
+                    next();
+                };
+                var srcTimer = setTimeout(advanceOnce, 3500);
+                s.src = srcEl.src;
+                s.onload = advanceOnce;
+                s.onerror = advanceOnce;
+                document.body.appendChild(s);
+            } else {
+                s.className = 'mgr-dynamic-script';
+                s.textContent = srcEl.textContent || '';
+                try { document.body.appendChild(s); } catch (e) { console.error(e); }
+                next();
+            }
+        }
+        try { next(); } catch (e) { console.error(e); finish(); }
+    }
+
+    function extractBetweenComments(html, startMarker, endMarker) {
+        var sIdx = html.indexOf(startMarker);
+        var eIdx = html.indexOf(endMarker);
+        if (sIdx === -1 || eIdx === -1 || eIdx <= sIdx) return '';
+        return html.slice(sIdx + startMarker.length, eIdx);
+    }
+
+    async function navigateMgr(url, pushState) {
+        var myToken = ++navToken;
+        if (navAbortController) {
+            try { navAbortController.abort(); } catch (e) {}
+        }
+        navAbortController = new AbortController();
+        var timeoutId = setTimeout(function () {
+            try { navAbortController.abort(); } catch (e) {}
+        }, 12000);
+
+        setLoader(35, true);
+        if (mainEl) mainEl.classList.add('mgr-loading');
+
+        try {
+            var res = await fetch(url, {
+                headers: { 'X-Requested-With': 'MgrSpa' },
+                signal: navAbortController.signal
+            });
+            clearTimeout(timeoutId);
+            if (myToken !== navToken) return;
+            if (!res.ok || (res.redirected && res.url.toLowerCase().includes('/login'))) {
+                window.location.href = url;
+                return;
+            }
+            setLoader(75, true);
+            var html = await res.text();
+            if (myToken !== navToken) return;
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var newMain = doc.getElementById('mgrMain');
+            if (!newMain || !mainEl) {
+                window.location.href = url;
+                return;
+            }
+
+            document.querySelectorAll('.modal.show').forEach(function (m) {
+                try {
+                    var inst = window.bootstrap && bootstrap.Modal.getInstance(m);
+                    if (inst) inst.dispose();
+                } catch (e) {}
+                m.classList.remove('show');
+            });
+            document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+
+            // Update page-specific styles
+            document.querySelectorAll('style.mgr-dynamic-style').forEach(function (el) { el.remove(); });
+            doc.querySelectorAll('style').forEach(function (stEl) {
+                if (newMain.contains(stEl)) return;
+                var txt = stEl.textContent || '';
+                if (!txt.trim() || txt.indexOf('#mgrNavLoader') !== -1 || txt.indexOf('.mgr-sidebar') !== -1) return;
+                var ns = document.createElement('style');
+                ns.className = 'mgr-dynamic-style';
+                ns.textContent = txt;
+                document.head.appendChild(ns);
+            });
+
+            // Remove old page scripts & swap main content
+            document.querySelectorAll('script.mgr-dynamic-script').forEach(function (el) { el.remove(); });
+            document.title = doc.title || document.title;
+            mainEl.innerHTML = newMain.innerHTML;
+            mainEl.scrollTop = 0;
+            window.scrollTo(0, 0);
+
+            if (pushState) history.pushState({ mgrSpa: true, url: url }, '', url);
+            updateSidebarActive(url);
+
+            // Collect scripts from newMain + page-scripts section
+            var scripts = Array.from(mainEl.querySelectorAll('script'));
+            var secScriptHtml = extractBetweenComments(html, '<!-- mgr-page-scripts-start -->', '<!-- mgr-page-scripts-end -->');
+            if (secScriptHtml.trim()) {
+                var tmpSec = document.createElement('div');
+                tmpSec.innerHTML = secScriptHtml;
+                scripts = scripts.concat(Array.from(tmpSec.querySelectorAll('script')));
+            }
+
+            runScriptsSequentially(scripts, myToken, function () {
+                if (myToken !== navToken) return;
+                setLoader(100, true);
+                setTimeout(function () { if (myToken === navToken) setLoader(0, false); }, 180);
+                if (mainEl) mainEl.classList.remove('mgr-loading');
+                if (window.innerWidth < 992 && typeof window.closeSidebar === 'function') closeSidebar();
+            });
+        } catch (err) {
+            clearTimeout(timeoutId);
+            if (err && err.name === 'AbortError' && myToken !== navToken) return;
+            if (mainEl) mainEl.classList.remove('mgr-loading');
+            setLoader(0, false);
+            window.location.href = url;
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest('.mgr-sidebar a.nav-link, .mgr-nav a.brand, .mgr-nav .dropdown-item');
+        if (!link) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.target === '_blank') return;
+        var href = link.getAttribute('href');
+        if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.toLowerCase().includes('/login')) return;
+        if (href.startsWith('/Dashboard/Manager') || href.startsWith('/Dashboard/Profile')) {
+            e.preventDefault();
+            navigateMgr(href, true);
+        }
+    });
+
+    window.addEventListener('popstate', function () {
+        navigateMgr(window.location.pathname + window.location.search, false);
+    });
+})();
+</script>
 
 @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
 </body>

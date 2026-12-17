@@ -79,8 +79,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                 InProgressTransport = Get("DriverAssigned","DriverAccepted","PickedUp",
                                           "MahberatApprovedPickup","ReceiptSubmitted",
                                           "MahberatVerified","StaffApproved");
-                SubCityFinancePaid  = Get("SubCityFinancePaid","Paid");
-                AgencyPending       = Get("SubCityFinancePaid","Paid");
+                SubCityFinancePaid  = Get("Paid");
+                AgencyPending       = Get("Paid");
                 ClosedTransport     = Get("Closed","AgencyFinalPayment");
             }
             catch { }
@@ -111,7 +111,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.CityManager
                                 'MahberatApprovedPickup','ReceiptSubmitted',
                                 'MahberatVerified','StaffApproved')
                                THEN 1 ELSE 0 END)                                         AS in_progress,
-                           SUM(CASE WHEN tr.status IN ('SubCityFinancePaid','Paid')
+                           SUM(CASE WHEN tr.status IN ('Paid')
                                THEN 1 ELSE 0 END)                                         AS finance_paid,
                            SUM(CASE WHEN tr.status IN ('AgencyFinalPayment','Closed')
                                THEN 1 ELSE 0 END)                                         AS closed,

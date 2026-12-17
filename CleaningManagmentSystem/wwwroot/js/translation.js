@@ -346,6 +346,7 @@
 
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
+      initGTWidget();
       // Close any other open dropdowns on page
       document.querySelectorAll('.yk-wrap.open').forEach(function (w) {
         if (w !== wrap) w.classList.remove('open');
@@ -384,6 +385,7 @@
     if (!document.querySelector('script[src*="translate.google.com"]')) {
       var s = document.createElement('script');
       s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      s.async = true;
       document.body.appendChild(s);
     } else if (window.google && window.google.translate) {
       window.googleTranslateElementInit();
@@ -412,8 +414,12 @@
       if (wrapper) buildDropdown(wrapper);
     });
 
-    // Init hidden GT engine
-    initGTWidget();
+    // Only load Google Translate immediately if a non-English language is active;
+    // otherwise lazy-load when the user clicks the language dropdown.
+    var gtCookie = (document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/) || [])[1] || '';
+    if (gtCookie && !gtCookie.endsWith('/en')) {
+      initGTWidget();
+    }
   }
 
   // Run after DOM ready
@@ -421,6 +427,14 @@
     document.addEventListener('DOMContentLoaded', init);
   } else {
     init();
+  }
+
+  // Ensure collapsed-sidebar hover tooltips & responsive helpers load on standalone pages
+  if (!window.__sbResponsiveLoaded && !document.querySelector('script[src*="sidebar-responsive.js"]')) {
+    var s = document.createElement('script');
+    s.src = '/js/sidebar-responsive.js';
+    s.defer = true;
+    document.head.appendChild(s);
   }
 
 })();
