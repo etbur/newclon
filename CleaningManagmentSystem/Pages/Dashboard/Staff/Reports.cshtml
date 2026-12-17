@@ -1224,8 +1224,9 @@ bool showPriceCols = tab != "outsource";
                         string jsRem  = (m.Remarks ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
                         bool repHasOv = Model.MahberatFeeOverrides.TryGetValue(m.Name ?? "", out var repOv);
                         bool repPenApplied = tab == "mahberats" && repHasOv && (repOv!.PenaltyFeePct > 0m || repOv!.PenaltyEtb > 0m);
+                        decimal repNetBeforePen = Math.Max(0m, Math.Round(m.GrossPayment - m.LandfillFee, 2));
                         decimal repPen15 = tab == "mahberats"
-                            ? (m.LandfillFee > 0m ? Math.Round(m.LandfillFee * (Model.LandfillPenaltyPct / 100m), 2) : 0m) + Model.LandfillPenaltyEtb
+                            ? (repNetBeforePen > 0m ? Math.Round(repNetBeforePen * (Model.LandfillPenaltyPct / 100m), 2) : 0m) + Model.LandfillPenaltyEtb
                             : m.PenaltyAmount;
                         decimal repRowPen = tab == "mahberats" ? (repPenApplied ? repPen15 : 0m) : m.PenaltyAmount;
                         decimal repRowNet = Math.Max(0m, Math.Round(m.GrossPayment - m.LandfillFee - repRowPen, 2));
@@ -2329,33 +2330,47 @@ function openEntityTripsModal(tabName, entityName) {
     document.getElementById('entModalTitle').textContent = entityName + (isOut ? ' — Trip & Collection Report' : ' — Trip & Payment Report');
     var totalKg       = rows.reduce(function(s, r) { return s + (Number(r.Kilogram) || 0); }, 0);
     var totalGross    = rows.reduce(function(s, r) { return s + (Number(r.TotalAmount) || 0); }, 0);
-    var totalLandfill = totalKg * 0.02;
-    var totalNet      = totalGross - totalLandfill;
+    var totalLandfill = Math.round(totalKg * 0.02 * 100) / 100;
+    _curEntitySummary = _buildEntitySummaryData(tabName, entityName, rows, totalKg, totalGross, totalLandfill);
+    var penPct        = @Model.LandfillPenaltyPct.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var penEtb        = @Model.LandfillPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var penApplied    = !isOut && (_curEntitySummary.penalty > 0);
+    var rowEtb        = (penApplied && penEtb > 0 && rows.length > 0) ? Math.round((penEtb / rows.length) * 100) / 100 : 0;
+    var totalPenalty  = penApplied ? _curEntitySummary.penalty : 0;
+    var totalNet      = Math.max(0, Math.round((totalGross - totalLandfill - totalPenalty) * 100) / 100);
     document.getElementById('entModalStats').textContent = isOut
         ? (rows.length + ' trip(s) · ' + totalKg.toLocaleString() + ' KG (' + (totalKg / 1000).toFixed(2) + ' t)')
         : (rows.length + ' trip(s) · ' + totalKg.toLocaleString() + ' KG (' + (totalKg / 1000).toFixed(2) + ' t) · Gross: ETB ' +
            totalGross.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) +
            ' · Landfill: ETB ' + totalLandfill.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) +
+           ' · Penalty: ETB ' + totalPenalty.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) +
            ' · Net: ETB ' + totalNet.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}));
 
     var thead = document.getElementById('entModalThead');
     if (thead) {
         thead.innerHTML = isOut
             ? '<tr><th>ተ.ቁ</th><th>Receipt #</th><th>ወረዳ / Wereda</th><th>ማህበር / Mahberat</th><th>ሹፌር / Driver</th><th>Plate</th><th>Date / Time</th><th class="text-end">KG</th></tr>'
-            : '<tr><th>ተ.ቁ</th><th>Receipt #</th><th>ወረዳ / Wereda</th><th>ማህበር / Mahberat</th><th>ሹፌር / Driver</th><th>Plate</th><th>Date / Time</th><th class="text-end">KG</th><th class="text-end">ያልተጣራ / Gross</th><th class="text-end">ላንድፊል / Landfill</th><th class="text-end">የተጣራ / Net</th></tr>';
+            : '<tr><th>ተ.ቁ</th><th>Receipt #</th><th>ወረዳ / Wereda</th><th>ማህበር / Mahberat</th><th>ሹፌር / Driver</th><th>Plate</th><th>Date / Time</th><th class="text-end">KG</th><th class="text-end">ያልተጣራ / Gross</th><th class="text-end">ላንድፊል / Landfill</th><th class="text-end">ቅጣት / Penalty</th><th class="text-end">የተጣራ / Net</th></tr>';
     }
 
     var tbody = document.getElementById('entModalTbody');
     var tfoot = document.getElementById('entModalTfoot');
     if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="' + (isOut ? 8 : 11) + '" class="text-center py-4 text-muted">No trips/receipts found for ' + entityName + '.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="' + (isOut ? 8 : 12) + '" class="text-center py-4 text-muted">No trips/receipts found for ' + entityName + '.</td></tr>';
         if (tfoot) tfoot.innerHTML = '';
     } else {
+        var sumRowPen = 0, sumRowNet = 0;
         tbody.innerHTML = rows.map(function(r, idx) {
             var kg = Number(r.Kilogram || 0);
             var gross = Number(r.TotalAmount || 0);
-            var lf = kg * 0.02;
-            var net = gross - lf;
+            var lf = Math.round(kg * 0.02 * 100) / 100;
+            var netBeforePen = Math.max(0, Math.round((gross - lf) * 100) / 100);
+            var pen = penApplied
+                ? Math.round(((netBeforePen > 0 ? Math.round(netBeforePen * (penPct / 100) * 100) / 100 : 0) + rowEtb) * 100) / 100
+                : 0;
+            var net = Math.max(0, Math.round((netBeforePen - pen) * 100) / 100);
+            sumRowPen += pen;
+            sumRowNet += net;
             var mahName = r.MahberatName || (!isOut ? r.CompanyName : '') || '—';
             return '<tr>' +
                 '<td class="fw-semibold">' + (idx + 1) + '</td>' +
@@ -2368,6 +2383,7 @@ function openEntityTripsModal(tabName, entityName) {
                 '<td class="text-end fw-bold">' + kg.toLocaleString() + '</td>' +
                 (isOut ? '' : '<td class="text-end">' + gross.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
                     '<td class="text-end text-danger">' + lf.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
+                    '<td class="text-end text-warning-emphasis">' + pen.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
                     '<td class="text-end fw-bold text-success">' + net.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>') +
                 '</tr>';
         }).join('');
@@ -2377,11 +2393,11 @@ function openEntityTripsModal(tabName, entityName) {
                 '<td class="text-end">' + totalKg.toLocaleString() + ' kg</td>' +
                 (isOut ? '' : '<td class="text-end">' + totalGross.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
                     '<td class="text-end text-danger">' + totalLandfill.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
-                    '<td class="text-end text-success">' + totalNet.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>') +
+                    '<td class="text-end text-warning-emphasis">' + sumRowPen.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>' +
+                    '<td class="text-end text-success">' + sumRowNet.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</td>') +
                 '</tr>';
         }
     }
-    _curEntitySummary = _buildEntitySummaryData(tabName, entityName, rows, totalKg, totalGross, totalLandfill);
     _renderEntitySummaryPage(tabName, _curEntitySummary);
     setEntityModalPage(1);
     bootstrap.Modal.getOrCreateInstance(document.getElementById('entityTripsModal')).show();
@@ -2439,16 +2455,24 @@ function exportEntityTripsCsv() {
             '"የየካ ክ/ከተማ — ' + scName + ' | Mahberat Trip & Payment Form"',
             '"Mahberat Name: ' + (_curEntityTitle || '') + ' | Period: ' + _curEntityPeriod + ' | Rate: ' + _curEntityRate + ' ETB/kg | Landfill: 0.02 ETB/kg"',
             '',
-            'ተ.ቁ / #,ደረሰኝ / Receipt No,ወረዳ / Wereda,ማህበር / Mahberat,ሹፌር / Driver,ታርጋ / Plate No,ቀን / Date,ሰዓት / Time,የተሰበሰበ ቆሻሻ (ኪ.ግ) / KG,ያልተጣራ ክፍያ (* ' + _curEntityRate + ') / Gross,ላንድፊል (* 0.02) / Landfill,የተጣራ ክፍያ / Net Payment,ሁኔታ / Status'
+            'ተ.ቁ / #,ደረሰኝ / Receipt No,ወረዳ / Wereda,ማህበር / Mahberat,ሹፌር / Driver,ታርጋ / Plate No,ቀን / Date,ሰዓት / Time,የተሰበሰበ ቆሻሻ (ኪ.ግ) / KG,ያልተጣራ ክፍያ (* ' + _curEntityRate + ') / Gross,ላንድፊል (* 0.02) / Landfill,ቅጣት / Penalty,የተጣራ ክፍያ / Net Payment,ሁኔታ / Status'
           ];
-    var sumKg = 0, sumGross = 0, sumLf = 0, sumNet = 0;
+    var penPct = @Model.LandfillPenaltyPct.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var penEtb = @Model.LandfillPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var penApplied = !isOut && _curEntitySummary && (_curEntitySummary.penalty > 0);
+    var rowEtb = (penApplied && penEtb > 0 && _curEntityRows.length > 0) ? Math.round((penEtb / _curEntityRows.length) * 100) / 100 : 0;
+    var sumKg = 0, sumGross = 0, sumLf = 0, sumPen = 0, sumNet = 0;
     _curEntityRows.forEach(function(r, i) {
         var kg = Number(r.Kilogram || 0);
         var gross = Number(r.TotalAmount || 0);
-        var lf = kg * 0.02;
-        var net = gross - lf;
+        var lf = Math.round(kg * 0.02 * 100) / 100;
+        var netBeforePen = Math.max(0, Math.round((gross - lf) * 100) / 100);
+        var pen = penApplied
+            ? Math.round(((netBeforePen > 0 ? Math.round(netBeforePen * (penPct / 100) * 100) / 100 : 0) + rowEtb) * 100) / 100
+            : 0;
+        var net = Math.max(0, Math.round((netBeforePen - pen) * 100) / 100);
         var mahName = r.MahberatName || (!isOut ? r.CompanyName : '') || '—';
-        sumKg += kg; sumGross += gross; sumLf += lf; sumNet += net;
+        sumKg += kg; sumGross += gross; sumLf += lf; sumPen += pen; sumNet += net;
         var rowCols = [
             i + 1,
             '"' + (r.ReceiptNo || '') + '"',
@@ -2460,13 +2484,13 @@ function exportEntityTripsCsv() {
             '"' + (r.TimeText || '') + '"',
             kg.toFixed(2)
         ];
-        if (!isOut) rowCols.push(gross.toFixed(2), lf.toFixed(2), net.toFixed(2));
+        if (!isOut) rowCols.push(gross.toFixed(2), lf.toFixed(2), pen.toFixed(2), net.toFixed(2));
         rowCols.push('"' + (r.Status || '') + '"');
         lines.push(rowCols.join(','));
     });
     lines.push(isOut
         ? ',"አጠቃላይ ድምር / Total (' + _curEntityRows.length + ' Trips)",,,,,,,' + sumKg.toFixed(2) + ','
-        : ',"አጠቃላይ ድምር / Total (' + _curEntityRows.length + ' Trips)",,,,,,,' + sumKg.toFixed(2) + ',' + sumGross.toFixed(2) + ',' + sumLf.toFixed(2) + ',' + sumNet.toFixed(2) + ',');
+        : ',"አጠቃላይ ድምር / Total (' + _curEntityRows.length + ' Trips)",,,,,,,' + sumKg.toFixed(2) + ',' + sumGross.toFixed(2) + ',' + sumLf.toFixed(2) + ',' + sumPen.toFixed(2) + ',' + sumNet.toFixed(2) + ',');
     lines.push('');
     lines.push('"Sub-City / ክ/ከተማ: ' + scName + '"');
     lines.push('"የክ/ከተማ ፊርማ / Sub-City Sign: __________________","የማህበራት ፊርማ / Mahberat Sign: __________________","የድርጅቱ / አዘጋጅ ፊርማ / Company / Prepared By: __________________"');

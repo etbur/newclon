@@ -13,7 +13,8 @@
             var kg = g.Sum(x => x.Kilogram);
             var gross = Math.Round(kg * ratePerKg, 2);
             var landfillBase = Math.Round(kg * landfillRate, 2);
-            var landfillPenaltyFull = (landfillBase > 0m ? Math.Round(landfillBase * (Model.LandfillPenaltyPct / 100m), 2) : 0m) + Model.LandfillPenaltyEtb;
+            var netBeforePenalty = Math.Max(0m, Math.Round(gross - landfillBase, 2));
+            var landfillPenaltyFull = (netBeforePenalty > 0m ? Math.Round(netBeforePenalty * (Model.LandfillPenaltyPct / 100m), 2) : 0m) + Model.LandfillPenaltyEtb;
             var hasOv = Model.MahberatFeeOverrides.TryGetValue(g.Key, out var ov);
             var applyPenalty = hasOv && (ov!.PenaltyFeePct > 0m || ov!.PenaltyEtb > 0m);
             var landfillPenalty = applyPenalty ? landfillPenaltyFull : 0m;
@@ -23,7 +24,7 @@
             var pfPct = applyPenalty ? Model.LandfillPenaltyPct : 0m;
             var sfPct = 0m;
             var peEtb = applyPenalty ? Model.LandfillPenaltyEtb : 0m;
-            var net = Math.Max(0m, Math.Round(gross - landfillBase - penalty, 2));
+            var net = Math.Max(0m, Math.Round(netBeforePenalty - penalty, 2));
             return new {
                 Name = g.Key,
                 WeredaName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
@@ -201,12 +202,13 @@
                         {
                             sn++;
                             var jsonPayload = JsonSerializer.Serialize(g);
+                            var rowNetBeforePen = Math.Max(0m, Math.Round(g.GrossAmount - g.LandfillBase, 2));
                             <tr class="mg-row"
                                 data-name="@($"{g.Name} {g.WeredaName}".ToLower())"
                                 data-mahberat="@g.Name"
                                 data-gross="@g.GrossAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                 data-landfill-base="@g.LandfillBase.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                data-landfill-pen="@((g.LandfillBase > 0m ? Math.Round(g.LandfillBase * (Model.LandfillPenaltyPct / 100m), 2) : 0m) + Model.LandfillPenaltyEtb)"
+                                data-landfill-pen="@((rowNetBeforePen > 0m ? Math.Round(rowNetBeforePen * (Model.LandfillPenaltyPct / 100m), 2) : 0m) + Model.LandfillPenaltyEtb)"
                                 data-landfill="@g.LandfillFee.ToString(System.Globalization.CultureInfo.InvariantCulture)">
                                 <td class="text-center fw-semibold">@sn</td>
                                 <td class="text-center">@g.WeredaName</td>
@@ -376,6 +378,7 @@
                                     <th class="text-end">KG</th>
                                     <th class="text-end">ያልተጣራ / Gross</th>
                                     <th class="text-end">ላንድፊል / Landfill</th>
+                                    <th class="text-end">ቅጣት / Penalty</th>
                                     <th class="text-end">የተጣራ / Net</th>
                                     <th class="no-print">Status</th>
                                     <th class="text-end no-print">Action</th>
@@ -673,15 +676,16 @@ function onToggleLandfillPenaltyChk() {
 function getMahberatFeeCalc(grp) {
     var gross = Number(grp.GrossAmount || 0);
     var landfillBase = Math.round(Number(grp.TotalKg || 0) * @Model.LandfillRate.ToString(System.Globalization.CultureInfo.InvariantCulture) * 100) / 100;
+    var netBeforePenalty = Math.max(0, Math.round((gross - landfillBase) * 100) / 100);
     var penPct = @Model.LandfillPenaltyPct.ToString(System.Globalization.CultureInfo.InvariantCulture);
     var penEtb = @Model.LandfillPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture);
     var chk = document.getElementById('mdApplyLandfillPenaltyChk');
     var applied = chk ? chk.checked : (_mahberatPenaltyApplied.hasOwnProperty(grp.Name) ? _mahberatPenaltyApplied[grp.Name] : (Number(grp.PenaltyAmount || 0) > 0));
     var landfillPenalty = applied
-        ? Math.round(((landfillBase > 0 ? Math.round(landfillBase * (penPct / 100) * 100) / 100 : 0) + penEtb) * 100) / 100
+        ? Math.round(((netBeforePenalty > 0 ? Math.round(netBeforePenalty * (penPct / 100) * 100) / 100 : 0) + penEtb) * 100) / 100
         : 0;
     var landfill = Math.round((landfillBase + landfillPenalty) * 100) / 100;
-    var netAfterFees = Math.max(0, Math.round((gross - landfillBase - landfillPenalty) * 100) / 100);
+    var netAfterFees = Math.max(0, Math.round((netBeforePenalty - landfillPenalty) * 100) / 100);
     return { landfillBase: landfillBase, landfillPenalty: landfillPenalty, landfill: landfill, netAfterFees: netAfterFees, applied: applied };
 }
 
@@ -703,6 +707,9 @@ function applyMahberatFees() {
         `<span class="badge bg-light text-dark border">Landfill (@Model.LandfillRate.ToString("0.###")/kg): -ETB ${fmt2(calc.landfillBase)}</span>` +
         `<span class="badge bg-warning-subtle text-dark border">Landfill Penalty (@Model.LandfillPenaltyPct.ToString("0.##")% + @Model.LandfillPenaltyEtb.ToString("0.##") ETB): -ETB ${fmt2(calc.landfillPenalty)}</span>` +
         `<span class="ms-auto fw-bold text-success">Final Net Payable: ETB ${fmt2(calc.netAfterFees)}</span>`;
+
+    renderDriverCards();
+    renderMdTrips();
 }
 
 function saveMahberatModalFees(btn) {
@@ -748,9 +755,18 @@ function setMdStatus(st, btn) {
 function renderDriverCards() {
     var wrap = document.getElementById('mdDriverCards');
     if (!_currentMahberat || !_currentMahberat.Drivers) { wrap.innerHTML = ''; return; }
+    var calc = getMahberatFeeCalc(_currentMahberat);
+    var lfRate = @Model.LandfillRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var penPct = @Model.LandfillPenaltyPct.ToString(System.Globalization.CultureInfo.InvariantCulture);
     wrap.innerHTML = _currentMahberat.Drivers.map(function(d) {
         var active = _selectedDriver && _selectedDriver.toLowerCase() === d.DriverName.toLowerCase();
         var isOut  = (d.DriverRole || '').toLowerCase() === 'outsource_driver';
+        var dKg = Number(d.Kg || 0);
+        var dGross = Number(d.Amount || 0);
+        var dLf = Math.round(dKg * lfRate * 100) / 100;
+        var dNetBefore = Math.max(0, Math.round((dGross - dLf) * 100) / 100);
+        var dPen = (calc.applied && dNetBefore > 0) ? Math.round(dNetBefore * (penPct / 100) * 100) / 100 : 0;
+        var dNet = Math.max(0, Math.round((dNetBefore - dPen) * 100) / 100);
         return `<div class="col-12 col-sm-6 col-md-4 col-lg-3">
             <div class="card h-100 border ${active ? 'border-primary shadow' : 'border-light-subtle shadow-sm'}" style="cursor:pointer;border-radius:12px;${active ? 'background:#eff6ff' : ''}" onclick='selectDriverCard(${JSON.stringify(d.DriverName)})'>
                 <div class="card-body p-2">
@@ -763,8 +779,8 @@ function renderDriverCards() {
                         ${isOut ? '<span class="badge bg-info-subtle text-info-emphasis border">Outsource Driver</span>' : ''}
                     </div>
                     <div class="d-flex justify-content-between small pt-1 border-top">
-                        <span class="text-primary fw-semibold">${Number(d.Kg).toLocaleString()} kg</span>
-                        <span class="text-success fw-bold">ETB ${Number(d.Amount).toLocaleString(undefined,{minimumFractionDigits:2})}</span>
+                        <span class="text-primary fw-semibold">${dKg.toLocaleString()} kg</span>
+                        <span class="text-success fw-bold">Net ETB ${dNet.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
                     </div>
                 </div>
             </div>
@@ -802,13 +818,18 @@ function renderMdTrips() {
     var tbody = document.getElementById('mdTripsBody');
     var tfoot = document.getElementById('mdTripsFoot');
     if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">No trips found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="14" class="text-center text-muted py-4">No trips found.</td></tr>';
         if (tfoot) tfoot.innerHTML = '';
         return;
     }
     var effRate = @ratePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture);
     var lfRate = @Model.LandfillRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    var sumKg = 0, sumGross = 0, sumLf = 0, sumNet = 0;
+    var penPct = @Model.LandfillPenaltyPct.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var penEtb = @Model.LandfillPenaltyEtb.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var calc = getMahberatFeeCalc(_currentMahberat);
+    var totalMahTrips = Number(_currentMahberat.TotalTrips || items.length || 1);
+    var rowEtb = (calc.applied && penEtb > 0 && totalMahTrips > 0) ? Math.round((penEtb / totalMahTrips) * 100) / 100 : 0;
+    var sumKg = 0, sumGross = 0, sumLf = 0, sumPen = 0, sumNet = 0;
     tbody.innerHTML = items.map(function(r, i) {
         var st = r.Status || '';
         var badgeCls = st === 'Closed' ? 'bg-secondary' : (st === 'Paid') ? 'bg-success' : st === 'Billed' ? 'bg-primary' : st === 'Approved' ? 'bg-info text-dark' : 'bg-warning text-dark';
@@ -824,8 +845,12 @@ function renderMdTrips() {
         var kg = Number(r.Kilogram || 0);
         var gross = Math.round(kg * effRate * 100) / 100;
         var lf = Math.round(kg * lfRate * 100) / 100;
-        var net = Math.max(0, Math.round((gross - lf) * 100) / 100);
-        sumKg += kg; sumGross += gross; sumLf += lf; sumNet += net;
+        var netBeforePen = Math.max(0, Math.round((gross - lf) * 100) / 100);
+        var pen = calc.applied
+            ? Math.round(((netBeforePen > 0 ? Math.round(netBeforePen * (penPct / 100) * 100) / 100 : 0) + rowEtb) * 100) / 100
+            : 0;
+        var net = Math.max(0, Math.round((netBeforePen - pen) * 100) / 100);
+        sumKg += kg; sumGross += gross; sumLf += lf; sumPen += pen; sumNet += net;
         var fmt2 = function(n) { return n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); };
         return `<tr>
             <td class="text-muted fw-semibold">${i+1}</td>
@@ -838,6 +863,7 @@ function renderMdTrips() {
             <td class="text-end text-nowrap fw-semibold">${kg.toLocaleString()}</td>
             <td class="text-end text-nowrap">${fmt2(gross)}</td>
             <td class="text-end text-nowrap text-danger">${fmt2(lf)}</td>
+            <td class="text-end text-nowrap text-warning-emphasis">${fmt2(pen)}</td>
             <td class="text-end text-nowrap fw-bold text-success">${fmt2(net)}</td>
             <td class="no-print"><span class="badge ${badgeCls}">${st}</span></td>
             <td class="text-end text-nowrap no-print">${actionHtml}</td>
@@ -850,6 +876,7 @@ function renderMdTrips() {
             <td class="text-end">${sumKg.toLocaleString()} kg</td>
             <td class="text-end">${fmt2(sumGross)}</td>
             <td class="text-end text-danger">${fmt2(sumLf)}</td>
+            <td class="text-end text-warning-emphasis">${fmt2(sumPen)}</td>
             <td class="text-end text-success">${fmt2(sumNet)}</td>
             <td colspan="2" class="no-print"></td>
         </tr>`;
@@ -888,14 +915,19 @@ function updateMdRowStatus(sourceTable, id, targetStatus, btn) {
 function exportRowsToCsv(rows, fileName) {
     var effRate = @ratePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture);
     var lfRate = @Model.LandfillRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    var hdr = ['ተ.ቁ','Receipt #','ወረዳ / Wereda','ማህበር / Mahberat','ሹፌር / Driver','Plate','Date / Time','KG','ያልተጣራ / Gross','ላንድፊል / Landfill','የተጣራ / Net','Status'];
+    var penPct = @Model.LandfillPenaltyPct.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var hdr = ['ተ.ቁ','Receipt #','ወረዳ / Wereda','ማህበር / Mahberat','ሹፌር / Driver','Plate','Date / Time','KG','ያልተጣራ / Gross','ላንድፊል / Landfill','ቅጣት / Penalty','የተጣራ / Net','Status'];
     var lines = [hdr.map(h => '"' + h + '"').join(',')];
     rows.forEach(function(r, idx) {
         var kg = Number(r.Kilogram || 0);
         var gross = Math.round(kg * effRate * 100) / 100;
         var lf = Math.round(kg * lfRate * 100) / 100;
-        var net = Math.max(0, Math.round((gross - lf) * 100) / 100);
-        var vals = [idx + 1, r.RefNumber, r.WeredaName, r.MahberatName, r.DriverName, r.VehiclePlate, (r.Date || '') + ' ' + (r.Time || ''), kg, gross.toFixed(2), lf.toFixed(2), net.toFixed(2), r.Status];
+        var netBeforePen = Math.max(0, Math.round((gross - lf) * 100) / 100);
+        var mahKey = r.MahberatName || (_currentMahberat ? _currentMahberat.Name : '');
+        var applied = _mahberatPenaltyApplied.hasOwnProperty(mahKey) ? _mahberatPenaltyApplied[mahKey] : false;
+        var pen = (applied && netBeforePen > 0) ? Math.round(netBeforePen * (penPct / 100) * 100) / 100 : 0;
+        var net = Math.max(0, Math.round((netBeforePen - pen) * 100) / 100);
+        var vals = [idx + 1, r.RefNumber, r.WeredaName, r.MahberatName, r.DriverName, r.VehiclePlate, (r.Date || '') + ' ' + (r.Time || ''), kg, gross.toFixed(2), lf.toFixed(2), pen.toFixed(2), net.toFixed(2), r.Status];
         lines.push(vals.map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(','));
     });
     var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });

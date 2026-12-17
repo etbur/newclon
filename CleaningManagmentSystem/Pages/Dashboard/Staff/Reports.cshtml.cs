@@ -1205,9 +1205,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 decimal kg = Convert.ToDecimal(r.total_kg ?? 0m);
                 decimal penaltyPct = Convert.ToDecimal(r.cleaning_penalty_pct ?? 0m);
                 decimal gross = Math.Round(kg * ratePerKg, 2);
-                decimal penaltyAmt = penaltyPct > 0 ? Math.Round(gross * (penaltyPct / 100m), 2) : 0m;
                 decimal landfill = Math.Round(kg * landfillRate, 2);
-                decimal net = Math.Round(gross - (landfill + penaltyAmt), 2);
+                decimal netBeforePen = Math.Max(0m, Math.Round(gross - landfill, 2));
+                decimal penaltyAmt = penaltyPct > 0 ? Math.Round(netBeforePen * (penaltyPct / 100m), 2) : 0m;
+                decimal net = Math.Max(0m, Math.Round(netBeforePen - penaltyAmt, 2));
 
                 return new PaymentSummaryRow
                 {
@@ -1465,15 +1466,27 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 MahTotalLandfill = MahberatsList.Sum(r => r.LandfillFee);
                 MahTotalNet      = MahberatsList.Sum(r => r.NetPayment);
 
+                var idToName = new Dictionary<int, string>();
+                foreach (var mr in mergedRows)
+                {
+                    int mrId = Convert.ToInt32(mr.id ?? 0);
+                    string mrName = Convert.ToString(mr.name) ?? "";
+                    if (mrId > 0 && !string.IsNullOrWhiteSpace(mrName) && !idToName.ContainsKey(mrId))
+                        idToName[mrId] = mrName;
+                }
+
                 string mahSearchCond = "";
+                string outSearchCond = "";
                 if (!string.IsNullOrWhiteSpace(SearchQuery))
                 {
                     p.Add("MQ", $"%{SearchQuery.Trim().ToLowerInvariant()}%");
                     mahSearchCond = "AND (LOWER(COALESCE(sr.mahberat_name,'')) LIKE @MQ OR LOWER(COALESCE(m.name,'')) LIKE @MQ OR LOWER(COALESCE(sr.driver_name,'')) LIKE @MQ OR LOWER(COALESCE(sr.plate_number,'')) LIKE @MQ OR LOWER(COALESCE(sr.receipt_number,'')) LIKE @MQ OR LOWER(COALESCE(sr.wereda_name,'')) LIKE @MQ)";
+                    outSearchCond = "AND (LOWER(COALESCE(tr.mahberat_name,'')) LIKE @MQ OR LOWER(COALESCE(m.name,'')) LIKE @MQ OR LOWER(COALESCE(dm.name,'')) LIKE @MQ OR LOWER(COALESCE(o.company_name,'')) LIKE @MQ OR LOWER(COALESCE(o.driver_name,'')) LIKE @MQ OR LOWER(COALESCE(o.plate_number,'')) LIKE @MQ OR LOWER(COALESCE(o.receipt_number,'')) LIKE @MQ OR LOWER(COALESCE(o.wereda_name,'')) LIKE @MQ)";
                 }
 
                 var mahTripRaw = db.Query<dynamic>($@"
                     SELECT sr.id,
+                           COALESCE(m.id, 0) AS mah_id,
                            COALESCE(NULLIF(TRIM(sr.wereda_name), ''), w.name, m.wereda_name, '') AS wereda_name,
                            COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Wereda Mahberat') AS mahberat_name,
                            COALESCE(TRIM(sr.plate_number), '') AS plate_no,
@@ -1484,38 +1497,79 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                            COALESCE(NULLIF(TRIM(sr.receipt_number), ''), CONCAT('SR-', sr.id)) AS receipt_no,
                            COALESCE(NULLIF(TRIM(sr.status), ''), 'Pending') AS status,
                            COALESCE(sr.image_url, '') AS image_url,
-                           COALESCE(sr.notes, '') AS notes
+                           COALESCE(sr.notes, '') AS notes,
+                           COALESCE(sr.receipt_date, sr.registered_at) AS sort_dt
                     FROM staff_receipts sr
                     LEFT JOIN mahberats m ON (sr.mahberat_id = m.id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(sr.mahberat_name)) = LOWER(TRIM(m.name))))
                     LEFT JOIN weredas w ON w.id = sr.wereda_id
                     WHERE (sr.status IS NULL OR sr.status NOT IN ('Rejected', 'MahberatRejected'))
                       {dateCondSr}
                       {(FilterWeredaId.HasValue && FilterWeredaId.Value > 0 ? "AND (sr.wereda_id = @WId OR m.wereda_id = @WId)" : "")}
-                      {mahSearchCond}
-                    ORDER BY sr.receipt_date DESC, sr.receipt_time DESC, sr.id DESC", p).ToList();
+                      {mahSearchCond}", p).ToList();
 
-                MahberatTrips = mahTripRaw.Select(r =>
+                var outMahTripRaw = db.Query<dynamic>($@"
+                    SELECT o.id,
+                           COALESCE(m.id, dm.id, 0) AS mah_id,
+                           COALESCE(NULLIF(TRIM(o.wereda_name), ''), w.name, m.wereda_name, NULLIF(TRIM(tr.pickup_location), ''), '') AS wereda_name,
+                           COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, dm.name, NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(o.company_name), ''), 'Wereda Mahberat') AS mahberat_name,
+                           COALESCE(TRIM(o.plate_number), '') AS plate_no,
+                           COALESCE(TRIM(o.driver_name), '') AS driver_name,
+                           COALESCE(TIME_FORMAT(o.receipt_time, '%H:%i'), '') AS time_text,
+                           COALESCE(DATE_FORMAT(COALESCE(o.receipt_date, o.registered_at), '%d/%m/%Y'), '') AS date_text,
+                           COALESCE(o.kilogram, 0) AS kilogram,
+                           COALESCE(NULLIF(TRIM(o.receipt_number), ''), CONCAT('OR-', o.id)) AS receipt_no,
+                           COALESCE(NULLIF(TRIM(o.status), ''), 'Pending') AS status,
+                           COALESCE(o.image_url, '') AS image_url,
+                           COALESCE(o.notes, '') AS notes,
+                           COALESCE(o.receipt_date, o.registered_at) AS sort_dt
+                    FROM outsource_receipts o
+                    LEFT JOIN transport_requests tr ON tr.id = o.transport_request_id
+                    LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = COALESCE(o.mahberat_user_id, tr.mahberat_user_id)
+                    LEFT JOIN users du ON du.id = COALESCE(o.driver_id, tr.driver_user_id)
+                    LEFT JOIN mahberats dm ON dm.id = du.mahberat_id
+                    LEFT JOIN weredas w ON w.id = o.wereda_id
+                    WHERE (o.status IS NULL OR o.status NOT IN ('Rejected', 'MahberatRejected'))
+                      {dateCondOr}
+                      {wfOut}
+                      {outSearchCond}", p).ToList();
+
+                OutsourceTripRow MapMahTrip(dynamic r, bool isOutsourcePickup)
                 {
+                    int mahId = Convert.ToInt32(r.mah_id ?? 0);
+                    string rawMahName = Convert.ToString(r.mahberat_name) ?? "";
+                    string entityKeyName = (mahId > 0 && idToName.TryGetValue(mahId, out var canonicalName))
+                        ? canonicalName
+                        : rawMahName;
                     string wfull = Convert.ToString(r.wereda_name) ?? "";
                     decimal kg = Convert.ToDecimal(r.kilogram ?? 0m);
                     return new OutsourceTripRow
                     {
-                        Id          = Convert.ToInt32(r.id),
-                        WeredaName  = wfull,
-                        WeredaShort = FormatShortWereda(wfull),
-                        CompanyName = Convert.ToString(r.mahberat_name) ?? "",
-                        PlateNo     = Convert.ToString(r.plate_no) ?? "",
-                        DriverName  = Convert.ToString(r.driver_name) ?? "",
-                        TimeText    = Convert.ToString(r.time_text) ?? "",
-                        DateText    = Convert.ToString(r.date_text) ?? "",
-                        Kilogram    = kg,
-                        TotalAmount = Math.Round(kg * MahRatePerKg, 2),
-                        ReceiptNo   = Convert.ToString(r.receipt_no) ?? "",
-                        Status      = Convert.ToString(r.status) ?? "",
-                        ImageUrl    = Convert.ToString(r.image_url) ?? "",
-                        Notes       = Convert.ToString(r.notes) ?? ""
+                        Id           = Convert.ToInt32(r.id),
+                        WeredaName   = wfull,
+                        WeredaShort  = FormatShortWereda(wfull),
+                        CompanyName  = entityKeyName,
+                        MahberatName = string.IsNullOrWhiteSpace(rawMahName) ? entityKeyName : rawMahName,
+                        PlateNo      = Convert.ToString(r.plate_no) ?? "",
+                        DriverName   = Convert.ToString(r.driver_name) ?? "",
+                        TimeText     = Convert.ToString(r.time_text) ?? "",
+                        DateText     = Convert.ToString(r.date_text) ?? "",
+                        Kilogram     = kg,
+                        TotalAmount  = Math.Round(kg * MahRatePerKg, 2),
+                        ReceiptNo    = Convert.ToString(r.receipt_no) ?? "",
+                        Status       = Convert.ToString(r.status) ?? "",
+                        ImageUrl     = Convert.ToString(r.image_url) ?? "",
+                        Notes        = isOutsourcePickup && string.IsNullOrWhiteSpace(Convert.ToString(r.notes))
+                                           ? "Outsource pickup"
+                                           : (Convert.ToString(r.notes) ?? "")
                     };
-                }).ToList();
+                }
+
+                MahberatTrips = mahTripRaw.Select(r => (dt: (DateTime?)(r.sort_dt as DateTime?), row: (OutsourceTripRow)MapMahTrip(r, false)))
+                    .Concat(outMahTripRaw.Select(r => (dt: (DateTime?)(r.sort_dt as DateTime?), row: (OutsourceTripRow)MapMahTrip(r, true))))
+                    .OrderByDescending(x => x.dt ?? DateTime.MinValue)
+                    .ThenByDescending(x => x.row.Id)
+                    .Select(x => x.row)
+                    .ToList();
             }
             catch (Exception ex)
             {
