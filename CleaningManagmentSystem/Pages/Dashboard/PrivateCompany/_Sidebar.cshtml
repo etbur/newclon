@@ -2,6 +2,9 @@
     var currentPath = Context.Request.Path.Value ?? "";
     bool IsActive(string path) => currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
 }
+<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Expand / Collapse">
+    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+</button>
 <div class="sidebar-scroll pt-3">
     <div class="sidebar-logo-area pb-3 mb-2 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:54px">
         <img src="/images/logo.png" alt="Logo" class="flex-shrink-0"
@@ -14,34 +17,34 @@
     <ul class="nav flex-column pb-4">
         <li class="nav-item">
             <a class="nav-link @(IsActive("/Dashboard/PrivateCompany/Index")?"active":"")"
-               href="/Dashboard/PrivateCompany/Index">
+               href="/Dashboard/PrivateCompany/Index" title="Dashboard">
                 <i class="bi bi-speedometer2 flex-shrink-0"></i>
                 <span class="nav-label ms-2">Dashboard</span>
             </a>
         </li>
         <li class="nav-item">
             <a class="nav-link @(IsActive("/Dashboard/PrivateCompany/Receipts")?"active":"")"
-               href="/Dashboard/PrivateCompany/Receipts">
+               href="/Dashboard/PrivateCompany/Receipts" title="Receipts">
                 <i class="bi bi-receipt flex-shrink-0"></i>
                 <span class="nav-label ms-2">Receipts</span>
             </a>
         </li>
         <li class="nav-item">
             <a class="nav-link @(IsActive("/Dashboard/PrivateCompany/Profile")?"active":"")"
-               href="/Dashboard/PrivateCompany/Profile">
+               href="/Dashboard/PrivateCompany/Profile" title="Company Profile">
                 <i class="bi bi-building-gear flex-shrink-0"></i>
                 <span class="nav-label ms-2">Company Profile</span>
             </a>
         </li>
         <li class="nav-item border-top mt-2 pt-2">
             <a class="nav-link @(IsActive("/Dashboard/Profile")?"active":"")"
-               href="/Dashboard/Profile">
+               href="/Dashboard/Profile" title="My Profile">
                 <i class="bi bi-person-circle flex-shrink-0"></i>
                 <span class="nav-label ms-2">My Profile</span>
             </a>
         </li>
         <li class="nav-item mt-1">
-            <a class="nav-link text-warning fw-semibold" href="/Login?logout=1">
+            <a class="nav-link text-warning fw-semibold" href="/Login?logout=1" title="Logout">
                 <i class="bi bi-box-arrow-left flex-shrink-0"></i>
                 <span class="nav-label ms-2">Logout</span>
             </a>

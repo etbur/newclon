@@ -65,7 +65,7 @@
             --dark:   #0d1117;
             --r:      14px;
         }
-        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #fff; color: #1a1a2e; padding-top: 60px; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #fff; color: #1a1a2e; }
 
         /* ════ NAVBAR ══════════════════════════════════════════════════════ */
         .site-nav {
@@ -580,29 +580,7 @@
 <body>
 
 <!-- ════ NAVBAR ══════════════════════════════════════════════════════════ -->
-<nav class="site-nav">
-    <div class="inner">
-        <a class="nav-brand" href="/">
-            <img src="/images/logo.svg" alt="Logo"
-                 style="width:32px;height:32px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex-shrink:0">
-            @Model.SiteName
-        </a>
-        <button class="nav-toggle" id="navToggle" onclick="document.getElementById('navLinks').classList.toggle('open')">
-            <i class="bi bi-list"></i>
-        </button>
-        <div class="nav-links" id="navLinks">
-            <a href="#services">Services</a>
-            <a href="#posts">News</a>
-            <a href="#gallery">Gallery</a>
-            <a href="#about">About</a>
-            <a href="#contact">Contact</a>
-            <div class="translate-wrap ms-2"><div id="google_translate_element"></div></div>
-            <a asp-page="/Login" class="nav-login ms-2">
-                <i class="bi bi-person-fill me-1"></i>Login
-            </a>
-        </div>
-    </div>
-</nav>
+@await Html.PartialAsync("/Pages/Shared/_PublicHeader.cshtml")
 
 <!-- ════ HERO SLIDER ═════════════════════════════════════════════════════ -->
 <div class="hero-shell">

@@ -354,12 +354,14 @@
                                             var cleanImg = img.Trim();
                                             var upIdx = cleanImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
                                             if (upIdx >= 0) cleanImg = cleanImg.Substring(upIdx);
+                                            else if (!cleanImg.StartsWith("/") && !cleanImg.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                                                cleanImg = "/uploads/" + cleanImg.TrimStart('/');
                                             if (!string.IsNullOrEmpty(cleanImg))
                                             {
                                                 <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal"
                                                    onclick="showImages('@item.imageUrl', @imgIdx)">
                                                     <img src="@cleanImg" class="rcp-img-thumb shadow-sm"
-                                                         onerror="this.onerror=null;this.src='/images/placeholder.png'" />
+                                                         onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Crect width=%2248%22 height=%2248%22 rx=%228%22 fill=%22%23f1f5f9%22/%3E%3Cpath d=%22M14 32l7-8 5 6 4-5 6 7H14z%22 fill=%22%2394a3b8%22/%3E%3Ccircle cx=%2218%22 cy=%2218%22 r=%223%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'" />
                                                 </a>
                                                 imgIdx++;
                                             }
@@ -583,12 +585,14 @@
                                             var cleanImg = img.Trim();
                                             var upIdx = cleanImg.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
                                             if (upIdx >= 0) cleanImg = cleanImg.Substring(upIdx);
+                                            else if (!cleanImg.StartsWith("/") && !cleanImg.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                                                cleanImg = "/uploads/" + cleanImg.TrimStart('/');
                                             if (!string.IsNullOrEmpty(cleanImg))
                                             {
                                                 <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal"
                                                    onclick="showImages('@item.imageUrl', @imgIdx)">
                                                     <img src="@cleanImg" class="rcp-img-thumb shadow-sm"
-                                                         onerror="this.onerror=null;this.src='/images/placeholder.png'" />
+                                                         onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Crect width=%2248%22 height=%2248%22 rx=%228%22 fill=%22%23f1f5f9%22/%3E%3Cpath d=%22M14 32l7-8 5 6 4-5 6 7H14z%22 fill=%22%2394a3b8%22/%3E%3Ccircle cx=%2218%22 cy=%2218%22 r=%223%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'" />
                                                 </a>
                                                 imgIdx++;
                                             }
@@ -922,7 +926,7 @@
             controls.forEach(c => c.style.display = urls.length > 1 ? '' : 'none');
         }
 
-        const urlParams = new URLSearchParams(window.location.search);
+        var urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get('tab') === 'history') switchTab('history');
     </script>
 }

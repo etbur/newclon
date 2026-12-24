@@ -1,3 +1,4 @@
+using CleaningManagmentSystem.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using MySqlConnector;
@@ -15,6 +16,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
         public string Subject { get; set; } = "";
         public string Category { get; set; } = "Missed Collection";
         public string ZoneName { get; set; } = "";
+        public int? SubCityId { get; set; }
+        public string SubCityName { get; set; } = "";
         public int? WeredaId { get; set; }
         public string WeredaName { get; set; } = "";
         public string LocationAddress { get; set; } = "";
@@ -47,13 +50,18 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
     public class ComplaintsModel : PageModel
     {
         private readonly string _cs;
+        private readonly EmailService _emailService;
+        private readonly RealtimeNotificationService _realtimeService;
+        private readonly IConfiguration _cfg;
 
         public List<ComplaintItem> Complaints { get; set; } = new();
         public List<StaffOption> StaffList { get; set; } = new();
         public List<WeredaItem> WeredaList { get; set; } = new();
+        public List<WeredaItem> SubCityList { get; set; } = new();
 
         public int TotalComplaints => Complaints.Count;
         public int OpenComplaints => Complaints.Count(c => c.Status.Equals("open", StringComparison.OrdinalIgnoreCase));
+        public int WaitingComplaints => Complaints.Count(c => c.Status.Equals("waiting", StringComparison.OrdinalIgnoreCase));
         public int InProgressComplaints => Complaints.Count(c => c.Status.Equals("in_progress", StringComparison.OrdinalIgnoreCase));
         public int ResolvedComplaints => Complaints.Count(c => c.Status.Equals("resolved", StringComparison.OrdinalIgnoreCase));
         public int RejectedComplaints => Complaints.Count(c => c.Status.Equals("rejected", StringComparison.OrdinalIgnoreCase));
@@ -82,8 +90,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
         [BindProperty] public string AssignedToName { get; set; } = "";
         [BindProperty] public string ResolutionNotes { get; set; } = "";
 
-        public ComplaintsModel(IConfiguration cfg)
-            => _cs = cfg.GetConnectionString("DefaultConnection") ?? "";
+        public ComplaintsModel(IConfiguration cfg, EmailService emailService, RealtimeNotificationService realtimeService)
+        {
+            _cfg = cfg;
+            _cs = cfg.GetConnectionString("DefaultConnection") ?? "";
+            _emailService = emailService;
+            _realtimeService = realtimeService;
+        }
 
         public IActionResult OnGet()
         {
@@ -150,11 +163,18 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                     FROM weredas
                     WHERE is_active = 1
                     ORDER BY name ASC").ToList();
+
+                SubCityList = db.Query<WeredaItem>(@"
+                    SELECT id AS Id, name AS Name
+                    FROM sub_cities
+                    WHERE is_active = 1
+                    ORDER BY name ASC").ToList();
             }
             catch
             {
                 StaffList = new();
                 WeredaList = new();
+                SubCityList = new();
             }
         }
 
@@ -175,6 +195,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                         c.subject AS Subject,
                         COALESCE(c.category, 'Missed Collection') AS Category,
                         COALESCE(c.zone_name, '') AS ZoneName,
+                        c.sub_city_id AS SubCityId,
+                        COALESCE(sc.name, '') AS SubCityName,
                         c.wereda_id AS WeredaId,
                         COALESCE(w.name, '') AS WeredaName,
                         COALESCE(c.location_address, '') AS LocationAddress,
@@ -189,17 +211,17 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                         c.created_at AS CreatedAt,
                         c.updated_at AS UpdatedAt
                     FROM complaints c
+                    LEFT JOIN sub_cities sc ON c.sub_city_id = sc.id
                     LEFT JOIN weredas w ON c.wereda_id = w.id
                     LEFT JOIN users u ON c.assigned_to_user_id = u.id
-                    WHERE (@sc = 0 OR c.sub_city_id = @sc OR c.sub_city_id IS NULL)
                     ORDER BY 
                         CASE WHEN c.status = 'open' THEN 1
-                             WHEN c.status = 'in_progress' THEN 2
-                             WHEN c.status = 'resolved' THEN 3
-                             ELSE 4 END,
+                             WHEN c.status = 'waiting' THEN 2
+                             WHEN c.status = 'in_progress' THEN 3
+                             WHEN c.status = 'resolved' THEN 4
+                             ELSE 5 END,
                         c.created_at DESC
-                    LIMIT 300",
-                    new { sc = scId }).ToList();
+                    LIMIT 300").ToList();
             }
             catch (Exception ex)
             {
@@ -358,7 +380,40 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             return RedirectToPage();
         }
 
-        public IActionResult OnPostResolve(int id, string resolutionNotes)
+        public async Task<IActionResult> OnPostAccept(int id)
+        {
+            var role = (HttpContext.Session.GetString("UserRole") ?? "").ToLower();
+            var currentUserId = HttpContext.Session.GetInt32("UserId");
+            if (currentUserId == null ||
+                role is not ("manager" or "superadmin" or "hr" or "citymanager" or "cityadmin" or "dispatchofficer"))
+            {
+                return RedirectToPage("/Login");
+            }
+
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                var currentUserName = HttpContext.Session.GetString("UserName") ?? "Operations Manager";
+
+                db.Execute(@"
+                    UPDATE complaints
+                    SET status = 'in_progress',
+                        updated_at = NOW()
+                    WHERE id = @id",
+                    new { id });
+
+                var notified = await NotifyComplaintUpdateAsync(db, id, "in_progress", "Accepted by " + currentUserName + " — team is reviewing and dispatching.");
+                SuccessMessage = $"Complaint accepted and moved to In Progress.{notified}";
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = "Error accepting complaint: " + ex.Message;
+            }
+
+            return RedirectToPage();
+        }
+
+        public async Task<IActionResult> OnPostResolve(int id, string resolutionNotes)
         {
             var role = (HttpContext.Session.GetString("UserRole") ?? "").ToLower();
             if (HttpContext.Session.GetInt32("UserId") == null ||
@@ -371,6 +426,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             {
                 using var db = new MySqlConnection(_cs);
                 var user = HttpContext.Session.GetString("UserName") ?? "Operations Manager";
+                var notes = string.IsNullOrWhiteSpace(resolutionNotes) ? "Resolved by Operations Manager." : resolutionNotes.Trim();
 
                 db.Execute(@"
                     UPDATE complaints 
@@ -380,9 +436,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                         resolved_by = @user,
                         updated_at = NOW()
                     WHERE id = @id",
-                    new { id, resolutionNotes = resolutionNotes ?? "Resolved by Operations Manager.", user });
+                    new { id, resolutionNotes = notes, user });
 
-                SuccessMessage = "Complaint marked as Resolved with documentation.";
+                var notified = await NotifyComplaintUpdateAsync(db, id, "resolved", notes);
+                SuccessMessage = $"Complaint marked as Resolved with documentation.{notified}";
             }
             catch (Exception ex)
             {
@@ -424,7 +481,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             return RedirectToPage();
         }
 
-        public IActionResult OnPostQuickStatus(int id, string newStatus)
+        public async Task<IActionResult> OnPostQuickStatus(int id, string newStatus)
         {
             var role = (HttpContext.Session.GetString("UserRole") ?? "").ToLower();
             if (HttpContext.Session.GetInt32("UserId") == null ||
@@ -437,13 +494,15 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             {
                 using var db = new MySqlConnection(_cs);
                 var user = HttpContext.Session.GetString("UserName") ?? "Operations Manager";
+                var normStatus = (newStatus ?? "open").ToLower();
                 
-                string query = newStatus.ToLower() == "resolved"
+                string query = normStatus == "resolved"
                     ? "UPDATE complaints SET status = @newStatus, resolved_at = NOW(), resolved_by = @user, updated_at = NOW() WHERE id = @id"
                     : "UPDATE complaints SET status = @newStatus, updated_at = NOW() WHERE id = @id";
 
-                db.Execute(query, new { id, newStatus = newStatus.ToLower(), user });
-                SuccessMessage = $"Complaint status changed to '{newStatus}'.";
+                db.Execute(query, new { id, newStatus = normStatus, user });
+                var notified = await NotifyComplaintUpdateAsync(db, id, normStatus, null);
+                SuccessMessage = $"Complaint status changed to '{newStatus}'.{notified}";
             }
             catch (Exception ex)
             {
@@ -451,6 +510,67 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             }
 
             return RedirectToPage();
+        }
+
+        private async Task<string> NotifyComplaintUpdateAsync(MySqlConnection db, int complaintId, string status, string? notes)
+        {
+            var parts = new List<string>();
+            try
+            {
+                var c = db.QueryFirstOrDefault<ComplaintItem>(@"
+                    SELECT id AS Id,
+                           COALESCE(ticket_number, CONCAT('CMP-', LPAD(id, 5, '0'))) AS TicketNumber,
+                           COALESCE(submitted_by, 'Citizen') AS SubmittedBy,
+                           COALESCE(complainant_email, '') AS ComplainantEmail,
+                           subject AS Subject,
+                           COALESCE(assigned_to_user_id, 0) AS AssignedToUserId,
+                           COALESCE(resolution_notes, '') AS ResolutionNotes
+                    FROM complaints WHERE id = @id LIMIT 1", new { id = complaintId });
+
+                if (c == null) return "";
+
+                var statusLabel = status switch
+                {
+                    "in_progress" => "Accepted / In Progress",
+                    "waiting" => "Waiting",
+                    "resolved" => "Resolved / Fixed",
+                    "rejected" => "Closed / Rejected",
+                    _ => "Open"
+                };
+                var noteText = !string.IsNullOrWhiteSpace(notes) ? notes : c.ResolutionNotes;
+
+                if (c.AssignedToUserId.HasValue && c.AssignedToUserId.Value > 0)
+                {
+                    await _realtimeService.CreateAndSendNotificationAsync(
+                        _cs,
+                        c.AssignedToUserId.Value,
+                        null,
+                        c.TicketNumber,
+                        $"Complaint {statusLabel}: {c.TicketNumber}",
+                        $"{c.Subject}{(string.IsNullOrWhiteSpace(noteText) ? "" : " — " + noteText)}",
+                        status == "resolved" ? "Success" : "Action",
+                        "complaint_updated");
+                    parts.Add(" Staff notified");
+                }
+
+                if (!string.IsNullOrWhiteSpace(c.ComplainantEmail) && c.ComplainantEmail.Contains('@'))
+                {
+                    var baseUrl = (_cfg["AppBaseUrl"] ?? "https://yekacleansing.gov.et").TrimEnd('/');
+                    var body = $@"
+                        <div style='font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;padding:24px'>
+                            <h2 style='color:#1E5F74;margin-top:0'>Yeka Cleaning — Complaint Update</h2>
+                            <p>Dear {System.Net.WebUtility.HtmlEncode(c.SubmittedBy)},</p>
+                            <p>Your complaint <strong>{System.Net.WebUtility.HtmlEncode(c.TicketNumber)}</strong> (<em>{System.Net.WebUtility.HtmlEncode(c.Subject)}</em>) status is now: <strong>{statusLabel}</strong>.</p>
+                            {(string.IsNullOrWhiteSpace(noteText) ? "" : $"<p style='background:#f8fafc;padding:12px;border-radius:8px;border-left:4px solid #1E5F74'><strong>Notes:</strong> {System.Net.WebUtility.HtmlEncode(noteText)}</p>")}
+                            <p><a href='{baseUrl}/Complaint?TrackTicket={Uri.EscapeDataString(c.TicketNumber)}' style='display:inline-block;background:#1E5F74;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600'>Track Your Complaint</a></p>
+                        </div>";
+                    var (ok, _) = await _emailService.SendEmailAsync(c.ComplainantEmail, $"[{c.TicketNumber}] Complaint {statusLabel}", body, true);
+                    if (ok) parts.Add(" Citizen emailed");
+                }
+            }
+            catch { }
+
+            return parts.Count > 0 ? " (" + string.Join(",", parts).Trim() + ")" : "";
         }
     }
 }

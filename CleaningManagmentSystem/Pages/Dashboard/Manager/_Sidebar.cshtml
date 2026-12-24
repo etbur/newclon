@@ -1,5 +1,7 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject Microsoft.Extensions.Caching.Memory.IMemoryCache MemCache
 @using Dapper
+@using Microsoft.Extensions.Caching.Memory
 @{
     var currentPath = Context.Request.Path.Value ?? "";
     bool IsActive(string path, bool exact = false)
@@ -8,23 +10,27 @@
         return currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
     }
 
-    int pendingApprovalsCount = 0;
-    try
+    int pendingApprovalsCount = MemCache.GetOrCreate("sb_pending_approvals", entry =>
     {
-        var cs = Configuration.GetConnectionString("DefaultConnection");
-        if (!string.IsNullOrEmpty(cs))
+        entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30);
+        try
         {
-            using var db = new MySqlConnector.MySqlConnection(cs);
-            var sql = @"
-                SELECT 
-                    (SELECT COUNT(*) FROM staff_receipts WHERE status = 'Pending' AND mahberat_approved = 1) +
-                    (SELECT COUNT(*) FROM outsource_receipts WHERE status IN ('Pending', 'Registered')) +
-                    (SELECT COUNT(*) FROM transport_requests WHERE status IN ('MahberatVerified', 'ReceiptSubmitted', 'ReceiptVerified')) +
-                    (SELECT COUNT(*) FROM private_company_receipts WHERE status IN ('Pending', 'Registered'))";
-            pendingApprovalsCount = db.ExecuteScalar<int>(sql);
+            var cs = Configuration.GetConnectionString("DefaultConnection");
+            if (!string.IsNullOrEmpty(cs))
+            {
+                using var db = new MySqlConnector.MySqlConnection(cs);
+                var sql = @"
+                    SELECT 
+                        (SELECT COUNT(*) FROM staff_receipts WHERE status = 'Pending' AND mahberat_approved = 1) +
+                        (SELECT COUNT(*) FROM outsource_receipts WHERE status IN ('Pending', 'Registered')) +
+                        (SELECT COUNT(*) FROM transport_requests WHERE status IN ('MahberatVerified', 'ReceiptSubmitted', 'ReceiptVerified')) +
+                        (SELECT COUNT(*) FROM private_company_receipts WHERE status IN ('Pending', 'Registered'))";
+                return db.ExecuteScalar<int>(sql);
+            }
         }
-    }
-    catch { }
+        catch { }
+        return 0;
+    });
 }
 
 <!-- Collapse toggle button (desktop only) -->
@@ -36,7 +42,7 @@
 <div class="sidebar-scroll pt-3">
 
     <!-- Logo -->
-    <div class="sidebar-logo-area pb-3 mb-2 border-bottom d-flex align-items-center gap-2 px-3"
+    <div class="sidebar-logo-area pb-2 mb-2 border-bottom d-flex align-items-center gap-2 px-3"
          style="min-height:54px">
         <img src="/images/logo.png" alt="Logo" class="flex-shrink-0"
              style="width:28px;height:28px;border-radius:50%;background:#fff;padding:2px;object-fit:contain" />
@@ -46,13 +52,22 @@
         </div>
     </div>
 
+    <!-- Live Date & Time -->
+    <div class="sidebar-brand-text mx-2 mb-2 px-2 py-2 rounded-3"
+         style="background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14)">
+        <div class="d-flex align-items-center justify-content-between text-white" style="font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums">
+            <span><i class="bi bi-clock me-1 text-warning"></i><span id="mgrSbTime">@DateTime.Now.ToString("hh:mm:ss tt")</span></span>
+        </div>
+        <div class="text-white-50 mt-1" style="font-size:.68rem" id="mgrSbDate">@DateTime.Now.ToString("ddd, dd MMM yyyy")</div>
+    </div>
+
     <ul class="nav flex-column pb-4">
 
         <!-- ── OVERVIEW ──────────────────────────────── -->
         <li><div class="sb-section">Overview</div></li>
 
         <li class="nav-item">
-            <a class="nav-link @(IsActive("/Dashboard/Manager", true) ? "active" : "")"
+            <a class="nav-link @(IsActive("/Dashboard/Manager", true) || IsActive("/Dashboard/Manager/Index", true) ? "active" : "")"
                href="/Dashboard/Manager" title="Dashboard">
                 <i class="bi bi-speedometer2 flex-shrink-0"></i>
                 <span class="nav-label ms-2">Dashboard</span>
@@ -141,8 +156,8 @@
             </a>
         </li>
 
-        <!-- ── ADMIN ──────────────────────────────────── -->
-        <li><div class="sb-section">Admin</div></li>
+        <!-- ── FINANCE & ADMIN ───────────────────────── -->
+        <li><div class="sb-section">Finance &amp; Admin</div></li>
 
         <li class="nav-item">
             <a class="nav-link d-flex align-items-center justify-content-between @(IsActive("/Dashboard/Manager/Approvals") ? "active" : "")"
@@ -154,20 +169,6 @@
                 <span id="mgrNavApprovalsBadge" class="badge rounded-pill bg-danger ms-auto" style="font-size:.72rem;padding:.25em .6em;@(pendingApprovalsCount > 0 ? "" : "display:none;")">
                     @pendingApprovalsCount
                 </span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link @(IsActive("/Dashboard/Manager/Complaints") ? "active" : "")"
-               href="/Dashboard/Manager/Complaints" title="Complaints">
-                <i class="bi bi-chat-left-text flex-shrink-0"></i>
-                <span class="nav-label ms-2">Complaints</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link @(IsActive("/Dashboard/Manager/Notices") ? "active" : "")"
-               href="/Dashboard/Manager/Notices" title="Notices">
-                <i class="bi bi-megaphone flex-shrink-0"></i>
-                <span class="nav-label ms-2">Notices</span>
             </a>
         </li>
         <li class="nav-item">
@@ -185,15 +186,31 @@
             </a>
         </li>
         <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Manager/Complaints") ? "active" : "")"
+               href="/Dashboard/Manager/Complaints" title="Complaints">
+                <i class="bi bi-chat-left-text flex-shrink-0"></i>
+                <span class="nav-label ms-2">Complaints</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Manager/Notices") ? "active" : "")"
+               href="/Dashboard/Manager/Notices" title="Notices">
+                <i class="bi bi-megaphone flex-shrink-0"></i>
+                <span class="nav-label ms-2">Notices</span>
+            </a>
+        </li>
+
+        <!-- ── SYSTEM & ACCOUNT ──────────────────────── -->
+        <li><div class="sb-section">System &amp; Account</div></li>
+
+        <li class="nav-item">
             <a class="nav-link @(IsActive("/Dashboard/Manager/Settings") ? "active" : "")"
                href="/Dashboard/Manager/Settings" title="Settings">
                 <i class="bi bi-gear flex-shrink-0"></i>
                 <span class="nav-label ms-2">Settings</span>
             </a>
         </li>
-
-        <!-- ── ACCOUNT ────────────────────────────────── -->
-        <li class="nav-item mt-2 border-top pt-2">
+        <li class="nav-item">
             <a class="nav-link @(IsActive("/Dashboard/Profile") ? "active" : "")"
                href="/Dashboard/Profile" title="My Profile">
                 <i class="bi bi-person-circle flex-shrink-0"></i>
@@ -201,6 +218,13 @@
             </a>
         </li>
         <li class="nav-item">
+            <a class="nav-link @(IsActive("/ChangePassword") ? "active" : "")"
+               href="/ChangePassword" title="Change Password">
+                <i class="bi bi-key flex-shrink-0"></i>
+                <span class="nav-label ms-2">Change Password</span>
+            </a>
+        </li>
+        <li class="nav-item mt-2 border-top pt-2">
             <a class="nav-link text-warning fw-semibold" href="/Login?logout=1" title="Logout">
                 <i class="bi bi-box-arrow-left flex-shrink-0"></i>
                 <span class="nav-label ms-2">Logout</span>
@@ -217,5 +241,15 @@
     var ic = document.getElementById('sidebarToggleIcon');
     if (ic) ic.className = localStorage.getItem('mgrSbCollapsed') === '1'
         ? 'bi bi-chevron-right' : 'bi bi-chevron-left';
+
+    function tickMgrClock() {
+        var now = new Date();
+        var tEl = document.getElementById('mgrSbTime');
+        var dEl = document.getElementById('mgrSbDate');
+        if (tEl) tEl.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (dEl) dEl.textContent = now.toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    }
+    tickMgrClock();
+    setInterval(tickMgrClock, 1000);
 })();
 </script>

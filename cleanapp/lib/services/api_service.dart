@@ -8,47 +8,15 @@ import '../models/notification_model.dart';
 
 class ApiService {
   // ── Server URL ────────────────────────────────────────────────────────────
-  // Uses localhost:5000 when available in debug/local mode, otherwise production
+  // Always use production server: https://yekacleansing.gov.et
   static const String _productionBase = 'https://yekacleansing.gov.et';
-  static String get _localBase {
-    if (kIsWeb) {
-      final host = Uri.base.host.toLowerCase();
-      if (host == 'localhost' || host == '127.0.0.1') {
-        return 'http://$host:5000';
-      }
-      return 'http://localhost:5000';
-    }
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5000';
-    }
-    return 'http://localhost:5000';
-  }
-
-  static String? _activeBase;
+  static String? _activeBase = _productionBase;
   static String get _baseHost => _activeBase ?? _productionBase;
 
-  /// Checks if the local .NET server (port 5000) is reachable.
-  /// If reachable, switches API calls to localhost; otherwise uses production.
+  /// Sets the active backend host to production (https://yekacleansing.gov.et).
   static Future<void> checkLocalServer() async {
-    if (!kDebugMode && !(kIsWeb && (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1'))) {
-      _activeBase = _productionBase;
-      return;
-    }
-    final local = _localBase;
-    try {
-      final res = await http
-          .get(Uri.parse(local))
-          .timeout(const Duration(milliseconds: 2500));
-      if (res.statusCode < 500) {
-        _activeBase = local;
-        debugPrint('[ApiService] Using local server: $_activeBase');
-        return;
-      }
-    } catch (_) {
-      // Local server not reachable — fall back to production
-    }
     _activeBase = _productionBase;
-    debugPrint('[ApiService] Local server unavailable, using production: $_activeBase');
+    debugPrint('[ApiService] Using production server: $_activeBase');
   }
 
   static String get baseHost => _baseHost;
@@ -119,9 +87,6 @@ class ApiService {
   }
 
   Future<UserModel?> login(String username, String password) async {
-    if (kDebugMode && _activeBase != _localBase) {
-      await checkLocalServer();
-    }
     final response = await http
         .post(
           Uri.parse('$baseUrl/login'),
@@ -130,7 +95,7 @@ class ApiService {
         )
         .timeout(const Duration(seconds: 15));
 
-    debugPrint('[ApiService] login(${_baseHost}) -> ${response.statusCode}');
+    debugPrint('[ApiService] login($_baseHost) -> ${response.statusCode}');
     if (response.statusCode == 200) {
       return UserModel.fromJson(jsonDecode(response.body));
     }

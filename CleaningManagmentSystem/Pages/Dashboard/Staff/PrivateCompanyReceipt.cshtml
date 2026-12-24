@@ -211,6 +211,7 @@
                                     </td>
                                     <td class="text-center">
                                         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-details"
+                                                onclick="event.stopPropagation(); openDriverDetail(this.dataset.driver, this.dataset.plate, this.dataset.receipts);"
                                                 data-driver="@Html.Raw(safeDriver)"
                                                 data-plate="@Html.Raw(safePlate)"
                                                 data-receipts="@Html.Raw(rcpJson.Replace("\"", "&quot;"))">
@@ -234,11 +235,29 @@
     <!-- ══ Driver Detail Modal ══ -->
     <style>
         @@media (min-width: 992px) {
-            #driverDetailModal .modal-dialog {
-                margin: 1.25rem 1.25rem 1.25rem 272px !important;
-                max-width: calc(100vw - 292px) !important;
-                width: calc(100vw - 292px) !important;
+            #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem 1.25rem 1.25rem 195px !important;
+                max-width: calc(100vw - 215px) !important;
+                width: calc(100vw - 215px) !important;
+                transition: margin-left .25s ease, width .25s ease, max-width .25s ease;
             }
+            body.sidebar-collapsed #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem 1.25rem 1.25rem 76px !important;
+                max-width: calc(100vw - 96px) !important;
+                width: calc(100vw - 96px) !important;
+            }
+            body.staff-full-mode #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem auto !important;
+                max-width: calc(100vw - 40px) !important;
+                width: calc(100vw - 40px) !important;
+            }
+        }
+        #driverDetailModal.show { z-index: 2050 !important; }
+        #driverDetailModal .modal-dialog.modal-fullscreen {
+            margin: 0 !important;
+            max-width: 100vw !important;
+            width: 100vw !important;
+            height: 100vh !important;
         }
         @@media (max-width: 991.98px) {
             #driverDetailModal .modal-dialog {
@@ -254,6 +273,12 @@
                     <div>
                         <h5 class="modal-title mb-0"><i class="bi bi-person-circle me-2"></i><span id="ddDriverName"></span></h5>
                         <small class="opacity-75" id="ddPlate"></small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                                onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                            <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                        </button>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
@@ -510,7 +535,6 @@
     <input type="hidden" name="ids" id="_payAllIds" value="" />
 </form>
 
-@section Styles {
 <style>
 .rcp-flow{display:flex;align-items:flex-start;padding:4px 0;gap:0}
 .rcp-item{display:flex;flex-direction:column;align-items:center;min-width:70px;position:relative;flex:1}
@@ -522,9 +546,7 @@
 .rcp-label{font-size:9px;text-align:center;margin-top:2px;color:#6c757d;max-width:68px}
 .rcp-done .rcp-label,.rcp-active .rcp-label{color:#198754;font-weight:600}
 </style>
-}
 
-@section Scripts {
 <script>
 // ── Live filter ──────────────────────────────────────────────────────────────
 function applyLiveFilter() {
@@ -717,9 +739,9 @@ function payAllBilled(ids) {
 var _ddReceipts = [], _ddFiltered = [];
 var _serverBase = '@(Request.Scheme)://@(Request.Host)';
 
-const STATUS_APPROVED = ['Approved', 'Billed'];
-const STATUS_PAID     = ['Paid','Closed'];
-const STATUS_PENDING  = ['Pending','Registered'];
+var STATUS_APPROVED = ['Approved', 'Billed'];
+var STATUS_PAID     = ['Paid','Closed'];
+var STATUS_PENDING  = ['Pending','Registered'];
 
 function statusBadge(s) {
     const map = {
@@ -804,7 +826,8 @@ function openDriverDetail(driverName, plate, jsonStr) {
 
     document.querySelectorAll('#ddTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.ddTab === 'all'));
     ddSwitchTab('all');
-    new bootstrap.Modal(document.getElementById('driverDetailModal')).show();
+    var modalEl = document.getElementById('driverDetailModal');
+    if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 function getDDFeeParams() {
@@ -1068,9 +1091,10 @@ function renderDDTable() {
             ? `<span class="badge bg-secondary me-1"><i class="bi bi-hourglass-split me-1"></i>Awaiting Approval</span>`
             : '';
 
-        var imgCell = r.image_url
-            ? `<a href="#" onclick="showImg('${r.image_url}');bootstrap.Modal.getInstance(document.getElementById('driverDetailModal'))?.hide();new bootstrap.Modal(document.getElementById('imgModal')).show();return false;">
-                   <img src="${r.image_url}" style="height:32px;width:40px;object-fit:cover;border-radius:4px;border:1px solid #dee2e6"/>
+        var firstImg = (r.image_url || '').split(',')[0].trim();
+        var imgCell = firstImg
+            ? `<a href="#" onclick="showImg('${firstImg}');bootstrap.Modal.getInstance(document.getElementById('driverDetailModal'))?.hide();bootstrap.Modal.getOrCreateInstance(document.getElementById('imgModal')).show();return false;">
+                   <img src="${firstImg}" style="height:32px;width:40px;object-fit:cover;border-radius:4px;border:1px solid #dee2e6" onerror="this.onerror=null;this.outerHTML='<span class=\\'badge bg-light text-secondary border\\'>Image</span>'"/>
                </a>`
             : '<span class="text-muted small">—</span>';
 
@@ -1119,21 +1143,27 @@ document.addEventListener('DOMContentLoaded', function() {
         el.addEventListener('input',  applyLiveFilter);
     });
 
-    document.querySelectorAll('.driver-row').forEach(function(row) {
-        row.addEventListener('click', function(e) {
-            if (e.target.closest('.btn-details')) return;
-            var receiptsJson = row.dataset.receipts;
-            if (receiptsJson) openDriverDetail(row.dataset.driver, row.dataset.plate, receiptsJson);
+    if (!window.__staffReceiptDelegatedClick) {
+        window.__staffReceiptDelegatedClick = true;
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.btn-details');
+            if (btn) {
+                e.stopPropagation();
+                var receiptsJson = btn.dataset.receipts;
+                if (receiptsJson && typeof openDriverDetail === 'function') {
+                    openDriverDetail(btn.dataset.driver, btn.dataset.plate, receiptsJson);
+                }
+                return;
+            }
+            var row = e.target.closest('.driver-row');
+            if (row && !e.target.closest('button, a, input, select')) {
+                var rJson = row.dataset.receipts;
+                if (rJson && typeof openDriverDetail === 'function') {
+                    openDriverDetail(row.dataset.driver, row.dataset.plate, rJson);
+                }
+            }
         });
-    });
-
-    document.querySelectorAll('.btn-details').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            var receiptsJson = btn.dataset.receipts;
-            if (receiptsJson) openDriverDetail(btn.dataset.driver, btn.dataset.plate, receiptsJson);
-        });
-    });
+    }
     @if (isEditMode || (Model.FromApproval == "true" && Model.PrefilledRequest != null))
     {
         <text>
@@ -1143,4 +1173,3 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
-}

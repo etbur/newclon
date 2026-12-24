@@ -14,7 +14,9 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _initApp();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _initApp();
+    });
   }
 
   Future<void> _initApp() async {

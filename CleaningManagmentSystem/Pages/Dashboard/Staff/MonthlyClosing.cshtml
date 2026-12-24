@@ -5,7 +5,6 @@
     ViewData["Title"] = "Monthly Receipt Closing";
 }
 
-@section Styles {
 <style>
 @@page { size: landscape; margin: 8mm; }
 @@media print {
@@ -239,9 +238,8 @@
     .page-hero .hero-stat { min-width: 80px; padding: .5rem; }
 }
 </style>
-}
 
-<div class="main-content p-3 p-md-4">
+<div class="px-0">
     <div class="container-fluid px-0">
 
         <!-- Flash Messages -->
@@ -947,7 +945,7 @@ function toggleSelectAll(type) {
 }
 
 // _selectedTypeMap: { "id": "mahberat"|"outsource"|"private"|"direct" }
-let _selectedTypeMap = {};
+var _selectedTypeMap = {};
 
 function updateSelectedIds() {
     const checked = Array.from(document.querySelectorAll('.receipt-checkbox:checked'));

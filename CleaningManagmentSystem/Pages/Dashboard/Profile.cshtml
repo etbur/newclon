@@ -2,45 +2,61 @@
 @model CleaningManagmentSystem.Pages.Dashboard.ProfileModel
 @using CleaningManagmentSystem.Pages.Dashboard
 @{
-    Layout = null;
     var sessionRole = HttpContext.Session.GetString("UserRole") ?? "";
     var sessionName = HttpContext.Session.GetString("UserName") ?? "User";
+    var normRole    = CleaningManagmentSystem.Models.RoleHelper.NormalizeRole(sessionRole).ToLowerInvariant();
+
+    string? roleLayout = normRole switch {
+        "manager"                       => "/Pages/Dashboard/Manager/_ManagerLayout.cshtml",
+        "hr" or "cityhr"                => "/Pages/Dashboard/HR/_HRLayout.cshtml",
+        "staff" or "finance"            => "/Pages/Dashboard/Staff/_StaffLayout.cshtml",
+        "dispatchofficer"               => "/Pages/Dashboard/DispatchOfficer/_DispatchLayout.cshtml",
+        "citymanager"                   => "/Pages/Dashboard/CityManager/_CityManagerLayout.cshtml",
+        "citystaff"                     => "/Pages/Dashboard/CityStaff/_CityStaffLayout.cshtml",
+        "outsource"                     => "/Pages/Dashboard/OutsourceCompany/_Layout.cshtml",
+        "privatecompanyrep"             => "/Pages/Dashboard/PrivateCompany/_PrivateLayout.cshtml",
+        _ when CleaningManagmentSystem.Models.RoleHelper.IsAgencyRole(sessionRole) => "/Pages/Dashboard/Agency/_AgencyLayout.cshtml",
+        _                               => null
+    };
+    Layout = roleLayout;
 
     // Sidebar partial path per role
-    string sidebarPartial = sessionRole.ToLower() switch {
-        "hr"              => "~/Pages/Dashboard/HR/_Sidebar.cshtml",
-        "superadmin"      => "~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml",
-        "manager"         => "~/Pages/Dashboard/Manager/_Sidebar.cshtml",
-        "staff"           => "~/Pages/Dashboard/Staff/sidebar.cshtml",
-        "driver"          => "~/Pages/Dashboard/Driver/_Sidebar.cshtml",
-        "dispatchofficer" => "~/Pages/Dashboard/DispatchOfficer/_Sidebar.cshtml",
-        "weredamahberat"  => "~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml",
-        "wereda_mahberat" => "~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml",
-        "cleaner"         => "~/Pages/Dashboard/Cleaner/_Sidebar.cshtml",
-        "user"            => "~/Pages/Dashboard/User/_Sidebar.cshtml",
-        "citymanager"     => "~/Pages/Dashboard/CityManager/_Sidebar.cshtml",
-        "agency"          => "~/Pages/Dashboard/Agency/_Sidebar.cshtml",
-        "outsource"       => "~/Pages/Dashboard/OutsourceCompany/_Sidebar.cshtml",
-        "privatecompanyrep" => "~/Pages/Dashboard/PrivateCompany/_Sidebar.cshtml",
-        _                 => "~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml"
+    string sidebarPartial = normRole switch {
+        "hr" or "cityhr"                => "~/Pages/Dashboard/HR/_Sidebar.cshtml",
+        "devadmin"                      => "~/Pages/Dashboard/DevAdmin/_Sidebar.cshtml",
+        "superadmin" or "subcityadmin"  => "~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml",
+        "manager"                       => "~/Pages/Dashboard/Manager/_Sidebar.cshtml",
+        "staff" or "finance"            => "~/Pages/Dashboard/Staff/sidebar.cshtml",
+        "dispatchofficer"               => "~/Pages/Dashboard/DispatchOfficer/_Sidebar.cshtml",
+        "weredamahberat"                => "~/Pages/Dashboard/WeredaMahberat/_Sidebar.cshtml",
+        "cleaner"                       => "~/Pages/Dashboard/Cleaner/_Sidebar.cshtml",
+        "user"                          => "~/Pages/Dashboard/User/_Sidebar.cshtml",
+        "citymanager"                   => "~/Pages/Dashboard/CityManager/_Sidebar.cshtml",
+        "citystaff"                     => "~/Pages/Dashboard/CityStaff/_Sidebar.cshtml",
+        "outsource"                     => "~/Pages/Dashboard/OutsourceCompany/_Sidebar.cshtml",
+        "privatecompanyrep"             => "~/Pages/Dashboard/PrivateCompany/_Sidebar.cshtml",
+        _ when CleaningManagmentSystem.Models.RoleHelper.IsAgencyRole(sessionRole) => "~/Pages/Dashboard/Agency/_Sidebar.cshtml",
+        _ when CleaningManagmentSystem.Models.RoleHelper.IsDriverRole(sessionRole) => "~/Pages/Dashboard/Driver/_Sidebar.cshtml",
+        _                               => "~/Pages/Dashboard/SuperAdmin/_Sidebar.cshtml"
     };
 
-    string backUrl = sessionRole.ToLower() switch {
-        "hr"              => "/Dashboard/HR",
-        "superadmin"      => "/Dashboard/SuperAdmin",
-        "manager"         => "/Dashboard/Manager",
-        "staff"           => "/Dashboard/Staff",
-        "driver"          => "/Dashboard/Driver",
-        "dispatchofficer" => "/Dashboard/DispatchOfficer",
-        "weredamahberat"  => "/Dashboard/WeredaMahberat",
-        "wereda_mahberat" => "/Dashboard/WeredaMahberat",
-        "cleaner"         => "/Dashboard/Cleaner",
-        "user"            => "/Dashboard/User",
-        "citymanager"     => "/Dashboard/CityManager/Index",
-        "agency"          => "/Dashboard/Agency/Index",
-        "outsource"       => "/Dashboard/OutsourceCompany/Index",
-        "privatecompanyrep" => "/Dashboard/PrivateCompany/Index",
-        _                 => "/"
+    string backUrl = normRole switch {
+        "hr" or "cityhr"                => "/Dashboard/HR",
+        "devadmin"                      => "/Dashboard/DevAdmin",
+        "superadmin" or "subcityadmin"  => "/Dashboard/SuperAdmin",
+        "manager"                       => "/Dashboard/Manager",
+        "staff" or "finance"            => "/Dashboard/Staff",
+        "dispatchofficer"               => "/Dashboard/DispatchOfficer",
+        "weredamahberat"                => "/Dashboard/WeredaMahberat",
+        "cleaner"                       => "/Dashboard/Cleaner",
+        "user"                          => "/Dashboard/User",
+        "citymanager"                   => "/Dashboard/CityManager/Index",
+        "citystaff"                     => "/Dashboard/CityStaff",
+        "outsource"                     => "/Dashboard/OutsourceCompany/Index",
+        "privatecompanyrep"             => "/Dashboard/PrivateCompany/Index",
+        _ when CleaningManagmentSystem.Models.RoleHelper.IsAgencyRole(sessionRole) => "/Dashboard/Agency/Index",
+        _ when CleaningManagmentSystem.Models.RoleHelper.IsDriverRole(sessionRole) => "/Dashboard/Driver",
+        _                               => "/"
     };
 
     var emp      = Model.Employee;
@@ -56,10 +72,13 @@
         ProfileModel.ViewMode.ManagerView => "linear-gradient(135deg,#fd7e14,#e8590c)",
         _                                 => "linear-gradient(135deg,#1a56db,#0d6efd)"
     };
+    ViewData["Title"] = modeLabel;
 }
-<!DOCTYPE html>
-<html lang="en">
-<head>
+@if (roleLayout == null)
+{
+@:<!DOCTYPE html>
+@:<html lang="en">
+@:<head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width,initial-scale=1"/>
     <title>@modeLabel —  Cleaning</title>
@@ -67,34 +86,26 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
     <link rel="stylesheet" href="~/css/dashboard.css"/>
     <style>
-        .profile-hero  { border-radius:0 0 24px 24px; }
-        .avatar-circle { width:90px;height:90px;border-radius:50%;border:3px solid rgba(255,255,255,.35);object-fit:cover; }
-        .avatar-ini    { width:90px;height:90px;border-radius:50%;border:3px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.15);font-size:2rem;font-weight:700;color:#fff;flex-shrink:0; }
-        .info-row      { display:flex;padding:.42rem 0;border-bottom:1px solid #f0f2f5;font-size:.875rem; }
-        .info-row:last-child { border-bottom:none; }
-        .info-lbl      { min-width:135px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#6c757d;padding-top:.18rem;flex-shrink:0; }
-        .info-val      { color:#212529;font-weight:500; }
-        .sec-head      { font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#0d6efd;border-bottom:2px solid #e7f0ff;padding-bottom:.32rem;margin:1.1rem 0 .75rem; }
-        .sec-head:first-child { margin-top:0; }
-        .role-chip     { font-size:.72rem;padding:2px 11px;border-radius:20px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.3); }
-        .mode-chip     { font-size:.68rem;padding:1px 9px;border-radius:20px;background:rgba(0,0,0,.15);color:rgba(255,255,255,.75); }
+        .sidebar .sb-section { font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);padding:14px 18px 4px;font-weight:700;white-space:nowrap; }
+        .sidebar-collapsed .sidebar .sb-section { display:none !important; }
+        .prof-main { margin-top:12px;width:100%;transition:margin-left .25s ease,width .25s ease; }
+        @@media (min-width:768px) {
+            .prof-main { margin-left:250px;width:calc(100% - 250px); }
+            body.sidebar-collapsed .prof-main { margin-left:62px;width:calc(100% - 62px); }
+        }
     </style>
-</head>
-<body>
+@:</head>
+@:<body>
 
-<!-- ── Sidebar backdrop (mobile) ── -->
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
 
-<!-- ── Top navbar (desktop) ── -->
 <nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-lg-flex">
     <div class="container-fluid">
         <a class="navbar-brand" href="@backUrl"><i class="bi bi-droplet-fill"></i>  Cleaning</a>
         <div class="nav-user">
             @{ var _profPhoto = HttpContext.Session.GetString("UserPhoto") ?? ""; }
             @{ var _profInit  = sessionName.Length > 0 ? sessionName[0].ToString().ToUpper() : "U"; }
-            <!-- ── Google Translate: EN · AM · OM · TI · SO ── -->
-            <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div>
-            </div>
+            <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div></div>
             <div class="dropdown">
                 <button class="profile-btn" data-bs-toggle="dropdown" aria-expanded="false">
                     <span class="p-wrap">
@@ -150,7 +161,6 @@
     </div>
 </nav>
 
-<!-- ── Top navbar (mobile) ── -->
 <nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
     <div class="container-fluid">
         <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
@@ -159,21 +169,37 @@
     </div>
 </nav>
 
-<!-- ── Mobile sidebar ── -->
 <nav id="sidebarMenu" class="sidebar d-lg-none">
     @await Html.PartialAsync(sidebarPartial)
 </nav>
 
-<!-- ── Desktop sidebar ── -->
-<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+<nav class="d-none d-md-block sidebar" style="transform:none;">
     @await Html.PartialAsync(sidebarPartial)
 </nav>
 
-<!-- ── Main content ── -->
-<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
+@:<main class="prof-main px-3 px-md-4 py-4">
+}
+else
+{
+@:<div class="container-fluid px-0">
+}
+
+<style>
+    .profile-hero  { border-radius:18px; }
+    .avatar-circle { width:90px;height:90px;border-radius:50%;border:3px solid rgba(255,255,255,.35);object-fit:cover; }
+    .avatar-ini    { width:90px;height:90px;border-radius:50%;border:3px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.15);font-size:2rem;font-weight:700;color:#fff;flex-shrink:0; }
+    .info-row      { display:flex;padding:.42rem 0;border-bottom:1px solid #f0f2f5;font-size:.875rem; }
+    .info-row:last-child { border-bottom:none; }
+    .info-lbl      { min-width:135px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#6c757d;padding-top:.18rem;flex-shrink:0; }
+    .info-val      { color:#212529;font-weight:500; }
+    .sec-head      { font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#0d6efd;border-bottom:2px solid #e7f0ff;padding-bottom:.32rem;margin:1.1rem 0 .75rem; }
+    .sec-head:first-child { margin-top:0; }
+    .role-chip     { font-size:.72rem;padding:2px 11px;border-radius:20px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.3); }
+    .mode-chip     { font-size:.68rem;padding:1px 9px;border-radius:20px;background:rgba(0,0,0,.15);color:rgba(255,255,255,.75); }
+</style>
 
     <!-- Hero banner -->
-    <div class="profile-hero text-white px-4 pt-3 pb-4 mb-4" style="background:@heroGrad;margin:-1.5rem -1.5rem 1.5rem -1.5rem">
+    <div class="profile-hero text-white px-4 pt-3 pb-4 mb-4" style="background:@heroGrad;">
         <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-1">
             <a href="@backUrl" class="text-white-50 text-decoration-none small">
                 <i class="bi bi-arrow-left me-1"></i>Dashboard
@@ -433,11 +459,28 @@
 
         </div><!-- /right col -->
     </div><!-- /row -->
-</main>
 
+@if (roleLayout == null)
+{
+@:</main>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/translation.js"></script>
 <script>
+(function(){
+    var c = localStorage.getItem('sidebarCollapsed') === '1' || localStorage.getItem('mgrSbCollapsed') === '1';
+    function syncSb(col) {
+        document.body.classList.toggle('sidebar-collapsed', col);
+        var ic = document.getElementById('sidebarToggleIcon');
+        if (ic) ic.className = col ? 'bi bi-chevron-right' : 'bi bi-chevron-left';
+    }
+    if (c) syncSb(true);
+    window.toggleSidebarCollapse = function() {
+        var col = !document.body.classList.contains('sidebar-collapsed');
+        syncSb(col);
+        localStorage.setItem('sidebarCollapsed', col ? '1' : '0');
+        localStorage.setItem('mgrSbCollapsed', col ? '1' : '0');
+    };
+})();
 function toggleSidebar() {
     document.getElementById('sidebarMenu').classList.toggle('show');
     document.getElementById('sidebarBackdrop').classList.toggle('show');
@@ -451,5 +494,19 @@ document.querySelector('form[asp-page-handler="ChangePassword"]')?.addEventListe
     }
 });
 </script>
-</body>
-</html>
+@:</body>
+@:</html>
+}
+else
+{
+@:</div>
+@section Scripts {
+<script>
+document.querySelector('form[asp-page-handler="ChangePassword"]')?.addEventListener('submit', function(e) {
+    if (document.getElementById('newPwd')?.value !== document.getElementById('confirmPwd')?.value) {
+        e.preventDefault(); alert('New passwords do not match.');
+    }
+});
+</script>
+}
+}

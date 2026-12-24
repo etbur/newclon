@@ -2071,7 +2071,7 @@ namespace CleaningManagmentSystem.Controllers
             Response.Headers.Append("Content-Type", "text/event-stream");
             Response.Headers.Append("Cache-Control", "no-cache");
             Response.Headers.Append("Connection", "keep-alive");
-            Response.Headers.Append("Access-Control-Allow-Origin", "*");
+            Response.Headers["Access-Control-Allow-Origin"] = "*";
 
             var reader = _realtimeService.RegisterSseClient(userId, cancellationToken);
 

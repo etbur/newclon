@@ -14,7 +14,9 @@
             Wereda       = g.Select(x => (string)(x.wereda_name ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
             Count        = g.Count(),
             BilledIds    = g.Where(x => (string)(x.status ?? "") == "Billed").Select(x => (int)x.id).ToList(),
+            PaidOnlyIds  = g.Where(x => (string)(x.status ?? "") == "Paid").Select(x => (int)x.id).ToList(),
             PaidCount    = g.Count(x => (string)(x.status ?? "") is "Paid" or "Closed"),
+            BilledNet    = g.Where(x => (string)(x.status ?? "") == "Billed").Sum(x => (decimal)(x.total_amount ?? 0m)),
             Kg           = g.Sum(x => (decimal)(x.kilogram ?? 0m)),
             TransportFee = g.Sum(x => (decimal)(x.transport_fee ?? 0m)),
             Gross        = g.Sum(x => (decimal)(x.gross_amount ?? 0m)),
@@ -33,7 +35,9 @@
             Wereda       = g.Select(x => (string)(x.wereda_name ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
             Count        = g.Count(),
             BilledIds    = g.Where(x => (string)(x.status ?? "") == "Billed").Select(x => (int)x.id).ToList(),
+            PaidOnlyIds  = g.Where(x => (string)(x.status ?? "") == "Paid").Select(x => (int)x.id).ToList(),
             PaidCount    = g.Count(x => (string)(x.status ?? "") is "Paid" or "Closed"),
+            BilledNet    = g.Where(x => (string)(x.status ?? "") == "Billed").Sum(x => (decimal)(x.net_amount ?? 0m)),
             Kg           = g.Sum(x => (decimal)(x.kilogram ?? 0m)),
             TransportFee = g.Sum(x => (decimal)(x.transport_fee ?? 0m)),
             Gross        = g.Sum(x => (decimal)(x.gross_amount ?? 0m)),
@@ -51,7 +55,9 @@
             Wereda       = g.Select(x => (string)(x.wereda_name ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
             Count        = g.Count(),
             BilledIds    = g.Where(x => (string)(x.status ?? "") == "Billed").Select(x => (int)x.id).ToList(),
+            PaidOnlyIds  = g.Where(x => (string)(x.status ?? "") == "Paid").Select(x => (int)x.id).ToList(),
             PaidCount    = g.Count(x => (string)(x.status ?? "") is "Paid" or "Closed"),
+            BilledNet    = g.Where(x => (string)(x.status ?? "") == "Billed").Sum(x => (decimal)(x.total_amount ?? 0m)),
             Kg           = g.Sum(x => (decimal)(x.kilogram ?? 0m)),
             TransportFee = g.Sum(x => (decimal)(x.transport_fee ?? 0m)),
             Gross        = g.Sum(x => (decimal)(x.gross_amount ?? 0m)),
@@ -109,8 +115,15 @@
 </style>
 }
 
-<div class="main-content p-3 p-md-4">
-<div class="container-fluid">
+<div class="container-fluid px-0">
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show rounded-3 py-2 mb-3 no-print">
+            <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2"></i>@Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
 
     <!-- Header -->
     <div class="ag-hero mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -118,10 +131,17 @@
             <h1 class="h4 fw-bold mb-1"><i class="bi bi-bank2 text-success me-2"></i>Agency Finance &amp; Payments</h1>
             <div class="small text-white-50">
                 Unified KG-based payment center · Mahberat Rate: <strong>@Model.MahberatRate.ToString("0.###") ETB/kg</strong> ·
-                Landfill: <strong>@Model.LandfillRate.ToString("0.###") ETB/kg</strong>
+                Landfill: <strong>@Model.LandfillRate.ToString("0.###") ETB/kg</strong> ·
+                Service Fee: <strong>@Model.ServiceFeePct.ToString("0.##")%</strong>
             </div>
         </div>
-        <div class="d-flex gap-2 no-print">
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="toggleAgencyFullMode()">
+                <i class="bi bi-arrows-fullscreen me-1"></i>Full Mode
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="exportActiveTabCsv()">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+            </button>
             <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="window.print()">
                 <i class="bi bi-printer me-1"></i>Print Summary
             </button>
@@ -192,14 +212,27 @@
                             Net: <strong class="text-success">@Model.MahberatTotalAmount.ToString("N2") ETB</strong>
                         </small>
                     </div>
-                    <input type="text" class="form-control form-control-sm no-print" style="max-width:240px" placeholder="Search Mahberat or Wereda..." oninput="filterGroupRows('mahGroupBody', this.value)" />
+                    <div class="d-flex align-items-center gap-2 flex-wrap no-print">
+                        <button type="button" id="mahBatchPayBtn" class="btn btn-sm btn-success rounded-pill px-3 d-none" onclick="openBatchPayModal('Mahberat', 'mahGroupBody')">
+                            <i class="bi bi-check2-all me-1"></i>Batch Pay (<span id="mahSelCount">0</span>)
+                        </button>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Status filter">
+                            <button type="button" class="btn btn-dark active" onclick="setGroupStatusFilter('mahGroupBody','all',this)">All</button>
+                            <button type="button" class="btn btn-outline-dark" onclick="setGroupStatusFilter('mahGroupBody','billed',this)">Billed</button>
+                            <button type="button" class="btn btn-outline-dark" onclick="setGroupStatusFilter('mahGroupBody','paid',this)">Paid</button>
+                        </div>
+                        <input type="text" id="mahSearchInput" class="form-control form-control-sm" style="max-width:220px" placeholder="Search Mahberat or Wereda..." oninput="applyGroupFilters('mahGroupBody', this.value)" />
+                    </div>
                 </div>
                 <div class="card-body px-0 pb-0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                        <table class="table table-hover align-middle mb-0" id="mahTable" style="font-size:.82rem">
                             <thead class="table-light">
                                 <tr>
-                                    <th class="ps-4">Mahberat</th>
+                                    <th class="ps-3 no-print" style="width:32px">
+                                        <input type="checkbox" class="form-check-input" title="Select all billed" onchange="toggleSelectAllGrp('mahGroupBody', this.checked)" />
+                                    </th>
+                                    <th>Mahberat</th>
                                     <th>Wereda</th>
                                     <th class="text-center">Receipts</th>
                                     <th class="text-center">Pending / Paid</th>
@@ -214,7 +247,7 @@
                             <tbody id="mahGroupBody">
                                 @if (!mahGroups.Any())
                                 {
-                                    <tr><td colspan="10" class="text-center py-4 text-muted">No billed Mahberat receipts found.</td></tr>
+                                    <tr><td colspan="11" class="text-center py-4 text-muted">No billed Mahberat receipts found.</td></tr>
                                 }
                                 @foreach (var g in mahGroups)
                                 {
@@ -224,8 +257,16 @@
                                         type = "Mahberat",
                                         items = g.Items
                                     });
-                                    <tr class="ag-grp-row" data-search="@($"{g.Name} {g.Wereda}".ToLower())">
-                                        <td class="ps-4 fw-bold text-primary" style="cursor:pointer" onclick='openGroupModal(@Html.Raw(payload))'>
+                                    var billedIdsCsv = string.Join(",", g.BilledIds);
+                                    var paidOnlyCsv  = string.Join(",", g.PaidOnlyIds);
+                                    <tr class="ag-grp-row" data-search="@($"{g.Name} {g.Wereda}".ToLower())" data-status="@(g.BilledIds.Count > 0 ? "billed" : "paid")">
+                                        <td class="ps-3 no-print">
+                                            @if (g.BilledIds.Any())
+                                            {
+                                                <input type="checkbox" class="form-check-input grp-chk" data-ids="@billedIdsCsv" data-net="@g.BilledNet.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" data-kg="@g.Kg.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" onchange="updateBatchBtn('mahGroupBody','mahBatchPayBtn','mahSelCount')" />
+                                            }
+                                        </td>
+                                        <td class="fw-bold text-primary" style="cursor:pointer" onclick='openGroupModal(@Html.Raw(payload))'>
                                             @g.Name <i class="bi bi-eye ms-1 small"></i>
                                         </td>
                                         <td>@g.Wereda</td>
@@ -234,23 +275,34 @@
                                             @if (g.BilledIds.Count > 0) { <span class="badge bg-primary rounded-pill">@g.BilledIds.Count Billed</span> }
                                             @if (g.PaidCount > 0) { <span class="badge bg-success rounded-pill">@g.PaidCount Paid</span> }
                                         </td>
-                                        <td class="text-end fw-semibold">@g.Kg.ToString("N2") kg</td>
-                                        <td class="text-end text-muted">@g.TransportFee.ToString("N2")</td>
-                                        <td class="text-end">@g.Gross.ToString("N2")</td>
-                                        <td class="text-end text-danger">-@g.Landfill.ToString("N2")</td>
-                                        <td class="text-end text-danger">-@g.ServiceFee.ToString("N2")</td>
-                                        <td class="text-end fw-bold text-success">@g.Net.ToString("N2") ETB</td>
+                                        <td class="text-end fw-semibold text-nowrap">@g.Kg.ToString("N2") kg</td>
+                                        <td class="text-end text-nowrap">@g.Gross.ToString("N2")</td>
+                                        <td class="text-end text-danger text-nowrap">-@g.Landfill.ToString("N2")</td>
+                                        <td class="text-end text-danger text-nowrap">-@g.ServiceFee.ToString("N2")</td>
+                                        <td class="text-end fw-bold text-success text-nowrap">@g.Net.ToString("N2") ETB</td>
                                         <td class="text-end pe-3 text-nowrap no-print">
-                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 me-1" onclick='openGroupModal(@Html.Raw(payload))'>
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1" onclick='openGroupModal(@Html.Raw(payload))' title="View Trips">
                                                 <i class="bi bi-list-ul me-1"></i>Trips
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 me-1" onclick='openVoucherModal(@Html.Raw(JsonSerializer.Serialize(new { name = g.Name, type = "Mahberat", wereda = g.Wereda, count = g.Count, kg = g.Kg, gross = g.Gross, deductions = g.Landfill + g.ServiceFee, net = g.Net })))' title="Print Payment Voucher">
+                                                <i class="bi bi-receipt"></i>
                                             </button>
                                             @if (g.BilledIds.Any())
                                             {
-                                                <form method="post" asp-page-handler="MarkGroupPaid" class="d-inline" onsubmit="return confirm('Mark all @g.BilledIds.Count Billed receipt(s) for @g.Name as Paid?');">
+                                                <button type="button" class="pay-btn me-1" onclick='openReceiptPayModal("Mahberat", @Html.Raw(JsonSerializer.Serialize(g.Name)), "@billedIdsCsv", @g.BilledIds.Count, @g.BilledNet.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @g.Kg.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))'>
+                                                    <i class="bi bi-cash-coin me-1"></i>Pay (@g.BilledIds.Count)
+                                                </button>
+                                                <button type="button" class="reject-btn" onclick='openReceiptRejectModal("Mahberat", @Html.Raw(JsonSerializer.Serialize(g.Name)), "@billedIdsCsv", @g.BilledIds.Count)' title="Return to Sub-City Staff">
+                                                    <i class="bi bi-arrow-return-left"></i>
+                                                </button>
+                                            }
+                                            else if (g.PaidOnlyIds.Any())
+                                            {
+                                                <form method="post" asp-page-handler="ClosePaidGroup" class="d-inline" onsubmit="return confirm('Finalize & Close all @g.PaidOnlyIds.Count Paid receipt(s) for @g.Name?');">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="groupType" value="Mahberat" />
-                                                    <input type="hidden" name="ids" value="@string.Join(",", g.BilledIds)" />
-                                                    <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Pay All (@g.BilledIds.Count)</button>
+                                                    <input type="hidden" name="ids" value="@paidOnlyCsv" />
+                                                    <button type="submit" class="btn btn-sm btn-dark rounded-pill px-2"><i class="bi bi-lock-fill me-1"></i>Finalize</button>
                                                 </form>
                                             }
                                         </td>
@@ -275,13 +327,27 @@
                             Net: <strong class="text-success">@Model.PrivateTotalAmount.ToString("N2") ETB</strong>
                         </small>
                     </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap no-print">
+                        <button type="button" id="priBatchPayBtn" class="btn btn-sm btn-success rounded-pill px-3 d-none" onclick="openBatchPayModal('Private', 'priGroupBody')">
+                            <i class="bi bi-check2-all me-1"></i>Batch Pay (<span id="priSelCount">0</span>)
+                        </button>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Status filter">
+                            <button type="button" class="btn btn-dark active" onclick="setGroupStatusFilter('priGroupBody','all',this)">All</button>
+                            <button type="button" class="btn btn-outline-dark" onclick="setGroupStatusFilter('priGroupBody','billed',this)">Billed</button>
+                            <button type="button" class="btn btn-outline-dark" onclick="setGroupStatusFilter('priGroupBody','paid',this)">Paid</button>
+                        </div>
+                        <input type="text" id="priSearchInput" class="form-control form-control-sm" style="max-width:220px" placeholder="Search Company or Wereda..." oninput="applyGroupFilters('priGroupBody', this.value)" />
+                    </div>
                 </div>
                 <div class="card-body px-0 pb-0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                        <table class="table table-hover align-middle mb-0" id="priTable" style="font-size:.82rem">
                             <thead class="table-light">
                                 <tr>
-                                    <th class="ps-4">Company</th>
+                                    <th class="ps-3 no-print" style="width:32px">
+                                        <input type="checkbox" class="form-check-input" title="Select all billed" onchange="toggleSelectAllGrp('priGroupBody', this.checked)" />
+                                    </th>
+                                    <th>Company</th>
                                     <th>Wereda</th>
                                     <th class="text-center">Receipts</th>
                                     <th class="text-center">Pending / Paid</th>
@@ -292,10 +358,10 @@
                                     <th class="text-end pe-3 no-print">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody id="priGroupBody">
                                 @if (!priGroups.Any())
                                 {
-                                    <tr><td colspan="9" class="text-center py-4 text-muted">No billed Private Company receipts found.</td></tr>
+                                    <tr><td colspan="10" class="text-center py-4 text-muted">No billed Private Company receipts found.</td></tr>
                                 }
                                 @foreach (var g in priGroups)
                                 {
@@ -305,8 +371,16 @@
                                         type = "Private",
                                         items = g.Items
                                     });
-                                    <tr>
-                                        <td class="ps-4 fw-bold text-primary" style="cursor:pointer" onclick='openGroupModal(@Html.Raw(payload))'>
+                                    var billedIdsCsv = string.Join(",", g.BilledIds);
+                                    var paidOnlyCsv  = string.Join(",", g.PaidOnlyIds);
+                                    <tr class="ag-grp-row" data-search="@($"{g.Name} {g.Wereda}".ToLower())" data-status="@(g.BilledIds.Count > 0 ? "billed" : "paid")">
+                                        <td class="ps-3 no-print">
+                                            @if (g.BilledIds.Any())
+                                            {
+                                                <input type="checkbox" class="form-check-input grp-chk" data-ids="@billedIdsCsv" data-net="@g.BilledNet.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" data-kg="@g.Kg.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" onchange="updateBatchBtn('priGroupBody','priBatchPayBtn','priSelCount')" />
+                                            }
+                                        </td>
+                                        <td class="fw-bold text-primary" style="cursor:pointer" onclick='openGroupModal(@Html.Raw(payload))'>
                                             @g.Name <i class="bi bi-eye ms-1 small"></i>
                                         </td>
                                         <td>@g.Wereda</td>
@@ -315,22 +389,33 @@
                                             @if (g.BilledIds.Count > 0) { <span class="badge bg-primary rounded-pill">@g.BilledIds.Count Billed</span> }
                                             @if (g.PaidCount > 0) { <span class="badge bg-success rounded-pill">@g.PaidCount Paid</span> }
                                         </td>
-                                        <td class="text-end fw-semibold">@g.Kg.ToString("N2") kg</td>
-                                        <td class="text-end text-muted">@g.TransportFee.ToString("N2")</td>
-                                        <td class="text-end">@g.Gross.ToString("N2")</td>
-                                        <td class="text-end text-danger">-@g.Landfill.ToString("N2")</td>
-                                        <td class="text-end fw-bold text-success">@g.Net.ToString("N2") ETB</td>
+                                        <td class="text-end fw-semibold text-nowrap">@g.Kg.ToString("N2") kg</td>
+                                        <td class="text-end text-nowrap">@g.Gross.ToString("N2")</td>
+                                        <td class="text-end text-danger text-nowrap">-@g.Landfill.ToString("N2")</td>
+                                        <td class="text-end fw-bold text-success text-nowrap">@g.Net.ToString("N2") ETB</td>
                                         <td class="text-end pe-3 text-nowrap no-print">
-                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 me-1" onclick='openGroupModal(@Html.Raw(payload))'>
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1" onclick='openGroupModal(@Html.Raw(payload))' title="View Trips">
                                                 <i class="bi bi-list-ul me-1"></i>Trips
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 me-1" onclick='openVoucherModal(@Html.Raw(JsonSerializer.Serialize(new { name = g.Name, type = "Private Company", wereda = g.Wereda, count = g.Count, kg = g.Kg, gross = g.Gross, deductions = g.Landfill, net = g.Net })))' title="Print Payment Voucher">
+                                                <i class="bi bi-receipt"></i>
                                             </button>
                                             @if (g.BilledIds.Any())
                                             {
-                                                <form method="post" asp-page-handler="MarkGroupPaid" class="d-inline" onsubmit="return confirm('Mark all @g.BilledIds.Count Billed receipt(s) for @g.Name as Paid?');">
+                                                <button type="button" class="pay-btn me-1" onclick='openReceiptPayModal("Private", @Html.Raw(JsonSerializer.Serialize(g.Name)), "@billedIdsCsv", @g.BilledIds.Count, @g.BilledNet.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @g.Kg.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))'>
+                                                    <i class="bi bi-cash-coin me-1"></i>Pay (@g.BilledIds.Count)
+                                                </button>
+                                                <button type="button" class="reject-btn" onclick='openReceiptRejectModal("Private", @Html.Raw(JsonSerializer.Serialize(g.Name)), "@billedIdsCsv", @g.BilledIds.Count)' title="Return to Sub-City Staff">
+                                                    <i class="bi bi-arrow-return-left"></i>
+                                                </button>
+                                            }
+                                            else if (g.PaidOnlyIds.Any())
+                                            {
+                                                <form method="post" asp-page-handler="ClosePaidGroup" class="d-inline" onsubmit="return confirm('Finalize & Close all @g.PaidOnlyIds.Count Paid receipt(s) for @g.Name?');">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="groupType" value="Private" />
-                                                    <input type="hidden" name="ids" value="@string.Join(",", g.BilledIds)" />
-                                                    <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Pay All (@g.BilledIds.Count)</button>
+                                                    <input type="hidden" name="ids" value="@paidOnlyCsv" />
+                                                    <button type="submit" class="btn btn-sm btn-dark rounded-pill px-2"><i class="bi bi-lock-fill me-1"></i>Finalize</button>
                                                 </form>
                                             }
                                         </td>
@@ -365,7 +450,7 @@
             <div class="card border-0 shadow-sm rounded-4">
                 <div class="card-body px-0 pb-0">
                     <div class="table-responsive">
-                        <table class="table mb-0" style="font-size:.82rem">
+                        <table class="table mb-0" id="trTable" style="font-size:.82rem">
                             <thead class="table-light">
                                 <tr>
                                     <th class="ps-4">Request #</th>
@@ -417,7 +502,6 @@
         </div>
     </div>
 
-</div>
 </div>
 
 <!-- ══ Group Trips Modal ══ -->
@@ -537,6 +621,138 @@
     </div>
 </div>
 
+<!-- ══ Receipt Group Pay / Finalize Modal ══ -->
+<div class="modal fade" id="receiptPayModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <form method="post" asp-page-handler="MarkGroupPaid" class="modal-content border-0 shadow rounded-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="groupType" id="rpGroupType" />
+            <input type="hidden" name="ids" id="rpIds" />
+            <input type="hidden" name="closeAfterPay" id="rpCloseAfterPay" value="false" />
+            <div class="modal-header border-0 modal-pay-hdr">
+                <h5 class="modal-title fw-bold"><i class="bi bi-cash-coin me-2"></i>Finalize Agency Payment</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="p-3 rounded-3 mb-3" style="background:#f0fdf4;border:1px solid #bbf7d0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-muted" id="rpCategory">Mahberat</div>
+                            <div class="fw-bold fs-6 text-dark" id="rpPayeeName">—</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted"><span id="rpCount">0</span> receipt(s) · <span id="rpKg">0</span> kg</div>
+                            <div class="fw-bold fs-5 text-success"><span id="rpNet">0.00</span> ETB</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Payment Method</label>
+                        <select name="paymentMethod" class="form-select rounded-3">
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="CBE">CBE</option>
+                            <option value="Check">Check</option>
+                            <option value="Telebirr">Telebirr</option>
+                            <option value="Cash">Cash</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Transaction / Voucher #</label>
+                        <input type="text" name="txnNumber" id="rpTxn" class="form-control rounded-3" required />
+                    </div>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label fw-semibold small">Agency Notes (optional)</label>
+                    <textarea name="notes" class="form-control rounded-3" rows="2" placeholder="Payment reference or remarks..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2 flex-wrap">
+                <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-success rounded-pill px-3 fw-semibold" onclick="document.getElementById('rpCloseAfterPay').value='false'">
+                    <i class="bi bi-check-circle me-1"></i>Mark Paid
+                </button>
+                <button type="submit" class="btn btn-dark rounded-pill px-3 fw-semibold" onclick="document.getElementById('rpCloseAfterPay').value='true'">
+                    <i class="bi bi-lock-fill me-1"></i>Pay &amp; Finalize (Close)
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ══ Receipt Group Return Modal ══ -->
+<div class="modal fade" id="receiptRejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <form method="post" asp-page-handler="ReturnGroup" class="modal-content border-0 shadow rounded-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="groupType" id="rrGroupType" />
+            <input type="hidden" name="ids" id="rrIds" />
+            <div class="modal-header border-0 modal-reject-hdr">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-return-left me-2"></i>Return Billed Receipts</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="mb-3 p-3 rounded-3" style="background:#fff5f5;border:1px solid #fecaca">
+                    <div class="small text-muted mb-1" id="rrCategory">Mahberat</div>
+                    <div class="fw-bold text-danger" id="rrPayeeName">—</div>
+                    <div class="small text-muted mt-1"><span id="rrCount">0</span> billed receipt(s) will be returned to Sub-City Staff (Approved).</div>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label fw-semibold small">Reason for returning</label>
+                    <textarea name="reason" class="form-control rounded-3" rows="3" required placeholder="Explain what needs correction..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger rounded-pill px-4">
+                    <i class="bi bi-arrow-return-left me-1"></i>Return to Sub-City
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ══ Printable Payment Voucher Modal ══ -->
+<div class="modal fade" id="voucherModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:560px">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header bg-dark text-white rounded-top-4 no-print">
+                <h5 class="modal-title fw-bold"><i class="bi bi-receipt me-2"></i>Agency Payment Voucher</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4" id="voucherBody">
+                <div class="text-center border-bottom pb-3 mb-3">
+                    <div class="fw-bold fs-5">Addis Ababa Cleansing Management Agency</div>
+                    <div class="small text-muted">Official Agency Finance Payment Voucher</div>
+                </div>
+                <div class="row g-2 small mb-3">
+                    <div class="col-6"><strong>Payee:</strong> <span id="vName"></span></div>
+                    <div class="col-6"><strong>Category:</strong> <span id="vType"></span></div>
+                    <div class="col-6"><strong>Wereda:</strong> <span id="vWereda"></span></div>
+                    <div class="col-6"><strong>Date:</strong> <span id="vDate"></span></div>
+                </div>
+                <table class="table table-sm table-bordered mb-3">
+                    <tr><th>Receipts</th><td class="text-end" id="vCount"></td></tr>
+                    <tr><th>Total Weight (KG)</th><td class="text-end" id="vKg"></td></tr>
+                    <tr><th>Gross Amount</th><td class="text-end" id="vGross"></td></tr>
+                    <tr><th>Deductions (Landfill + Service)</th><td class="text-end text-danger" id="vDed"></td></tr>
+                    <tr class="table-success fw-bold"><th>Net Payable</th><td class="text-end" id="vNet"></td></tr>
+                </table>
+                <div class="row pt-4 mt-3 border-top small text-muted">
+                    <div class="col-6">Prepared By: <strong>@agName</strong><div class="mt-4 border-top pt-1">Signature</div></div>
+                    <div class="col-6">Approved By: <strong>Agency Finance Head</strong><div class="mt-4 border-top pt-1">Signature &amp; Stamp</div></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 no-print">
+                <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4" onclick="window.print()">
+                    <i class="bi bi-printer me-1"></i>Print Voucher
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 <script>
     var agencyUserId   = @agUserId;
@@ -563,13 +779,54 @@
             `<span class="badge bg-light text-dark border">Distance Price: <strong>${fmt2(distAmt)}</strong> ETB</span>` +
             `<span class="badge bg-success-subtle text-success border ms-auto">Est. Transport Cost: <strong>${fmt2(net)} ETB</strong></span>`;
     }
-    document.addEventListener('DOMContentLoaded', calcOsEstimate);
+    document.addEventListener('DOMContentLoaded', function() {
+        calcOsEstimate();
+        if (location.hash) {
+            var tabBtn = document.querySelector('#agTabs button[data-bs-target="' + location.hash + '"]');
+            if (tabBtn) new bootstrap.Tab(tabBtn).show();
+        }
+    });
 
-    function filterGroupRows(tbodyId, q) {
+    var _grpStatusState = { mahGroupBody: 'all', priGroupBody: 'all' };
+    function setGroupStatusFilter(tbodyId, status, btn) {
+        _grpStatusState[tbodyId] = status;
+        if (btn && btn.parentElement) {
+            btn.parentElement.querySelectorAll('button').forEach(b => {
+                b.classList.remove('btn-dark', 'active');
+                b.classList.add('btn-outline-dark');
+            });
+            btn.classList.remove('btn-outline-dark');
+            btn.classList.add('btn-dark', 'active');
+        }
+        var searchInput = tbodyId === 'mahGroupBody'
+            ? document.getElementById('mahSearchInput')
+            : document.getElementById('priSearchInput');
+        applyGroupFilters(tbodyId, searchInput ? searchInput.value : '');
+    }
+    function applyGroupFilters(tbodyId, q) {
         q = (q || '').toLowerCase().trim();
+        var st = _grpStatusState[tbodyId] || 'all';
         document.querySelectorAll('#' + tbodyId + ' .ag-grp-row').forEach(tr => {
-            tr.style.display = (!q || (tr.dataset.search || '').includes(q)) ? '' : 'none';
+            var matchSearch = !q || (tr.dataset.search || '').includes(q);
+            var matchStatus = st === 'all' || (tr.dataset.status || '') === st;
+            tr.style.display = (matchSearch && matchStatus) ? '' : 'none';
         });
+    }
+    function exportActiveTabCsv() {
+        var activePane = document.querySelector('#agTabs ~ .tab-content .tab-pane.active');
+        if (!activePane) return;
+        var table = activePane.querySelector('table');
+        if (!table) return;
+        var rows = Array.from(table.querySelectorAll('tr')).filter(r => r.style.display !== 'none');
+        var csv = rows.map(r => {
+            var cells = Array.from(r.querySelectorAll('th,td')).filter(c => !c.classList.contains('no-print'));
+            return cells.map(c => '"' + (c.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"').join(',');
+        }).join('\r\n');
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'agency-payments-' + new Date().toISOString().slice(0,10) + '.csv';
+        a.click();
     }
 
     function toggleAgFullscreen() {
@@ -615,6 +872,74 @@
             </tr>`;
         }).join('');
         new bootstrap.Modal(document.getElementById('agGroupModal')).show();
+    }
+
+    function openReceiptPayModal(groupType, payeeName, idsCsv, count, netAmt, kgAmt) {
+        document.getElementById('rpGroupType').value = groupType;
+        document.getElementById('rpIds').value = idsCsv;
+        document.getElementById('rpCategory').textContent = groupType + ' Payment';
+        document.getElementById('rpPayeeName').textContent = payeeName;
+        document.getElementById('rpCount').textContent = count;
+        document.getElementById('rpKg').textContent = fmt2(kgAmt);
+        document.getElementById('rpNet').textContent = fmt2(netAmt);
+        var now = new Date();
+        var stamp = now.toISOString().slice(0,10).replace(/-/g,'') + '-' + String(now.getHours()).padStart(2,'0') + String(now.getMinutes()).padStart(2,'0');
+        document.getElementById('rpTxn').value = 'AGN-' + stamp;
+        new bootstrap.Modal(document.getElementById('receiptPayModal')).show();
+    }
+
+    function openReceiptRejectModal(groupType, payeeName, idsCsv, count) {
+        document.getElementById('rrGroupType').value = groupType;
+        document.getElementById('rrIds').value = idsCsv;
+        document.getElementById('rrCategory').textContent = groupType + ' Receipt Return';
+        document.getElementById('rrPayeeName').textContent = payeeName;
+        document.getElementById('rrCount').textContent = count;
+        new bootstrap.Modal(document.getElementById('receiptRejectModal')).show();
+    }
+
+    function openVoucherModal(v) {
+        document.getElementById('vName').textContent = v.name || '—';
+        document.getElementById('vType').textContent = v.type || '—';
+        document.getElementById('vWereda').textContent = v.wereda || '—';
+        document.getElementById('vDate').textContent = new Date().toLocaleDateString();
+        document.getElementById('vCount').textContent = v.count || 0;
+        document.getElementById('vKg').textContent = fmt2(v.kg) + ' kg';
+        document.getElementById('vGross').textContent = fmt2(v.gross) + ' ETB';
+        document.getElementById('vDed').textContent = '-' + fmt2(v.deductions) + ' ETB';
+        document.getElementById('vNet').textContent = fmt2(v.net) + ' ETB';
+        new bootstrap.Modal(document.getElementById('voucherModal')).show();
+    }
+
+    function toggleSelectAllGrp(tbodyId, checked) {
+        document.querySelectorAll('#' + tbodyId + ' .ag-grp-row').forEach(tr => {
+            if (tr.style.display === 'none') return;
+            var chk = tr.querySelector('.grp-chk');
+            if (chk) chk.checked = checked;
+        });
+        if (tbodyId === 'mahGroupBody') updateBatchBtn('mahGroupBody', 'mahBatchPayBtn', 'mahSelCount');
+        else updateBatchBtn('priGroupBody', 'priBatchPayBtn', 'priSelCount');
+    }
+
+    function updateBatchBtn(tbodyId, btnId, countId) {
+        var checked = Array.from(document.querySelectorAll('#' + tbodyId + ' .grp-chk:checked'));
+        var btn = document.getElementById(btnId);
+        var cnt = document.getElementById(countId);
+        if (!btn || !cnt) return;
+        cnt.textContent = checked.length;
+        btn.classList.toggle('d-none', checked.length === 0);
+    }
+
+    function openBatchPayModal(groupType, tbodyId) {
+        var checked = Array.from(document.querySelectorAll('#' + tbodyId + ' .grp-chk:checked'));
+        if (!checked.length) return;
+        var allIds = [];
+        var totalNet = 0, totalKg = 0;
+        checked.forEach(c => {
+            (c.dataset.ids || '').split(',').filter(Boolean).forEach(id => allIds.push(id));
+            totalNet += parseFloat(c.dataset.net || '0') || 0;
+            totalKg  += parseFloat(c.dataset.kg || '0') || 0;
+        });
+        openReceiptPayModal(groupType, checked.length + ' Selected ' + groupType + '(s)', allIds.join(','), allIds.length, totalNet, totalKg);
     }
 
     function openPayModal(id, reqNum, cost) {

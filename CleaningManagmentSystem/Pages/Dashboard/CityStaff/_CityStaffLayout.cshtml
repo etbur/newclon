@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = "/Pages/Shared/_RootLayout.cshtml";
 }
 
@@ -107,7 +107,7 @@
 </nav>
 
 <!-- Main Content Area -->
-<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" id="cityStaffMain">
     @RenderBody()
 </main>
 
@@ -122,7 +122,28 @@
         });
     });
 </script>
+<script src="~/js/spa-nav.js" asp-append-version="true"></script>
+<script>
+    if (typeof window.initSpaSidebarNav === 'function') {
+        window.initSpaSidebarNav({
+            mainId: 'cityStaffMain',
+            linkSelector: '.sidebar a.nav-link',
+            stylesContainerId: 'cityStaffPageStyles',
+            stylesStart: '<!-- spa-page-styles-start -->',
+            stylesEnd: '<!-- spa-page-styles-end -->',
+            scriptsStart: '<!-- spa-page-scripts-start -->',
+            scriptsEnd: '<!-- spa-page-scripts-end -->',
+            rootPaths: ['/dashboard/citystaff']
+        });
+    }
+</script>
 
 @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+<div id="cityStaffPageStyles">
+<!-- spa-page-styles-start -->
 @await RenderSectionAsync("Styles",   required: false)
+<!-- spa-page-styles-end -->
+</div>
+<!-- spa-page-scripts-start -->
 @await RenderSectionAsync("Scripts",  required: false)
+<!-- spa-page-scripts-end -->

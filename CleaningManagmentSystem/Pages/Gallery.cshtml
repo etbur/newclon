@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.GalleryModel
 @{
     Layout = null;
@@ -16,7 +16,7 @@
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
         :root { --blue: #2E86AB; --blue2: #A23B72; --dark: #0d1117; --r: 14px; }
         body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f8fafc;
-               color: #1a1a2e; padding-top: 60px; }
+               color: #1a1a2e; }
 
         /* ── Navbar ─────────────────────────────────────────────────────── */
         .site-nav {
@@ -82,7 +82,7 @@
         /* ── Filter tabs ────────────────────────────────────────────────── */
         .filter-bar {
             background: #fff; border-bottom: 1px solid #e8ecf0;
-            padding: 16px 0; position: sticky; top: 60px; z-index: 100;
+            padding: 16px 0; position: sticky; top: 64px; z-index: 100;
             box-shadow: 0 2px 8px rgba(0,0,0,.04);
         }
         .filter-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px;
@@ -220,29 +220,7 @@
 <body>
 
 <!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
-<nav class="site-nav">
-    <div class="inner">
-        <a class="nav-brand" asp-page="/Index">
-            <img src="/images/logo.svg" alt="Logo" style="width:32px;height:32px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex-shrink:0"> Yeka Cleaning
-        </a>
-        <button class="nav-toggle" onclick="document.getElementById('navLinks').classList.toggle('open')">
-            <i class="bi bi-list"></i>
-        </button>
-        <div class="nav-links" id="navLinks">
-            <a asp-page="/Index">Home</a>
-            <a asp-page="/Gallery" class="active">Gallery</a>
-            <a asp-page="/Services">Services</a>
-            <a asp-page="/About">About</a>
-            <a asp-page="/Contact">Contact</a>
-            <a asp-page="/Login" class="nav-login ms-2">
-                <i class="bi bi-person-fill me-1"></i>Login
-            </a>
-            <!-- Google Translate: EN · AM · OM · TI · SO -->
-            <div class="translate-wrap ms-2"><div id="google_translate_element"></div>
-            </div>
-        </div>
-    </div>
-</nav>
+@await Html.PartialAsync("/Pages/Shared/_PublicHeader.cshtml")
 
 <!-- ── HERO BAND ─────────────────────────────────────────────────────── -->
 <div class="gal-hero">

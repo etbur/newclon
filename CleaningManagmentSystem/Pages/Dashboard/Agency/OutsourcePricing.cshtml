@@ -11,7 +11,10 @@
             Name         = g.Key,
             Count        = g.Count(),
             BilledIds    = g.Where(x => (string)(x.status ?? "") == "Billed").Select(x => (int)x.id).ToList(),
+            PaidOnlyIds  = g.Where(x => (string)(x.status ?? "") == "Paid").Select(x => (int)x.id).ToList(),
             PaidCount    = g.Count(x => (string)(x.status ?? "") is "Paid" or "Closed"),
+            BilledCost   = g.Where(x => (string)(x.status ?? "") == "Billed").Sum(x => (decimal)(x.calculated_cost ?? 0m)),
+            BilledKg     = g.Where(x => (string)(x.status ?? "") == "Billed").Sum(x => (decimal)(x.kilogram ?? 0m)),
             DistanceKm   = g.Sum(x => (decimal)(x.distance_km ?? 0m)),
             Kg           = g.Sum(x => (decimal)(x.kilogram ?? 0m)),
             Cost         = g.Sum(x => (decimal)(x.calculated_cost ?? 0m)),
@@ -54,13 +57,12 @@
 </style>
 }
 
-<div class="main-content p-3 p-md-4">
-<div class="container-fluid">
+<div class="container-fluid px-0">
 
     @if (!string.IsNullOrEmpty(Model.Message))
     {
         <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show rounded-3 py-2 no-print">
-            @Model.Message
+            <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2"></i>@Model.Message
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
@@ -72,12 +74,18 @@
                 Outsource transport calculation based on <strong>Pickup Location</strong>, <strong>Destination</strong>, <strong>Distance (km)</strong>, and <strong>KG</strong> (separate from Mahberat 1.7 ETB/kg rate).
             </div>
         </div>
-        <div class="d-flex gap-2 no-print">
+        <div class="d-flex flex-wrap gap-2 no-print">
             <a href="/Dashboard/Agency/PendingPayments" class="btn btn-sm btn-outline-light rounded-pill px-3">
-                <i class="bi bi-arrow-left me-1"></i>Mahberat &amp; Private Payments
+                <i class="bi bi-arrow-left me-1"></i>Mahberat &amp; Private
             </a>
-            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="window.print()">
-                <i class="bi bi-printer me-1"></i>Print Summary
+            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="toggleAgencyFullMode()">
+                <i class="bi bi-arrows-fullscreen me-1"></i>Full Mode
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="exportOpActiveCsv()">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Print
             </button>
         </div>
     </div>
@@ -111,52 +119,54 @@
     </div>
 
     <!-- Top Row: Default Rates + Route Estimator -->
-    <div class="row g-3 mb-4 no-print">
-        <div class="col-lg-5">
-            <div class="op-card p-3 h-100">
-                <h6 class="fw-bold mb-3"><i class="bi bi-sliders text-primary me-2"></i>Default Outsource Transport Rates</h6>
-                <form method="post" asp-page-handler="SaveDefaults" class="row g-2 align-items-end">
-                    @Html.AntiForgeryToken()
-                    <div class="col-sm-4">
-                        <label class="form-label small fw-semibold text-muted mb-1">Distance (ETB/km)</label>
-                        <input type="number" step="0.01" min="0" name="defaultRatePerKm" id="defKmRate"
-                               value="@Model.DefaultRatePerKm.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                               class="form-control form-control-sm" oninput="calcRoutePreview()" />
-                    </div>
-                    <div class="col-sm-4">
-                        <label class="form-label small fw-semibold text-muted mb-1">Load (ETB/kg)</label>
-                        <input type="number" step="0.001" min="0" name="defaultRatePerKg" id="defKgRate"
-                               value="@Model.DefaultRatePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                               class="form-control form-control-sm" oninput="calcRoutePreview()" />
-                    </div>
-                    <div class="col-sm-4">
-                        <button type="submit" class="btn btn-sm btn-primary rounded-pill w-100">
-                            <i class="bi bi-save me-1"></i>Save Defaults
-                        </button>
-                    </div>
-                </form>
-                <div class="small text-muted mt-2">
+    <div class="row g-3 mb-4 no-print" id="routeConfigSection">
+        <div class="col-lg-4">
+            <div class="op-card p-3 h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <h6 class="fw-bold mb-3"><i class="bi bi-sliders text-primary me-2"></i>Default Outsource Rates</h6>
+                    <form method="post" asp-page-handler="SaveDefaults" class="row g-2 align-items-end">
+                        @Html.AntiForgeryToken()
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted mb-1">Distance (ETB/km)</label>
+                            <input type="number" step="0.01" min="0" name="defaultRatePerKm" id="defKmRate"
+                                   value="@Model.DefaultRatePerKm.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                   class="form-control form-control-sm" oninput="calcRoutePreview()" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted mb-1">Load (ETB/kg)</label>
+                            <input type="number" step="0.001" min="0" name="defaultRatePerKg" id="defKgRate"
+                                   value="@Model.DefaultRatePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                   class="form-control form-control-sm" oninput="calcRoutePreview()" />
+                        </div>
+                        <div class="col-12 mt-2">
+                            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4 text-nowrap">
+                                <i class="bi bi-save me-1"></i>Save Defaults
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="small text-muted mt-3 pt-2 border-top">
                     Formula: <code>(Distance km × Rate/km) + (KG × Load Rate/kg) + Base Fee</code>
                 </div>
             </div>
         </div>
 
-        <div class="col-lg-7">
+        <div class="col-lg-8">
             <div class="op-card p-3 h-100" style="background:#f8fafc">
-                <h6 class="fw-bold mb-2"><i class="bi bi-plus-circle text-success me-2"></i>Add / Update Route Distance &amp; Rate</h6>
+                <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle text-success me-2"></i>Add / Update Route Distance &amp; Rate</h6>
                 <form method="post" asp-page-handler="SaveRoute" class="row g-2 align-items-end">
                     @Html.AntiForgeryToken()
-                    <div class="col-md-3">
+                    <div class="col-md-6">
                         <label class="form-label small fw-semibold text-muted mb-1">Pickup Location</label>
                         <select name="pickupLocation" id="rtPickup" class="form-select form-select-sm" required>
-                            <option value="">-- Select Pickup --</option>
+                            <option value="">-- Select Pickup Location --</option>
                             @foreach (var loc in Model.PickupLocations)
                             {
                                 <option value="@loc">@loc</option>
                             }
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-6">
                         <label class="form-label small fw-semibold text-muted mb-1">Destination</label>
                         <select name="destination" id="rtDest" class="form-select form-select-sm" required>
                             <option value="">-- Select Destination --</option>
@@ -182,24 +192,70 @@
                                value="@Model.DefaultRatePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                class="form-control form-control-sm" oninput="calcRoutePreview()" />
                     </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small fw-semibold text-muted mb-1">Base Fee (ETB)</label>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold text-muted mb-1">Base Fee</label>
                         <input type="number" step="0.01" min="0" name="baseFee" id="rtBase" value="0" class="form-control form-control-sm" oninput="calcRoutePreview()" />
                     </div>
-                    <div class="col-6 col-md-3">
+                    <div class="col-6 col-md-2">
                         <label class="form-label small fw-semibold text-muted mb-1">Test KG</label>
                         <input type="number" step="1" min="0" id="rtTestKg" value="1000" class="form-control form-control-sm" oninput="calcRoutePreview()" />
                     </div>
-                    <div class="col-md-4">
-                        <div class="small fw-bold text-success pt-2" id="rtPreview">Est: 0.00 ETB</div>
-                    </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-sm btn-success rounded-pill w-100">Save Route</button>
+                    <div class="col-6 col-md-2 text-end">
+                        <div class="small fw-bold text-success mb-1" id="rtPreview">Est: 0.00 ETB</div>
+                        <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 w-100 text-nowrap">
+                            <i class="bi bi-check-lg me-1"></i>Save Route
+                        </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
+
+    @if (Model.UnconfiguredRoutes.Any())
+    {
+        <div class="alert alert-warning border-warning rounded-4 shadow-sm mb-4 no-print">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>@Model.UnconfiguredRoutes.Count Unconfigured Route(s) Found in Outsource Trips</div>
+                <small class="text-muted">Click <strong>Set Rate</strong> to configure distance &amp; pricing so payable amounts calculate automatically.</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var ur in Model.UnconfiguredRoutes)
+                {
+                    <div class="bg-white border rounded-3 px-3 py-2 d-flex align-items-center gap-2 small">
+                        <span><strong>@ur.pickup_location</strong> &rarr; <strong>@ur.destination</strong></span>
+                        <span class="badge bg-secondary">@ur.trip_count trip(s)</span>
+                        <span class="text-muted">@(((decimal)ur.total_kg).ToString("N0")) kg</span>
+                        <button type="button" class="btn btn-xs btn-sm btn-primary rounded-pill px-2 py-0"
+                                onclick='fillRouteForm(@Html.Raw(JsonSerializer.Serialize((string)ur.pickup_location)), @Html.Raw(JsonSerializer.Serialize((string)ur.destination)), 10, @Model.DefaultRatePerKm.ToString(System.Globalization.CultureInfo.InvariantCulture), @Model.DefaultRatePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture), 0)'>
+                            Set Rate
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Organized Section Tabs -->
+    <ul class="nav nav-pills gap-2 mb-3 no-print" id="opTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#opTabCompanies" type="button">
+                <i class="bi bi-building me-1"></i>By Company <span class="badge bg-primary ms-1">@companyGroups.Count</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#opTabTrips" type="button">
+                <i class="bi bi-truck me-1"></i>All Trips <span class="badge bg-success ms-1">@Model.OutsourceTrips.Count</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#opTabRoutes" type="button">
+                <i class="bi bi-map me-1"></i>Configured Routes <span class="badge bg-secondary ms-1">@Model.Routes.Count</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+    <div class="tab-pane fade show active" id="opTabCompanies">
 
     <!-- Company Summary Table -->
     <div class="op-card mb-4">
@@ -234,6 +290,8 @@
                             subtitle = $"{g.Count} trip(s) · {g.DistanceKm:N2} km · {g.Kg:N2} kg",
                             items = g.Items
                         });
+                        var billedIdsCsv = string.Join(",", g.BilledIds);
+                        var paidOnlyCsv  = string.Join(",", g.PaidOnlyIds);
                         <tr>
                             <td class="ps-3 fw-bold text-primary" style="cursor:pointer" onclick='openCompanyModal(@Html.Raw(payload))'>
                                 @g.Name <i class="bi bi-eye ms-1 small"></i>
@@ -247,15 +305,24 @@
                             <td class="text-end fw-semibold">@g.Kg.ToString("N2") kg</td>
                             <td class="text-end fw-bold text-success">@g.Cost.ToString("N2") ETB</td>
                             <td class="text-end pe-3 text-nowrap no-print">
-                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 me-1" onclick='openCompanyModal(@Html.Raw(payload))'>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1" onclick='openCompanyModal(@Html.Raw(payload))'>
                                     <i class="bi bi-list-ul me-1"></i>Trips
                                 </button>
                                 @if (g.BilledIds.Any())
                                 {
-                                    <form method="post" asp-page-handler="MarkGroupPaid" class="d-inline" onsubmit="return confirm('Mark all @g.BilledIds.Count Billed trip(s) for @g.Name as Paid?');">
+                                    <button type="button" class="pay-btn me-1" onclick='openOpPayModal(@Html.Raw(JsonSerializer.Serialize(g.Name)), "@billedIdsCsv", @g.BilledIds.Count, @g.BilledCost.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @g.BilledKg.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))'>
+                                        <i class="bi bi-cash-coin me-1"></i>Pay (@g.BilledIds.Count)
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2" onclick='openOpRejectModal(@Html.Raw(JsonSerializer.Serialize(g.Name)), "@billedIdsCsv", @g.BilledIds.Count)' title="Return to Sub-City Staff">
+                                        <i class="bi bi-arrow-return-left"></i>
+                                    </button>
+                                }
+                                else if (g.PaidOnlyIds.Any())
+                                {
+                                    <form method="post" asp-page-handler="ClosePaidGroup" class="d-inline" onsubmit="return confirm('Finalize & Close all @g.PaidOnlyIds.Count Paid trip(s) for @g.Name?');">
                                         @Html.AntiForgeryToken()
-                                        <input type="hidden" name="ids" value="@string.Join(",", g.BilledIds)" />
-                                        <button type="submit" class="pay-btn"><i class="bi bi-cash-coin me-1"></i>Pay All (@g.BilledIds.Count)</button>
+                                        <input type="hidden" name="ids" value="@paidOnlyCsv" />
+                                        <button type="submit" class="btn btn-sm btn-dark rounded-pill px-2"><i class="bi bi-lock-fill me-1"></i>Finalize</button>
                                     </form>
                                 }
                             </td>
@@ -265,56 +332,9 @@
             </table>
         </div>
     </div>
+    </div><!-- /opTabCompanies -->
 
-    <!-- Saved Routes -->
-    <div class="op-card mb-4">
-        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
-            <h6 class="mb-0 fw-bold"><i class="bi bi-map me-2 text-primary"></i>Configured Route Distances (@Model.Routes.Count)</h6>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-3">Pickup Location</th>
-                        <th>Destination</th>
-                        <th class="text-end">Distance (km)</th>
-                        <th class="text-end">Rate / km</th>
-                        <th class="text-end">Rate / kg</th>
-                        <th class="text-end">Base Fee</th>
-                        <th class="text-end pe-3 no-print">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (!Model.Routes.Any())
-                    {
-                        <tr><td colspan="7" class="text-center py-3 text-muted">No routes configured yet. Add a route above to auto-calculate by distance.</td></tr>
-                    }
-                    @foreach (var rt in Model.Routes)
-                    {
-                        <tr>
-                            <td class="ps-3 fw-semibold">@rt.pickup_location</td>
-                            <td class="fw-semibold">@rt.destination</td>
-                            <td class="text-end">@(((decimal)rt.distance_km).ToString("N2")) km</td>
-                            <td class="text-end">@(((decimal)rt.rate_per_km).ToString("N2")) ETB</td>
-                            <td class="text-end">@(((decimal)rt.rate_per_kg).ToString("N3")) ETB</td>
-                            <td class="text-end">@(((decimal)rt.base_fee).ToString("N2")) ETB</td>
-                            <td class="text-end pe-3 text-nowrap no-print">
-                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1"
-                                        onclick='fillRouteForm(@Html.Raw(JsonSerializer.Serialize((string)rt.pickup_location)), @Html.Raw(JsonSerializer.Serialize((string)rt.destination)), @(((decimal)rt.distance_km).ToString(System.Globalization.CultureInfo.InvariantCulture)), @(((decimal)rt.rate_per_km).ToString(System.Globalization.CultureInfo.InvariantCulture)), @(((decimal)rt.rate_per_kg).ToString(System.Globalization.CultureInfo.InvariantCulture)), @(((decimal)rt.base_fee).ToString(System.Globalization.CultureInfo.InvariantCulture)))'>
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <form method="post" asp-page-handler="DeleteRoute" class="d-inline" onsubmit="return confirm('Remove this route?');">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@rt.id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2"><i class="bi bi-trash"></i></button>
-                                </form>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <div class="tab-pane fade" id="opTabTrips">
 
     <!-- All Outsource Trips -->
     <div class="op-card">
@@ -387,8 +407,147 @@
             </table>
         </div>
     </div>
+    </div><!-- /opTabTrips -->
+
+    <div class="tab-pane fade" id="opTabRoutes">
+        <div class="op-card">
+            <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-map me-2 text-primary"></i>Configured Route Distances (@Model.Routes.Count)</h6>
+                <input type="text" class="form-control form-control-sm no-print" style="max-width:220px" placeholder="Search pickup or destination..." oninput="filterOpRoutes(this.value)" />
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Pickup Location</th>
+                            <th>Destination</th>
+                            <th class="text-end">Distance (km)</th>
+                            <th class="text-end">Rate / km</th>
+                            <th class="text-end">Rate / kg</th>
+                            <th class="text-end">Base Fee</th>
+                            <th class="text-end pe-3 no-print">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="opRoutesBody">
+                        @if (!Model.Routes.Any())
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-muted">No routes configured yet. Add a route above to auto-calculate by distance.</td></tr>
+                        }
+                        @foreach (var rt in Model.Routes)
+                        {
+                            <tr class="op-rt-row" data-search="@($"{rt.pickup_location} {rt.destination}".ToLower())">
+                                <td class="ps-3 fw-semibold">@rt.pickup_location</td>
+                                <td class="fw-semibold">@rt.destination</td>
+                                <td class="text-end">@(((decimal)rt.distance_km).ToString("N2")) km</td>
+                                <td class="text-end">@(((decimal)rt.rate_per_km).ToString("N2")) ETB</td>
+                                <td class="text-end">@(((decimal)rt.rate_per_kg).ToString("N3")) ETB</td>
+                                <td class="text-end">@(((decimal)rt.base_fee).ToString("N2")) ETB</td>
+                                <td class="text-end pe-3 text-nowrap no-print">
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1"
+                                            onclick='fillRouteForm(@Html.Raw(JsonSerializer.Serialize((string)rt.pickup_location)), @Html.Raw(JsonSerializer.Serialize((string)rt.destination)), @(((decimal)rt.distance_km).ToString(System.Globalization.CultureInfo.InvariantCulture)), @(((decimal)rt.rate_per_km).ToString(System.Globalization.CultureInfo.InvariantCulture)), @(((decimal)rt.rate_per_kg).ToString(System.Globalization.CultureInfo.InvariantCulture)), @(((decimal)rt.base_fee).ToString(System.Globalization.CultureInfo.InvariantCulture)))'>
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <form method="post" asp-page-handler="DeleteRoute" class="d-inline" onsubmit="return confirm('Remove this route?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@rt.id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div><!-- /opTabRoutes -->
+    </div><!-- /tab-content -->
 
 </div>
+
+<!-- Outsource Pay / Finalize Modal -->
+<div class="modal fade" id="opPayModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <form method="post" asp-page-handler="MarkGroupPaid" class="modal-content border-0 shadow rounded-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="ids" id="opPayIds" />
+            <input type="hidden" name="closeAfterPay" id="opCloseAfterPay" value="false" />
+            <div class="modal-header border-0 text-white rounded-top-4" style="background:linear-gradient(90deg,#16a34a,#15803d)">
+                <h5 class="modal-title fw-bold"><i class="bi bi-cash-coin me-2"></i>Finalize Outsource Payment</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="p-3 rounded-3 mb-3" style="background:#f0fdf4;border:1px solid #bbf7d0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-muted">Outsource Company</div>
+                            <div class="fw-bold fs-6 text-dark" id="opPayName">—</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted"><span id="opPayCount">0</span> trip(s) · <span id="opPayKg">0</span> kg</div>
+                            <div class="fw-bold fs-5 text-success"><span id="opPayCost">0.00</span> ETB</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Payment Method</label>
+                        <select name="paymentMethod" class="form-select rounded-3">
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="CBE">CBE</option>
+                            <option value="Check">Check</option>
+                            <option value="Telebirr">Telebirr</option>
+                            <option value="Cash">Cash</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Transaction / Voucher #</label>
+                        <input type="text" name="txnNumber" id="opPayTxn" class="form-control rounded-3" required />
+                    </div>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label fw-semibold small">Agency Notes (optional)</label>
+                    <textarea name="notes" class="form-control rounded-3" rows="2" placeholder="Payment reference or remarks..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2 flex-wrap">
+                <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-success rounded-pill px-3 fw-semibold" onclick="document.getElementById('opCloseAfterPay').value='false'">
+                    <i class="bi bi-check-circle me-1"></i>Mark Paid
+                </button>
+                <button type="submit" class="btn btn-dark rounded-pill px-3 fw-semibold" onclick="document.getElementById('opCloseAfterPay').value='true'">
+                    <i class="bi bi-lock-fill me-1"></i>Pay &amp; Finalize (Close)
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Outsource Return Modal -->
+<div class="modal fade" id="opRejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <form method="post" asp-page-handler="ReturnGroup" class="modal-content border-0 shadow rounded-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="ids" id="opRejectIds" />
+            <div class="modal-header border-0 text-white rounded-top-4" style="background:linear-gradient(90deg,#dc2626,#b91c1c)">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-return-left me-2"></i>Return Outsource Trips</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="mb-3 p-3 rounded-3" style="background:#fff5f5;border:1px solid #fecaca">
+                    <div class="fw-bold text-danger" id="opRejectName">—</div>
+                    <div class="small text-muted mt-1"><span id="opRejectCount">0</span> billed trip(s) will be returned to Sub-City Staff (Approved).</div>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label fw-semibold small">Reason for returning</label>
+                    <textarea name="reason" class="form-control rounded-3" rows="3" required placeholder="Explain what needs correction..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4 pt-1 gap-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger rounded-pill px-4">Return to Sub-City</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Company Trips Modal -->
@@ -529,6 +688,48 @@
             </tr>`;
         }).join('');
         new bootstrap.Modal(document.getElementById('opCompanyModal')).show();
+    }
+
+    function filterOpRoutes(q) {
+        q = (q || '').toLowerCase().trim();
+        document.querySelectorAll('#opRoutesBody .op-rt-row').forEach(tr => {
+            tr.style.display = (!q || (tr.dataset.search || '').includes(q)) ? '' : 'none';
+        });
+    }
+
+    function openOpPayModal(name, idsCsv, count, cost, kg) {
+        document.getElementById('opPayIds').value = idsCsv;
+        document.getElementById('opPayName').textContent = name;
+        document.getElementById('opPayCount').textContent = count;
+        document.getElementById('opPayKg').textContent = fmt2(kg);
+        document.getElementById('opPayCost').textContent = fmt2(cost);
+        var now = new Date();
+        var stamp = now.toISOString().slice(0,10).replace(/-/g,'') + '-' + String(now.getHours()).padStart(2,'0') + String(now.getMinutes()).padStart(2,'0');
+        document.getElementById('opPayTxn').value = 'AGN-' + stamp;
+        new bootstrap.Modal(document.getElementById('opPayModal')).show();
+    }
+
+    function openOpRejectModal(name, idsCsv, count) {
+        document.getElementById('opRejectIds').value = idsCsv;
+        document.getElementById('opRejectName').textContent = name;
+        document.getElementById('opRejectCount').textContent = count;
+        new bootstrap.Modal(document.getElementById('opRejectModal')).show();
+    }
+
+    function exportOpActiveCsv() {
+        var activePane = document.querySelector('#opTabs ~ .tab-content .tab-pane.active');
+        var table = activePane ? activePane.querySelector('table') : null;
+        if (!table) return;
+        var rows = Array.from(table.querySelectorAll('tr')).filter(r => r.style.display !== 'none');
+        var csv = rows.map(r => {
+            var cells = Array.from(r.querySelectorAll('th,td')).filter(c => !c.classList.contains('no-print'));
+            return cells.map(c => '"' + (c.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"').join(',');
+        }).join('\r\n');
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'agency-outsource-' + new Date().toISOString().slice(0,10) + '.csv';
+        a.click();
     }
 
     document.addEventListener('DOMContentLoaded', calcRoutePreview);

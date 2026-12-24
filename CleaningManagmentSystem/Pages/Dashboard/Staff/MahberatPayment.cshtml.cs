@@ -61,6 +61,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             public decimal ServiceFeePct   { get; set; }
             public decimal PenaltyEtb      { get; set; }
             public decimal OtherPenaltyEtb { get; set; }
+            public string? AppliedAt       { get; set; }
+            public string? AppliedBy       { get; set; }
         }
         public Dictionary<string, FeeSetting> MahberatFeeOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -140,6 +142,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             var sf = Math.Clamp(serviceFeePct, 0m, 100m);
             var pe = Math.Max(0m, penaltyEtb);
             var ope = Math.Max(0m, otherPenaltyEtb);
+            var isApplied = pf > 0m || pe > 0m;
+            var appliedAt = isApplied ? DateTime.Now.ToString("yyyy-MM-dd HH:mm") : null;
+            var appliedBy = isApplied ? (HttpContext.Session.GetString("UserName") ?? "") : null;
 
             if (!string.IsNullOrWhiteSpace(targetMahberat) && targetMahberat != "__ALL__")
             {
@@ -149,7 +154,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     PenaltyFeePct = pf,
                     ServiceFeePct = sf,
                     PenaltyEtb = pe,
-                    OtherPenaltyEtb = ope
+                    OtherPenaltyEtb = ope,
+                    AppliedAt = appliedAt,
+                    AppliedBy = appliedBy
                 });
                 await conn.ExecuteAsync(
                     "INSERT INTO system_settings (setting_key, setting_value) VALUES (@K, @V) ON DUPLICATE KEY UPDATE setting_value = @V;",
@@ -169,7 +176,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     });
             }
 
-            return new JsonResult(new { success = true });
+            return new JsonResult(new { success = true, appliedAt, appliedBy });
         }
 
         public IActionResult OnPostMarkPaid(string sourceTable, int id)

@@ -1,0 +1,77 @@
+@{
+    var path = (Context.Request.Path.Value ?? "/").ToLowerInvariant();
+    bool IsActive(string p) => p == "/" ? (path == "/" || path == "/index") : path.StartsWith(p, StringComparison.OrdinalIgnoreCase);
+}
+<style>
+    .pub-site-nav {
+        position: sticky; top: 0; z-index: 1050;
+        background: #ffffff !important;
+        border-bottom: 1px solid #e2e8f0;
+        box-shadow: 0 2px 12px rgba(15,23,42,.05);
+    }
+    .pub-site-nav .pub-inner {
+        max-width: 1200px; margin: 0 auto !important; padding: 0 24px !important;
+        height: 64px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .pub-site-nav .pub-brand {
+        display: flex; align-items: center; gap: 10px;
+        font-weight: 800; font-size: 1.08rem; color: #1E5F74; text-decoration: none;
+        white-space: nowrap;
+    }
+    .pub-site-nav .pub-links {
+        display: flex; align-items: center; gap: 20px;
+    }
+    .pub-site-nav .pub-links a {
+        text-decoration: none; color: #475569; font-weight: 600; font-size: .9rem;
+        transition: color .15s; white-space: nowrap;
+    }
+    .pub-site-nav .pub-links a:hover,
+    .pub-site-nav .pub-links a.active {
+        color: #1E5F74;
+    }
+    .pub-site-nav .pub-links a.pub-complaint {
+        color: #1E5F74;
+    }
+    .pub-site-nav .pub-links a.pub-login {
+        background: #1E5F74; color: #ffffff !important;
+        padding: 8px 20px !important; border-radius: 50px;
+        display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pub-site-nav .pub-links a.pub-login:hover {
+        background: #144352;
+    }
+    .pub-site-nav .pub-toggle {
+        display: none; background: none; border: 1px solid #cbd5e1;
+        border-radius: 8px; padding: 4px 10px; font-size: 1.35rem; color: #1e293b; cursor: pointer;
+    }
+    @@media (max-width: 900px) {
+        .pub-site-nav .pub-toggle { display: inline-flex; align-items: center; }
+        .pub-site-nav .pub-links {
+            display: none; position: absolute; top: 64px; left: 0; right: 0;
+            background: #ffffff; flex-direction: column; padding: 16px 24px;
+            border-bottom: 1px solid #e2e8f0; gap: 12px; align-items: flex-start;
+            box-shadow: 0 10px 24px rgba(15,23,42,.08);
+        }
+        .pub-site-nav .pub-links.open { display: flex; }
+    }
+</style>
+<nav class="pub-site-nav">
+    <div class="pub-inner">
+        <a class="pub-brand" asp-page="/Index">
+            <img src="/images/logo.svg" alt="Logo" style="width:32px;height:32px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex-shrink:0">
+            <span>Yeka Cleaning</span>
+        </a>
+        <button type="button" class="pub-toggle" onclick="document.getElementById('pubNavLinks').classList.toggle('open')" aria-label="Toggle Menu">
+            <i class="bi bi-list"></i>
+        </button>
+        <div class="pub-links" id="pubNavLinks">
+            <a asp-page="/Index" class="@(IsActive("/") ? "active" : "")">Home</a>
+            <a asp-page="/Services" class="@(IsActive("/services") ? "active" : "")">Services</a>
+            <a asp-page="/Gallery" class="@(IsActive("/gallery") ? "active" : "")">Gallery</a>
+            <a asp-page="/About" class="@(IsActive("/about") ? "active" : "")">About</a>
+            <a asp-page="/Complaint" class="pub-complaint @(IsActive("/complaint") ? "active" : "")"><i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>Report Complaint</a>
+            <a asp-page="/Contact" class="@(IsActive("/contact") ? "active" : "")">Contact</a>
+            <a asp-page="/Login" class="pub-login"><i class="bi bi-person-fill"></i>Login</a>
+        </div>
+    </div>
+</nav>

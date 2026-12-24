@@ -30,11 +30,10 @@
 </style>
 }
 
-<div class="main-content p-3 p-md-4">
-<div class="container-fluid">
+<div class="container-fluid px-0">
 
 <!-- Header -->
-<div class="d-flex justify-content-between align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
+<div class="d-flex justify-content-between align-items-center pt-1 pb-3 mb-4 border-bottom flex-wrap gap-2">
     <div>
         <h1 class="h4 fw-bold mb-0">
             <i class="bi bi-bank2 me-2" style="color:#b45309"></i>Agency Dashboard
@@ -43,10 +42,16 @@
             Welcome, <strong>@agName</strong> · @DateTime.Now.ToString("dddd, dd MMMM yyyy")
         </small>
     </div>
-    <a href="/Dashboard/Agency/PendingPayments" class="btn btn-warning rounded-pill btn-sm fw-semibold">
-        <i class="bi bi-hourglass-split me-1"></i>
-        Pending (@Model.PendingFinalPayment)
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/Dashboard/Agency/PendingPayments" class="btn btn-warning rounded-pill btn-sm fw-semibold">
+            <i class="bi bi-hourglass-split me-1"></i>
+            Pending Payments (@(Model.MahberatBilledCount + Model.PrivateBilledCount + Model.PendingFinalPayment))
+        </a>
+        <a href="/Dashboard/Agency/OutsourcePricing" class="btn btn-outline-primary rounded-pill btn-sm fw-semibold">
+            <i class="bi bi-signpost-split me-1"></i>
+            Outsource (@Model.OutsourceBilledCount)
+        </a>
+    </div>
 </div>
 
 <!-- KPIs -->
@@ -104,6 +109,52 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Unified Payment Streams -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <a href="/Dashboard/Agency/PendingPayments#tabMahberat" class="text-decoration-none">
+            <div class="card kpi shadow-sm h-100 border-start border-4 border-success">
+                <div class="card-body py-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark"><i class="bi bi-people-fill text-success me-1"></i>Mahberat Receipts</span>
+                        <span class="badge bg-primary rounded-pill">@Model.MahberatBilledCount Billed</span>
+                    </div>
+                    <div class="fw-bold text-success fs-5">@Model.MahberatBilledNet.ToString("N2") <span class="fs-6 fw-normal text-muted">ETB due</span></div>
+                    <div class="small text-muted mt-1">@Model.MahberatPaidCount paid (@Model.MahberatPaidNet.ToString("N2") ETB)</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a href="/Dashboard/Agency/PendingPayments#tabPrivate" class="text-decoration-none">
+            <div class="card kpi shadow-sm h-100 border-start border-4 border-info">
+                <div class="card-body py-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark"><i class="bi bi-briefcase-fill text-info me-1"></i>Private Company</span>
+                        <span class="badge bg-info text-dark rounded-pill">@Model.PrivateBilledCount Billed</span>
+                    </div>
+                    <div class="fw-bold text-info fs-5">@Model.PrivateBilledNet.ToString("N2") <span class="fs-6 fw-normal text-muted">ETB due</span></div>
+                    <div class="small text-muted mt-1">@Model.PrivatePaidCount paid (@Model.PrivatePaidNet.ToString("N2") ETB)</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a href="/Dashboard/Agency/OutsourcePricing" class="text-decoration-none">
+            <div class="card kpi shadow-sm h-100 border-start border-4 border-warning">
+                <div class="card-body py-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark"><i class="bi bi-signpost-split text-warning me-1"></i>Outsource Transport</span>
+                        <span class="badge bg-warning text-dark rounded-pill">@Model.OutsourceBilledCount Billed</span>
+                    </div>
+                    <div class="fw-bold text-dark fs-5">@Model.OutsourceBilledKg.ToString("N2") <span class="fs-6 fw-normal text-muted">kg due</span></div>
+                    <div class="small text-muted mt-1">@Model.OutsourcePaidCount paid trips · Manage route rates</div>
+                </div>
+            </div>
+        </a>
     </div>
 </div>
 
@@ -233,7 +284,6 @@
     </div>
 </div>
 
-</div>
 </div>
 
 <!-- ══ Final Pay Modal ══ -->

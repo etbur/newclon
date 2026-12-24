@@ -29,26 +29,35 @@
                  : currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
 }
 
-<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn"
+<button class="sidebar-toggle-btn d-none d-md-flex"
         onclick="toggleSidebarCollapse()" title="Expand / Collapse">
-    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+    <i class="bi bi-chevron-left sidebar-toggle-icon"></i>
 </button>
 
 <div class="sidebar-scroll pt-2" style="height:100%;overflow-y:auto;overflow-x:hidden">
 
     <!-- Brand -->
-    <div class="sidebar-logo-area pb-2 mb-1 border-bottom d-flex align-items-center gap-2 px-3"
-         style="min-height:54px">
+    <div class="sidebar-logo-area pb-2 mb-2 border-bottom d-flex align-items-center gap-2 px-3"
+         style="min-height:50px">
         <div class="flex-shrink-0 d-flex align-items-center justify-content-center rounded-circle"
-             style="width:36px;height:36px;background:@accentBg">
-            <i class="bi bi-person-hearts" style="color:@accentColor;font-size:1.1rem"></i>
+             style="width:32px;height:32px;background:@accentBg">
+            <i class="bi bi-person-hearts" style="color:@accentColor;font-size:1rem"></i>
         </div>
         <div class="sidebar-brand-text" style="min-width:0">
-            <div class="text-white fw-bold" style="font-size:.9rem;line-height:1.2">@brandTitle</div>
-            <div style="font-size:.65rem;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            <div class="text-white fw-bold" style="font-size:.82rem;line-height:1.2">@brandTitle</div>
+            <div style="font-size:.6rem;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
                 @brandSub
             </div>
         </div>
+    </div>
+
+    <!-- Live Date & Time -->
+    <div class="sidebar-brand-text mx-2 mb-2 px-2 py-1 rounded-3"
+         style="background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14)">
+        <div class="d-flex align-items-center justify-content-between text-white" style="font-size:.73rem;font-weight:700;font-variant-numeric:tabular-nums">
+            <span><i class="bi bi-clock me-1 text-warning"></i><span class="hr-sb-time">@DateTime.Now.ToString("hh:mm:ss tt")</span></span>
+        </div>
+        <div class="text-white-50 hr-sb-date" style="font-size:.62rem">@DateTime.Now.ToString("ddd, dd MMM yyyy")</div>
     </div>
 
     <!-- Nav — flat, no category labels -->
@@ -201,16 +210,31 @@
 <script>
 (function () {
     var collapsed = localStorage.getItem('sidebarCollapsed') === '1';
-    if (collapsed) _applyCollapse(true);
     function _applyCollapse(c) {
-        var b = document.body, ic = document.getElementById('sidebarToggleIcon');
+        var b = document.body;
         c ? b.classList.add('sidebar-collapsed') : b.classList.remove('sidebar-collapsed');
-        if (ic) { ic.className = c ? 'bi bi-chevron-right' : 'bi bi-chevron-left'; }
+        document.querySelectorAll('.sidebar-toggle-icon').forEach(function (ic) {
+            ic.className = c ? 'bi bi-chevron-right sidebar-toggle-icon' : 'bi bi-chevron-left sidebar-toggle-icon';
+        });
     }
+    _applyCollapse(collapsed);
     window.toggleSidebarCollapse = function () {
         var c = !document.body.classList.contains('sidebar-collapsed');
         _applyCollapse(c);
         localStorage.setItem('sidebarCollapsed', c ? '1' : '0');
     };
+
+    if (!window.__hrClockStarted) {
+        window.__hrClockStarted = true;
+        function tickHrClock() {
+            var now = new Date();
+            var tStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            var dStr = now.toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+            document.querySelectorAll('.hr-sb-time').forEach(function (el) { el.textContent = tStr; });
+            document.querySelectorAll('.hr-sb-date').forEach(function (el) { el.textContent = dStr; });
+        }
+        tickHrClock();
+        setInterval(tickHrClock, 1000);
+    }
 })();
 </script>

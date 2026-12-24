@@ -860,8 +860,8 @@ function updateFileName(input) {
 }
 
 // Drag & drop enhancement for modal
-const dropZone = document.getElementById('dropZone');
-const fileInput = document.getElementById('fileInput');
+var dropZone = document.getElementById('dropZone');
+var fileInput = document.getElementById('fileInput');
 
 if (dropZone && fileInput) {
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {

@@ -220,6 +220,7 @@
                                     </td>
                                     <td class="text-center">
                                         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-details"
+                                                onclick="event.stopPropagation(); openDriverDetail(this.dataset.driver, this.dataset.plate, this.dataset.receipts);"
                                                 data-driver="@Html.Raw(safeDriver)"
                                                 data-plate="@Html.Raw(safePlate)"
                                                 data-receipts="@Html.Raw(rcpJson.Replace("\"", "&quot;"))">
@@ -243,11 +244,29 @@
     <!-- ══ Driver Detail Modal ══ -->
     <style>
         @@media (min-width: 992px) {
-            #driverDetailModal .modal-dialog {
-                margin: 1.25rem 1.25rem 1.25rem 272px !important;
-                max-width: calc(100vw - 292px) !important;
-                width: calc(100vw - 292px) !important;
+            #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem 1.25rem 1.25rem 195px !important;
+                max-width: calc(100vw - 215px) !important;
+                width: calc(100vw - 215px) !important;
+                transition: margin-left .25s ease, width .25s ease, max-width .25s ease;
             }
+            body.sidebar-collapsed #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem 1.25rem 1.25rem 76px !important;
+                max-width: calc(100vw - 96px) !important;
+                width: calc(100vw - 96px) !important;
+            }
+            body.staff-full-mode #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+                margin: 1.25rem auto !important;
+                max-width: calc(100vw - 40px) !important;
+                width: calc(100vw - 40px) !important;
+            }
+        }
+        #driverDetailModal.show { z-index: 2050 !important; }
+        #driverDetailModal .modal-dialog.modal-fullscreen {
+            margin: 0 !important;
+            max-width: 100vw !important;
+            width: 100vw !important;
+            height: 100vh !important;
         }
         @@media (max-width: 991.98px) {
             #driverDetailModal .modal-dialog {
@@ -263,6 +282,12 @@
                     <div>
                         <h5 class="modal-title mb-0"><i class="bi bi-person-circle me-2"></i><span id="ddDriverName"></span></h5>
                         <small class="opacity-75" id="ddPlate"></small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                                onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                            <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                        </button>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
@@ -283,6 +308,7 @@
                                     <th class="text-end">KG</th>
                                     <th class="text-end">Price/KG</th>
                                     <th class="text-end">Total (ETB)</th>
+                                    <th>Image</th>
                                     <th class="text-center">Status</th>
                                     <th class="text-center">Actions</th>
                                 </tr>
@@ -514,16 +540,13 @@
     <input type="hidden" name="ids" id="_payAllIds" value="" />
 </form>
 
-@section Styles {
 <style>
 .form-select:focus, .form-control:focus {
     border-color: #db2777;
     box-shadow: 0 0 0 0.2rem rgba(219,39,119,.2);
 }
 </style>
-}
 
-@section Scripts {
 <script>
 // ── Live filter ──────────────────────────────────────────────────────────────
 function applyLiveFilter() {
@@ -704,9 +727,9 @@ function payAllBilled(ids) {
 // ══ Driver Detail Popup ══════════════════════════════════════════════════════
 var _ddReceipts = [], _ddFiltered = [];
 
-const STATUS_APPROVED = ['Approved', 'Billed'];
-const STATUS_PAID     = ['Paid','Closed'];
-const STATUS_PENDING  = ['Pending','Registered'];
+var STATUS_APPROVED = ['Approved', 'Billed'];
+var STATUS_PAID     = ['Paid','Closed'];
+var STATUS_PENDING  = ['Pending','Registered'];
 
 function statusBadge(s) {
     const map = {
@@ -733,12 +756,17 @@ function fmtPrice(n) {
 }
 
 function openDriverDetail(driverName, plate, jsonStr) {
-    if (typeof jsonStr === 'string' && jsonStr.includes('&')) {
+    if (typeof jsonStr === 'string' && jsonStr.indexOf('&') !== -1) {
         var txt = document.createElement('textarea');
         txt.innerHTML = jsonStr;
         jsonStr = txt.value;
     }
-    _ddReceipts = JSON.parse(jsonStr);
+    try {
+        _ddReceipts = typeof jsonStr === 'string' ? JSON.parse(jsonStr || '[]') : (jsonStr || []);
+    } catch (err) {
+        console.error('[OutsourceReceipt.openDriverDetail] JSON parse error:', err);
+        _ddReceipts = [];
+    }
 
     var approved = _ddReceipts.filter(r => STATUS_APPROVED.includes(r.status));
     var paid     = _ddReceipts.filter(r => STATUS_PAID.includes(r.status));
@@ -793,7 +821,8 @@ function openDriverDetail(driverName, plate, jsonStr) {
     } else { stmtBtn.style.display = 'none'; }
     document.querySelectorAll('#ddTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.ddTab === 'all'));
     ddSwitchTab('all');
-    new bootstrap.Modal(document.getElementById('driverDetailModal')).show();
+    var modalEl = document.getElementById('driverDetailModal');
+    if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 function getDDFeeParams() {
@@ -1041,7 +1070,7 @@ function renderDDTable() {
     var tbody = document.getElementById('ddTableBody');
     var tfoot = document.getElementById('ddTableFoot');
     if (!_ddFiltered.length) {
-        tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">No receipts in this category</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" class="text-center text-muted py-4">No receipts in this category</td></tr>';
         if (tfoot) tfoot.innerHTML = '';
         return;
     }
@@ -1064,6 +1093,10 @@ function renderDDTable() {
         var effTotal = (r.total && r.total > 0) ? r.total : ((r.kg || 0) * effPrice);
         var priceCell = `${fmtPrice(effPrice)} ETB/kg`;
         var totalCell = `${fmt(effTotal)} ETB`;
+        var firstImg  = (r.image_url || '').split(',')[0].trim();
+        var imgCell   = firstImg
+            ? `<a href="${firstImg}" target="_blank" title="View Receipt Image"><img src="${firstImg}" style="height:30px;width:38px;object-fit:cover;border-radius:4px;border:1px solid #dee2e6" onerror="this.onerror=null;this.outerHTML='<span class=\\'badge bg-light text-secondary border\\'>Image</span>'"/></a>`
+            : '<span class="text-muted small">—</span>';
 
         return `<tr class="${isApproved ? '' : 'table-light text-muted'}">
             <td class="text-nowrap"><span class="badge bg-light text-dark border fw-bold" style="font-size:.75rem">${r.receipt_number}</span></td>
@@ -1075,6 +1108,7 @@ function renderDDTable() {
             <td class="text-end text-nowrap">${fmt(r.kg)} kg</td>
             <td class="text-end text-nowrap text-muted">${priceCell}</td>
             <td class="text-end text-nowrap fw-semibold">${totalCell}</td>
+            <td class="text-nowrap">${imgCell}</td>
             <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
             <td class="text-center text-nowrap">${pendingNote}${editBtn}${billBtn}${invoiceBtn}</td>
         </tr>`;
@@ -1102,7 +1136,7 @@ function renderDDTable() {
                 <td class="text-end py-2 fw-bold text-success text-nowrap" style="font-size:1rem">
                     ${fmt(totAmt)} ETB
                 </td>
-                <td colspan="2"></td>
+                <td colspan="3"></td>
             </tr>`;
     }
 }
@@ -1114,21 +1148,27 @@ document.addEventListener('DOMContentLoaded', function() {
         el.addEventListener('input',  applyLiveFilter);
     });
 
-    document.querySelectorAll('.driver-row').forEach(function(row) {
-        row.addEventListener('click', function(e) {
-            if (e.target.closest('.btn-details')) return;
-            var receiptsJson = row.dataset.receipts;
-            if (receiptsJson) openDriverDetail(row.dataset.driver, row.dataset.plate, receiptsJson);
+    if (!window.__staffReceiptDelegatedClick) {
+        window.__staffReceiptDelegatedClick = true;
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.btn-details');
+            if (btn) {
+                e.stopPropagation();
+                var receiptsJson = btn.dataset.receipts;
+                if (receiptsJson && typeof openDriverDetail === 'function') {
+                    openDriverDetail(btn.dataset.driver, btn.dataset.plate, receiptsJson);
+                }
+                return;
+            }
+            var row = e.target.closest('.driver-row');
+            if (row && !e.target.closest('button, a, input, select')) {
+                var rJson = row.dataset.receipts;
+                if (rJson && typeof openDriverDetail === 'function') {
+                    openDriverDetail(row.dataset.driver, row.dataset.plate, rJson);
+                }
+            }
         });
-    });
-
-    document.querySelectorAll('.btn-details').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            var receiptsJson = btn.dataset.receipts;
-            if (receiptsJson) openDriverDetail(btn.dataset.driver, btn.dataset.plate, receiptsJson);
-        });
-    });
+    }
 
     osCalcTotal();
     @if (isEditMode || Model.FromApproval == "true") {
@@ -1143,4 +1183,3 @@ function osCalcTotal() {
     if (el) el.textContent = (kg * pr).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ETB';
 }
 </script>
-}

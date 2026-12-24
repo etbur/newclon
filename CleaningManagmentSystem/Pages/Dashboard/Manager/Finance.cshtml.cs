@@ -39,6 +39,22 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
         public int Count { get; set; }
     }
 
+    public class PaidReceiptItem
+    {
+        public int Id { get; set; }
+        public string SourceCategory { get; set; } = "";
+        public string ReceiptNumber { get; set; } = "";
+        public string EntityName { get; set; } = "";
+        public string WeredaName { get; set; } = "";
+        public string DriverName { get; set; } = "";
+        public string PlateNumber { get; set; } = "";
+        public string ReceiptDate { get; set; } = "";
+        public decimal Kilogram { get; set; }
+        public decimal Price { get; set; }
+        public decimal TotalAmount { get; set; }
+        public string Status { get; set; } = "";
+    }
+
     [IgnoreAntiforgeryToken]
     public class FinanceModel : PageModel
     {
@@ -47,6 +63,21 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
         public List<FinanceEntry> Entries { get; set; } = new();
         public List<WeredaOption> Weredas { get; set; } = new();
         public List<CategoryBreakdown> ExpenseCategories { get; set; } = new();
+
+        // ── Paid Receipts categorized by Mahberat & Outsource ─────────────────
+        public List<PaidReceiptItem> PaidReceipts { get; set; } = new();
+        public int MahberatPaidCount { get; set; }
+        public decimal MahberatPaidKg { get; set; }
+        public decimal MahberatPaidTotal { get; set; }
+        public int OutsourcePaidCount { get; set; }
+        public decimal OutsourcePaidKg { get; set; }
+        public decimal OutsourcePaidTotal { get; set; }
+        public int PrivatePaidCount { get; set; }
+        public decimal PrivatePaidKg { get; set; }
+        public decimal PrivatePaidTotal { get; set; }
+        public int TotalPaidReceiptsCount => PaidReceipts.Count;
+        public decimal TotalPaidReceiptsKg => PaidReceipts.Sum(r => r.Kilogram);
+        public decimal TotalPaidReceiptsAmount => PaidReceipts.Sum(r => r.TotalAmount);
 
         public decimal TotalIncome { get; set; }
         public decimal TotalExpense { get; set; }
@@ -91,11 +122,102 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
             EnsureTableSchema();
             LoadWeredas();
             LoadEntries();
+            LoadPaidReceipts();
             return Page();
         }
 
+        private void LoadPaidReceipts()
+        {
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                var defRateRaw = db.QueryFirstOrDefault<string>(
+                    "SELECT setting_value FROM system_settings WHERE setting_key IN ('DefaultPricePerKg','price_per_kg') ORDER BY FIELD(setting_key,'DefaultPricePerKg','price_per_kg') LIMIT 1");
+                decimal defRate = 1.7m;
+                if (decimal.TryParse(defRateRaw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var dr) && dr > 0m)
+                    defRate = dr;
+
+                var sql = @"
+                    SELECT id AS Id,
+                           'Mahberat' AS SourceCategory,
+                           COALESCE(NULLIF(TRIM(receipt_number), ''), CONCAT('SR-', id)) AS ReceiptNumber,
+                           COALESCE(NULLIF(TRIM(mahberat_name), ''), 'Mahberat') AS EntityName,
+                           COALESCE(wereda_name, '') AS WeredaName,
+                           COALESCE(driver_name, '') AS DriverName,
+                           COALESCE(plate_number, '') AS PlateNumber,
+                           DATE_FORMAT(receipt_date, '%Y-%m-%d') AS ReceiptDate,
+                           COALESCE(kilogram, 0) AS Kilogram,
+                           COALESCE(NULLIF(price, 0), @DefRate) AS Price,
+                           ROUND(COALESCE(NULLIF(total_price, 0), COALESCE(kilogram, 0) * COALESCE(NULLIF(price, 0), @DefRate)), 2) AS TotalAmount,
+                           COALESCE(status, 'Paid') AS Status
+                    FROM staff_receipts
+                    WHERE status IN ('Paid', 'Closed')
+
+                    UNION ALL
+
+                    SELECT id AS Id,
+                           'Outsource' AS SourceCategory,
+                           COALESCE(NULLIF(TRIM(receipt_number), ''), CONCAT('OR-', id)) AS ReceiptNumber,
+                           COALESCE(NULLIF(TRIM(company_name), ''), 'Outsource Company') AS EntityName,
+                           COALESCE(wereda_name, '') AS WeredaName,
+                           COALESCE(driver_name, '') AS DriverName,
+                           COALESCE(plate_number, '') AS PlateNumber,
+                           DATE_FORMAT(receipt_date, '%Y-%m-%d') AS ReceiptDate,
+                           COALESCE(kilogram, 0) AS Kilogram,
+                           COALESCE(NULLIF(price, 0), @DefRate) AS Price,
+                           ROUND(COALESCE(kilogram, 0) * COALESCE(NULLIF(price, 0), @DefRate), 2) AS TotalAmount,
+                           COALESCE(status, 'Paid') AS Status
+                    FROM outsource_receipts
+                    WHERE status IN ('Paid', 'Closed')
+
+                    UNION ALL
+
+                    SELECT id AS Id,
+                           'Private' AS SourceCategory,
+                           COALESCE(NULLIF(TRIM(receipt_number), ''), CONCAT('PR-', id)) AS ReceiptNumber,
+                           COALESCE(NULLIF(TRIM(company_name), ''), 'Private Company') AS EntityName,
+                           COALESCE(wereda_name, '') AS WeredaName,
+                           COALESCE(driver_name, '') AS DriverName,
+                           COALESCE(plate_number, '') AS PlateNumber,
+                           DATE_FORMAT(receipt_date, '%Y-%m-%d') AS ReceiptDate,
+                           COALESCE(kilogram, 0) AS Kilogram,
+                           COALESCE(NULLIF(price, 0), @DefRate) AS Price,
+                           ROUND(COALESCE(NULLIF(total_amount, 0), COALESCE(kilogram, 0) * COALESCE(NULLIF(price, 0), @DefRate)), 2) AS TotalAmount,
+                           COALESCE(status, 'Paid') AS Status
+                    FROM private_company_receipts
+                    WHERE status IN ('Paid', 'Closed')
+
+                    ORDER BY ReceiptDate DESC, SourceCategory ASC, Id DESC";
+
+                PaidReceipts = db.Query<PaidReceiptItem>(sql, new { DefRate = defRate }).ToList();
+
+                var mah = PaidReceipts.Where(r => r.SourceCategory == "Mahberat").ToList();
+                MahberatPaidCount = mah.Count;
+                MahberatPaidKg    = mah.Sum(r => r.Kilogram);
+                MahberatPaidTotal = mah.Sum(r => r.TotalAmount);
+
+                var outs = PaidReceipts.Where(r => r.SourceCategory == "Outsource").ToList();
+                OutsourcePaidCount = outs.Count;
+                OutsourcePaidKg    = outs.Sum(r => r.Kilogram);
+                OutsourcePaidTotal = outs.Sum(r => r.TotalAmount);
+
+                var priv = PaidReceipts.Where(r => r.SourceCategory == "Private").ToList();
+                PrivatePaidCount = priv.Count;
+                PrivatePaidKg    = priv.Sum(r => r.Kilogram);
+                PrivatePaidTotal = priv.Sum(r => r.TotalAmount);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Manager.Finance.LoadPaidReceipts] {ex.Message}");
+                PaidReceipts = new();
+            }
+        }
+
+        private static volatile bool _financeTableEnsured;
+
         private void EnsureTableSchema()
         {
+            if (_financeTableEnsured) return;
             try
             {
                 using var db = new MySqlConnection(_cs);
@@ -118,6 +240,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Manager
                         created_at     DATETIME     DEFAULT NOW(),
                         updated_at     DATETIME     DEFAULT NOW() ON UPDATE NOW()
                     )");
+                _financeTableEnsured = true;
             }
             catch { }
         }

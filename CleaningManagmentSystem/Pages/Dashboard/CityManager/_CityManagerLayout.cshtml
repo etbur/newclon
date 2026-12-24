@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = "/Pages/Shared/_RootLayout.cshtml";
 }
 
@@ -7,9 +7,14 @@
 <!-- Desktop Navbar -->
 <nav class="navbar navbar-dark dashboard-navbar fixed-top">
     <div class="container-fluid">
-        <a class="navbar-brand" href="/Dashboard/CityManager/Index">
-            <i class="bi bi-building-fill-gear"></i> Addis Ababa City
-        </a>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-light d-md-none" type="button" onclick="toggleSidebar()" aria-label="Toggle Menu">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            <a class="navbar-brand" href="/Dashboard/CityManager/Index">
+                <i class="bi bi-building-fill-gear"></i> Addis Ababa City
+            </a>
+        </div>
         <div class="nav-user">
             <div class="gt-nav-wrap me-2"><div id="google_translate_element"></div></div>
             @{ var _cmPhoto = Context.Session.GetString("UserPhoto") ?? ""; }
@@ -66,7 +71,7 @@
 </nav>
 
 <!-- Mobile Sidebar -->
-<nav id="sidebarMenu" class="sidebar d-lg-none">
+<nav id="sidebarMenu" class="sidebar d-md-none">
     @await Html.PartialAsync("/Pages/Dashboard/CityManager/_Sidebar.cshtml")
 </nav>
 
@@ -76,7 +81,7 @@
 </nav>
 
 <!-- Main Content -->
-<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" id="cityMgrMain">
     @RenderBody()
 </main>
 
@@ -87,11 +92,32 @@
     }
     document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(link) {
         link.addEventListener('click', function() {
-            if (window.innerWidth < 992) toggleSidebar();
+            if (window.innerWidth < 768) toggleSidebar();
         });
     });
 </script>
+<script src="~/js/spa-nav.js" asp-append-version="true"></script>
+<script>
+    if (typeof window.initSpaSidebarNav === 'function') {
+        window.initSpaSidebarNav({
+            mainId: 'cityMgrMain',
+            linkSelector: '.sidebar a.nav-link',
+            stylesContainerId: 'cityMgrPageStyles',
+            stylesStart: '<!-- spa-page-styles-start -->',
+            stylesEnd: '<!-- spa-page-styles-end -->',
+            scriptsStart: '<!-- spa-page-scripts-start -->',
+            scriptsEnd: '<!-- spa-page-scripts-end -->',
+            rootPaths: ['/dashboard/citymanager']
+        });
+    }
+</script>
 
 @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
+<div id="cityMgrPageStyles">
+<!-- spa-page-styles-start -->
 @await RenderSectionAsync("Styles",   required: false)
+<!-- spa-page-styles-end -->
+</div>
+<!-- spa-page-scripts-start -->
 @await RenderSectionAsync("Scripts",  required: false)
+<!-- spa-page-scripts-end -->

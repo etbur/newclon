@@ -1,0 +1,368 @@
+@page
+@model CleaningManagmentSystem.Pages.Dashboard.Agency.TransportRoutesModel
+@{
+    Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
+    ViewData["Title"] = "All Transport & Active Routes";
+
+    string StatusBadge(string s) => (s ?? "") switch {
+        "PendingDispatcher"      => "bg-secondary",
+        "DriverAssigned"         => "bg-info text-dark",
+        "DriverAccepted"         => "bg-info text-dark",
+        "PickedUp"               => "bg-warning text-dark",
+        "MahberatApprovedPickup" => "bg-warning text-dark",
+        "ReceiptSubmitted"       => "bg-primary",
+        "MahberatVerified"       => "bg-primary",
+        "StaffApproved"          => "bg-primary",
+        "Paid"                   => "bg-success",
+        "AgencyFinalPayment"     => "bg-success",
+        "Closed"                 => "bg-dark",
+        _                        => "bg-danger"
+    };
+
+    string StatusBucket(string s)
+    {
+        if (s is "Paid" or "AgencyFinalPayment" or "Closed") return "done";
+        if (s.Contains("Reject", StringComparison.OrdinalIgnoreCase)) return "rejected";
+        return "active";
+    }
+}
+
+@section Styles {
+<style>
+    @@page { size: landscape; margin: 8mm; }
+    @@media print {
+        .no-print, .sidebar, .dashboard-navbar, .sidebar-backdrop { display: none !important; }
+        .agency-main { margin-left: 0 !important; width: 100% !important; padding: 0 !important; }
+    }
+    .tr-hero { background: linear-gradient(135deg, #0f172a, #1e293b); border-radius: 16px; color: #fff; padding: 20px 24px; }
+    .tr-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 18px; height: 100%; box-shadow: 0 2px 6px rgba(15,23,42,.04); }
+    .tr-kpi .lbl { font-size: .7rem; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: .04em; }
+    .tr-kpi .val { font-size: 1.3rem; font-weight: 800; margin-top: 2px; }
+    .tr-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 2px 8px rgba(15,23,42,.04); }
+</style>
+}
+
+<div class="container-fluid px-0">
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert @(Model.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show rounded-3 py-2 mb-3 no-print">
+            <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2"></i>@Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Header -->
+    <div class="tr-hero mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-truck text-info me-2"></i>All Transport &amp; Active Routes</h1>
+            <div class="small text-white-50">
+                Complete city-wide visibility of all transport requests, live route paths, and active route rate configurations.
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <a href="/Dashboard/Agency/OutsourcePricing" class="btn btn-sm btn-outline-light rounded-pill px-3">
+                <i class="bi bi-signpost-split me-1"></i>Configure Routes
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="toggleAgencyFullMode()">
+                <i class="bi bi-arrows-fullscreen me-1"></i>Full Mode
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="exportTrCsv()">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Print
+            </button>
+        </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="tr-kpi">
+                <div class="lbl">All Transport Requests</div>
+                <div class="val text-primary">@Model.TotalCount.ToString("N0") <span class="fs-6 fw-normal text-muted">trip(s)</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="tr-kpi">
+                <div class="lbl">Active / In-Progress</div>
+                <div class="val text-warning">@Model.ActiveCount.ToString("N0") <span class="fs-6 fw-normal text-muted">live</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="tr-kpi">
+                <div class="lbl">Paid / Closed</div>
+                <div class="val text-success">@Model.ClosedCount.ToString("N0") <span class="fs-6 fw-normal text-muted">(@Model.TotalCost.ToString("N0") ETB)</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="tr-kpi">
+                <div class="lbl">Route Paths (Active / Live)</div>
+                <div class="val text-info">@Model.ActiveRoutes <span class="fs-6 fw-normal text-muted">active / @Model.LiveRoutePaths.Count live</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <form method="get" class="row g-2 mb-3 align-items-end no-print">
+        <div class="col-12 col-md-3">
+            <select name="SubCityId" class="form-select form-select-sm rounded-3">
+                <option value="">— All Sub-Cities —</option>
+                @foreach (var sc in Model.SubCities)
+                {
+                    if (Model.SubCityId == (int)sc.id) { <option value="@sc.id" selected>@sc.name</option> }
+                    else { <option value="@sc.id">@sc.name</option> }
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <input type="date" name="DateFrom" value="@Model.DateFrom" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-6 col-md-2">
+            <input type="date" name="DateTo" value="@Model.DateTo" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-6 col-md-2">
+            <button type="submit" class="btn btn-primary btn-sm rounded-3 w-100"><i class="bi bi-funnel me-1"></i>Filter</button>
+        </div>
+        <div class="col-6 col-md-1">
+            <a href="/Dashboard/Agency/TransportRoutes" class="btn btn-outline-secondary btn-sm rounded-3 w-100">Reset</a>
+        </div>
+    </form>
+
+    <!-- Tabs -->
+    <ul class="nav nav-pills gap-2 mb-3 no-print" id="trTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#tabAllTransport" type="button">
+                <i class="bi bi-truck me-1"></i>All Transport <span class="badge bg-primary ms-1">@Model.Requests.Count</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#tabLiveRoutes" type="button">
+                <i class="bi bi-signpost-2 me-1"></i>Live Route Paths <span class="badge bg-info text-dark ms-1">@Model.LiveRoutePaths.Count</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#tabConfiguredRoutes" type="button">
+                <i class="bi bi-map me-1"></i>Configured Route Rates <span class="badge bg-success ms-1">@Model.ActiveRoutes Active</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- TAB 1: ALL TRANSPORT -->
+        <div class="tab-pane fade show active" id="tabAllTransport">
+            <div class="tr-card">
+                <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2 no-print">
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-dark active tr-st-btn" onclick="setTrBucket('all', this)">All (@Model.TotalCount)</button>
+                        <button type="button" class="btn btn-outline-dark tr-st-btn" onclick="setTrBucket('active', this)">Active (@Model.ActiveCount)</button>
+                        <button type="button" class="btn btn-outline-dark tr-st-btn" onclick="setTrBucket('done', this)">Paid / Closed (@Model.ClosedCount)</button>
+                        <button type="button" class="btn btn-outline-dark tr-st-btn" onclick="setTrBucket('rejected', this)">Rejected</button>
+                    </div>
+                    <input type="text" id="trSearch" class="form-control form-control-sm" style="max-width:240px" placeholder="Search request, route, driver..." oninput="applyTrFilters()" />
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Request #</th>
+                                <th>Sub-City</th>
+                                <th>Route Path (Pickup &rarr; Destination)</th>
+                                <th>Driver / Plate</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Cost (ETB)</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end pe-3">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trBody">
+                            @if (!Model.Requests.Any())
+                            {
+                                <tr><td colspan="8" class="text-center text-muted py-4">No transport requests found.</td></tr>
+                            }
+                            @foreach (var r in Model.Requests)
+                            {
+                                string st = (string)(r.status ?? "");
+                                string bkt = StatusBucket(st);
+                                string q = $"{r.request_number} {r.sub_city_name} {r.pickup_location} {r.destination} {r.driver_name} {r.vehicle_plate} {st}".ToLower();
+                                <tr class="tr-row" data-bucket="@bkt" data-search="@q">
+                                    <td class="ps-3 fw-semibold" style="font-family:monospace;color:#6366f1">@r.request_number</td>
+                                    <td><span class="badge bg-primary" style="font-size:.6rem">@r.sub_city_code</span> <span class="small">@r.sub_city_name</span></td>
+                                    <td><strong>@r.pickup_location</strong> &rarr; <strong>@r.destination</strong></td>
+                                    <td class="small">@(string.IsNullOrEmpty((string?)r.driver_name) ? "—" : r.driver_name) <span class="text-muted">@r.vehicle_plate</span></td>
+                                    <td class="text-end">@(r.actual_kilogram != null ? ((decimal)r.actual_kilogram).ToString("N1") : "—")</td>
+                                    <td class="text-end fw-bold text-success">@(r.transport_cost != null ? ((decimal)r.transport_cost).ToString("N2") : "—")</td>
+                                    <td class="text-center"><span class="badge @StatusBadge(st)">@st</span></td>
+                                    <td class="text-end pe-3 text-muted small">@((DateTime)r.created_at).ToString("dd MMM yyyy")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: LIVE ROUTE PATHS -->
+        <div class="tab-pane fade" id="tabLiveRoutes">
+            <div class="tr-card">
+                <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h6 class="mb-0 fw-bold"><i class="bi bi-signpost-2 me-2 text-info"></i>Live Transport Route Paths</h6>
+                        <small class="text-muted">All active and historical Pickup &rarr; Destination paths across transport requests.</small>
+                    </div>
+                    <input type="text" id="lrSearch" class="form-control form-control-sm no-print" style="max-width:220px" placeholder="Search route path..." oninput="filterRows('lrBody', 'lr-row', this.value)" />
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Pickup Location</th>
+                                <th>Destination</th>
+                                <th class="text-center">Total Trips</th>
+                                <th class="text-center">Active</th>
+                                <th class="text-center">Paid / Closed</th>
+                                <th class="text-end">Total KG</th>
+                                <th class="text-end">Total Cost (ETB)</th>
+                                <th class="text-center pe-3">Route Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lrBody">
+                            @if (!Model.LiveRoutePaths.Any())
+                            {
+                                <tr><td colspan="8" class="text-center text-muted py-4">No route paths recorded yet.</td></tr>
+                            }
+                            @foreach (var lp in Model.LiveRoutePaths)
+                            {
+                                bool cfg = (bool)lp.is_configured;
+                                <tr class="lr-row" data-search="@($"{lp.pickup_location} {lp.destination}".ToLower())">
+                                    <td class="ps-3 fw-semibold">@lp.pickup_location</td>
+                                    <td class="fw-semibold">@lp.destination</td>
+                                    <td class="text-center"><span class="badge bg-secondary rounded-pill">@lp.total_trips</span></td>
+                                    <td class="text-center">
+                                        @if ((int)lp.active_trips > 0) { <span class="badge bg-warning text-dark rounded-pill">@lp.active_trips Active</span> }
+                                        else { <span class="text-muted small">0</span> }
+                                    </td>
+                                    <td class="text-center"><span class="badge bg-success rounded-pill">@lp.done_trips</span></td>
+                                    <td class="text-end">@(((decimal)lp.total_kg).ToString("N1")) kg</td>
+                                    <td class="text-end fw-bold text-success">@(((decimal)lp.total_cost).ToString("N2"))</td>
+                                    <td class="text-center pe-3">
+                                        @if (cfg) { <span class="badge bg-success-subtle text-success border"><i class="bi bi-check-circle me-1"></i>Active Rate</span> }
+                                        else { <a href="/Dashboard/Agency/OutsourcePricing" class="badge bg-warning-subtle text-dark border text-decoration-none">Not Configured</a> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: CONFIGURED ROUTE RATES -->
+        <div class="tab-pane fade" id="tabConfiguredRoutes">
+            <div class="tr-card">
+                <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h6 class="mb-0 fw-bold"><i class="bi bi-map me-2 text-success"></i>Configured Route Paths &amp; Active Status</h6>
+                        <small class="text-muted">Activate or deactivate configured route pricing paths.</small>
+                    </div>
+                    <input type="text" class="form-control form-control-sm no-print" style="max-width:220px" placeholder="Search configured route..." oninput="filterRows('crBody', 'cr-row', this.value)" />
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.82rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Pickup Location</th>
+                                <th>Destination</th>
+                                <th class="text-end">Distance</th>
+                                <th class="text-end">Rate / km</th>
+                                <th class="text-end">Rate / kg</th>
+                                <th class="text-end">Base Fee</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end pe-3 no-print">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="crBody">
+                            @if (!Model.ConfiguredRoutes.Any())
+                            {
+                                <tr><td colspan="8" class="text-center text-muted py-4">No configured route rates yet.</td></tr>
+                            }
+                            @foreach (var cr in Model.ConfiguredRoutes)
+                            {
+                                bool isAct = Convert.ToInt32(cr.is_active ?? 0) == 1;
+                                <tr class="cr-row" data-search="@($"{cr.pickup_location} {cr.destination}".ToLower())">
+                                    <td class="ps-3 fw-semibold">@cr.pickup_location</td>
+                                    <td class="fw-semibold">@cr.destination</td>
+                                    <td class="text-end">@(((decimal)cr.distance_km).ToString("N2")) km</td>
+                                    <td class="text-end">@(((decimal)cr.rate_per_km).ToString("N2")) ETB</td>
+                                    <td class="text-end">@(((decimal)cr.rate_per_kg).ToString("N3")) ETB</td>
+                                    <td class="text-end">@(((decimal)cr.base_fee).ToString("N2")) ETB</td>
+                                    <td class="text-center">
+                                        @if (isAct) { <span class="badge bg-success rounded-pill">Active</span> }
+                                        else { <span class="badge bg-secondary rounded-pill">Inactive</span> }
+                                    </td>
+                                    <td class="text-end pe-3 no-print">
+                                        <form method="post" asp-page-handler="ToggleRoute" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@cr.id" />
+                                            <input type="hidden" name="active" value="@(isAct ? 0 : 1)" />
+                                            <button type="submit" class="btn btn-sm @(isAct ? "btn-outline-secondary" : "btn-outline-success") rounded-pill px-3">
+                                                @(isAct ? "Deactivate" : "Activate")
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+<script>
+    var _trBucket = 'all';
+    function setTrBucket(b, btn) {
+        _trBucket = b;
+        document.querySelectorAll('.tr-st-btn').forEach(x => {
+            x.classList.remove('btn-dark', 'active');
+            x.classList.add('btn-outline-dark');
+        });
+        btn.classList.remove('btn-outline-dark');
+        btn.classList.add('btn-dark', 'active');
+        applyTrFilters();
+    }
+    function applyTrFilters() {
+        var q = (document.getElementById('trSearch')?.value || '').toLowerCase().trim();
+        document.querySelectorAll('#trBody .tr-row').forEach(tr => {
+            var okB = _trBucket === 'all' || tr.dataset.bucket === _trBucket;
+            var okQ = !q || (tr.dataset.search || '').includes(q);
+            tr.style.display = (okB && okQ) ? '' : 'none';
+        });
+    }
+    function filterRows(tbodyId, cls, q) {
+        q = (q || '').toLowerCase().trim();
+        document.querySelectorAll('#' + tbodyId + ' .' + cls).forEach(tr => {
+            tr.style.display = (!q || (tr.dataset.search || '').includes(q)) ? '' : 'none';
+        });
+    }
+    function exportTrCsv() {
+        var activePane = document.querySelector('#trTabs ~ .tab-content .tab-pane.active');
+        var table = activePane ? activePane.querySelector('table') : null;
+        if (!table) return;
+        var rows = Array.from(table.querySelectorAll('tr')).filter(r => r.style.display !== 'none');
+        var csv = rows.map(r => {
+            var cells = Array.from(r.querySelectorAll('th,td')).filter(c => !c.classList.contains('no-print'));
+            return cells.map(c => '"' + (c.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"').join(',');
+        }).join('\r\n');
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'agency-transport-routes-' + new Date().toISOString().slice(0,10) + '.csv';
+        a.click();
+    }
+</script>
+}

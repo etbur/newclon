@@ -28,10 +28,10 @@ class AuthService extends ChangeNotifier {
   /// Called on app startup from SplashScreen.
   Future<bool> tryAutoLogin() async {
     _isAutoLoggingIn = true;
-    notifyListeners();
 
     try {
       final prefs = await SharedPreferences.getInstance();
+      notifyListeners();
       final remember = prefs.getBool(_keyRememberMe) ?? true;
       if (!remember) {
         _isAutoLoggingIn = false;

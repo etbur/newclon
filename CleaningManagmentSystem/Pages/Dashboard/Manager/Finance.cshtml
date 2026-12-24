@@ -568,6 +568,198 @@
     </div>
 </div>
 
+<!-- ════ PAID RECEIPTS (CATEGORIZED BY MAHBERAT & OUTSOURCE) ════════════════ -->
+<div class="fin-tbl-card mt-4 mb-4" id="paidReceiptsSection">
+    <div class="p-3 p-md-4 border-bottom bg-white">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+            <div>
+                <h5 class="fw-bold mb-1 text-dark">
+                    <i class="bi bi-receipt-cutoff text-success me-2"></i>Paid Receipts — Mahberat &amp; Outsource
+                </h5>
+                <div class="small text-muted">
+                    All paid &amp; closed receipts categorized by <strong>Mahberat</strong> and <strong>Outsource</strong>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-2">
+                    @Model.TotalPaidReceiptsCount Paid Receipts · @Model.TotalPaidReceiptsAmount.ToString("N2") ETB
+                </span>
+            </div>
+        </div>
+
+        <!-- Category KPI Strip -->
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 border bg-primary bg-opacity-10 border-primary border-opacity-25 h-100">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small fw-bold text-primary text-uppercase"><i class="bi bi-people-fill me-1"></i>Mahberat Paid</span>
+                        <span class="badge bg-primary rounded-pill">@Model.MahberatPaidCount</span>
+                    </div>
+                    <div class="fs-5 fw-bold text-dark mt-1">@Model.MahberatPaidTotal.ToString("N2") <span class="fs-6 fw-normal text-muted">ETB</span></div>
+                    <div class="small text-muted">@Model.MahberatPaidKg.ToString("N1") kg</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 border h-100" style="background:rgba(111,66,193,.08);border-color:rgba(111,66,193,.25)!important">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small fw-bold text-uppercase" style="color:#6f42c1"><i class="bi bi-building me-1"></i>Outsource Paid</span>
+                        <span class="badge rounded-pill text-white" style="background:#6f42c1">@Model.OutsourcePaidCount</span>
+                    </div>
+                    <div class="fs-5 fw-bold text-dark mt-1">@Model.OutsourcePaidTotal.ToString("N2") <span class="fs-6 fw-normal text-muted">ETB</span></div>
+                    <div class="small text-muted">@Model.OutsourcePaidKg.ToString("N1") kg</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 border bg-success bg-opacity-10 border-success border-opacity-25 h-100">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small fw-bold text-success text-uppercase"><i class="bi bi-cash-stack me-1"></i>Total Paid</span>
+                        <span class="badge bg-success rounded-pill">@Model.TotalPaidReceiptsCount</span>
+                    </div>
+                    <div class="fs-5 fw-bold text-success mt-1">@Model.TotalPaidReceiptsAmount.ToString("N2") <span class="fs-6 fw-normal text-muted">ETB</span></div>
+                    <div class="small text-muted">@Model.TotalPaidReceiptsKg.ToString("N1") kg</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category Filter Pills & Search -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-1 flex-wrap" id="paidCatTabs">
+                <button type="button" class="type-tab-btn active" data-pcat="All" onclick="filterPaidReceipts('All', this)">
+                    All Paid <span class="badge bg-secondary ms-1">@Model.TotalPaidReceiptsCount</span>
+                </button>
+                <button type="button" class="type-tab-btn" data-pcat="Mahberat" onclick="filterPaidReceipts('Mahberat', this)">
+                    <i class="bi bi-people-fill text-primary"></i> Mahberat <span class="badge bg-primary bg-opacity-25 text-primary ms-1">@Model.MahberatPaidCount</span>
+                </button>
+                <button type="button" class="type-tab-btn" data-pcat="Outsource" onclick="filterPaidReceipts('Outsource', this)">
+                    <i class="bi bi-building" style="color:#6f42c1"></i> Outsource <span class="badge ms-1" style="background:rgba(111,66,193,.18);color:#6f42c1">@Model.OutsourcePaidCount</span>
+                </button>
+                @if (Model.PrivatePaidCount > 0)
+                {
+                    <button type="button" class="type-tab-btn" data-pcat="Private" onclick="filterPaidReceipts('Private', this)">
+                        <i class="bi bi-briefcase text-info"></i> Private <span class="badge bg-info bg-opacity-25 text-info ms-1">@Model.PrivatePaidCount</span>
+                    </button>
+                }
+            </div>
+            <div class="input-group input-group-sm" style="width: 240px;">
+                <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" id="paidReceiptSearch" class="form-control border-start-0" placeholder="Search receipt, entity, driver..." oninput="applyPaidReceiptFilter()" />
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="paidReceiptsTable">
+            <thead>
+                <tr>
+                    <th style="width:40px">#</th>
+                    <th>Receipt #</th>
+                    <th>Category</th>
+                    <th>Mahberat / Company</th>
+                    <th>Wereda</th>
+                    <th>Driver / Plate</th>
+                    <th>Date</th>
+                    <th class="text-end">KG</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount (ETB)</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.PaidReceipts.Any())
+                {
+                    <tr>
+                        <td colspan="11" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 opacity-25 d-block mb-2"></i>
+                            No paid receipts found for Mahberat or Outsource yet.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    int prIdx = 0;
+                    foreach (var r in Model.PaidReceipts)
+                    {
+                        prIdx++;
+                        var catStyle = r.SourceCategory == "Outsource"
+                            ? "background:#6f42c1;color:#fff;"
+                            : r.SourceCategory == "Private"
+                                ? "background:#0dcaf0;color:#000;"
+                                : "background:#0d6efd;color:#fff;";
+                        <tr class="pr-row"
+                            data-cat="@r.SourceCategory"
+                            data-kg="@r.Kilogram.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            data-amt="@r.TotalAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            data-search="@($"{r.ReceiptNumber} {r.SourceCategory} {r.EntityName} {r.WeredaName} {r.DriverName} {r.PlateNumber} {r.ReceiptDate}".ToLower())">
+                            <td class="text-muted">@prIdx</td>
+                            <td><code class="fw-semibold">@r.ReceiptNumber</code></td>
+                            <td><span class="badge rounded-pill px-2 py-1" style="@catStyle;font-size:.7rem">@r.SourceCategory</span></td>
+                            <td class="fw-semibold">@r.EntityName</td>
+                            <td>@(string.IsNullOrEmpty(r.WeredaName) ? "—" : r.WeredaName)</td>
+                            <td>
+                                <div>@(string.IsNullOrEmpty(r.DriverName) ? "—" : r.DriverName)</div>
+                                @if (!string.IsNullOrEmpty(r.PlateNumber))
+                                {
+                                    <small class="text-muted"><code>@r.PlateNumber</code></small>
+                                }
+                            </td>
+                            <td class="text-nowrap">@r.ReceiptDate</td>
+                            <td class="text-end fw-semibold">@r.Kilogram.ToString("N1")</td>
+                            <td class="text-end text-muted">@r.Price.ToString("N2")</td>
+                            <td class="text-end fw-bold text-success">@r.TotalAmount.ToString("N2")</td>
+                            <td><span class="badge badge-status-paid rounded-pill px-2 py-1" style="font-size:.7rem">@r.Status</span></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+            @if (Model.PaidReceipts.Any())
+            {
+                <tfoot>
+                    <tr class="table-light fw-bold">
+                        <td colspan="7" class="text-end" id="paidFootLabel">TOTAL (@Model.TotalPaidReceiptsCount Paid Receipts):</td>
+                        <td class="text-end" id="paidFootKg">@Model.TotalPaidReceiptsKg.ToString("N1") kg</td>
+                        <td></td>
+                        <td class="text-end text-success" id="paidFootAmt">@Model.TotalPaidReceiptsAmount.ToString("N2") ETB</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+</div>
+
+<script>
+    var _paidCat = 'All';
+    function filterPaidReceipts(cat, btn) {
+        _paidCat = cat;
+        document.querySelectorAll('#paidCatTabs .type-tab-btn').forEach(function (b) {
+            b.classList.remove('active');
+        });
+        if (btn) btn.classList.add('active');
+        applyPaidReceiptFilter();
+    }
+    function applyPaidReceiptFilter() {
+        var q = (document.getElementById('paidReceiptSearch')?.value || '').trim().toLowerCase();
+        var cnt = 0, kg = 0, amt = 0;
+        document.querySelectorAll('#paidReceiptsTable tbody tr.pr-row').forEach(function (tr) {
+            var catOk = (_paidCat === 'All') || (tr.dataset.cat === _paidCat);
+            var qOk = !q || (tr.dataset.search || '').indexOf(q) !== -1;
+            var show = catOk && qOk;
+            tr.style.display = show ? '' : 'none';
+            if (show) {
+                cnt++;
+                kg += parseFloat(tr.dataset.kg || '0') || 0;
+                amt += parseFloat(tr.dataset.amt || '0') || 0;
+            }
+        });
+        var lbl = document.getElementById('paidFootLabel');
+        var kgEl = document.getElementById('paidFootKg');
+        var amtEl = document.getElementById('paidFootAmt');
+        if (lbl) lbl.textContent = 'TOTAL (' + cnt + ' Paid Receipt' + (cnt === 1 ? '' : 's') + '):';
+        if (kgEl) kgEl.textContent = kg.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg';
+        if (amtEl) amtEl.textContent = amt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ETB';
+    }
+</script>
+
 <!-- ══════════════════════════════════════════════════════════════════════════
      MODAL: ADD FINANCE ENTRY
 ══════════════════════════════════════════════════════════════════════════ -->
@@ -973,7 +1165,7 @@
 
 @section Scripts {
 <script>
-let currentTypeFilter = 'All';
+var currentTypeFilter = 'All';
 
 function generateRefCode(inputId) {
     const today = new Date();

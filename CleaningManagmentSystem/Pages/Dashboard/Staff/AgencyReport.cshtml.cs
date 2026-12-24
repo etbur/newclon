@@ -24,6 +24,22 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         // ── Real receipt data ─────────────────────────────────────────────────
         public List<ReceiptReportRow> Receipts { get; set; } = new();
 
+        // ── Financial Payment summaries (Mahberat & Outsource) ────────────────
+        public List<FinancialPaymentSummaryRow> MahberatPayments  { get; set; } = new();
+        public List<FinancialPaymentSummaryRow> OutsourcePayments { get; set; } = new();
+        public int     MahberatPaymentTrips    => MahberatPayments.Sum(x => x.Trips);
+        public decimal MahberatPaymentKg       => MahberatPayments.Sum(x => x.TotalKg);
+        public decimal MahberatPaymentGross    => MahberatPayments.Sum(x => x.GrossAmount);
+        public decimal MahberatPaymentBilled   => MahberatPayments.Sum(x => x.BilledAmount);
+        public decimal MahberatPaymentPaid     => MahberatPayments.Sum(x => x.PaidAmount);
+        public decimal MahberatPaymentUnbilled => MahberatPayments.Sum(x => x.UnbilledAmount);
+        public int     OutsourcePaymentTrips    => OutsourcePayments.Sum(x => x.Trips);
+        public decimal OutsourcePaymentKg       => OutsourcePayments.Sum(x => x.TotalKg);
+        public decimal OutsourcePaymentGross    => OutsourcePayments.Sum(x => x.GrossAmount);
+        public decimal OutsourcePaymentBilled   => OutsourcePayments.Sum(x => x.BilledAmount);
+        public decimal OutsourcePaymentPaid     => OutsourcePayments.Sum(x => x.PaidAmount);
+        public decimal OutsourcePaymentUnbilled => OutsourcePayments.Sum(x => x.UnbilledAmount);
+
         // ── Summary stats ─────────────────────────────────────────────────────
         public int     TotalCount    { get; set; }
         public decimal TotalKg       { get; set; }
@@ -234,6 +250,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 ChartLabels = chartRows.Select(r => (string)(r.lbl ?? "")).ToList();
                 ChartKg     = chartRows.Select(r => (decimal)(r.kg  ?? 0m)).ToList();
                 ChartAmount = chartRows.Select(r => (decimal)(r.amt ?? 0m)).ToList();
+
+                // ── Financial Payment section (Mahberat & Outsource) ──────────
+                LoadFinancialPayments(db, start, end);
             }
             catch (Exception ex)
             {
@@ -241,6 +260,110 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 ErrorMessage = $"Database error: {ex.Message}";
             }
         }
+
+        private void LoadFinancialPayments(MySqlConnection db, string start, string end)
+        {
+            var fp = new DynamicParameters();
+            fp.Add("Start", start);
+            fp.Add("End", end);
+            if (FilterWeredaId.HasValue) fp.Add("WId", FilterWeredaId.Value);
+            if (FilterMahberatId.HasValue) fp.Add("MId", FilterMahberatId.Value);
+            if (!string.IsNullOrEmpty(FilterStatus)) fp.Add("St", FilterStatus);
+
+            string wSr = FilterWeredaId.HasValue ? " AND sr.wereda_id=@WId" : "";
+            string mSr = FilterMahberatId.HasValue ? " AND sr.mahberat_id=@MId" : "";
+            string sSr = !string.IsNullOrEmpty(FilterStatus) ? " AND sr.status=@St" : "";
+
+            string wOr = FilterWeredaId.HasValue ? " AND o.wereda_id=@WId" : "";
+            string sOr = !string.IsNullOrEmpty(FilterStatus) ? " AND o.status=@St" : "";
+
+            string sTr = !string.IsNullOrEmpty(FilterStatus) ? " AND tr.status=@St" : "";
+            string mTr = FilterMahberatId.HasValue ? " AND (tr.mahberat_id=@MId OR m.id=@MId)" : "";
+
+            // 1. Mahberat Payment (staff_receipts + unlinked mahberat transport_requests)
+            var mahSql = $@"
+                SELECT EntityName,
+                       COUNT(*) AS Trips,
+                       ROUND(SUM(Kg), 2) AS TotalKg,
+                       ROUND(SUM(Amt), 2) AS GrossAmount,
+                       ROUND(SUM(CASE WHEN Status IN ('Approved','Billed') THEN Amt ELSE 0 END), 2) AS BilledAmount,
+                       ROUND(SUM(CASE WHEN Status IN ('Paid','Closed') THEN Amt ELSE 0 END), 2) AS PaidAmount,
+                       ROUND(SUM(CASE WHEN Status NOT IN ('Approved','Billed','Paid','Closed','Rejected') THEN Amt ELSE 0 END), 2) AS UnbilledAmount
+                FROM (
+                    SELECT COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Mahberat') AS EntityName,
+                           COALESCE(sr.kilogram, 0) AS Kg,
+                           ROUND(COALESCE(sr.total_price, sr.kilogram * sr.price, 0), 2) AS Amt,
+                           COALESCE(sr.status, 'Pending') AS Status
+                    FROM staff_receipts sr
+                    LEFT JOIN mahberats m ON m.id = sr.mahberat_id
+                    WHERE DATE(COALESCE(sr.receipt_date, sr.registered_at)) BETWEEN @Start AND @End
+                      AND (sr.mahberat_id IS NOT NULL OR NULLIF(TRIM(sr.mahberat_name), '') IS NOT NULL)
+                      {wSr}{mSr}{sSr}
+                    UNION ALL
+                    SELECT COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, tr.mahberat_user_name, 'Mahberat') AS EntityName,
+                           COALESCE(tr.actual_kilogram, 0) AS Kg,
+                           ROUND(COALESCE(tr.transport_cost, 0), 2) AS Amt,
+                           COALESCE(tr.status, 'Pending') AS Status
+                    FROM transport_requests tr
+                    LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                    WHERE DATE(COALESCE(tr.requested_date, tr.created_at)) BETWEEN @Start AND @End
+                      AND (tr.mahberat_id IS NOT NULL OR tr.mahberat_user_id IS NOT NULL OR NULLIF(TRIM(tr.mahberat_name), '') IS NOT NULL)
+                      AND NOT EXISTS (SELECT 1 FROM staff_receipts sr2 WHERE sr2.transport_request_id = tr.id)
+                      AND NOT EXISTS (SELECT 1 FROM outsource_receipts o2 WHERE o2.transport_request_id = tr.id)
+                      {mTr}{sTr}
+                ) t
+                GROUP BY EntityName
+                ORDER BY GrossAmount DESC, EntityName ASC";
+
+            MahberatPayments = db.Query<FinancialPaymentSummaryRow>(mahSql, fp).ToList();
+
+            // 2. Outsource Payment (outsource_receipts + unlinked outsource_driver transport_requests)
+            var outSql = $@"
+                SELECT EntityName,
+                       COUNT(*) AS Trips,
+                       ROUND(SUM(Kg), 2) AS TotalKg,
+                       ROUND(SUM(Amt), 2) AS GrossAmount,
+                       ROUND(SUM(CASE WHEN Status IN ('Approved','Billed') THEN Amt ELSE 0 END), 2) AS BilledAmount,
+                       ROUND(SUM(CASE WHEN Status IN ('Paid','Closed') THEN Amt ELSE 0 END), 2) AS PaidAmount,
+                       ROUND(SUM(CASE WHEN Status NOT IN ('Approved','Billed','Paid','Closed','Rejected') THEN Amt ELSE 0 END), 2) AS UnbilledAmount
+                FROM (
+                    SELECT COALESCE(NULLIF(TRIM(o.company_name), ''), oc.company_name, 'Outsource Company') AS EntityName,
+                           COALESCE(o.kilogram, 0) AS Kg,
+                           ROUND(COALESCE(o.kilogram, 0) * COALESCE(o.price, 0), 2) AS Amt,
+                           COALESCE(o.status, 'Pending') AS Status
+                    FROM outsource_receipts o
+                    LEFT JOIN outsource_companies oc ON oc.id = o.company_id
+                    WHERE DATE(COALESCE(o.receipt_date, o.registered_at)) BETWEEN @Start AND @End
+                      {wOr}{sOr}
+                    UNION ALL
+                    SELECT COALESCE(oc.company_name, 'Outsource Company') AS EntityName,
+                           COALESCE(tr.actual_kilogram, 0) AS Kg,
+                           ROUND(COALESCE(tr.transport_cost, 0), 2) AS Amt,
+                           COALESCE(tr.status, 'Pending') AS Status
+                    FROM transport_requests tr
+                    JOIN users du ON du.id = tr.driver_user_id
+                    LEFT JOIN outsource_companies oc ON oc.id = du.outsource_company_id
+                    WHERE DATE(COALESCE(tr.requested_date, tr.created_at)) BETWEEN @Start AND @End
+                      AND (LOWER(TRIM(COALESCE(du.role, ''))) = 'outsource_driver' OR du.outsource_company_id IS NOT NULL)
+                      AND NOT EXISTS (SELECT 1 FROM outsource_receipts o2 WHERE o2.transport_request_id = tr.id)
+                      {sTr}
+                ) t
+                GROUP BY EntityName
+                ORDER BY GrossAmount DESC, EntityName ASC";
+
+            OutsourcePayments = db.Query<FinancialPaymentSummaryRow>(outSql, fp).ToList();
+        }
+    }
+
+    public class FinancialPaymentSummaryRow
+    {
+        public string  EntityName     { get; set; } = "";
+        public int     Trips          { get; set; }
+        public decimal TotalKg        { get; set; }
+        public decimal GrossAmount    { get; set; }
+        public decimal BilledAmount   { get; set; }
+        public decimal PaidAmount     { get; set; }
+        public decimal UnbilledAmount { get; set; }
     }
 
     // ── View model ────────────────────────────────────────────────────────────

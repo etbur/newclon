@@ -715,7 +715,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     $"SELECT COUNT(*) FROM ({allR}) t WHERE DATE(receipt_date)=CURDATE()");
 
                 WeekReceipts = connection.QueryFirstOrDefault<int>(
-                    $"SELECT COUNT(*) FROM ({allR}) t WHERE receipt_date >= DATE_SUB(CURDATE(),INTERVAL 7 DAY)");
+                    $"SELECT COUNT(*) FROM ({allR}) t WHERE DATE(receipt_date) >= DATE_SUB(CURDATE(),INTERVAL 7 DAY)");
 
                 TotalKg = connection.QueryFirstOrDefault<decimal>(
                     $"SELECT COALESCE(SUM(kilogram),0) FROM ({allR}) t");
@@ -724,7 +724,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     $"SELECT COALESCE(SUM(total),0) FROM ({allR}) t");
 
                 PendingApprovals = connection.QueryFirstOrDefault<int>(
-                    $"SELECT COUNT(*) FROM ({allR}) t WHERE status='Registered'");
+                    $"SELECT COUNT(*) FROM ({allR}) t WHERE status IN ('Pending','Registered')");
 
                 // ── Daily trend — last 7 days ──────────────────────────────
                 var daily = connection.Query(@"
@@ -736,7 +736,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         UNION ALL
                         SELECT receipt_date, kilogram FROM outsource_receipts
                     ) t
-                    WHERE receipt_date >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+                    WHERE DATE(receipt_date) >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
                     GROUP BY DATE(receipt_date)
                     ORDER BY day ASC").ToList();
 

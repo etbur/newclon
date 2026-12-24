@@ -2,168 +2,471 @@
 @model CleaningManagmentSystem.Pages.Dashboard.Staff.SettingModel
 @{
     Layout = "/Pages/Dashboard/Staff/_StaffLayout.cshtml";
-    ViewData["Title"] = "Staff Dashboard - Settings";
+    ViewData["Title"] = "Account Settings";
+
+    var role = HttpContext.Session.GetString("UserRole") ?? "Staff";
+    var displayName = string.IsNullOrWhiteSpace(Model.Name) ? "Staff User" : Model.Name.Trim();
+    var initials = string.Concat(
+        displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                   .Take(2)
+                   .Select(s => char.ToUpperInvariant(s[0]))
+    );
+    if (string.IsNullOrEmpty(initials)) initials = "U";
 }
 
-<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-    <h4 class="fw-bold mb-0"><i class="bi bi-gear text-primary me-2"></i>Account Settings</h4>
-    <span class="badge bg-primary px-3 py-2">@HttpContext.Session.GetString("UserRole")</span>
-</div>
+<style>
+    .settings-shell {
+        max-width: 1180px;
+        margin: 0 auto;
+    }
 
-        @if (!string.IsNullOrEmpty(Model.SuccessMessage))
-        {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <i class="bi bi-check-circle me-2"></i>@Model.SuccessMessage
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        }
+    .settings-hero {
+        background: linear-gradient(135deg, #0f4c5c 0%, #008080 55%, #198754 100%);
+        border-radius: 1.25rem;
+        color: #fff;
+        padding: 1.75rem 2rem;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 12px 30px rgba(0, 128, 128, 0.18);
+    }
 
-        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
-        {
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="bi bi-exclamation-triangle me-2"></i>@Model.ErrorMessage
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        }
+    .settings-hero::after {
+        content: "";
+        position: absolute;
+        right: -60px;
+        top: -60px;
+        width: 220px;
+        height: 220px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+        pointer-events: none;
+    }
 
-        <div class="row g-4">
-            <!-- Profile Settings -->
-            <div class="col-lg-8">
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-header bg-white py-3">
-                        <h5 class="mb-0">
-                            <i class="bi bi-person me-2"></i>Profile Information
-                        </h5>
+    .avatar-ring {
+        width: 68px;
+        height: 68px;
+        border-radius: 1rem;
+        background: rgba(255, 255, 255, 0.18);
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        backdrop-filter: blur(6px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: #fff;
+        flex-shrink: 0;
+    }
+
+    .role-pill {
+        background: rgba(255, 255, 255, 0.18);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: #fff;
+        font-weight: 600;
+        font-size: 0.78rem;
+        padding: 0.35rem 0.85rem;
+        border-radius: 999px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .modern-card {
+        border: 1px solid rgba(15, 23, 42, 0.07);
+        border-radius: 1.15rem;
+        background: #fff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .modern-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .modern-card-header {
+        padding: 1.15rem 1.5rem;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .section-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        flex-shrink: 0;
+    }
+
+    .modern-input-group .input-group-text {
+        background-color: #f8fafc;
+        border-color: #e2e8f0;
+        color: #64748b;
+        border-top-left-radius: 0.75rem;
+        border-bottom-left-radius: 0.75rem;
+    }
+
+    .modern-input-group .form-control {
+        border-color: #e2e8f0;
+        padding: 0.62rem 0.9rem;
+        border-top-right-radius: 0.75rem;
+        border-bottom-right-radius: 0.75rem;
+    }
+
+    .modern-input-group .form-control.has-toggle {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+
+    .modern-input-group .btn-eye {
+        border-color: #e2e8f0;
+        background: #f8fafc;
+        color: #64748b;
+        border-top-right-radius: 0.75rem;
+        border-bottom-right-radius: 0.75rem;
+    }
+
+    .modern-input-group .btn-eye:hover {
+        background: #eef2f6;
+        color: #0f172a;
+    }
+
+    .modern-input-group .form-control:focus {
+        border-color: #008080;
+        box-shadow: 0 0 0 0.2rem rgba(0, 128, 128, 0.16);
+    }
+
+    .modern-input-group .form-control[readonly] {
+        background-color: #f1f5f9;
+        color: #475569;
+    }
+
+    .btn-teal {
+        background: linear-gradient(135deg, #008080, #0f766e);
+        border: none;
+        color: #fff;
+        font-weight: 600;
+        border-radius: 0.75rem;
+        padding: 0.62rem 1.35rem;
+        transition: all 0.2s ease;
+    }
+
+    .btn-teal:hover {
+        background: linear-gradient(135deg, #0f766e, #0d5c56);
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(0, 128, 128, 0.25);
+    }
+
+    .notif-tile {
+        border: 1px solid #e2e8f0;
+        border-radius: 0.9rem;
+        padding: 0.9rem 1rem;
+        background: #f8fafc;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .notif-tile:hover {
+        border-color: rgba(0, 128, 128, 0.35);
+        background: #fff;
+    }
+
+    .form-check-input:checked {
+        background-color: #008080;
+        border-color: #008080;
+    }
+
+    .info-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.72rem 0;
+        border-bottom: 1px dashed #e2e8f0;
+        gap: 0.75rem;
+    }
+
+    .info-row:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+    }
+
+    .pw-strength-bar {
+        height: 5px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+    }
+
+    .pw-strength-fill {
+        height: 100%;
+        width: 0%;
+        transition: width 0.25s ease, background-color 0.25s ease;
+    }
+</style>
+
+<div class="settings-shell py-2">
+    <!-- Hero Header -->
+    <div class="settings-hero mb-4">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="avatar-ring">@initials</div>
+                <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <h3 class="fw-bold mb-0">@displayName</h3>
+                        <span class="role-pill">@role</span>
                     </div>
-                    <div class="card-body p-4">
-                        <form method="post" asp-page-handler="UpdateProfile">
-                            <div class="row g-3">
-                                <div class="col-12">
-                                    <label class="form-label fw-bold">Full Name</label>
+                    <div class="small opacity-75 mt-1">
+                        <i class="bi bi-envelope me-1"></i>@Model.Email
+                        <span class="mx-2">·</span>
+                        <i class="bi bi-person-badge me-1"></i>ID #@Model.UserId
+                    </div>
+                </div>
+            </div>
+            <div class="text-md-end small opacity-90">
+                <div class="fw-semibold"><i class="bi bi-gear me-1"></i>Account Settings</div>
+                <div class="opacity-75">Manage your profile, security &amp; alerts</div>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm border-0 mb-4" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@Model.SuccessMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm border-0 mb-4" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@Model.ErrorMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- Left Column: Profile + Security -->
+        <div class="col-lg-8">
+            <!-- Profile Information -->
+            <div class="modern-card mb-4">
+                <div class="modern-card-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="section-icon bg-primary bg-opacity-10 text-primary">
+                            <i class="bi bi-person-lines-fill"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold">Profile Information</h5>
+                            <small class="text-muted">Update your display name and contact phone number</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-page-handler="UpdateProfile">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Full Name</label>
+                                <div class="input-group modern-input-group">
+                                    <span class="input-group-text"><i class="bi bi-person"></i></span>
                                     <input type="text" class="form-control" asp-for="Name" placeholder="Enter your full name" required />
-                                    <span asp-validation-for="Name" class="text-danger"></span>
                                 </div>
+                                <span asp-validation-for="Name" class="text-danger small"></span>
+                            </div>
 
-                                <div class="col-12">
-                                    <label class="form-label fw-bold">Email Address</label>
-                                    <input type="email" class="form-control" asp-for="Email" placeholder="Enter your email" readonly />
-                                    <small class="text-muted">Email cannot be changed. Contact admin for updates.</small>
-                                </div>
-
-                                <div class="col-12">
-                                    <label class="form-label fw-bold">Phone Number</label>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Phone Number</label>
+                                <div class="input-group modern-input-group">
+                                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
                                     <input type="tel" class="form-control" asp-for="Phone" placeholder="+251 XXX XXX XXX" />
-                                    <span asp-validation-for="Phone" class="text-danger"></span>
                                 </div>
-
-                                <div class="col-12 mt-3">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-save me-2"></i>Save Profile
-                                    </button>
-                                </div>
+                                <span asp-validation-for="Phone" class="text-danger small"></span>
                             </div>
-                        </form>
-                    </div>
-                </div>
 
-                <!-- Change Password -->
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-header bg-white py-3">
-                        <h5 class="mb-0">
-                            <i class="bi bi-key me-2"></i>Change Password
-                        </h5>
-                    </div>
-                    <div class="card-body p-4">
-                        <form method="post" asp-page-handler="ChangePassword">
-                            <div class="row g-3">
-                                <div class="col-12">
-                                    <label class="form-label fw-bold">Current Password</label>
-                                    <input type="password" class="form-control" asp-for="CurrentPassword" placeholder="Enter current password" required />
-                                    <span asp-validation-for="CurrentPassword" class="text-danger"></span>
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label small fw-semibold text-secondary mb-0">Email Address</label>
+                                    <span class="badge bg-light text-secondary border">
+                                        <i class="bi bi-lock-fill me-1"></i>Admin Managed
+                                    </span>
                                 </div>
-
-                                <div class="col-12">
-                                    <label class="form-label fw-bold">New Password</label>
-                                    <input type="password" class="form-control" asp-for="NewPassword" placeholder="Enter new password" required />
-                                    <span asp-validation-for="NewPassword" class="text-danger"></span>
+                                <div class="input-group modern-input-group">
+                                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                                    <input type="email" class="form-control" asp-for="Email" placeholder="Enter your email" readonly />
                                 </div>
-
-                                <div class="col-12">
-                                    <label class="form-label fw-bold">Confirm New Password</label>
-                                    <input type="password" class="form-control" asp-for="ConfirmPassword" placeholder="Confirm new password" required />
-                                    <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
-                                </div>
-
-                                <div class="col-12 mt-3">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-lock me-2"></i>Change Password
-                                    </button>
-                                </div>
+                                <small class="text-muted d-block mt-1">Email cannot be changed. Contact admin for updates.</small>
                             </div>
-                        </form>
-                    </div>
+
+                            <div class="col-12 pt-2 d-flex justify-content-end">
+                                <button type="submit" class="btn btn-teal">
+                                    <i class="bi bi-check2-circle me-2"></i>Save Profile
+                                </button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
             </div>
 
-            <!-- Notification Preferences -->
-            <div class="col-lg-4">
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-header bg-white py-3">
-                        <h5 class="mb-0">
-                            <i class="bi bi-bell me-2"></i>Notifications
-                        </h5>
-                    </div>
-                    <div class="card-body p-4">
-                        <form method="post" asp-page-handler="UpdateNotifications">
-                            <div class="mb-4">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" asp-for="EmailNotifications" id="emailNotifications">
-                                    <label class="form-check-label fw-bold" for="emailNotifications">
-                                        Email Notifications
-                                    </label>
-                                </div>
-                                <small class="text-muted d-block mt-1">Receive updates via email</small>
-                            </div>
-
-                            <div class="mb-4">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" asp-for="SmsNotifications" id="smsNotifications">
-                                    <label class="form-check-label fw-bold" for="smsNotifications">
-                                        SMS Notifications
-                                    </label>
-                                </div>
-                                <small class="text-muted d-block mt-1">Receive updates via SMS</small>
-                            </div>
-
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="bi bi-save me-2"></i>Save Preferences
-                            </button>
-                        </form>
+            <!-- Change Password -->
+            <div class="modern-card">
+                <div class="modern-card-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="section-icon bg-warning bg-opacity-10 text-warning">
+                            <i class="bi bi-shield-lock-fill"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold">Change Password</h5>
+                            <small class="text-muted">Keep your account secure with a strong password</small>
+                        </div>
                     </div>
                 </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-page-handler="ChangePassword" id="changePasswordForm">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold text-secondary">Current Password</label>
+                                <div class="input-group modern-input-group">
+                                    <span class="input-group-text"><i class="bi bi-key"></i></span>
+                                    <input type="password" class="form-control has-toggle" asp-for="CurrentPassword" placeholder="Enter current password" required />
+                                    <button class="btn btn-eye toggle-pw" type="button" data-target="CurrentPassword" aria-label="Toggle password visibility">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <span asp-validation-for="CurrentPassword" class="text-danger small"></span>
+                            </div>
 
-                <!-- Account Info -->
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-white py-3">
-                        <h5 class="mb-0">
-                            <i class="bi bi-info-circle me-2"></i>Account Info
-                        </h5>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">New Password</label>
+                                <div class="input-group modern-input-group">
+                                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                                    <input type="password" class="form-control has-toggle" asp-for="NewPassword" placeholder="Enter new password" required />
+                                    <button class="btn btn-eye toggle-pw" type="button" data-target="NewPassword" aria-label="Toggle password visibility">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <div class="pw-strength-bar mt-2">
+                                    <div class="pw-strength-fill" id="pwStrengthFill"></div>
+                                </div>
+                                <small class="text-muted d-block mt-1" id="pwStrengthText">Use 8+ characters with letters &amp; numbers</small>
+                                <span asp-validation-for="NewPassword" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Confirm New Password</label>
+                                <div class="input-group modern-input-group">
+                                    <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                                    <input type="password" class="form-control has-toggle" asp-for="ConfirmPassword" placeholder="Confirm new password" required />
+                                    <button class="btn btn-eye toggle-pw" type="button" data-target="ConfirmPassword" aria-label="Toggle password visibility">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <small class="d-block mt-2" id="pwMatchText"></small>
+                                <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-12 pt-2 d-flex justify-content-end">
+                                <button type="submit" class="btn btn-teal">
+                                    <i class="bi bi-shield-check me-2"></i>Update Password
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Notifications + Account Info -->
+        <div class="col-lg-4">
+            <!-- Notifications -->
+            <div class="modern-card mb-4">
+                <div class="modern-card-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="section-icon bg-info bg-opacity-10 text-info">
+                            <i class="bi bi-bell-fill"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold">Notifications</h5>
+                            <small class="text-muted">Choose how you receive updates</small>
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <ul class="list-unstyled mb-0">
-                            <li class="mb-2">
-                                <strong><i class="bi bi-person-badge me-2"></i>User ID:</strong><br>
-                                <span class="text-muted">@Model.UserId</span>
-                            </li>
-                            <li class="mb-2">
-                                <strong><i class="bi bi-envelope me-2"></i>Email:</strong><br>
-                                <span class="text-muted">@Model.Email</span>
-                            </li>
-                            <li>
-                                <strong><i class="bi bi-clock me-2"></i>Member Since:</strong><br>
-                                <span class="text-muted">@DateTime.Now.ToString("MMMM yyyy")</span>
-                            </li>
-                        </ul>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-page-handler="UpdateNotifications">
+                        <div class="notif-tile mb-3">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-envelope-check text-primary fs-5"></i>
+                                    <div>
+                                        <label class="fw-semibold d-block mb-0" for="emailNotifications" style="cursor:pointer">
+                                            Email Notifications
+                                        </label>
+                                        <small class="text-muted">Receive updates via email</small>
+                                    </div>
+                                </div>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" asp-for="EmailNotifications" id="emailNotifications">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="notif-tile mb-4">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-chat-dots text-success fs-5"></i>
+                                    <div>
+                                        <label class="fw-semibold d-block mb-0" for="smsNotifications" style="cursor:pointer">
+                                            SMS Notifications
+                                        </label>
+                                        <small class="text-muted">Receive updates via SMS</small>
+                                    </div>
+                                </div>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" asp-for="SmsNotifications" id="smsNotifications">
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-teal w-100">
+                            <i class="bi bi-save me-2"></i>Save Preferences
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Account Info -->
+            <div class="modern-card">
+                <div class="modern-card-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="section-icon bg-success bg-opacity-10 text-success">
+                            <i class="bi bi-person-badge-fill"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold">Account Info</h5>
+                            <small class="text-muted">System identity details</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <div class="info-row">
+                        <span class="text-muted small"><i class="bi bi-hash me-2"></i>User ID</span>
+                        <span class="fw-semibold">#@Model.UserId</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="text-muted small"><i class="bi bi-shield me-2"></i>Role</span>
+                        <span class="badge bg-primary bg-opacity-10 text-primary text-uppercase">@role</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="text-muted small"><i class="bi bi-envelope me-2"></i>Email</span>
+                        <span class="fw-semibold text-truncate" style="max-width:190px" title="@Model.Email">@Model.Email</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="text-muted small"><i class="bi bi-calendar3 me-2"></i>Member Since</span>
+                        <span class="fw-semibold">@DateTime.Now.ToString("MMMM yyyy")</span>
                     </div>
                 </div>
             </div>
@@ -173,60 +476,82 @@
 
 @section Scripts {
     <script>
-        // Auto-hide alerts after 5 seconds
-        document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(function() {
-                var alerts = document.querySelectorAll('.alert');
-                alerts.forEach(function(alert) {
-                    var bsAlert = new bootstrap.Alert(alert);
-                    bsAlert.close();
+        document.addEventListener('DOMContentLoaded', function () {
+            // Auto-hide alerts after 5 seconds
+            setTimeout(function () {
+                document.querySelectorAll('.alert').forEach(function (alert) {
+                    new bootstrap.Alert(alert).close();
                 });
             }, 5000);
-        });
 
-        // Password confirmation validation
-        document.querySelector('form[asp-page-handler="ChangePassword"]')?.addEventListener('submit', function(e) {
-            var newPass = document.getElementById('NewPassword').value;
-            var confirmPass = document.getElementById('ConfirmPassword').value;
-            if (newPass !== confirmPass) {
-                e.preventDefault();
-                alert('New passwords do not match!');
+            // Toggle password visibility
+            document.querySelectorAll('.toggle-pw').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var input = document.getElementById(btn.dataset.target);
+                    if (!input) return;
+                    var icon = btn.querySelector('i');
+                    if (input.type === 'password') {
+                        input.type = 'text';
+                        icon.className = 'bi bi-eye-slash';
+                    } else {
+                        input.type = 'password';
+                        icon.className = 'bi bi-eye';
+                    }
+                });
+            });
+
+            // Password strength & match feedback
+            var newPw = document.getElementById('NewPassword');
+            var confirmPw = document.getElementById('ConfirmPassword');
+            var fill = document.getElementById('pwStrengthFill');
+            var strengthText = document.getElementById('pwStrengthText');
+            var matchText = document.getElementById('pwMatchText');
+
+            function updateStrength() {
+                if (!newPw || !fill || !strengthText) return;
+                var val = newPw.value || '';
+                var score = 0;
+                if (val.length >= 6) score++;
+                if (val.length >= 8) score++;
+                if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score++;
+                if (/\d/.test(val) || /[^A-Za-z0-9]/.test(val)) score++;
+
+                var widths = ['0%', '25%', '50%', '75%', '100%'];
+                var colors = ['#e2e8f0', '#dc3545', '#fd7e14', '#0dcaf0', '#198754'];
+                var labels = ['Use 8+ characters with letters & numbers', 'Weak', 'Fair', 'Good', 'Strong'];
+
+                fill.style.width = widths[score];
+                fill.style.backgroundColor = colors[score];
+                strengthText.textContent = labels[score];
+                strengthText.className = score === 0 ? 'text-muted d-block mt-1' : 'fw-semibold d-block mt-1';
+                strengthText.style.color = score === 0 ? '' : colors[score];
             }
+
+            function updateMatch() {
+                if (!newPw || !confirmPw || !matchText) return;
+                if (!confirmPw.value) {
+                    matchText.textContent = '';
+                    return;
+                }
+                if (newPw.value === confirmPw.value) {
+                    matchText.textContent = 'Passwords match';
+                    matchText.className = 'text-success fw-semibold d-block mt-2';
+                } else {
+                    matchText.textContent = 'Passwords do not match';
+                    matchText.className = 'text-danger fw-semibold d-block mt-2';
+                }
+            }
+
+            newPw?.addEventListener('input', function () { updateStrength(); updateMatch(); });
+            confirmPw?.addEventListener('input', updateMatch);
+
+            document.getElementById('changePasswordForm')?.addEventListener('submit', function (e) {
+                if (newPw && confirmPw && newPw.value !== confirmPw.value) {
+                    e.preventDefault();
+                    updateMatch();
+                    confirmPw.focus();
+                }
+            });
         });
     </script>
 }
-
-<style>
-    .form-select:focus, .form-control:focus {
-        border-color: #008080;
-        box-shadow: 0 0 0 0.25rem rgba(0, 128, 128, 0.25);
-    }
-
-    .btn-primary {
-        background-color: #008080;
-        border-color: #008080;
-    }
-
-    .btn-primary:hover {
-        background-color: #006666;
-        border-color: #006666;
-    }
-
-    .card {
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(0,0,0,0.1) !important;
-    }
-
-    .form-check-input:checked {
-        background-color: #008080;
-        border-color: #008080;
-    }
-
-    .badge.bg-primary {
-        background-color: #008080 !important;
-    }
-</style>

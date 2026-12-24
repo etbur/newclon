@@ -3,12 +3,33 @@
 }
 
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+<div id="staffNavLoader"></div>
 
 <!-- Desktop Navbar -->
 <nav class="navbar navbar-dark dashboard-navbar fixed-top">
     <div class="container-fluid">
-        <a class="navbar-brand" href="/Dashboard/Staff/Index" data-i18n="nav_brand"><img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" /> Yeka Cleaning</a>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-light d-md-none" type="button" onclick="toggleSidebar()" aria-label="Toggle Menu">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            <a class="navbar-brand" href="/Dashboard/Staff/Index" data-i18n="nav_brand"><img src="/images/logo.png" alt="Logo" style="width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;margin-right:6px" /> Yeka Cleaning</a>
+        </div>
         <div class="nav-user">
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2 px-lg-3 d-inline-flex align-items-center gap-1"
+                    id="staffRefreshBtn" onclick="window.location.reload()" title="Refresh Page">
+                <i class="bi bi-arrow-clockwise"></i>
+                <span class="d-none d-lg-inline">Refresh</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2 px-lg-3 d-none d-md-inline-flex align-items-center gap-1"
+                    id="staffAutoRefreshBtn" onclick="toggleStaffAutoRefresh()" title="Check for live updates (shows banner without reloading sidebar)">
+                <i class="bi bi-broadcast" id="staffAutoRefreshIcon"></i>
+                <span class="d-none d-xl-inline" id="staffAutoRefreshLabel">Live: OFF</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2 px-lg-3 d-none d-md-inline-flex align-items-center gap-1"
+                    id="staffFullModeBtn" onclick="toggleStaffFullMode()" title="Toggle Full-Width Mode">
+                <i class="bi bi-arrows-fullscreen" id="staffFullModeIcon"></i>
+                <span class="d-none d-lg-inline" id="staffFullModeLabel">Full Mode</span>
+            </button>
             <!-- Google Translate: EN · AM · OM · TI · SO -->
             <div class="gt-nav-wrap me-2"><div id="google_translate_element"></div>
             </div>
@@ -73,19 +94,54 @@
 </nav>
 
 <!-- Mobile Sidebar (Hamburger) -->
-<nav id="sidebarMenu" class="sidebar d-lg-none">
+<nav id="sidebarMenu" class="sidebar d-md-none">
     @await Html.PartialAsync("/Pages/Dashboard/Staff/sidebar.cshtml")
 </nav>
 
 <!-- Desktop Sidebar -->
-<nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none;">
+<nav class="d-none d-md-block sidebar staff-desktop-sidebar" style="transform:none;">
     @await Html.PartialAsync("/Pages/Dashboard/Staff/sidebar.cshtml")
 </nav>
 
 <!-- Main Content -->
-<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
+<main class="staff-main px-3 px-md-4 py-4" id="staffMain">
     @RenderBody()
 </main>
+
+<style>
+    #staffNavLoader {
+        position: fixed; top: 60px; left: 0; height: 3px; width: 0;
+        background: linear-gradient(90deg, #38bdf8, #fcd34d, #10b981);
+        z-index: 2000; opacity: 0; transition: width .25s ease, opacity .2s ease;
+        pointer-events: none;
+    }
+    #staffNavLoader.active { opacity: 1; }
+    #staffMain.staff-loading { opacity: .55; transition: opacity .15s ease; pointer-events: none; }
+    .staff-main {
+        margin-top: 12px;
+        width: 100%;
+        min-height: calc(100vh - 60px);
+        transition: margin-left .25s ease, width .25s ease;
+    }
+    .staff-desktop-sidebar .nav-link, #sidebarMenu .nav-link {
+        font-size: .74rem;
+        padding: 5px 14px;
+        gap: 0 !important;
+        color: rgba(255,255,255,.84);
+    }
+    .staff-desktop-sidebar .nav-link i, #sidebarMenu .nav-link i {
+        font-size: .9rem;
+        width: 18px;
+        text-align: center;
+    }
+    @@media (min-width: 768px) {
+        #sidebarBackdrop { display: none !important; }
+        .staff-main { margin-left: 195px; width: calc(100% - 195px); }
+        body.sidebar-collapsed .staff-main { margin-left: 62px; width: calc(100% - 62px); }
+        body.staff-full-mode .staff-desktop-sidebar { display: none !important; }
+        body.staff-full-mode .staff-main { margin-left: 0 !important; width: 100% !important; }
+    }
+</style>
 
 <script>
     function toggleSidebar() {
@@ -94,11 +150,141 @@
     }
     document.querySelectorAll('#sidebarMenu .nav-link').forEach(function(link) {
         link.addEventListener('click', function() {
-            if (window.innerWidth < 992) toggleSidebar();
+            if (window.innerWidth < 768) toggleSidebar();
         });
     });
+
+    (function () {
+        var isFull = localStorage.getItem('staffFullMode') === '1';
+        function syncFull(f) {
+            document.body.classList.toggle('staff-full-mode', f);
+            var ic = document.getElementById('staffFullModeIcon');
+            var lb = document.getElementById('staffFullModeLabel');
+            var btn = document.getElementById('staffFullModeBtn');
+            if (ic) ic.className = f ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+            if (lb) lb.textContent = f ? 'Exit Full' : 'Full Mode';
+            if (btn) {
+                btn.classList.toggle('btn-light', f);
+                btn.classList.toggle('text-dark', f);
+                btn.classList.toggle('btn-outline-light', !f);
+            }
+        }
+        syncFull(isFull);
+        window.toggleStaffFullMode = function () {
+            var next = !document.body.classList.contains('staff-full-mode');
+            syncFull(next);
+            localStorage.setItem('staffFullMode', next ? '1' : '0');
+        };
+
+        // Preserve Staff sidebar scroll position
+        var sbScroll = document.querySelector('.staff-desktop-sidebar .sidebar-scroll');
+        if (sbScroll) {
+            var savedTop = parseInt(sessionStorage.getItem('staffSbScroll') || '0', 10);
+            if (savedTop > 0) sbScroll.scrollTop = savedTop;
+            sbScroll.addEventListener('scroll', function () {
+                sessionStorage.setItem('staffSbScroll', String(sbScroll.scrollTop));
+            }, { passive: true });
+        }
+
+        // Live Update Check: never auto-reloads sidebar or page; shows a live banner when new data is available
+        var autoRefreshEnabled = localStorage.getItem('staffAutoRefresh') === '1';
+        var pendingFreshMainHtml = null;
+
+        function ensureLiveToast() {
+            var el = document.getElementById('staffLiveUpdateBanner');
+            if (el) return el;
+            el = document.createElement('div');
+            el.id = 'staffLiveUpdateBanner';
+            el.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2100;display:none;background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22);font-size:.82rem;align-items:center;gap:10px;';
+            el.innerHTML =
+                '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;flex-shrink:0"></span>' +
+                '<span>New update available</span>' +
+                '<button type="button" class="btn btn-sm btn-success rounded-pill px-2 py-0" style="font-size:.74rem" id="staffApplyLiveUpdateBtn">Update</button>' +
+                '<button type="button" class="btn-close btn-close-white btn-sm" style="font-size:.6rem" id="staffDismissLiveUpdateBtn" aria-label="Close"></button>';
+            document.body.appendChild(el);
+            document.getElementById('staffApplyLiveUpdateBtn').addEventListener('click', function () {
+                if (pendingFreshMainHtml && mainEl) {
+                    mainEl.innerHTML = pendingFreshMainHtml;
+                    initialMainHtml = pendingFreshMainHtml;
+                    pendingFreshMainHtml = null;
+                }
+                el.style.display = 'none';
+            });
+            document.getElementById('staffDismissLiveUpdateBtn').addEventListener('click', function () {
+                el.style.display = 'none';
+            });
+            return el;
+        }
+
+        function syncAutoRefreshBtn() {
+            var btn = document.getElementById('staffAutoRefreshBtn');
+            var lb = document.getElementById('staffAutoRefreshLabel');
+            if (btn) {
+                btn.classList.toggle('btn-light', autoRefreshEnabled);
+                btn.classList.toggle('text-dark', autoRefreshEnabled);
+                btn.classList.toggle('btn-outline-light', !autoRefreshEnabled);
+            }
+            if (lb) lb.textContent = autoRefreshEnabled ? 'Live: ON' : 'Live: OFF';
+        }
+        syncAutoRefreshBtn();
+        window.toggleStaffAutoRefresh = function () {
+            autoRefreshEnabled = !autoRefreshEnabled;
+            localStorage.setItem('staffAutoRefresh', autoRefreshEnabled ? '1' : '0');
+            syncAutoRefreshBtn();
+        };
+
+        var mainEl = document.getElementById('staffMain');
+        var initialMainHtml = mainEl ? mainEl.innerHTML : '';
+        var isCheckingRefresh = false;
+        setInterval(async function () {
+            if (!autoRefreshEnabled || isCheckingRefresh || document.hidden || !mainEl) return;
+            if (document.querySelector('.modal.show')) return;
+            var activeTag = document.activeElement ? document.activeElement.tagName : '';
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+            isCheckingRefresh = true;
+            try {
+                var res = await fetch(window.location.href, { cache: 'no-store', credentials: 'same-origin' });
+                if (!res.ok || (res.redirected && res.url.toLowerCase().includes('/login'))) return;
+                var html = await res.text();
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var freshMain = doc.getElementById('staffMain');
+                if (freshMain && freshMain.innerHTML !== initialMainHtml) {
+                    pendingFreshMainHtml = freshMain.innerHTML;
+                    ensureLiveToast().style.display = 'inline-flex';
+                }
+            } catch (e) {
+                // ignore transient network errors
+            } finally {
+                isCheckingRefresh = false;
+            }
+        }, 25000);
+    })();
 </script>
+<script src="~/js/spa-nav.js" asp-append-version="true"></script>
+<script>
+    if (typeof window.initSpaSidebarNav === 'function') {
+        window.initSpaSidebarNav({
+            mainId: 'staffMain',
+            loaderId: 'staffNavLoader',
+            loadingClass: 'staff-loading',
+            linkSelector: '.sidebar a.nav-link',
+            stylesContainerId: 'staffPageStyles',
+            stylesStart: '<!-- staff-page-styles-start -->',
+            stylesEnd: '<!-- staff-page-styles-end -->',
+            scriptsStart: '<!-- staff-page-scripts-start -->',
+            scriptsEnd: '<!-- staff-page-scripts-end -->',
+            rootPaths: ['/dashboard/staff']
+        });
+    }
+</script>
+<div id="staffPageStyles">
+<!-- staff-page-styles-start -->
 @await RenderSectionAsync("Styles", required: false)
+<!-- staff-page-styles-end -->
+</div>
+<!-- staff-page-scripts-start -->
 @await RenderSectionAsync("Scripts", required: false)
+<!-- staff-page-scripts-end -->
 
 

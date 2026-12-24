@@ -13,9 +13,21 @@ using MySqlConnector;
 public class YekaCleaningMySqlCache : IDistributedCache
 {
     private readonly string _cs;
+    private long _lastCleanupTicks = 0;
 
     public YekaCleaningMySqlCache(string connectionString)
         => _cs = connectionString;
+
+    private bool ShouldCleanup()
+    {
+        var now = DateTime.UtcNow.Ticks;
+        var prev = Interlocked.Read(ref _lastCleanupTicks);
+        if (now - prev > TimeSpan.FromMinutes(5).Ticks)
+        {
+            return Interlocked.CompareExchange(ref _lastCleanupTicks, now, prev) == prev;
+        }
+        return false;
+    }
 
     private MySqlConnection Open()
     {
@@ -29,8 +41,8 @@ public class YekaCleaningMySqlCache : IDistributedCache
         try
         {
             using var db = Open();
-            // Delete expired entries opportunistically
-            db.Execute("DELETE FROM distributed_cache WHERE ExpiresAtTime <= NOW()");
+            if (ShouldCleanup())
+                db.Execute("DELETE FROM distributed_cache WHERE ExpiresAtTime <= NOW()");
             return db.QueryFirstOrDefault<byte[]>(
                 "SELECT Value FROM distributed_cache WHERE Id=@id AND ExpiresAtTime > NOW()",
                 new { id = key });
@@ -44,7 +56,8 @@ public class YekaCleaningMySqlCache : IDistributedCache
         {
             using var db = new MySqlConnection(_cs);
             await db.OpenAsync(token);
-            await db.ExecuteAsync("DELETE FROM distributed_cache WHERE ExpiresAtTime <= NOW()");
+            if (ShouldCleanup())
+                await db.ExecuteAsync("DELETE FROM distributed_cache WHERE ExpiresAtTime <= NOW()");
             return await db.QueryFirstOrDefaultAsync<byte[]>(
                 "SELECT Value FROM distributed_cache WHERE Id=@id AND ExpiresAtTime > NOW()",
                 new { id = key });

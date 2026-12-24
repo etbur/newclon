@@ -1,4 +1,4 @@
-﻿@inject IHttpContextAccessor HttpContextAccessor
+@inject IHttpContextAccessor HttpContextAccessor
 @{
     var userName = HttpContextAccessor.HttpContext?.Session.GetString("UserName") ?? "Dispatch Officer";
     var userPhoto = HttpContextAccessor.HttpContext?.Session.GetString("UserPhoto") ?? "";
@@ -19,7 +19,7 @@
     <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
 
     <!-- Desktop Navbar -->
-    <nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-lg-flex">
+    <nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-md-flex">
         <div class="container-fluid">
             <a class="navbar-brand" href="/Dashboard/DispatchOfficer/Index">
                 <i class="bi bi-droplet-fill"></i> Yeka Cleaning
@@ -71,7 +71,7 @@
     </nav>
 
     <!-- Mobile Navbar -->
-    <nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+    <nav class="navbar navbar-dark dashboard-navbar fixed-top d-md-none">
         <div class="container-fluid">
             <button class="navbar-toggler" type="button" onclick="toggleSidebar()">
                 <span class="navbar-toggler-icon"></span>
@@ -84,7 +84,7 @@
     </nav>
 
     <!-- Mobile sidebar -->
-    <nav id="sidebarMenu" class="sidebar d-lg-none">
+    <nav id="sidebarMenu" class="sidebar d-md-none">
         @await Html.PartialAsync("~/Pages/Dashboard/DispatchOfficer/_Sidebar.cshtml")
     </nav>
     <!-- Desktop sidebar -->
@@ -92,17 +92,34 @@
         @await Html.PartialAsync("~/Pages/Dashboard/DispatchOfficer/_Sidebar.cshtml")
     </nav>
 
-    @RenderBody()
+    <div id="dispatchMain">
+        @RenderBody()
+    </div>
 
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script src="~/js/translation.js"></script>
+<script src="~/js/translation.js" defer></script>
+<script src="~/js/sidebar-responsive.js" defer></script>
     <script>
         function toggleSidebar() {
             document.getElementById('sidebarMenu').classList.toggle('show');
             document.getElementById('sidebarBackdrop').classList.toggle('show');
         }
     </script>
+    <script src="~/js/spa-nav.js" asp-append-version="true"></script>
+    <script>
+        if (typeof window.initSpaSidebarNav === 'function') {
+            window.initSpaSidebarNav({
+                mainId: 'dispatchMain',
+                linkSelector: '.sidebar a.nav-link',
+                scriptsStart: '<!-- spa-page-scripts-start -->',
+                scriptsEnd: '<!-- spa-page-scripts-end -->',
+                rootPaths: ['/dashboard/dispatchofficer']
+            });
+        }
+    </script>
+    <!-- spa-page-scripts-start -->
     @RenderSection("Scripts", required: false)
+    <!-- spa-page-scripts-end -->
 
 @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
 </body>

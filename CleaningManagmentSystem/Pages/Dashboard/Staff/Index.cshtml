@@ -13,19 +13,21 @@
         "scheduled" => "bg-info text-dark", "cancelled" => "bg-danger", _ => "bg-secondary"
     };
 
-    // JSON helpers for charts
+    // JSON helpers for charts (safe against quotes/newlines in DB values)
     string JsStrArr(IEnumerable<string> v) =>
-        "[" + string.Join(",", v.Select(x => "\"" + x.Replace("\"","\\\"") + "\"")) + "]";
-    string JsNumArr<T>(IEnumerable<T> v) => "[" + string.Join(",", v) + "]";
+        System.Text.Json.JsonSerializer.Serialize(v ?? Array.Empty<string>());
+    string JsNumArr<T>(IEnumerable<T> v) =>
+        System.Text.Json.JsonSerializer.Serialize(v ?? Array.Empty<T>());
 }
 
-@section Styles {
 <style>
     :root { --c1:#2563eb;--c2:#16a34a;--c3:#f59e0b;--c4:#7c3aed;--c5:#ef4444;--c6:#0891b2; }
     .kpi { border-radius:16px;border:none;transition:transform .18s,box-shadow .18s;overflow:hidden; }
     .kpi:hover { transform:translateY(-3px);box-shadow:0 10px 28px rgba(0,0,0,.12)!important; }
-    .kpi-icon { width:52px;height:52px;border-radius:14px;display:flex;align-items:center;
-                justify-content:center;font-size:1.4rem;flex-shrink:0; }
+    .kpi-icon { width:44px;height:44px;border-radius:12px;display:flex;align-items:center;
+                justify-content:center;font-size:1.25rem;flex-shrink:0; }
+    .kpi-body { min-width:0; flex:1; }
+    .kpi-val { font-size:clamp(1.05rem, 1.35vw, 1.65rem); font-weight:700; line-height:1.15; white-space:nowrap; }
     .sec-lbl { font-size:.71rem;font-weight:700;text-transform:uppercase;
                letter-spacing:.08em;color:#8a9bb0;margin-bottom:.9rem; }
     .chart-card { border-radius:16px;border:1px solid #eaecf0;background:#fff;
@@ -44,7 +46,6 @@
     .qa i { font-size:1.7rem;margin-bottom:8px;display:block; }
     @@media print { .no-print{display:none!important} }
 </style>
-}
 
 <div class="main-content p-3 p-md-4">
 <div class="container-fluid">
@@ -89,10 +90,10 @@
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-4 col-xl-2">
         <div class="card kpi shadow-sm p-3 h-100" style="border-top:3px solid var(--c1)">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
                 <div class="kpi-icon" style="background:#eff6ff;color:var(--c1)"><i class="bi bi-receipt-cutoff"></i></div>
-                <div>
-                    <div class="fs-2 fw-bold lh-1" style="color:var(--c1)">@Model.TotalReceipts</div>
+                <div class="kpi-body">
+                    <div class="kpi-val" style="color:var(--c1)">@Model.TotalReceipts</div>
                     <div class="small text-muted">Total Receipts</div>
                 </div>
             </div>
@@ -100,10 +101,10 @@
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="card kpi shadow-sm p-3 h-100" style="border-top:3px solid var(--c2)">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
                 <div class="kpi-icon" style="background:#f0fdf4;color:var(--c2)"><i class="bi bi-calendar-check"></i></div>
-                <div>
-                    <div class="fs-2 fw-bold lh-1" style="color:var(--c2)">@Model.TodayReceipts</div>
+                <div class="kpi-body">
+                    <div class="kpi-val" style="color:var(--c2)">@Model.TodayReceipts</div>
                     <div class="small text-muted">Today</div>
                 </div>
             </div>
@@ -111,10 +112,10 @@
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="card kpi shadow-sm p-3 h-100" style="border-top:3px solid var(--c3)">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
                 <div class="kpi-icon" style="background:#fffbeb;color:var(--c3)"><i class="bi bi-calendar-week"></i></div>
-                <div>
-                    <div class="fs-2 fw-bold lh-1" style="color:var(--c3)">@Model.WeekReceipts</div>
+                <div class="kpi-body">
+                    <div class="kpi-val" style="color:var(--c3)">@Model.WeekReceipts</div>
                     <div class="small text-muted">This Week</div>
                 </div>
             </div>
@@ -122,10 +123,10 @@
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="card kpi shadow-sm p-3 h-100" style="border-top:3px solid var(--c4)">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
                 <div class="kpi-icon" style="background:#f5f3ff;color:var(--c4)"><i class="bi bi-box-seam"></i></div>
-                <div>
-                    <div class="fs-2 fw-bold lh-1" style="color:var(--c4)">@Model.TotalKg.ToString("N0")</div>
+                <div class="kpi-body">
+                    <div class="kpi-val" style="color:var(--c4)">@Model.TotalKg.ToString("N0")</div>
                     <div class="small text-muted">Total KG</div>
                 </div>
             </div>
@@ -133,10 +134,10 @@
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="card kpi shadow-sm p-3 h-100" style="border-top:3px solid var(--c2)">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
                 <div class="kpi-icon" style="background:#f0fdf4;color:var(--c2)"><i class="bi bi-cash-stack"></i></div>
-                <div>
-                    <div class="fs-2 fw-bold lh-1" style="color:var(--c2)">@((Model.TotalRevenue/1000m).ToString("N0"))K</div>
+                <div class="kpi-body">
+                    <div class="kpi-val" style="color:var(--c2)">@((Model.TotalRevenue/1000m).ToString("N0"))K</div>
                     <div class="small text-muted">Revenue ETB</div>
                 </div>
             </div>
@@ -144,10 +145,10 @@
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="card kpi shadow-sm p-3 h-100" style="border-top:3px solid var(--c5)">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
                 <div class="kpi-icon" style="background:#fef2f2;color:var(--c5)"><i class="bi bi-hourglass-split"></i></div>
-                <div>
-                    <div class="fs-2 fw-bold lh-1" style="color:var(--c5)">@Model.PendingApprovals</div>
+                <div class="kpi-body">
+                    <div class="kpi-val" style="color:var(--c5)">@Model.PendingApprovals</div>
                     <div class="small text-muted">Pending</div>
                 </div>
             </div>
@@ -375,146 +376,164 @@
 </div><!-- /container-fluid -->
 </div><!-- /main-content -->
 
-@section Scripts {
 <script>
-// ── shared palette ────────────────────────────────────────────────────────
-const PAL = ['#2563eb','#16a34a','#f59e0b','#7c3aed','#ef4444','#0891b2',
-             '#db2777','#ea580c','#65a30d','#0284c7'];
-Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
-Chart.defaults.plugins.legend.display = false;
-
-// ── 1. TREND — daily bar+line combo ──────────────────────────────────────
 (function(){
-    const labels = @Html.Raw(JsStrArr(Model.DailyLabels));
-    const counts = @Html.Raw(JsNumArr(Model.DailyCount));
-    const kgs    = @Html.Raw(JsNumArr(Model.DailyKg));
-    new Chart(document.getElementById('chartTrend'), {
-        data: {
-            labels,
-            datasets: [
-                {
-                    type:'bar', label:'Receipts', data:counts,
-                    backgroundColor:'rgba(37,99,235,.25)',
-                    borderColor:'rgba(37,99,235,.7)',
-                    borderWidth:1.5, borderRadius:6, yAxisID:'y'
-                },
-                {
-                    type:'line', label:'KG', data:kgs,
-                    borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,.12)',
-                    borderWidth:2.5, pointRadius:4, pointBackgroundColor:'#16a34a',
-                    fill:true, tension:.4, yAxisID:'y1'
-                }
-            ]
-        },
-        options: {
-            responsive:true, maintainAspectRatio:false,
-            interaction:{ mode:'index', intersect:false },
-            plugins:{ legend:{ display:true, position:'top',
-                labels:{ boxWidth:12, font:{size:11} } },
-                tooltip:{ callbacks:{
-                    label: ctx => ctx.dataset.label===
-                        'KG'?` ${ctx.parsed.y.toFixed(1)} kg`:` ${ctx.parsed.y} receipts`
-                }}
-            },
-            scales:{
-                y:{ beginAtZero:true, ticks:{precision:0,font:{size:10}},
-                    grid:{color:'#f0f0f0'} },
-                y1:{ beginAtZero:true, position:'right',
-                     ticks:{font:{size:10}},
-                     grid:{display:false} },
-                x:{ ticks:{font:{size:10}}, grid:{display:false} }
-            }
+    var PAL = ['#2563eb','#16a34a','#f59e0b','#7c3aed','#ef4444','#0891b2',
+               '#db2777','#ea580c','#65a30d','#0284c7'];
+
+    var dailyLabels   = @Html.Raw(JsStrArr(Model.DailyLabels));
+    var dailyCounts   = @Html.Raw(JsNumArr(Model.DailyCount));
+    var dailyKgs      = @Html.Raw(JsNumArr(Model.DailyKg));
+    var statusLabels  = @Html.Raw(JsStrArr(Model.StatusLabels));
+    var statusValues  = @Html.Raw(JsNumArr(Model.StatusValues));
+    var weredaLabels  = @Html.Raw(JsStrArr(Model.ChartLabels));
+    var weredaValues  = @Html.Raw(JsNumArr(Model.ChartValues));
+    var vehicleLabels = @Html.Raw(JsStrArr(Model.VehicleLabels));
+    var vehicleValues = @Html.Raw(JsNumArr(Model.VehicleValues));
+
+    // Always render status legend even before Chart.js finishes loading
+    var leg = document.getElementById('statusLegend');
+    if (leg) {
+        leg.innerHTML = '';
+        var sColors = statusLabels.map(function(_, i){ return PAL[i % PAL.length]; });
+        statusLabels.forEach(function(l, i){
+            var t = statusValues[i] ?? 0;
+            var el = document.createElement('div');
+            el.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:.75rem';
+            el.innerHTML = '<span style="width:10px;height:10px;border-radius:50%;background:' + sColors[i] + ';flex-shrink:0"></span>' + l + ' <strong>' + t + '</strong>';
+            leg.appendChild(el);
+        });
+    }
+
+    function destroyExisting(el) {
+        if (typeof Chart !== 'undefined' && typeof Chart.getChart === 'function') {
+            var prev = Chart.getChart(el);
+            if (prev) prev.destroy();
         }
-    });
+    }
+
+    function renderCharts(attemptsLeft) {
+        if (typeof Chart === 'undefined') {
+            if (attemptsLeft > 0) {
+                setTimeout(function(){ renderCharts(attemptsLeft - 1); }, 150);
+            }
+            return;
+        }
+        try {
+            Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+            Chart.defaults.plugins.legend.display = false;
+
+            var elTrend = document.getElementById('chartTrend');
+            if (elTrend) {
+                destroyExisting(elTrend);
+                new Chart(elTrend, {
+                    data: {
+                        labels: dailyLabels,
+                        datasets: [
+                            {
+                                type:'bar', label:'Receipts', data:dailyCounts,
+                                backgroundColor:'rgba(37,99,235,.25)',
+                                borderColor:'rgba(37,99,235,.7)',
+                                borderWidth:1.5, borderRadius:6, yAxisID:'y'
+                            },
+                            {
+                                type:'line', label:'KG', data:dailyKgs,
+                                borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,.12)',
+                                borderWidth:2.5, pointRadius:4, pointBackgroundColor:'#16a34a',
+                                fill:true, tension:.4, yAxisID:'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive:true, maintainAspectRatio:false,
+                        interaction:{ mode:'index', intersect:false },
+                        plugins:{
+                            legend:{ display:true, position:'top', labels:{ boxWidth:12, font:{size:11} } },
+                            tooltip:{ callbacks:{
+                                label: function(ctx){ return ctx.dataset.label === 'KG' ? ' ' + ctx.parsed.y.toFixed(1) + ' kg' : ' ' + ctx.parsed.y + ' receipts'; }
+                            }}
+                        },
+                        scales:{
+                            y:{ beginAtZero:true, ticks:{precision:0,font:{size:10}}, grid:{color:'#f0f0f0'} },
+                            y1:{ beginAtZero:true, position:'right', ticks:{font:{size:10}}, grid:{display:false} },
+                            x:{ ticks:{font:{size:10}}, grid:{display:false} }
+                        }
+                    }
+                });
+            }
+
+            var elStatus = document.getElementById('chartStatus');
+            if (elStatus && statusLabels.length) {
+                destroyExisting(elStatus);
+                var statusColors = statusLabels.map(function(_, i){ return PAL[i % PAL.length]; });
+                new Chart(elStatus, {
+                    type:'doughnut',
+                    data:{ labels: statusLabels, datasets:[{ data: statusValues, backgroundColor: statusColors, borderWidth:2, hoverOffset:8 }] },
+                    options:{
+                        responsive:true, maintainAspectRatio:false,
+                        cutout:'62%',
+                        plugins:{
+                            legend:{display:false},
+                            tooltip:{ callbacks:{ label: function(ctx){ return '  ' + ctx.label + ': ' + ctx.parsed + ' receipts'; } }}
+                        }
+                    }
+                });
+            }
+
+            var elWereda = document.getElementById('chartWereda');
+            if (elWereda && weredaLabels.length) {
+                destroyExisting(elWereda);
+                new Chart(elWereda, {
+                    type:'bar',
+                    data:{
+                        labels: weredaLabels,
+                        datasets:[{
+                            label:'Receipts', data: weredaValues,
+                            backgroundColor: weredaLabels.map(function(_, i){ return PAL[i % PAL.length] + 'bb'; }),
+                            borderColor: weredaLabels.map(function(_, i){ return PAL[i % PAL.length]; }),
+                            borderWidth:1.5, borderRadius:6
+                        }]
+                    },
+                    options:{
+                        responsive:true, maintainAspectRatio:false, indexAxis:'y',
+                        plugins:{ legend:{display:false}, tooltip:{callbacks:{label:function(ctx){ return ' ' + ctx.parsed.x + ' receipts'; }}} },
+                        scales:{
+                            x:{ beginAtZero:true, ticks:{precision:0,font:{size:10}}, grid:{color:'#f5f5f5'} },
+                            y:{ ticks:{font:{size:10}}, grid:{display:false} }
+                        }
+                    }
+                });
+            }
+
+            var elVehicle = document.getElementById('chartVehicle');
+            if (elVehicle && vehicleLabels.length) {
+                destroyExisting(elVehicle);
+                new Chart(elVehicle, {
+                    type:'bar',
+                    data:{
+                        labels: vehicleLabels,
+                        datasets:[{
+                            label:'Receipts', data: vehicleValues,
+                            backgroundColor:'rgba(124,58,237,.22)',
+                            borderColor:'rgba(124,58,237,.8)',
+                            borderWidth:1.5, borderRadius:6
+                        }]
+                    },
+                    options:{
+                        responsive:true, maintainAspectRatio:false,
+                        plugins:{ legend:{display:false}, tooltip:{callbacks:{label:function(ctx){ return ' ' + ctx.parsed.y + ' receipts'; }}} },
+                        scales:{
+                            y:{ beginAtZero:true, ticks:{precision:0,font:{size:10}}, grid:{color:'#f5f5f5'} },
+                            x:{ ticks:{font:{size:10},maxRotation:35}, grid:{display:false} }
+                        }
+                    }
+                });
+            }
+        } catch (e) {
+            console.error('[StaffDashboard.Charts]', e);
+        }
+    }
+
+    renderCharts(20);
 })();
 </script>
-
-<script>
-// ── 2. STATUS doughnut ────────────────────────────────────────────────────
-(function(){
-    const labels = @Html.Raw(JsStrArr(Model.StatusLabels));
-    const values = @Html.Raw(JsNumArr(Model.StatusValues));
-    const colors = labels.map((_,i)=>PAL[i%PAL.length]);
-    new Chart(document.getElementById('chartStatus'), {
-        type:'doughnut',
-        data:{ labels, datasets:[{ data:values, backgroundColor:colors,
-               borderWidth:2, hoverOffset:8 }] },
-        options:{
-            responsive:true, maintainAspectRatio:false,
-            cutout:'62%',
-            plugins:{
-                legend:{display:false},
-                tooltip:{ callbacks:{
-                    label: ctx=>`  ${ctx.label}: ${ctx.parsed} receipts`
-                }}
-            }
-        }
-    });
-    // custom legend
-    const leg = document.getElementById('statusLegend');
-    labels.forEach((l,i)=>{
-        const t = values[i] ?? 0;
-        const el = document.createElement('div');
-        el.style.cssText='display:flex;align-items:center;gap:5px;font-size:.75rem';
-        el.innerHTML=`<span style="width:10px;height:10px;border-radius:50%;background:${colors[i]};flex-shrink:0"></span>${l} <strong>${t}</strong>`;
-        leg.appendChild(el);
-    });
-})();
-
-// ── 3. WEREDA bar ─────────────────────────────────────────────────────────
-(function(){
-    const labels = @Html.Raw(JsStrArr(Model.ChartLabels));
-    const values = @Html.Raw(JsNumArr(Model.ChartValues));
-    new Chart(document.getElementById('chartWereda'), {
-        type:'bar',
-        data:{
-            labels,
-            datasets:[{
-                label:'Receipts', data:values,
-                backgroundColor: labels.map((_,i)=>PAL[i%PAL.length]+'bb'),
-                borderColor:     labels.map((_,i)=>PAL[i%PAL.length]),
-                borderWidth:1.5, borderRadius:6
-            }]
-        },
-        options:{
-            responsive:true, maintainAspectRatio:false, indexAxis:'y',
-            plugins:{ legend:{display:false},
-                tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x} receipts`}} },
-            scales:{
-                x:{ beginAtZero:true, ticks:{precision:0,font:{size:10}},
-                    grid:{color:'#f5f5f5'} },
-                y:{ ticks:{font:{size:10}}, grid:{display:false} }
-            }
-        }
-    });
-})();
-
-// ── 4. VEHICLE bar ────────────────────────────────────────────────────────
-(function(){
-    const labels = @Html.Raw(JsStrArr(Model.VehicleLabels));
-    const values = @Html.Raw(JsNumArr(Model.VehicleValues));
-    new Chart(document.getElementById('chartVehicle'), {
-        type:'bar',
-        data:{
-            labels,
-            datasets:[{
-                label:'Receipts', data:values,
-                backgroundColor:'rgba(124,58,237,.22)',
-                borderColor:'rgba(124,58,237,.8)',
-                borderWidth:1.5, borderRadius:6
-            }]
-        },
-        options:{
-            responsive:true, maintainAspectRatio:false,
-            plugins:{ legend:{display:false},
-                tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.y} receipts`}} },
-            scales:{
-                y:{ beginAtZero:true, ticks:{precision:0,font:{size:10}},
-                    grid:{color:'#f5f5f5'} },
-                x:{ ticks:{font:{size:10},maxRotation:35}, grid:{display:false} }
-            }
-        }
-    });
-})();
-</script>
-}

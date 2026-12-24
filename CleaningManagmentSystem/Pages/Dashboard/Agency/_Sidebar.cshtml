@@ -14,12 +14,21 @@
 <div style="height:100%;overflow-y:auto;overflow-x:hidden;padding-top:.5rem" class="sidebar-scroll">
 
     <!-- Logo -->
-    <div class="sidebar-logo-area pb-2 mb-1 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:50px">
+    <div class="sidebar-logo-area pb-2 mb-2 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:50px">
         <i class="bi bi-bank2 flex-shrink-0" style="color:#fcd34d;font-size:1.2rem"></i>
         <div class="sidebar-brand-text">
-            <div class="text-white fw-bold" style="font-size:.88rem;line-height:1.2">Agency</div>
-            <div style="font-size:.6rem;color:rgba(255,255,255,.4);letter-spacing:.06em;text-transform:uppercase">Addis Ababa</div>
+            <div class="text-white fw-bold" style="font-size:.82rem;line-height:1.2">Agency</div>
+            <div style="font-size:.56rem;color:rgba(255,255,255,.45);letter-spacing:.06em;text-transform:uppercase">Addis Ababa</div>
         </div>
+    </div>
+
+    <!-- Live Date & Time -->
+    <div class="sidebar-brand-text mx-2 mb-2 px-2 py-1 rounded-3"
+         style="background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14)">
+        <div class="d-flex align-items-center justify-content-between text-white" style="font-size:.73rem;font-weight:700;font-variant-numeric:tabular-nums">
+            <span><i class="bi bi-clock me-1 text-warning"></i><span class="ag-sb-time">@DateTime.Now.ToString("hh:mm:ss tt")</span></span>
+        </div>
+        <div class="text-white-50 ag-sb-date" style="font-size:.62rem">@DateTime.Now.ToString("ddd, dd MMM yyyy")</div>
     </div>
 
     <ul class="nav flex-column px-2 pb-4" style="margin-top:.35rem">
@@ -51,10 +60,24 @@
             </a>
         </li>
         <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Agency/TransportRoutes")?"active":"")"
+               href="/Dashboard/Agency/TransportRoutes" title="All Transport &amp; Routes">
+                <i class="bi bi-truck flex-shrink-0"></i>
+                <span class="nav-label ms-2">Transport &amp; Routes</span>
+            </a>
+        </li>
+        <li class="nav-item">
             <a class="nav-link @(IsActive("/Dashboard/Agency/WorkReports")?"active":"")"
                href="/Dashboard/Agency/WorkReports" title="Work Reports">
                 <i class="bi bi-file-earmark-text flex-shrink-0"></i>
                 <span class="nav-label ms-2">Work Reports</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsActive("/Dashboard/Agency/Reports")?"active":"")"
+               href="/Dashboard/Agency/Reports" title="Management Reports">
+                <i class="bi bi-bar-chart-line flex-shrink-0"></i>
+                <span class="nav-label ms-2">Management Reports</span>
             </a>
         </li>
         <li class="nav-item">
@@ -106,14 +129,14 @@
 }
 .sidebar-collapsed .sb-lbl { visibility:hidden; height:0; margin:0; padding:0 !important; }
 .sidebar .nav-link {
-    border-radius:7px; padding:.43rem .65rem; font-size:.81rem;
-    color:rgba(255,255,255,.8); display:flex; align-items:center;
-    transition:background .13s; white-space:nowrap; overflow:hidden;
-    text-overflow:ellipsis; min-width:0;
+    border-radius:7px; padding:.42rem .68rem; font-size:.75rem;
+    color:rgba(255,255,255,.85); display:flex; align-items:center;
+    transition:background .15s, transform .12s; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; min-width:0; margin-bottom:2px;
 }
-.sidebar .nav-link i { font-size:.98rem; flex-shrink:0; }
-.sidebar .nav-link.active { background:rgba(255,255,255,.17)!important; color:#fff!important; }
-.sidebar .nav-link:hover:not(.active) { background:rgba(255,255,255,.09)!important; color:#fff; }
+.sidebar .nav-link i { font-size:.92rem; flex-shrink:0; }
+.sidebar .nav-link.active { background:rgba(255,255,255,.20)!important; color:#fff!important; font-weight:600; box-shadow:inset 3px 0 0 #fcd34d; }
+.sidebar .nav-link:hover:not(.active) { background:rgba(255,255,255,.10)!important; color:#fff; }
 .sb-dot {
     width:7px; height:7px; border-radius:50%; background:#fcd34d; flex-shrink:0;
     box-shadow:0 0 0 2px rgba(252,211,77,.2); animation:sbP 2.5s infinite;
@@ -148,5 +171,18 @@
         var c=!document.body.classList.contains('sidebar-collapsed');
         _a(c); localStorage.setItem('sidebarCollapsed',c?'1':'0');
     };
+
+    if (!window.__agClockStarted) {
+        window.__agClockStarted = true;
+        function tickAgClock() {
+            var now = new Date();
+            var tStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            var dStr = now.toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+            document.querySelectorAll('.ag-sb-time').forEach(function (el) { el.textContent = tStr; });
+            document.querySelectorAll('.ag-sb-date').forEach(function (el) { el.textContent = dStr; });
+        }
+        tickAgClock();
+        setInterval(tickAgClock, 1000);
+    }
 })();
 </script>

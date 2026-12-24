@@ -16,6 +16,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
         [BindProperty(SupportsGet = true)] public string? DateFrom  { get; set; }
         [BindProperty(SupportsGet = true)] public string? DateTo    { get; set; }
 
+        [TempData] public string? Message   { get; set; }
+        [TempData] public bool    IsSuccess { get; set; }
+
         public List<dynamic> SubCities    { get; set; } = new();
         public List<dynamic> PendingItems { get; set; } = new();
         public List<dynamic> OutsourceItems { get; set; } = new();
@@ -295,7 +298,23 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
             return RedirectToPage();
         }
 
-        public IActionResult OnPostMarkMahberatPaid(int id)
+        private static void EnsureAgencyPaymentColumns(MySqlConnection db)
+        {
+            foreach (var tbl in new[] { "staff_receipts", "private_company_receipts", "outsource_receipts" })
+            {
+                foreach (var ddl in new[] {
+                    $"ALTER TABLE {tbl} ADD COLUMN agency_transaction_number VARCHAR(100) NULL",
+                    $"ALTER TABLE {tbl} ADD COLUMN agency_payment_method VARCHAR(50) NULL",
+                    $"ALTER TABLE {tbl} ADD COLUMN agency_notes TEXT NULL",
+                    $"ALTER TABLE {tbl} ADD COLUMN closed_at DATETIME NULL"
+                })
+                {
+                    try { db.Execute(ddl); } catch { }
+                }
+            }
+        }
+
+        public IActionResult OnPostMarkMahberatPaid(int id, string? txnNumber = null, string? paymentMethod = null, string? notes = null, bool closeAfterPay = false)
         {
             var role = HttpContext.Session.GetString("UserRole");
             var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
@@ -303,22 +322,38 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                 (!RoleHelper.IsAgencyRole(role) && !RoleHelper.IsDevAdmin(role) && !role.Equals("superadmin", StringComparison.OrdinalIgnoreCase)))
                 return RedirectToPage("/Login");
 
+            var targetStatus = closeAfterPay ? "Closed" : "Paid";
+            var txn = string.IsNullOrWhiteSpace(txnNumber) ? $"AGN-{DateTime.Now:yyyyMMddHHmmss}" : txnNumber.Trim();
+            var method = string.IsNullOrWhiteSpace(paymentMethod) ? "Bank Transfer" : paymentMethod.Trim();
+
             try
             {
                 using var db = new MySqlConnection(_cs);
+                EnsureAgencyPaymentColumns(db);
+                db.Execute($@"
+                    UPDATE staff_receipts
+                    SET status=@St,
+                        approved_by=COALESCE(NULLIF(approved_by,''),@By),
+                        approved_at=COALESCE(approved_at, NOW()),
+                        agency_transaction_number=@Txn,
+                        agency_payment_method=@Method,
+                        agency_notes=@Notes,
+                        closed_at={(closeAfterPay ? "NOW()" : "closed_at")},
+                        updated_at=NOW()
+                    WHERE id=@Id",
+                    new { Id = id, By = userName, St = targetStatus, Txn = txn, Method = method, Notes = notes ?? "" });
                 db.Execute(
-                    "UPDATE staff_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
-                    new { Id = id, By = userName });
-                db.Execute(
-                    "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM staff_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
-                    new { Id = id });
+                    $"UPDATE transport_requests SET status=@St, paid_at=COALESCE(paid_at, NOW()), {(closeAfterPay ? "closed_at=NOW(), agency_paid_at=NOW(), " : "")}updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM staff_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                    new { Id = id, St = targetStatus });
+                IsSuccess = true;
+                Message = $"Receipt marked as {targetStatus} (TXN: {txn}).";
             }
-            catch { }
+            catch (Exception ex) { IsSuccess = false; Message = "Error: " + ex.Message; }
 
             return RedirectToPage();
         }
 
-        public IActionResult OnPostMarkPrivatePaid(int id)
+        public IActionResult OnPostMarkPrivatePaid(int id, string? txnNumber = null, string? paymentMethod = null, string? notes = null, bool closeAfterPay = false)
         {
             var role = HttpContext.Session.GetString("UserRole");
             var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
@@ -326,19 +361,128 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                 (!RoleHelper.IsAgencyRole(role) && !RoleHelper.IsDevAdmin(role) && !role.Equals("superadmin", StringComparison.OrdinalIgnoreCase)))
                 return RedirectToPage("/Login");
 
+            var targetStatus = closeAfterPay ? "Closed" : "Paid";
+            var txn = string.IsNullOrWhiteSpace(txnNumber) ? $"AGN-{DateTime.Now:yyyyMMddHHmmss}" : txnNumber.Trim();
+            var method = string.IsNullOrWhiteSpace(paymentMethod) ? "Bank Transfer" : paymentMethod.Trim();
+
             try
             {
                 using var db = new MySqlConnection(_cs);
-                db.Execute(
-                    "UPDATE private_company_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
-                    new { Id = id, By = userName });
+                EnsureAgencyPaymentColumns(db);
+                db.Execute($@"
+                    UPDATE private_company_receipts
+                    SET status=@St,
+                        approved_by=COALESCE(NULLIF(approved_by,''),@By),
+                        approved_at=COALESCE(approved_at, NOW()),
+                        agency_transaction_number=@Txn,
+                        agency_payment_method=@Method,
+                        agency_notes=@Notes,
+                        closed_at={(closeAfterPay ? "NOW()" : "closed_at")},
+                        updated_at=NOW()
+                    WHERE id=@Id",
+                    new { Id = id, By = userName, St = targetStatus, Txn = txn, Method = method, Notes = notes ?? "" });
+                IsSuccess = true;
+                Message = $"Private receipt marked as {targetStatus} (TXN: {txn}).";
             }
-            catch { }
+            catch (Exception ex) { IsSuccess = false; Message = "Error: " + ex.Message; }
 
             return RedirectToPage();
         }
 
-        public IActionResult OnPostMarkGroupPaid(string groupType, string ids)
+        public IActionResult OnPostMarkGroupPaid(string groupType, string ids, string? txnNumber = null, string? paymentMethod = null, string? notes = null, bool closeAfterPay = false)
+        {
+            var role = HttpContext.Session.GetString("UserRole");
+            var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
+            if (string.IsNullOrEmpty(role) ||
+                (!RoleHelper.IsAgencyRole(role) && !RoleHelper.IsDevAdmin(role) && !role.Equals("superadmin", StringComparison.OrdinalIgnoreCase)))
+                return RedirectToPage("/Login");
+
+            var idList = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
+                .Where(v => v > 0).Distinct().ToList();
+            if (!idList.Any()) return RedirectToPage();
+
+            var table = groupType switch
+            {
+                "Outsource" => "outsource_receipts",
+                "Private"   => "private_company_receipts",
+                _           => "staff_receipts"
+            };
+            var targetStatus = closeAfterPay ? "Closed" : "Paid";
+            var txn = string.IsNullOrWhiteSpace(txnNumber) ? $"AGN-{DateTime.Now:yyyyMMddHHmmss}" : txnNumber.Trim();
+            var method = string.IsNullOrWhiteSpace(paymentMethod) ? "Bank Transfer" : paymentMethod.Trim();
+
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                EnsureAgencyPaymentColumns(db);
+                int affected = db.Execute($@"
+                    UPDATE {table}
+                    SET status=@St,
+                        approved_by=COALESCE(NULLIF(approved_by,''),@By),
+                        approved_at=COALESCE(approved_at, NOW()),
+                        agency_transaction_number=@Txn,
+                        agency_payment_method=@Method,
+                        agency_notes=@Notes,
+                        closed_at={(closeAfterPay ? "NOW()" : "closed_at")},
+                        updated_at=NOW()
+                    WHERE id IN @Ids AND status='Billed'",
+                    new { Ids = idList, By = userName, St = targetStatus, Txn = txn, Method = method, Notes = notes ?? "" });
+                if (table != "private_company_receipts")
+                {
+                    db.Execute(
+                        $"UPDATE transport_requests SET status=@St, paid_at=COALESCE(paid_at, NOW()), {(closeAfterPay ? "closed_at=NOW(), agency_paid_at=NOW(), " : "")}updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM {table} WHERE id IN @Ids AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                        new { Ids = idList, St = targetStatus });
+                }
+                IsSuccess = true;
+                Message = $"{affected} {groupType} receipt(s) marked as {targetStatus} (TXN: {txn}, Method: {method}).";
+            }
+            catch (Exception ex) { IsSuccess = false; Message = "Error: " + ex.Message; }
+
+            return RedirectToPage();
+        }
+
+        public IActionResult OnPostClosePaidGroup(string groupType, string ids)
+        {
+            var role = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(role) ||
+                (!RoleHelper.IsAgencyRole(role) && !RoleHelper.IsDevAdmin(role) && !role.Equals("superadmin", StringComparison.OrdinalIgnoreCase)))
+                return RedirectToPage("/Login");
+
+            var idList = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
+                .Where(v => v > 0).Distinct().ToList();
+            if (!idList.Any()) return RedirectToPage();
+
+            var table = groupType switch
+            {
+                "Outsource" => "outsource_receipts",
+                "Private"   => "private_company_receipts",
+                _           => "staff_receipts"
+            };
+
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                EnsureAgencyPaymentColumns(db);
+                int affected = db.Execute(
+                    $"UPDATE {table} SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id IN @Ids AND status='Paid'",
+                    new { Ids = idList });
+                if (table != "private_company_receipts")
+                {
+                    db.Execute(
+                        $"UPDATE transport_requests SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM {table} WHERE id IN @Ids AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                        new { Ids = idList });
+                }
+                IsSuccess = true;
+                Message = $"{affected} {groupType} receipt(s) finalized and Closed.";
+            }
+            catch (Exception ex) { IsSuccess = false; Message = "Error: " + ex.Message; }
+
+            return RedirectToPage();
+        }
+
+        public IActionResult OnPostReturnGroup(string groupType, string ids, string reason)
         {
             var role = HttpContext.Session.GetString("UserRole");
             var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
@@ -361,17 +505,14 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
             try
             {
                 using var db = new MySqlConnection(_cs);
-                db.Execute(
-                    $"UPDATE {table} SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id IN @Ids AND status='Billed'",
-                    new { Ids = idList, By = userName });
-                if (table != "private_company_receipts")
-                {
-                    db.Execute(
-                        $"UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM {table} WHERE id IN @Ids AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
-                        new { Ids = idList });
-                }
+                EnsureAgencyPaymentColumns(db);
+                int affected = db.Execute(
+                    $"UPDATE {table} SET status='Approved', agency_notes=@Reason, rejected_by=@By, rejected_at=NOW(), reject_notes=@Reason, updated_at=NOW() WHERE id IN @Ids AND status='Billed'",
+                    new { Ids = idList, By = userName, Reason = string.IsNullOrWhiteSpace(reason) ? "Returned by Agency Finance for correction" : reason.Trim() });
+                IsSuccess = true;
+                Message = $"{affected} {groupType} receipt(s) returned to Sub-City Staff for correction.";
             }
-            catch { }
+            catch (Exception ex) { IsSuccess = false; Message = "Error: " + ex.Message; }
 
             return RedirectToPage();
         }

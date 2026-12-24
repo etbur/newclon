@@ -6,7 +6,6 @@
     var isEditMode = Model.EditMode == "true";
 }
 
-@section Styles {
 <style>
 /* ── Page shell ─────────────────────────────────────────── */
 .page-hero {
@@ -196,11 +195,29 @@
     box-shadow: 0 24px 60px rgba(15,23,42,.22);
 }
 @@media (min-width: 992px) {
-    #driverDetailModal .modal-dialog {
-        margin: 1.25rem 1.25rem 1.25rem 272px !important;
-        max-width: calc(100vw - 292px) !important;
-        width: calc(100vw - 292px) !important;
+    #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+        margin: 1.25rem 1.25rem 1.25rem 195px !important;
+        max-width: calc(100vw - 215px) !important;
+        width: calc(100vw - 215px) !important;
+        transition: margin-left .25s ease, width .25s ease, max-width .25s ease;
     }
+    body.sidebar-collapsed #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+        margin: 1.25rem 1.25rem 1.25rem 76px !important;
+        max-width: calc(100vw - 96px) !important;
+        width: calc(100vw - 96px) !important;
+    }
+    body.staff-full-mode #driverDetailModal .modal-dialog:not(.modal-fullscreen) {
+        margin: 1.25rem auto !important;
+        max-width: calc(100vw - 40px) !important;
+        width: calc(100vw - 40px) !important;
+    }
+}
+#driverDetailModal.show { z-index: 2050 !important; }
+#driverDetailModal .modal-dialog.modal-fullscreen {
+    margin: 0 !important;
+    max-width: 100vw !important;
+    width: 100vw !important;
+    height: 100vh !important;
 }
 @@media (max-width: 991.98px) {
     #driverDetailModal .modal-dialog {
@@ -230,7 +247,6 @@
     .page-hero .hero-stat .val { font-size:1.15rem; }
 }
 </style>
-}
 
 <div class="main-content p-3 p-md-4">
   <div class="container-fluid px-0">
@@ -478,7 +494,8 @@
                                         status         = (string?)r.status ?? "",
                                         is_late        = Convert.ToInt32(r.is_late_submission ?? 0) == 1,
                                         perm_letter    = (string?)r.mahberat_permission_letter ?? "",
-                                        approved_by    = (string?)r.approved_by ?? ""
+                                        approved_by    = (string?)r.approved_by ?? "",
+                                        image_url      = (string?)r.image_url ?? ""
                                     })
                                 );
                                 var rowWeredas   = string.Join(",", grp.Receipts.Select(r => ((string?)r.wereda_name  ?? "").ToLower()).Distinct());
@@ -493,6 +510,8 @@
                                     data-mahberats="@rowMahberats"
                                     data-dates="@rowDates"
                                     data-receipts="@Html.Raw(rcpJson.Replace("\"", "&quot;"))"
+                                    onclick="if(!event.target.closest('button, a, input, select') && typeof openDriverDetail==='function') openDriverDetail(this.dataset.driver, this.dataset.plate, this.dataset.receipts);"
+                                    ondblclick="if(!event.target.closest('button, a, input, select') && typeof openDriverDetail==='function') openDriverDetail(this.dataset.driver, this.dataset.plate, this.dataset.receipts);"
                                     style="cursor:pointer">
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center gap-2">
@@ -538,6 +557,7 @@
                                     <td class="text-center pe-4">
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-details"
+                                                onclick="event.stopPropagation(); openDriverDetail(this.dataset.driver, this.dataset.plate, this.dataset.receipts);"
                                                 data-driver="@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(grp.DriverName))"
                                                 data-plate="@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(grp.PlateNumber))"
                                                 data-receipts="@Html.Raw(rcpJson.Replace("\"", "&quot;"))">
@@ -795,7 +815,7 @@
                                 <td colspan="7" class="ps-3 fw-bold text-end" style="font-size:.82rem">TOTAL (<span id="paTotCount">@paReportList.Count</span>)</td>
                                 <td class="text-end fw-bold small" id="paTotKg">@(paTotalKgAll.ToString("N2")) kg</td>
                                 <td class="text-end fw-bold text-success" id="paTotAmt">@(billedAmtAll.ToString("N2")) ETB</td>
-                                <td colspan="2"></td>
+                                <td colspan="3"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -813,7 +833,13 @@
                         <h5 class="modal-title fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2"></i>Receipt Details <span id="paDetRcp" class="badge bg-light text-dark ms-1"></span></h5>
                         <div class="small opacity-75" id="paDetDateSub"></div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                            onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                    </button>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4">
                     <div id="paDetAnomalyAlert" class="alert alert-danger d-none py-2 px-3 small mb-3">
@@ -871,6 +897,12 @@
                     <div class="opacity-75" style="font-size:.78rem;margin-top:.15rem">
                         Choose the date for this receipt
                     </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                            onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                    </button>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -948,6 +980,12 @@
                         <i class="bi bi-calendar3 me-1"></i>
                         <span id="selectedDateDisplay">—</span>
                     </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                            onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                    </button>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -1166,6 +1204,12 @@
                     </h5>
                     <small class="opacity-60 mt-1 d-block" id="ddPlate"></small>
                 </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                            onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                    </button>
+                </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
 
@@ -1221,6 +1265,7 @@
                                     <th class="text-end">KG</th>
                                     <th class="text-end">Price/KG</th>
                                     <th class="text-end">Amount</th>
+                                    <th>Image</th>
                                     <th class="text-center">Status</th>
                                     <th class="text-center">Actions</th>
                                 </tr>
@@ -1255,7 +1300,6 @@
 </div>
 
 
-@section Scripts {
 <script>
 // ─────────────────────────────────────────────────────────
 // Filter collapse (kept for backward compat, no longer used)
@@ -1463,8 +1507,8 @@ function setQuickDate(range) {
 var _ddReceipts = [], _ddFiltered = [], _ddTab = 'all';
 var _ddDateStart = null, _ddDateEnd = null;
 
-const BILLED_STATUSES   = ['Billed','Paid'];
-const UNBILLED_STATUSES = ['Registered','Pending','Approved'];
+var BILLED_STATUSES   = ['Billed','Paid'];
+var UNBILLED_STATUSES = ['Registered','Pending','Approved'];
 
 function statusBadge(s) {
     const map = {
@@ -1484,12 +1528,17 @@ function statusBadge(s) {
 }
 
 function openDriverDetail(driverName, plate, jsonStr) {
-    if (typeof jsonStr === 'string' && jsonStr.includes('&')) {
+    if (typeof jsonStr === 'string' && jsonStr.indexOf('&') !== -1) {
         var txt = document.createElement('textarea');
         txt.innerHTML = jsonStr;
         jsonStr = txt.value;
     }
-    _ddReceipts = JSON.parse(jsonStr);
+    try {
+        _ddReceipts = typeof jsonStr === 'string' ? JSON.parse(jsonStr || '[]') : (jsonStr || []);
+    } catch (err) {
+        console.error('[openDriverDetail] JSON parse error:', err);
+        _ddReceipts = [];
+    }
     _ddTab = 'all';
     _ddDateStart = null; _ddDateEnd = null;
     document.getElementById('ddFilterStart').value = '';
@@ -1535,7 +1584,10 @@ function openDriverDetail(driverName, plate, jsonStr) {
 
     ddSwitchTab('all');
     document.querySelectorAll('#ddTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.ddTab === 'all'));
-    new bootstrap.Modal(document.getElementById('driverDetailModal')).show();
+    var modalEl = document.getElementById('driverDetailModal');
+    if (modalEl) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
 }
 
 function ddSwitchTab(tab) {
@@ -1827,6 +1879,10 @@ function renderDDTable() {
         var stmtBtn    = `<a href="/Dashboard/Staff/Invoice?ids=${r.id}&type=Mahberat${getDDFeeParams()}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill" title="Statement"><i class="bi bi-file-earmark-pdf"></i></a>`;
         var lateTag    = r.is_late ? `<span class="badge bg-warning text-dark ms-1" style="font-size:.65rem" title="Late submission approved by ${r.approved_by || 'Manager'}"><i class="bi bi-clock-history me-1"></i>Late · Mgr</span>` : '';
         var letterTag  = r.perm_letter ? `<a href="${r.perm_letter}" target="_blank" class="badge bg-info text-dark ms-1 text-decoration-none" style="font-size:.65rem" title="Mahberat Permission Letter"><i class="bi bi-file-earmark-text"></i></a>` : '';
+        var firstImg   = (r.image_url || '').split(',')[0].trim();
+        var imgCell    = firstImg
+            ? `<a href="${firstImg}" target="_blank" title="View Receipt Image"><img src="${firstImg}" style="height:30px;width:38px;object-fit:cover;border-radius:4px;border:1px solid #dee2e6" onerror="this.onerror=null;this.outerHTML='<span class=\\'badge bg-light text-secondary border\\'>Image</span>'"/></a>`
+            : '<span class="text-muted small">—</span>';
         return `<tr class="${isClosed ? 'table-light text-muted' : ''}">
             <td class="text-nowrap">${checkbox}</td>
             <td class="text-nowrap"><span class="badge bg-light text-dark border" style="font-size:.73rem">${r.receipt_number}</span>${lateTag}${letterTag}</td>
@@ -1836,6 +1892,7 @@ function renderDDTable() {
             <td class="text-end text-nowrap">${fmtNum(r.kg)} kg</td>
             <td class="text-end text-nowrap">${fmtPrice(r.price)} ETB/kg</td>
             <td class="text-end text-nowrap fw-semibold">${fmtMoney(r.total)} ETB</td>
+            <td class="text-nowrap">${imgCell}</td>
             <td class="text-center text-nowrap">${statusBadge(r.status)}</td>
             <td class="text-center text-nowrap">${editBtn}${billBtn}${stmtBtn}</td>
         </tr>`;
@@ -1859,7 +1916,7 @@ function renderDDTable() {
                 <td class="text-end py-2 fw-bold text-success text-nowrap" style="font-size:1rem">
                     ${fmtMoney(totAmt)} ETB
                 </td>
-                <td colspan="2"></td>
+                <td colspan="3"></td>
             </tr>`;
     }
 
@@ -2005,25 +2062,25 @@ document.addEventListener('DOMContentLoaded', function () {
         </text>
     }
 
-    // Driver row click
-    document.querySelectorAll('.driver-row').forEach(function(row) {
-        row.addEventListener('click', function(e) {
-            if (e.target.closest('.btn-details')) return;
-            var jsonStr = row.dataset.receipts;
-            if (jsonStr) openDriverDetail(row.dataset.driver, row.dataset.plate, jsonStr);
+    // Driver row & View button click (delegated so it works after SPA navigation too)
+    if (!window.__staffReceiptDelegatedClick) {
+        window.__staffReceiptDelegatedClick = true;
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.btn-details');
+            if (btn) {
+                e.stopPropagation();
+                openDriverDetail(btn.dataset.driver, btn.dataset.plate, btn.dataset.receipts);
+                return;
+            }
+            var row = e.target.closest('.driver-row');
+            if (row && !e.target.closest('button, a, input, select')) {
+                var jsonStr = row.dataset.receipts;
+                if (jsonStr && typeof openDriverDetail === 'function') openDriverDetail(row.dataset.driver, row.dataset.plate, jsonStr);
+            }
         });
-    });
-
-    // Details button click
-    document.querySelectorAll('.btn-details').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            openDriverDetail(btn.dataset.driver, btn.dataset.plate, btn.dataset.receipts);
-        });
-    });
+    }
 });
 </script>
-}
 @(null)
 <!-- ═══════════════════════════════════════════════════════
      CLOSE / BILL MODAL  — shows all unbilled receipts
@@ -2037,6 +2094,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div>
                     <h5 class="modal-title fw-bold mb-0"><i class="bi bi-check2-all me-2"></i>Close &amp; Bill Receipts</h5>
                     <small class="opacity-75" id="caBillSummary">Loading unbilled receipts…</small>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3"
+                            onclick="var d=this.closest('.modal-dialog');var f=d.classList.toggle('modal-fullscreen');this.innerHTML=f?'<i class=\'bi bi-fullscreen-exit me-1\'></i>Exit Full':'<i class=\'bi bi-arrows-fullscreen me-1\'></i>Full Screen';">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                    </button>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -2361,4 +2424,3 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 })();
 </script>
-</section>>

@@ -44,14 +44,21 @@ Future<void> main() async {
   );
 }
 
-class CleanApp extends StatelessWidget {
+class CleanApp extends StatefulWidget {
   const CleanApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final authService = Provider.of<AuthService>(context, listen: false);
+  State<CleanApp> createState() => _CleanAppState();
+}
 
-    final router = GoRouter(
+class _CleanAppState extends State<CleanApp> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    final authService = Provider.of<AuthService>(context, listen: false);
+    _router = GoRouter(
       initialLocation: '/splash',
       refreshListenable: authService,
       redirect: (context, state) {
@@ -121,13 +128,22 @@ class CleanApp extends StatelessWidget {
         GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       ],
     );
+  }
 
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Consumer<ThemeProvider>(
       builder: (context, themeProvider, child) {
         return MaterialApp.router(
           title: 'CleanApp',
           debugShowCheckedModeBanner: false,
-          routerConfig: router,
+          routerConfig: _router,
           themeMode: themeProvider.themeMode,
           theme: themeProvider.lightTheme(),
           darkTheme: themeProvider.darkTheme(),

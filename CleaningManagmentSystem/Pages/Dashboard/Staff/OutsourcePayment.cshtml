@@ -49,20 +49,21 @@
 @@page { size: landscape; margin: 8mm; }
 @@media print {
     .no-print, .sidebar, .dashboard-navbar, .sidebar-backdrop, .modal-backdrop { display: none !important; }
-    .main-content { margin-left: 0 !important; padding: 0 !important; }
-    body.modal-open .main-content { display: none !important; }
+    .main-content, .staff-main { margin-left: 0 !important; width: 100% !important; padding: 0 !important; }
+    body.modal-open .main-content, body.modal-open .staff-main > *:not(#opDetailModal) { display: none !important; }
     body.modal-open .modal { position: static !important; overflow: visible !important; display: block !important; padding: 0 !important; }
     body.modal-open .modal-dialog { position: static !important; margin: 0 !important; max-width: 100% !important; width: 100% !important; height: auto !important; transform: none !important; }
     body.modal-open .modal-content { border: none !important; box-shadow: none !important; overflow: visible !important; }
-    body.modal-open .modal-body { overflow: visible !important; padding: 8px 0 !important; }
+    body.modal-open #opDetailModal .modal-header { display: none !important; }
+    body.modal-open .modal-body { overflow: visible !important; background: #fff !important; padding: 8px 0 !important; }
     .mah-sheet-card { border: none !important; box-shadow: none !important; padding: 0 !important; }
     .table-responsive { overflow: visible !important; }
     .mah-pay-table th, .mah-pay-table td, table th, table td { font-size: 9px !important; padding: 3px 4px !important; white-space: normal !important; }
 }
 </style>
 
-<div class="main-content p-3 p-md-4">
-<div class="container-fluid">
+<div class="px-0">
+<div class="container-fluid px-0">
 
     @if (!string.IsNullOrEmpty(Model.Message))
     {
@@ -94,7 +95,9 @@
                 <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end flex-wrap">
                     <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Apply Dates</button>
                     <a href="/Dashboard/Staff/OutsourcePayment" class="btn btn-sm btn-outline-secondary">Reset</a>
-                    <button type="button" class="btn btn-sm btn-outline-success" onclick="exportAllOpCsv()"><i class="bi bi-file-earmark-excel me-1"></i>Export CSV</button>
+                    <button type="button" class="btn btn-sm btn-success" onclick="exportAllOpSummaryCsv()"><i class="bi bi-file-earmark-excel me-1"></i>Summary CSV</button>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="exportAllOpCsv()"><i class="bi bi-filetype-csv me-1"></i>Detail CSV</button>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="exportAllOpPdf()"><i class="bi bi-file-earmark-pdf me-1"></i>Export PDF</button>
                     <button type="button" class="btn btn-sm btn-outline-dark" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
                 </div>
             </form>
@@ -111,7 +114,7 @@
         </div>
 
         <div class="table-responsive">
-            <table class="mah-pay-table">
+            <table class="mah-pay-table" id="opMainSummaryTable">
                 <thead>
                     <tr>
                         <th style="width:42px">ተ.ቁ</th>
@@ -187,6 +190,16 @@
         max-width: calc(100vw - 292px) !important;
         width: calc(100vw - 292px) !important;
     }
+    body.sidebar-collapsed #opDetailModal .modal-dialog:not(.modal-fullscreen) {
+        margin: 1rem 1rem 1rem 82px !important;
+        max-width: calc(100vw - 102px) !important;
+        width: calc(100vw - 102px) !important;
+    }
+    body.staff-full-mode #opDetailModal .modal-dialog:not(.modal-fullscreen) {
+        margin: 1rem auto !important;
+        max-width: calc(100vw - 40px) !important;
+        width: calc(100vw - 40px) !important;
+    }
 }
 #opDetailModal.show { z-index: 2050 !important; }
 #opDetailModal .modal-dialog.modal-fullscreen {
@@ -208,14 +221,63 @@
                     <button type="button" class="btn btn-sm btn-outline-info" id="opZoomBtn" onclick="toggleOpFullscreen()" title="Zoom / Full Screen">
                         <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
                     </button>
-                    <button type="button" class="btn btn-sm btn-success" id="opExportBtn"><i class="bi bi-file-earmark-excel me-1"></i>Export Report</button>
+                    <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold" id="opToggleSummaryBtn" onclick="toggleOpSummaryView()">
+                        <i class="bi bi-table me-1"></i>Summary Format
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success" id="opExportSummaryBtn" onclick="exportOpSummaryCsv()">
+                        <i class="bi bi-filetype-csv me-1"></i>Summary CSV
+                    </button>
+                    <button type="button" class="btn btn-sm btn-success" id="opExportBtn"><i class="bi bi-file-earmark-excel me-1"></i>Detail CSV</button>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="exportOpCombinedCsv()"><i class="bi bi-download me-1"></i>Export Both</button>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="exportOpModalPdf()"><i class="bi bi-file-earmark-pdf me-1"></i>Export PDF</button>
                     <button type="button" class="btn btn-sm btn-outline-light" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-3 p-md-4 bg-light">
+                <!-- Print-Only Header -->
+                <div class="d-none d-print-block border-bottom pb-2 mb-3" id="opPrintHeader">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="fw-bold fs-5">Addis Ababa Cleansing Management Agency</div>
+                            <div class="small text-muted">Outsource Company Transport &amp; KG Statement</div>
+                            <div class="fw-bold mt-1" id="opPrintTitle">—</div>
+                        </div>
+                        <div class="text-end small">
+                            <div><strong>Period:</strong> @dateLabel</div>
+                            <div><strong>Printed:</strong> <span id="opPrintDate"></span></div>
+                            <div><strong>Prepared By:</strong> @(HttpContext.Session.GetString("UserName") ?? "Staff")</div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Modal Summary KPI Strip -->
                 <div class="row g-2 mb-3" id="opKpiStrip"></div>
+
+                <!-- 8-Column Amharic Summary Format (matching Outsource Payment Format) -->
+                <div class="card border-0 shadow-sm rounded-3 mb-3" id="opSummaryCard">
+                    <div class="card-body p-3">
+                        <div class="mah-sheet-title" style="font-size:1rem">የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት</div>
+                        <div class="table-responsive mt-2">
+                            <table class="mah-pay-table" id="opModalSummaryTable">
+                                <thead>
+                                    <tr>
+                                        <th style="width:42px">ተ.ቁ</th>
+                                        <th style="min-width:75px">ወረዳ</th>
+                                        <th style="min-width:185px">የአውትሶርስ ድርጅቱ ስም</th>
+                                        <th style="width:72px">የአባላት ብዛት</th>
+                                        <th style="min-width:105px">ሳይት ስም</th>
+                                        <th style="min-width:120px">የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ</th>
+                                        <th style="width:65px">ምልልስ</th>
+                                        <th style="min-width:100px">ምርመራ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="opModalSummaryBody"></tbody>
+                                <tfoot id="opModalSummaryFoot"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-person-badge me-1"></i>ሹፌሮች / Outsource Drivers</span>
@@ -238,23 +300,44 @@
                         <input type="text" id="opTripSearch" class="form-control form-control-sm" style="max-width:240px" placeholder="Search trip, route, plate..." oninput="renderOpTrips()" />
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" style="font-size:.8rem">
-                            <thead class="table-light">
+                        <table class="mah-pay-table" id="opDetailTripsTable">
+                            <thead>
                                 <tr>
-                                    <th>ተ.ቁ</th>
-                                    <th>Date / Time</th>
-                                    <th>Ref #</th>
-                                    <th>ወረዳ &amp; Route</th>
-                                    <th>Car / Plate</th>
-                                    <th>ሹፌር / Driver</th>
-                                    <th>Trip Mode</th>
-                                    <th class="text-end">KG</th>
-                                    <th>Status</th>
-                                    <th class="text-end no-print">Action</th>
+                                    <th style="width:40px">ተ.ቁ</th>
+                                    <th style="min-width:75px">ወረዳ</th>
+                                    <th style="min-width:140px">የአውትሶርስ ድርጅቱ ስም</th>
+                                    <th style="min-width:130px">ሹፌር / ታርጋ</th>
+                                    <th style="min-width:95px">ቀን / ሰዓት</th>
+                                    <th style="min-width:135px">ደረሰኝ # / ሳይት</th>
+                                    <th style="min-width:115px">የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ</th>
+                                    <th style="width:70px">ምልልስ</th>
+                                    <th style="min-width:130px">ምርመራ / ሁኔታ</th>
                                 </tr>
                             </thead>
                             <tbody id="opTripsBody"></tbody>
+                            <tfoot id="opTripsFoot"></tfoot>
                         </table>
+                    </div>
+                </div>
+
+                <!-- Print-Only Footer -->
+                <div class="d-none d-print-block mt-4 pt-3 border-top" id="opPrintFooter">
+                    <div class="row small">
+                        <div class="col-4">
+                            <div><strong>Prepared By (Staff):</strong></div>
+                            <div>@(HttpContext.Session.GetString("UserName") ?? "Staff")</div>
+                            <div class="mt-4 border-top pt-1">Signature &amp; Date</div>
+                        </div>
+                        <div class="col-4">
+                            <div><strong>Checked By (Finance):</strong></div>
+                            <div>_________________________</div>
+                            <div class="mt-4 border-top pt-1">Signature &amp; Date</div>
+                        </div>
+                        <div class="col-4">
+                            <div><strong>Approved By (Manager / Agency):</strong></div>
+                            <div>_________________________</div>
+                            <div class="mt-4 border-top pt-1">Signature &amp; Stamp</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -265,6 +348,7 @@
 <script>
 var _curOp = null, _selOpDrv = null, _opStFilter = 'all';
 var _allOpRows = @Html.Raw(JsonSerializer.Serialize(Model.Rows));
+var _allOpGroups = @Html.Raw(JsonSerializer.Serialize(companyGroups));
 
 function filterOpGroups() {
     var q = (document.getElementById('opSearch').value || '').trim().toLowerCase();
@@ -294,6 +378,10 @@ function openOpModal(grp) {
         b.className = b.dataset.st === 'all' ? 'btn btn-dark op-st-btn' : 'btn btn-outline-secondary op-st-btn';
     });
     document.getElementById('opTitle').innerHTML = '<i class="bi bi-building-check text-primary me-2"></i>' + grp.Name + ' (' + grp.WeredaName + ')';
+    var pt = document.getElementById('opPrintTitle');
+    if (pt) pt.textContent = grp.Name + ' — ' + grp.WeredaName;
+    var pd = document.getElementById('opPrintDate');
+    if (pd) pd.textContent = new Date().toLocaleString();
     document.getElementById('opSubtitle').textContent = grp.TotalTrips + ' trip(s) · ' + grp.DriverCount + ' driver(s) · ' + Number(grp.TotalKg).toLocaleString() + ' kg';
     document.getElementById('opKpiStrip').innerHTML = `
         <div class="col-4"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ምልልስ / Trips</div><div class="fw-bold fs-6">${grp.TotalTrips}</div></div></div>
@@ -301,8 +389,61 @@ function openOpModal(grp) {
         <div class="col-4"><div class="bg-white border rounded-3 p-2 text-center"><div class="small text-muted">ጠቅላላ ኪ.ግ / Total KG</div><div class="fw-bold fs-6 text-primary">${Number(grp.TotalKg).toLocaleString()}</div></div></div>`;
     document.getElementById('opExportBtn').onclick = function() { exportSingleOpCsv(grp); };
     document.getElementById('opTripSearch').value = '';
+    renderOpModalSummary();
     renderOpDriverCards(); renderOpTrips();
     new bootstrap.Modal(document.getElementById('opDetailModal')).show();
+}
+
+function toggleOpSummaryView() {
+    var card = document.getElementById('opSummaryCard');
+    if (card) card.classList.toggle('d-none');
+}
+
+function renderOpModalSummary() {
+    var body = document.getElementById('opModalSummaryBody');
+    var foot = document.getElementById('opModalSummaryFoot');
+    if (!body || !foot || !_curOp) return;
+    var kg = Number(_curOp.TotalKg || 0);
+    var trips = Number(_curOp.TotalTrips || 0);
+    var members = Number(_curOp.MemberCount || 0);
+    var remark = (_curOp.DriverCount || 0) + ' driver(s) · ' + (_curOp.PaidCount || 0) + ' paid';
+    body.innerHTML = `<tr>
+        <td class="text-center fw-semibold">1</td>
+        <td class="text-center">${_curOp.WeredaName || '—'}</td>
+        <td class="fw-semibold">${_curOp.Name || '—'}</td>
+        <td class="text-center">${members}</td>
+        <td class="text-center">${_curOp.SiteName || _curOp.WeredaName || '—'}</td>
+        <td class="text-end fw-semibold">${kg.toLocaleString()}</td>
+        <td class="text-center fw-semibold">${trips}</td>
+        <td class="small text-muted">${remark}</td>
+    </tr>`;
+    foot.innerHTML = `<tr>
+        <td colspan="3" class="text-center">አጠቃላይ ድምር</td>
+        <td></td>
+        <td></td>
+        <td class="text-end">${kg.toLocaleString()}<span class="mah-ton-sub">${(kg / 1000).toFixed(2)}</span></td>
+        <td class="text-center">${trips.toLocaleString()}</td>
+        <td></td>
+    </tr>`;
+}
+
+function exportOpSummaryCsv() {
+    if (!_curOp) return;
+    var kg = Number(_curOp.TotalKg || 0);
+    var trips = Number(_curOp.TotalTrips || 0);
+    var members = Number(_curOp.MemberCount || 0);
+    var remark = (_curOp.DriverCount || 0) + ' driver(s) · ' + (_curOp.PaidCount || 0) + ' paid';
+    var hdr = ['ተ.ቁ', 'ወረዳ', 'የአውትሶርስ ድርጅቱ ስም', 'የአባላት ብዛት', 'ሳይት ስም', 'የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ', 'ምልልስ', 'ምርመራ'];
+    var rows = [
+        hdr.map(h => '"' + h + '"').join(','),
+        ['1', _curOp.WeredaName || '', _curOp.Name || '', members, _curOp.SiteName || _curOp.WeredaName || '', kg.toFixed(2), trips, remark].map(v => '"' + String(v).replace(/"/g,'""') + '"').join(','),
+        ['አጠቃላይ ድምር', '', '', '', '', kg.toFixed(2), trips, ''].map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')
+    ];
+    var blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'outsource-summary-' + (_curOp.Name || 'company').replace(/[^a-z0-9]/gi,'_') + '-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 function setOpStatus(st, btn) {
     _opStFilter = st;
@@ -354,31 +495,44 @@ function renderOpTrips() {
     }
     document.getElementById('opTripsHeader').textContent = (_selOpDrv ? _selOpDrv + ' — ' : 'All Drivers — ') + items.length + ' trip(s)';
     var tbody = document.getElementById('opTripsBody');
-    if (!items.length) { tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">No trips found.</td></tr>'; return; }
+    var tfoot = document.getElementById('opTripsFoot');
+    if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No trips found.</td></tr>';
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+    }
+    var sumDetKg = 0;
     tbody.innerHTML = items.map(function(r, i) {
+        var kg = Number(r.Kilogram || 0);
+        sumDetKg += kg;
         var st = r.Status || '';
         var badgeCls = st === 'Closed' ? 'bg-secondary' : (st === 'Paid') ? 'bg-success' : st === 'Billed' ? 'bg-primary' : st === 'Approved' ? 'bg-info text-dark' : 'bg-warning text-dark';
         var actionHtml = '';
         if (st === 'Closed') {
             actionHtml = '<span class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Closed</span>';
         } else if (st === 'Paid') {
-            actionHtml = `<button type="button" class="btn btn-xs btn-dark rounded-pill px-2 py-0" style="font-size:.72rem" onclick='updateOpRowStatus(${JSON.stringify(r.SourceTable)}, ${r.Id}, "Closed", this)'><i class="bi bi-check2-all me-1"></i>Close</button>`;
-        } else {
-            actionHtml = '<span class="badge bg-light text-primary border" style="font-size:.7rem"><i class="bi bi-hourglass-split me-1"></i>Awaiting Agency Pay</span>';
+            actionHtml = `<button type="button" class="btn btn-xs btn-dark rounded-pill px-2 py-0 no-print" style="font-size:.7rem" onclick='updateOpRowStatus(${JSON.stringify(r.SourceTable)}, ${r.Id}, "Closed", this)'><i class="bi bi-check2-all me-1"></i>Close</button>`;
         }
         return `<tr>
-            <td class="text-muted">${i+1}</td>
+            <td class="text-center fw-semibold">${i+1}</td>
+            <td class="text-center">${r.WeredaName || '—'}</td>
+            <td class="fw-semibold">${r.CompanyName || (_curOp ? _curOp.Name : '—')}</td>
+            <td><div class="fw-semibold">${r.DriverName || '—'}</div><span class="badge bg-light text-dark border" style="font-size:.68rem">${r.VehiclePlate || '—'}</span></td>
             <td class="text-nowrap"><strong>${r.Date}</strong><div class="small text-muted">${r.Time}</div></td>
-            <td class="text-nowrap fw-semibold text-primary">${r.RefNumber}</td>
-            <td><div class="fw-semibold">${r.WeredaName}</div><small class="text-muted">${r.Route}</small></td>
-            <td class="text-nowrap"><span class="badge bg-light text-dark border">${r.VehiclePlate}</span><div class="small text-muted">${r.VehicleType}</div></td>
-            <td class="fw-semibold">${r.DriverName}</td>
-            <td><span class="badge bg-light text-secondary border">${r.TripMode}</span></td>
-            <td class="text-end text-nowrap fw-bold text-primary">${Number(r.Kilogram).toLocaleString()} kg</td>
-            <td><span class="badge ${badgeCls}">${st}</span></td>
-            <td class="text-end text-nowrap no-print">${actionHtml}</td>
+            <td><div class="fw-semibold text-primary" style="font-size:.76rem">${r.RefNumber}</div><div class="small text-muted">${r.Route || r.WeredaName || ''}</div></td>
+            <td class="text-end text-nowrap fw-bold text-primary">${kg.toLocaleString()}</td>
+            <td class="text-center fw-semibold">1</td>
+            <td class="text-center">${actionHtml || '—'}</td>
         </tr>`;
     }).join('');
+    if (tfoot) {
+        tfoot.innerHTML = `<tr>
+            <td colspan="6" class="text-center">አጠቃላይ ድምር (${items.length} ምልልስ)</td>
+            <td class="text-end">${sumDetKg.toLocaleString()}<span class="mah-ton-sub">${(sumDetKg / 1000).toFixed(2)} t</span></td>
+            <td class="text-center">${items.length}</td>
+            <td></td>
+        </tr>`;
+    }
 }
 
 function updateOpRowStatus(sourceTable, id, targetStatus, btn) {
@@ -411,9 +565,9 @@ function updateOpRowStatus(sourceTable, id, targetStatus, btn) {
 }
 
 function exportOpRows(rows, fileName) {
-    var hdr = ['Date','Time','Ref #','Company','Wereda','Route','Plate','Vehicle Type','Driver','Trip Mode','KG','Status'];
+    var hdr = ['ተ.ቁ', 'ወረዳ', 'የአውትሶርስ ድርጅቱ ስም', 'ሹፌር', 'ታርጋ', 'ቀን', 'ሰዓት', 'ደረሰኝ #', 'ሳይት / መንገድ', 'የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ', 'ምልልስ'];
     var lines = [hdr.map(h => '"' + h + '"').join(',')];
-    rows.forEach(r => lines.push([r.Date, r.Time, r.RefNumber, r.CompanyName, r.WeredaName, r.Route, r.VehiclePlate, r.VehicleType, r.DriverName, r.TripMode, r.Kilogram, r.Status].map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')));
+    rows.forEach((r, i) => lines.push([i + 1, r.WeredaName, r.CompanyName, r.DriverName, r.VehiclePlate, r.Date, r.Time, r.RefNumber, r.Route || r.WeredaName, r.Kilogram, 1].map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')));
     var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -422,5 +576,121 @@ function exportSingleOpCsv(grp) {
     var items = []; grp.Drivers.forEach(d => d.Items.forEach(it => items.push(it)));
     exportOpRows(items, 'outsource-payment-' + grp.Name.replace(/[^a-z0-9]/gi,'_') + '-' + new Date().toISOString().slice(0,10) + '.csv');
 }
+function exportAllOpSummaryCsv() {
+    var hdr = ['ተ.ቁ', 'ወረዳ', 'የአውትሶርስ ድርጅቱ ስም', 'የአባላት ብዛት', 'ሳይት ስም', 'የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ', 'ምልልስ', 'ምርመራ'];
+    var lines = [
+        '"የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት"',
+        hdr.map(h => '"' + h + '"').join(',')
+    ];
+    var sumKg = 0, sumTrips = 0;
+    (_allOpGroups || []).forEach(function(g, i) {
+        var kg = Number(g.TotalKg || 0);
+        var tr = Number(g.TotalTrips || 0);
+        sumKg += kg; sumTrips += tr;
+        var rem = (g.DriverCount || 0) + ' driver(s) · ' + (g.PaidCount || 0) + ' paid';
+        lines.push([i + 1, g.WeredaName || '', g.Name || '', g.MemberCount || 0, g.SiteName || g.WeredaName || '', kg.toFixed(2), tr, rem].map(v => '"' + String(v).replace(/"/g,'""') + '"').join(','));
+    });
+    lines.push(['አጠቃላይ ድምር', '', '', '', '', sumKg.toFixed(2), sumTrips, ''].map(v => '"' + String(v).replace(/"/g,'""') + '"').join(','));
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'outsource-summary-all-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function exportOpCombinedCsv() {
+    if (!_curOp) return;
+    var kg = Number(_curOp.TotalKg || 0);
+    var trips = Number(_curOp.TotalTrips || 0);
+    var members = Number(_curOp.MemberCount || 0);
+    var remark = (_curOp.DriverCount || 0) + ' driver(s) · ' + (_curOp.PaidCount || 0) + ' paid';
+    var sumHdr = ['ተ.ቁ', 'ወረዳ', 'የአውትሶርስ ድርጅቱ ስም', 'የአባላት ብዛት', 'ሳይት ስም', 'የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ', 'ምልልስ', 'ምርመራ'];
+    var detHdr = ['ተ.ቁ', 'ወረዳ', 'የአውትሶርስ ድርጅቱ ስም', 'ሹፌር', 'ታርጋ', 'ቀን', 'ሰዓት', 'ደረሰኝ #', 'ሳይት / መንገድ', 'የተሰበሰበ ደረቅ ቆሻሻ መጠን በኪ.ግ', 'ምልልስ'];
+    var lines = [
+        '"የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት"',
+        sumHdr.map(h => '"' + h + '"').join(','),
+        ['1', _curOp.WeredaName || '', _curOp.Name || '', members, _curOp.SiteName || _curOp.WeredaName || '', kg.toFixed(2), trips, remark].map(v => '"' + String(v).replace(/"/g,'""') + '"').join(','),
+        ['አጠቃላይ ድምር', '', '', '', '', kg.toFixed(2), trips, ''].map(v => '"' + String(v).replace(/"/g,'""') + '"').join(','),
+        '',
+        '"Detail Trips — ' + String(_curOp.Name || '').replace(/"/g,'""') + '"',
+        detHdr.map(h => '"' + h + '"').join(',')
+    ];
+    var detIdx = 0;
+    (_curOp.Drivers || []).forEach(function(d) {
+        (d.Items || []).forEach(function(r) {
+            detIdx++;
+            lines.push([detIdx, r.WeredaName, r.CompanyName, r.DriverName, r.VehiclePlate, r.Date, r.Time, r.RefNumber, r.Route || r.WeredaName, r.Kilogram, 1].map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(','));
+        });
+    });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'outsource-summary-and-detail-' + (_curOp.Name || 'company').replace(/[^a-z0-9]/gi,'_') + '-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function openOpPdfWindow(title, subtitle, sectionsHtml) {
+    var w = window.open('', '_blank', 'width=1150,height=800');
+    if (!w) return alert('Please allow popups to export PDF.');
+    w.document.write('<html><head><title>' + title + '</title>' +
+        '<style>@@page{size:A4 landscape;margin:8mm;}body{font-family:Arial,sans-serif;padding:8px;font-size:10px;color:#0f172a;}' +
+        '.pdf-page{page-break-after:always;} .pdf-page:last-child{page-break-after:auto;}' +
+        '.hdr{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;}' +
+        '.hdr-left h2{margin:0 0 2px;font-size:14px;color:#0f172a;}.hdr-left p{margin:0;color:#475569;font-size:10px;}' +
+        '.hdr-right{text-align:right;font-size:9px;color:#475569;}' +
+        'table{width:100%;border-collapse:collapse;margin-top:6px;}thead{display:table-header-group;}tfoot{display:table-row-group;}th,td{border:1px solid #64748b;padding:5px 6px;font-size:9px;text-align:left;vertical-align:middle;}' +
+        'th{background:#e2e8f0;font-weight:700;text-align:center;color:#0f172a;}tfoot td{background:#e2e8f0;font-weight:800;}.text-end{text-align:right;}.text-center{text-align:center;}' +
+        '.mah-ton-sub{display:block;font-size:8px;font-weight:700;border-top:1px solid #64748b;margin-top:2px;padding-top:2px;}' +
+        '.badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:8px;font-weight:700;border:1px solid #94a3b8;background:#f1f5f9;color:#0f172a;}' +
+        'tr{page-break-inside:avoid;}.no-print{display:none!important;}' +
+        '.ftr{margin-top:22px;display:flex;justify-content:space-between;font-size:10px;color:#0f172a;page-break-inside:avoid;}' +
+        '.sig{border-top:1px solid #334155;width:30%;padding-top:4px;text-align:center;font-weight:600;}</style>' +
+        '</head><body>' +
+        sectionsHtml +
+        '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>');
+    w.document.close();
+}
+
+function buildOpPdfSection(title, subtitle, tableHtml) {
+    return '<div class="pdf-page">' +
+        '<div class="hdr"><div class="hdr-left"><h2>' + title + '</h2><p>' + subtitle + '</p></div>' +
+        '<div class="hdr-right"><div>Addis Ababa Cleansing Management Agency</div><div>Generated: ' + new Date().toLocaleString() + '</div></div></div>' +
+        tableHtml +
+        '<div class="ftr"><div class="sig">የክ/ከተማ ፊርማ / Sub-City Sign</div><div class="sig">የድርጅቱ ፊርማ / Company Sign</div><div class="sig">አዘጋጅ / Prepared By</div></div>' +
+        '</div>';
+}
+
+function exportAllOpPdf() {
+    var tbl = document.getElementById('opMainSummaryTable');
+    if (!tbl) return;
+    var sec = buildOpPdfSection(
+        'የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት',
+        'Yeka Sub-City Outsource Companies Payment Summary | @dateLabel',
+        tbl.outerHTML
+    );
+    openOpPdfWindow('የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት', '', sec);
+}
+
+function exportOpModalPdf() {
+    if (!_curOp) return;
+    var sumTbl = document.getElementById('opModalSummaryTable');
+    var detTbl = document.getElementById('opDetailTripsTable');
+    var sub = 'Wereda: ' + (_curOp.WeredaName || '—') + ' | Period: @dateLabel';
+    var html = '';
+    if (sumTbl) {
+        html += buildOpPdfSection(
+            'የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት — ' + (_curOp.Name || ''),
+            sub,
+            sumTbl.outerHTML
+        );
+    }
+    if (detTbl) {
+        html += buildOpPdfSection(
+            'ዝርዝር ምልልሶች / Detail Trips — ' + (_curOp.Name || ''),
+            sub,
+            detTbl.outerHTML
+        );
+    }
+    openOpPdfWindow((_curOp.Name || 'Outsource Company') + ' — Summary & Detail Report', sub, html);
+}
+
 function exportAllOpCsv() { exportOpRows(_allOpRows, 'outsource-final-report-' + new Date().toISOString().slice(0,10) + '.csv'); }
 </script>

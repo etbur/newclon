@@ -133,38 +133,52 @@ namespace CleaningManagmentSystem.Services
                 || decimal.TryParse(raw, out value);
         }
 
+        private static volatile bool _escalationColumnsEnsured;
+        private static readonly SemaphoreSlim _ensureLock = new(1, 1);
+
         public static async Task EnsureEscalationColumnsAsync(IDbConnection conn)
         {
-            var tables = new[] { "staff_receipts", "outsource_receipts", "transport_requests", "private_company_receipts" };
-            var columns = new (string Name, string Def)[]
+            if (_escalationColumnsEnsured) return;
+            await _ensureLock.WaitAsync();
+            try
             {
-                ("mahberat_permission_letter", "VARCHAR(500) NULL"),
-                ("staff_escalated_by",         "VARCHAR(150) NULL"),
-                ("staff_escalated_at",         "DATETIME NULL"),
-                ("staff_escalation_notes",     "TEXT NULL"),
-                ("is_late_submission",         "TINYINT(1) NOT NULL DEFAULT 0")
-            };
-
-            foreach (var table in tables)
-            {
-                foreach (var (colName, colDef) in columns)
+                if (_escalationColumnsEnsured) return;
+                var tables = new[] { "staff_receipts", "outsource_receipts", "transport_requests", "private_company_receipts" };
+                var columns = new (string Name, string Def)[]
                 {
-                    try
+                    ("mahberat_permission_letter", "VARCHAR(500) NULL"),
+                    ("staff_escalated_by",         "VARCHAR(150) NULL"),
+                    ("staff_escalated_at",         "DATETIME NULL"),
+                    ("staff_escalation_notes",     "TEXT NULL"),
+                    ("is_late_submission",         "TINYINT(1) NOT NULL DEFAULT 0")
+                };
+
+                foreach (var table in tables)
+                {
+                    foreach (var (colName, colDef) in columns)
                     {
-                        var exists = await conn.ExecuteScalarAsync<int>(
-                            @"SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-                              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @T AND COLUMN_NAME = @C",
-                            new { T = table, C = colName });
-                        if (exists == 0)
+                        try
                         {
-                            await conn.ExecuteAsync($"ALTER TABLE `{table}` ADD COLUMN `{colName}` {colDef}");
+                            var exists = await conn.ExecuteScalarAsync<int>(
+                                @"SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @T AND COLUMN_NAME = @C",
+                                new { T = table, C = colName });
+                            if (exists == 0)
+                            {
+                                await conn.ExecuteAsync($"ALTER TABLE `{table}` ADD COLUMN `{colName}` {colDef}");
+                            }
+                        }
+                        catch
+                        {
+                            // Table may not exist in some environments; ignore
                         }
                     }
-                    catch
-                    {
-                        // Table may not exist in some environments; ignore
-                    }
                 }
+                _escalationColumnsEnsured = true;
+            }
+            finally
+            {
+                _ensureLock.Release();
             }
         }
     }

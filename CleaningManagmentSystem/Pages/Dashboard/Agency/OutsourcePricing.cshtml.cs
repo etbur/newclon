@@ -19,6 +19,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
 
         public List<dynamic> Routes         { get; set; } = new();
         public List<dynamic> OutsourceTrips { get; set; } = new();
+        public List<dynamic> UnconfiguredRoutes { get; set; } = new();
         public List<string>  PickupLocations      { get; set; } = new();
         public List<string>  DestinationLocations { get; set; } = new();
 
@@ -168,6 +169,35 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
                 TotalKg            = OutsourceTrips.Sum(x => (decimal)(x.kilogram ?? 0m));
                 TotalDistanceKm    = OutsourceTrips.Sum(x => (decimal)(x.distance_km ?? 0m));
                 TotalTransportCost = OutsourceTrips.Sum(x => (decimal)(x.calculated_cost ?? 0m));
+
+                var configuredKeys = new HashSet<string>(
+                    Routes.Select(r => $"{((string)(r.pickup_location ?? "")).Trim().ToLower()}||{((string)(r.destination ?? "")).Trim().ToLower()}")
+                );
+                UnconfiguredRoutes = OutsourceTrips
+                    .Where(t => (decimal)(t.distance_km ?? 0m) == 0m && (decimal)(t.stored_transport_cost ?? 0m) == 0m)
+                    .GroupBy(t => $"{((string)(t.pickup_location ?? "—")).Trim().ToLower()}||{((string)(t.destination ?? "—")).Trim().ToLower()}")
+                    .Where(g => !configuredKeys.Contains(g.Key))
+                    .Select(g => (dynamic)new
+                    {
+                        pickup_location = (string)(g.First().pickup_location ?? "—"),
+                        destination     = (string)(g.First().destination ?? "—"),
+                        trip_count      = g.Count(),
+                        total_kg        = g.Sum(x => (decimal)(x.kilogram ?? 0m))
+                    })
+                    .ToList();
+
+                // Ensure any pickup/destination appearing in outsource_receipts is also in dropdowns
+                foreach (var t in OutsourceTrips)
+                {
+                    var p = ((string)(t.pickup_location ?? "")).Trim();
+                    var d = ((string)(t.destination ?? "")).Trim();
+                    if (!string.IsNullOrEmpty(p) && p != "—" && !PickupLocations.Contains(p, StringComparer.OrdinalIgnoreCase))
+                        PickupLocations.Add(p);
+                    if (!string.IsNullOrEmpty(d) && d != "—" && !DestinationLocations.Contains(d, StringComparer.OrdinalIgnoreCase))
+                        DestinationLocations.Add(d);
+                }
+                PickupLocations = PickupLocations.OrderBy(x => x).ToList();
+                DestinationLocations = DestinationLocations.OrderBy(x => x).ToList();
             }
             catch { }
         }
@@ -262,27 +292,117 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
             return RedirectToPage();
         }
 
-        public IActionResult OnPostMarkPaid([FromForm] int id)
+        private static void EnsureAgencyPaymentColumns(MySqlConnection db)
+        {
+            foreach (var ddl in new[] {
+                "ALTER TABLE outsource_receipts ADD COLUMN agency_transaction_number VARCHAR(100) NULL",
+                "ALTER TABLE outsource_receipts ADD COLUMN agency_payment_method VARCHAR(50) NULL",
+                "ALTER TABLE outsource_receipts ADD COLUMN agency_notes TEXT NULL",
+                "ALTER TABLE outsource_receipts ADD COLUMN closed_at DATETIME NULL"
+            })
+            {
+                try { db.Execute(ddl); } catch { }
+            }
+        }
+
+        public IActionResult OnPostMarkPaid([FromForm] int id, [FromForm] string? txnNumber = null, [FromForm] string? paymentMethod = null, [FromForm] string? notes = null, [FromForm] bool closeAfterPay = false)
         {
             if (!IsAuthorized()) return RedirectToPage("/Login");
             var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
+            var targetStatus = closeAfterPay ? "Closed" : "Paid";
+            var txn = string.IsNullOrWhiteSpace(txnNumber) ? $"AGN-{DateTime.Now:yyyyMMddHHmmss}" : txnNumber.Trim();
+            var method = string.IsNullOrWhiteSpace(paymentMethod) ? "Bank Transfer" : paymentMethod.Trim();
             try
             {
                 using var db = new MySqlConnection(_cs);
+                EnsureAgencyPaymentColumns(db);
+                db.Execute($@"
+                    UPDATE outsource_receipts
+                    SET status=@St,
+                        approved_by=COALESCE(NULLIF(approved_by,''),@By),
+                        approved_at=COALESCE(approved_at, NOW()),
+                        agency_transaction_number=@Txn,
+                        agency_payment_method=@Method,
+                        agency_notes=@Notes,
+                        closed_at={(closeAfterPay ? "NOW()" : "closed_at")},
+                        updated_at=NOW()
+                    WHERE id=@Id",
+                    new { Id = id, By = userName, St = targetStatus, Txn = txn, Method = method, Notes = notes ?? "" });
                 db.Execute(
-                    "UPDATE outsource_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id=@Id",
-                    new { Id = id, By = userName });
-                db.Execute(
-                    "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
-                    new { Id = id });
-                TempData["OpMsg"] = $"Outsource receipt #{id} marked as Paid.";
+                    $"UPDATE transport_requests SET status=@St, paid_at=COALESCE(paid_at, NOW()), {(closeAfterPay ? "closed_at=NOW(), agency_paid_at=NOW(), " : "")}updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id=@Id AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                    new { Id = id, St = targetStatus });
+                TempData["OpMsg"] = $"Outsource receipt #{id} marked as {targetStatus} (TXN: {txn}).";
                 TempData["OpOk"]  = true;
             }
-            catch { }
+            catch (Exception ex) { TempData["OpMsg"] = "Error: " + ex.Message; TempData["OpOk"] = false; }
             return RedirectToPage();
         }
 
-        public IActionResult OnPostMarkGroupPaid([FromForm] string ids)
+        public IActionResult OnPostMarkGroupPaid([FromForm] string ids, [FromForm] string? txnNumber = null, [FromForm] string? paymentMethod = null, [FromForm] string? notes = null, [FromForm] bool closeAfterPay = false)
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
+            var idList = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
+                .Where(v => v > 0).Distinct().ToList();
+            if (!idList.Any()) return RedirectToPage();
+
+            var targetStatus = closeAfterPay ? "Closed" : "Paid";
+            var txn = string.IsNullOrWhiteSpace(txnNumber) ? $"AGN-{DateTime.Now:yyyyMMddHHmmss}" : txnNumber.Trim();
+            var method = string.IsNullOrWhiteSpace(paymentMethod) ? "Bank Transfer" : paymentMethod.Trim();
+
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                EnsureAgencyPaymentColumns(db);
+                int count = db.Execute($@"
+                    UPDATE outsource_receipts
+                    SET status=@St,
+                        approved_by=COALESCE(NULLIF(approved_by,''),@By),
+                        approved_at=COALESCE(approved_at, NOW()),
+                        agency_transaction_number=@Txn,
+                        agency_payment_method=@Method,
+                        agency_notes=@Notes,
+                        closed_at={(closeAfterPay ? "NOW()" : "closed_at")},
+                        updated_at=NOW()
+                    WHERE id IN @Ids AND status='Billed'",
+                    new { Ids = idList, By = userName, St = targetStatus, Txn = txn, Method = method, Notes = notes ?? "" });
+                db.Execute(
+                    $"UPDATE transport_requests SET status=@St, paid_at=COALESCE(paid_at, NOW()), {(closeAfterPay ? "closed_at=NOW(), agency_paid_at=NOW(), " : "")}updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id IN @Ids AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                    new { Ids = idList, St = targetStatus });
+                TempData["OpMsg"] = $"{count} outsource receipt(s) marked as {targetStatus} (TXN: {txn}, Method: {method}).";
+                TempData["OpOk"]  = true;
+            }
+            catch (Exception ex) { TempData["OpMsg"] = "Error: " + ex.Message; TempData["OpOk"] = false; }
+            return RedirectToPage();
+        }
+
+        public IActionResult OnPostClosePaidGroup([FromForm] string ids)
+        {
+            if (!IsAuthorized()) return RedirectToPage("/Login");
+            var idList = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
+                .Where(v => v > 0).Distinct().ToList();
+            if (!idList.Any()) return RedirectToPage();
+
+            try
+            {
+                using var db = new MySqlConnection(_cs);
+                EnsureAgencyPaymentColumns(db);
+                int count = db.Execute(
+                    "UPDATE outsource_receipts SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id IN @Ids AND status='Paid'",
+                    new { Ids = idList });
+                db.Execute(
+                    "UPDATE transport_requests SET status='Closed', closed_at=COALESCE(closed_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id IN @Ids AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
+                    new { Ids = idList });
+                TempData["OpMsg"] = $"{count} outsource receipt(s) finalized and Closed.";
+                TempData["OpOk"]  = true;
+            }
+            catch (Exception ex) { TempData["OpMsg"] = "Error: " + ex.Message; TempData["OpOk"] = false; }
+            return RedirectToPage();
+        }
+
+        public IActionResult OnPostReturnGroup([FromForm] string ids, [FromForm] string reason)
         {
             if (!IsAuthorized()) return RedirectToPage("/Login");
             var userName = HttpContext.Session.GetString("UserName") ?? "Agency";
@@ -294,16 +414,14 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Agency
             try
             {
                 using var db = new MySqlConnection(_cs);
+                EnsureAgencyPaymentColumns(db);
                 int count = db.Execute(
-                    "UPDATE outsource_receipts SET status='Paid', approved_by=COALESCE(NULLIF(approved_by,''),@By), approved_at=COALESCE(approved_at, NOW()), updated_at=NOW() WHERE id IN @Ids AND status='Billed'",
-                    new { Ids = idList, By = userName });
-                db.Execute(
-                    "UPDATE transport_requests SET status='Paid', paid_at=COALESCE(paid_at, NOW()), updated_at=NOW() WHERE id IN (SELECT transport_request_id FROM outsource_receipts WHERE id IN @Ids AND transport_request_id IS NOT NULL AND transport_request_id > 0)",
-                    new { Ids = idList });
-                TempData["OpMsg"] = $"{count} outsource receipt(s) marked as Paid.";
+                    "UPDATE outsource_receipts SET status='Approved', agency_notes=@Reason, rejected_by=@By, rejected_at=NOW(), reject_notes=@Reason, updated_at=NOW() WHERE id IN @Ids AND status='Billed'",
+                    new { Ids = idList, By = userName, Reason = string.IsNullOrWhiteSpace(reason) ? "Returned by Agency Finance" : reason.Trim() });
+                TempData["OpMsg"] = $"{count} outsource receipt(s) returned to Sub-City Staff for correction.";
                 TempData["OpOk"]  = true;
             }
-            catch { }
+            catch (Exception ex) { TempData["OpMsg"] = "Error: " + ex.Message; TempData["OpOk"] = false; }
             return RedirectToPage();
         }
     }

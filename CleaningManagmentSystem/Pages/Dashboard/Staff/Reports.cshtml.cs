@@ -95,6 +95,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
         // ── Weredas ───────────────────────────────────────────────────────────
         public List<PaymentSummaryRow> WeredasList { get; set; } = new();
+        public List<OutsourceTripRow>  WeredaTrips { get; set; } = new();
         public int     WerTotal         { get; set; }
         public int     WerActive        { get; set; }
         public decimal WerRatePerKg     { get; set; } = 2.018m;
@@ -124,6 +125,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public decimal SavedPenaltyFeePct { get; set; } = 0m;
         public decimal SavedServiceFeePct { get; set; } = 2m;
         public decimal SavedPenaltyEtb    { get; set; } = 0m;
+        public decimal LandfillPenaltyPct { get; set; } = 0m;
+        public decimal LandfillPenaltyEtb { get; set; } = 0m;
+        public Dictionary<string, MahberatPaymentModel.FeeSetting> MahberatFeeOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
         // ── Vehicles ──────────────────────────────────────────────────────────
         public List<VehicleReportRow> VehicleList { get; set; } = new();
@@ -161,6 +165,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         public List<string>            OutsourceCompanyNames { get; set; } = new();
         public Dictionary<string, dynamic> OutsourceCompanyMeta { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public string SessionSubCityName { get; set; } = "Yeka Sub-City";
+        public int SessionSubCityId => HttpContext.Session.GetInt32("SubCityId") ?? 0;
+        public bool IsScopedToSubCity
+        {
+            get
+            {
+                var role = (HttpContext.Session.GetString("UserRole") ?? "").Trim().ToLowerInvariant();
+                int scId = SessionSubCityId;
+                return scId > 0 && !RoleHelper.IsCityWideScope(role, scId);
+            }
+        }
         public int     OutTotal           { get; set; }
         public int     OutActive          { get; set; }
         public decimal OutRatePerKg       { get; set; } = 2.018m;
@@ -225,6 +239,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")) ||
                 !RoleHelper.IsStaffRole(role) && role is not ("manager" or "superadmin" or "hr" or "finance" or "devadmin"))
                 return RedirectToPage("/Login");
+
+            var sessSc = HttpContext.Session.GetString("SubCityName");
+            if (!string.IsNullOrWhiteSpace(sessSc)) SessionSubCityName = sessSc;
 
             SuccessMessage = TempData["Success"]?.ToString() ?? "";
             if (TempData["Error"] != null) ErrorMessage = TempData["Error"]!.ToString() ?? "";
@@ -314,6 +331,24 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             LoadWeredasTab();
             return ExportSummaryCsv(WeredasList, "Sub-City / Mahberats", "weredas_payment_summary", WerRatePerKg,
                 WerTotalMembers, WerTotalKg, WerTotalTrips, WerTotalGross, WerTotalPenalty, WerTotalLandfill, WerTotalNet);
+        }
+
+        public IActionResult OnPostExportWeredaTripsCsv()
+        {
+            if (!IsAuth()) return RedirectToPage("/Login");
+            ReadSummaryExportFilters();
+            LoadWeredasTab();
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Wereda,Mahberat / Entity,Plate No,Driver Name,Time,Date,Kilogram,Total (ETB),Receipt No,Status");
+            foreach (var r in WeredaTrips)
+            {
+                sb.AppendLine($"\"{r.WeredaName}\",\"{r.MahberatName}\",\"{r.PlateNo}\",\"{r.DriverName}\",\"{r.TimeText}\",\"{r.DateText}\",{r.Kilogram:0.##},{r.TotalAmount:0.##},\"{r.ReceiptNo}\",\"{r.Status}\"");
+            }
+            sb.AppendLine($",Total ({WeredaTrips.Count} trips),,,,,{WeredaTrips.Sum(x => x.Kilogram):0.##},{WeredaTrips.Sum(x => x.TotalAmount):0.##},,,");
+            var bytes = new byte[] { 0xEF, 0xBB, 0xBF }
+                .Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString()))
+                .ToArray();
+            return File(bytes, "text/csv", $"wereda_trips_{(UseDateFilter ? $"{StartDate}_to_{EndDate}" : "all_dates")}.csv");
         }
 
         public IActionResult OnPostExportOverviewCsv()
@@ -574,8 +609,32 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         Remarks = (remarks ?? "").Trim()
                     });
 
-                // Keep duplicate seeded company rows in sync when editing consolidated outsource/private entries
-                if (table is "outsource_companies" or "private_cleaning_companies")
+                // Keep duplicate seeded company/wereda rows in sync when editing consolidated entries
+                if (table == "weredas")
+                {
+                    var wname = db.QueryFirstOrDefault<string>(
+                        "SELECT name FROM weredas WHERE id = @Id LIMIT 1", new { Id = entityId });
+                    if (!string.IsNullOrWhiteSpace(wname))
+                    {
+                        db.Execute(@"
+                            UPDATE weredas
+                            SET member_count = @Members,
+                                site_name = @Site,
+                                cleaning_penalty_pct = @Penalty,
+                                remarks = @Remarks,
+                                updated_at = NOW()
+                            WHERE LOWER(TRIM(name)) = LOWER(TRIM(@WName))",
+                            new
+                            {
+                                WName = wname,
+                                Members = Math.Max(0, memberCount),
+                                Site = (siteName ?? "").Trim(),
+                                Penalty = Math.Clamp(cleaningPenaltyPct, 0m, 100m),
+                                Remarks = (remarks ?? "").Trim()
+                            });
+                    }
+                }
+                else if (table is "outsource_companies" or "private_cleaning_companies")
                 {
                     var cname = db.QueryFirstOrDefault<string>(
                         $"SELECT company_name FROM {table} WHERE id = @Id LIMIT 1", new { Id = entityId });
@@ -628,12 +687,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
         {
             try {
                 using var db=new MySqlConnection(_cs);
-                WeredasDrop   = db.Query<dynamic>(@"
+                string werScope = IsScopedToSubCity
+                    ? "AND LOWER(TRIM(COALESCE(NULLIF(subcity, ''), 'Yeka'))) = @ScName"
+                    : "";
+                WeredasDrop   = db.Query<dynamic>($@"
                     SELECT MIN(id) AS id, MIN(TRIM(name)) AS name
                     FROM weredas
-                    WHERE is_active = 1 AND name IS NOT NULL AND TRIM(name) != ''
+                    WHERE is_active = 1 AND name IS NOT NULL AND TRIM(name) != '' {werScope}
                     GROUP BY LOWER(TRIM(name))
-                    ORDER BY MIN(TRIM(name))").ToList();
+                    ORDER BY MIN(TRIM(name))",
+                    new { ScName = SessionSubCityName.Trim().ToLowerInvariant() }).ToList();
                 MahberatsDrop = db.Query<dynamic>("SELECT id,name FROM mahberats WHERE is_active=1 ORDER BY name").ToList();
                 SubCitiesDrop = db.Query<dynamic>("SELECT id,name FROM sub_cities WHERE is_active=1 ORDER BY name").ToList();
             } catch(Exception ex){Console.WriteLine($"[Rpt.Drop] {ex.Message}");}
@@ -1046,6 +1109,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     dateCond = "AND receipt_date BETWEEN @S AND @E";
                 }
 
+                bool scopedSc = IsScopedToSubCity;
+                if (scopedSc)
+                {
+                    p.Add("ScName", SessionSubCityName.Trim().ToLowerInvariant());
+                    p.Add("ScId", SessionSubCityId);
+                }
+
                 string filterKey = "";
                 if (FilterWeredaId.HasValue && FilterWeredaId.Value > 0)
                 {
@@ -1053,7 +1123,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     filterKey = (fn ?? "").Trim().ToLowerInvariant();
                 }
 
-                var weredaDefs = db.Query<dynamic>(@"
+                var weredaDefs = db.Query<dynamic>($@"
                     SELECT MIN(w.id) AS id,
                            MIN(TRIM(w.name)) AS wereda_name,
                            COALESCE(MAX(NULLIF(TRIM(w.subcity), '')), 'Yeka') AS subcity,
@@ -1063,28 +1133,34 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                            COALESCE(MAX(NULLIF(w.remarks, '')), '') AS remarks,
                            MAX(COALESCE(w.is_active, 1)) AS is_active
                     FROM weredas w
-                    GROUP BY LOWER(TRIM(w.name))").ToList();
+                    WHERE 1=1
+                      {(scopedSc ? "AND LOWER(TRIM(COALESCE(NULLIF(w.subcity, ''), 'Yeka'))) = @ScName" : "")}
+                    GROUP BY LOWER(TRIM(w.name))", p).ToList();
 
-                var mahStats = db.Query<dynamic>(@"
-                    SELECT LOWER(TRIM(COALESCE(NULLIF(m.wereda_name, ''), w.name, ''))) AS wkey,
+                var mahStats = db.Query<dynamic>($@"
+                    SELECT LOWER(TRIM(COALESCE(NULLIF(w.name, ''), NULLIF(m.wereda_name, ''), ''))) AS wkey,
                            COUNT(*) AS mah_cnt,
                            COALESCE(SUM(COALESCE(m.member_count, 0)), 0) AS mem_sum
                     FROM mahberats m
                     LEFT JOIN weredas w ON w.id = m.wereda_id
                     WHERE COALESCE(m.is_active, 1) = 1
-                    GROUP BY wkey").ToDictionary(
+                      {(scopedSc ? "AND (m.sub_city_id IS NULL OR m.sub_city_id = 0 OR m.sub_city_id = @ScId)" : "")}
+                    GROUP BY wkey", p).ToDictionary(
                         r => (string)(r.wkey ?? ""),
                         r => (cnt: Convert.ToInt32(r.mah_cnt ?? 0), mem: Convert.ToInt32(r.mem_sum ?? 0)));
 
+                string srScCond = scopedSc ? "AND (sub_city_id IS NULL OR sub_city_id = 0 OR sub_city_id = @ScId)" : "";
+                string werScCond = scopedSc ? "AND (w.id IS NULL OR LOWER(TRIM(COALESCE(NULLIF(w.subcity, ''), 'Yeka'))) = @ScName)" : "";
+
                 var recStats = db.Query<dynamic>($@"
-                    SELECT LOWER(TRIM(COALESCE(NULLIF(t.wname, ''), w.name, 'Unknown'))) AS wkey,
-                           MAX(COALESCE(NULLIF(TRIM(t.wname), ''), w.name, 'Unknown')) AS display_wname,
+                    SELECT LOWER(TRIM(COALESCE(NULLIF(w.name, ''), NULLIF(t.wname, ''), 'Unknown'))) AS wkey,
+                           MAX(COALESCE(NULLIF(TRIM(w.name), ''), NULLIF(TRIM(t.wname), ''), 'Unknown')) AS display_wname,
                            COUNT(*) AS trips,
                            COALESCE(SUM(t.kg), 0) AS total_kg
                     FROM (
                         SELECT wereda_id, wereda_name AS wname, kilogram AS kg
                         FROM staff_receipts
-                        WHERE (status IS NULL OR status NOT IN ('Rejected', 'MahberatRejected')) {dateCond}
+                        WHERE (status IS NULL OR status NOT IN ('Rejected', 'MahberatRejected')) {dateCond} {srScCond}
                         UNION ALL
                         SELECT wereda_id, wereda_name, kilogram
                         FROM outsource_receipts
@@ -1095,6 +1171,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                         WHERE (status IS NULL OR status NOT IN ('Rejected', 'MahberatRejected')) {dateCond}
                     ) t
                     LEFT JOIN weredas w ON w.id = t.wereda_id
+                    WHERE 1=1 {werScCond}
                     GROUP BY wkey", p).ToDictionary(
                         r => (string)(r.wkey ?? ""),
                         r => (wname: (string)(r.display_wname ?? "Unknown"), trips: Convert.ToInt32(r.trips ?? 0), kg: Convert.ToDecimal(r.total_kg ?? 0m)));
@@ -1157,6 +1234,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     .ToList();
 
                 if (OnlyWithReceipts) list = list.Where(r => r.Trips > 0).ToList();
+                if (!string.IsNullOrWhiteSpace(SearchQuery))
+                {
+                    var sq = SearchQuery.Trim().ToLowerInvariant();
+                    list = list.Where(r => (r.WeredaName + " " + r.Name + " " + r.SiteName + " " + r.Remarks).ToLowerInvariant().Contains(sq)).ToList();
+                }
 
                 WeredasList      = list;
                 WerTotal         = WeredasList.Count;
@@ -1168,6 +1250,136 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 WerTotalPenalty  = WeredasList.Sum(r => r.PenaltyAmount);
                 WerTotalLandfill = WeredasList.Sum(r => r.LandfillFee);
                 WerTotalNet      = WeredasList.Sum(r => r.NetPayment);
+
+                if (!string.IsNullOrEmpty(filterKey)) p.Add("FKey", filterKey);
+                if (!string.IsNullOrWhiteSpace(SearchQuery)) p.Add("WQ", $"%{SearchQuery.Trim().ToLowerInvariant()}%");
+
+                string srDateCond = UseDateFilter ? "AND sr.receipt_date BETWEEN @S AND @E" : "";
+                string orDateCond = UseDateFilter ? "AND or2.receipt_date BETWEEN @S AND @E" : "";
+                string prDateCond = UseDateFilter ? "AND pr.receipt_date BETWEEN @S AND @E" : "";
+                string srSubCond  = scopedSc ? "AND (sr.sub_city_id IS NULL OR sr.sub_city_id = 0 OR sr.sub_city_id = @ScId)" : "";
+
+                var werTripRaw = db.Query<dynamic>($@"
+                    SELECT t.id,
+                           t.wereda_name,
+                           t.entity_name,
+                           t.plate_no,
+                           t.driver_name,
+                           t.time_text,
+                           t.date_text,
+                           t.kilogram,
+                           t.receipt_no,
+                           t.status,
+                           t.image_url,
+                           t.notes
+                    FROM (
+                        SELECT sr.id,
+                               COALESCE(NULLIF(TRIM(w.name), ''), NULLIF(TRIM(sr.wereda_name), ''), 'Unknown') AS wereda_name,
+                               COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Mahberat') AS entity_name,
+                               COALESCE(TRIM(sr.plate_number), '') AS plate_no,
+                               COALESCE(TRIM(sr.driver_name), '') AS driver_name,
+                               COALESCE(TIME_FORMAT(sr.receipt_time, '%H:%i'), '') AS time_text,
+                               COALESCE(DATE_FORMAT(COALESCE(sr.receipt_date, sr.registered_at), '%d/%m/%Y'), '') AS date_text,
+                               DATE(COALESCE(sr.receipt_date, sr.registered_at)) AS sort_date,
+                               COALESCE(TIME_FORMAT(sr.receipt_time, '%H:%i:%s'), TIME_FORMAT(sr.registered_at, '%H:%i:%s'), '00:00:00') AS sort_time,
+                               COALESCE(sr.kilogram, 0) AS kilogram,
+                               COALESCE(NULLIF(TRIM(sr.receipt_number), ''), CONCAT('SR-', sr.id)) AS receipt_no,
+                               COALESCE(NULLIF(TRIM(sr.status), ''), 'Registered') AS status,
+                               COALESCE(sr.image_url, '') AS image_url,
+                               COALESCE(sr.notes, '') AS notes,
+                               w.id AS wid,
+                               w.subcity AS wsub
+                        FROM staff_receipts sr
+                        LEFT JOIN weredas w ON w.id = sr.wereda_id
+                        LEFT JOIN mahberats m ON m.id = sr.mahberat_id
+                        WHERE (sr.status IS NULL OR sr.status NOT IN ('Rejected', 'MahberatRejected'))
+                          {srDateCond} {srSubCond}
+
+                        UNION ALL
+
+                        SELECT or2.id,
+                               COALESCE(NULLIF(TRIM(w.name), ''), NULLIF(TRIM(or2.wereda_name), ''), 'Unknown') AS wereda_name,
+                               COALESCE(
+                                   NULLIF(TRIM(trq.mahberat_name), ''),
+                                   NULLIF(TRIM(mb.name), ''),
+                                   (SELECT NULLIF(TRIM(m2.name), '') FROM mahberats m2 WHERE m2.user_id = COALESCE(or2.mahberat_user_id, trq.mahberat_user_id) LIMIT 1),
+                                   NULLIF(TRIM(or2.company_name), ''),
+                                   'Outsource'
+                               ) AS entity_name,
+                               COALESCE(TRIM(or2.plate_number), '') AS plate_no,
+                               COALESCE(TRIM(or2.driver_name), '') AS driver_name,
+                               COALESCE(TIME_FORMAT(or2.receipt_time, '%H:%i'), '') AS time_text,
+                               COALESCE(DATE_FORMAT(COALESCE(or2.receipt_date, or2.registered_at), '%d/%m/%Y'), '') AS date_text,
+                               DATE(COALESCE(or2.receipt_date, or2.registered_at)) AS sort_date,
+                               COALESCE(TIME_FORMAT(or2.receipt_time, '%H:%i:%s'), TIME_FORMAT(or2.registered_at, '%H:%i:%s'), '00:00:00') AS sort_time,
+                               COALESCE(or2.kilogram, 0) AS kilogram,
+                               COALESCE(NULLIF(TRIM(or2.receipt_number), ''), CONCAT('OS-', or2.id)) AS receipt_no,
+                               COALESCE(NULLIF(TRIM(or2.status), ''), 'Registered') AS status,
+                               COALESCE(or2.image_url, '') AS image_url,
+                               COALESCE(or2.notes, '') AS notes,
+                               w.id AS wid,
+                               w.subcity AS wsub
+                        FROM outsource_receipts or2
+                        LEFT JOIN weredas w ON w.id = or2.wereda_id
+                        LEFT JOIN transport_requests trq ON trq.id = or2.transport_request_id
+                        LEFT JOIN users mu ON mu.id = or2.mahberat_user_id
+                        LEFT JOIN mahberats mb ON mb.id = COALESCE(trq.mahberat_id, mu.mahberat_id)
+                        WHERE (or2.status IS NULL OR or2.status NOT IN ('Rejected', 'MahberatRejected'))
+                          {orDateCond}
+
+                        UNION ALL
+
+                        SELECT pr.id,
+                               COALESCE(NULLIF(TRIM(w.name), ''), NULLIF(TRIM(pr.wereda_name), ''), 'Unknown') AS wereda_name,
+                               COALESCE(NULLIF(TRIM(pr.company_name), ''), NULLIF(TRIM(pc.company_name), ''), 'Private') AS entity_name,
+                               COALESCE(TRIM(pr.plate_number), '') AS plate_no,
+                               COALESCE(TRIM(pr.driver_name), '') AS driver_name,
+                               COALESCE(TIME_FORMAT(pr.receipt_time, '%H:%i'), '') AS time_text,
+                               COALESCE(DATE_FORMAT(COALESCE(pr.receipt_date, pr.registered_at), '%d/%m/%Y'), '') AS date_text,
+                               DATE(COALESCE(pr.receipt_date, pr.registered_at)) AS sort_date,
+                               COALESCE(TIME_FORMAT(pr.receipt_time, '%H:%i:%s'), TIME_FORMAT(pr.registered_at, '%H:%i:%s'), '00:00:00') AS sort_time,
+                               COALESCE(pr.kilogram, 0) AS kilogram,
+                               COALESCE(NULLIF(TRIM(pr.receipt_number), ''), CONCAT('PR-', pr.id)) AS receipt_no,
+                               COALESCE(NULLIF(TRIM(pr.status), ''), 'Registered') AS status,
+                               COALESCE(pr.image_url, '') AS image_url,
+                               COALESCE(pr.notes, '') AS notes,
+                               w.id AS wid,
+                               w.subcity AS wsub
+                        FROM private_company_receipts pr
+                        LEFT JOIN weredas w ON w.id = pr.wereda_id
+                        LEFT JOIN private_cleaning_companies pc ON pc.id = pr.company_id
+                        WHERE (pr.status IS NULL OR pr.status NOT IN ('Rejected', 'MahberatRejected'))
+                          {prDateCond}
+                    ) t
+                    WHERE 1=1
+                      {(scopedSc ? "AND (t.wid IS NULL OR LOWER(TRIM(COALESCE(NULLIF(t.wsub, ''), 'Yeka'))) = @ScName)" : "")}
+                      {(!string.IsNullOrEmpty(filterKey) ? "AND LOWER(TRIM(t.wereda_name)) = @FKey" : "")}
+                      {(!string.IsNullOrWhiteSpace(SearchQuery) ? "AND (LOWER(t.wereda_name) LIKE @WQ OR LOWER(t.entity_name) LIKE @WQ OR LOWER(t.driver_name) LIKE @WQ OR LOWER(t.plate_no) LIKE @WQ OR LOWER(t.receipt_no) LIKE @WQ)" : "")}
+                    ORDER BY t.sort_date DESC, t.sort_time DESC, t.id DESC", p).ToList();
+
+                WeredaTrips = werTripRaw.Select(r =>
+                {
+                    string wfull = Convert.ToString(r.wereda_name) ?? "";
+                    decimal kg = Convert.ToDecimal(r.kilogram ?? 0m);
+                    return new OutsourceTripRow
+                    {
+                        Id           = Convert.ToInt32(r.id),
+                        WeredaName   = wfull,
+                        WeredaShort  = FormatShortWereda(wfull),
+                        CompanyName  = wfull,
+                        MahberatName = Convert.ToString(r.entity_name) ?? "",
+                        PlateNo      = Convert.ToString(r.plate_no) ?? "",
+                        DriverName   = Convert.ToString(r.driver_name) ?? "",
+                        TimeText     = Convert.ToString(r.time_text) ?? "",
+                        DateText     = Convert.ToString(r.date_text) ?? "",
+                        Kilogram     = kg,
+                        TotalAmount  = Math.Round(kg * WerRatePerKg, 2),
+                        ReceiptNo    = Convert.ToString(r.receipt_no) ?? "",
+                        Status       = Convert.ToString(r.status) ?? "",
+                        ImageUrl     = Convert.ToString(r.image_url) ?? "",
+                        Notes        = Convert.ToString(r.notes) ?? ""
+                    };
+                }).ToList();
             }
             catch (Exception ex)
             {
@@ -1237,6 +1449,32 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 if (decimal.TryParse(sf, System.Globalization.NumberStyles.Any, inv, out var sfVal)) SavedServiceFeePct = sfVal;
                 var pe = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_PenaltyEtb' LIMIT 1");
                 if (decimal.TryParse(pe, System.Globalization.NumberStyles.Any, inv, out var peVal)) SavedPenaltyEtb = peVal;
+
+                var sysSettings = Services.SystemSettingsHelper.GetSubmissionAndLandfillSettings(db);
+                LandfillPenaltyPct = sysSettings.LandfillPenaltyPct;
+                LandfillPenaltyEtb = sysSettings.LandfillPenaltyEtb;
+
+                var ovJson = db.QueryFirstOrDefault<string>("SELECT setting_value FROM system_settings WHERE setting_key = 'Mahberat_FeeOverrides' LIMIT 1");
+                if (!string.IsNullOrWhiteSpace(ovJson))
+                {
+                    var parsed = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, MahberatPaymentModel.FeeSetting>>(ovJson);
+                    if (parsed != null)
+                        MahberatFeeOverrides = new Dictionary<string, MahberatPaymentModel.FeeSetting>(parsed, StringComparer.OrdinalIgnoreCase);
+                }
+
+                var overrides = db.Query<(string setting_key, string setting_value)>(
+                    "SELECT setting_key, setting_value FROM system_settings WHERE setting_key LIKE 'MahberatFee_%'");
+                foreach (var ov in overrides)
+                {
+                    var name = ov.setting_key.Substring("MahberatFee_".Length);
+                    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(ov.setting_value)) continue;
+                    try
+                    {
+                        var parsed = System.Text.Json.JsonSerializer.Deserialize<MahberatPaymentModel.FeeSetting>(ov.setting_value);
+                        if (parsed != null) MahberatFeeOverrides[name] = parsed;
+                    }
+                    catch { }
+                }
             }
             catch { /* system_settings may not exist yet */ }
         }
@@ -1273,71 +1511,120 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 LoadMahberatFeeSettings(db);
 
                 var p = new DynamicParameters();
+                string dateCondTr = "";
                 string dateCondSr = "";
+                string dateCondOr = "";
                 if (UseDateFilter)
                 {
                     p.Add("S", StartDate);
                     p.Add("E", EndDate);
-                    dateCondSr = "AND sr.receipt_date BETWEEN @S AND @E";
+                    dateCondTr = "AND DATE(COALESCE(tr.requested_date, tr.created_at)) BETWEEN @S AND @E";
+                    dateCondSr = "AND DATE(COALESCE(sr.receipt_date, sr.registered_at)) BETWEEN @S AND @E";
+                    dateCondOr = "AND DATE(COALESCE(o.receipt_date, o.registered_at)) BETWEEN @S AND @E";
                 }
 
-                string wfMah = "";
-                string wfUnmatched = "";
+                string wfTr = "";
+                string wfSr = "";
+                string wfOr = "";
                 if (FilterWeredaId.HasValue && FilterWeredaId.Value > 0)
                 {
-                    wfMah = "WHERE m.wereda_id = @WId";
-                    wfUnmatched = "AND sr.wereda_id = @WId";
                     p.Add("WId", FilterWeredaId.Value);
+                    wfSr = "AND (sr.wereda_id = @WId OR m.wereda_id = @WId)";
+                    wfOr = "AND (o.wereda_id = @WId OR m.wereda_id = @WId OR dm.wereda_id = @WId)";
+                    wfTr = "AND (m.wereda_id = @WId)";
                 }
 
-                var rows = db.Query<dynamic>($@"
-                    SELECT m.id,
-                           m.name,
-                           COALESCE(m.wereda_name, '') AS wereda_name,
-                           COALESCE(m.member_count, 0) AS member_count,
-                           COALESCE(NULLIF(m.site_name, ''), NULLIF(m.address, ''), '') AS site_name,
-                           COALESCE(m.cleaning_penalty_pct, 0) AS cleaning_penalty_pct,
-                           COALESCE(m.remarks, '') AS remarks,
-                           COALESCE(m.is_active, 1) AS is_active,
-                           COUNT(DISTINCT sr.id) AS trips,
-                           COALESCE(SUM(sr.kilogram), 0) AS total_kg
-                    FROM mahberats m
-                    LEFT JOIN staff_receipts sr
-                           ON (sr.mahberat_id = m.id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(sr.mahberat_name)) = LOWER(TRIM(m.name))))
-                          {dateCondSr}
-                          AND (sr.status IS NULL OR sr.status NOT IN ('Rejected', 'MahberatRejected'))
-                    {wfMah}
-                    GROUP BY m.id, m.name, m.wereda_name, m.member_count, m.site_name, m.address, m.cleaning_penalty_pct, m.remarks, m.is_active
+                // Match Financial -> Mahberat Payment exactly: all Billed Mahberat receipts & trips
+                var combinedRows = db.Query<dynamic>($@"
+                    SELECT COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, tr.mahberat_user_name, 'Mahberat') AS mahberat_name,
+                           COALESCE(NULLIF(TRIM(tr.pickup_location), ''), m.wereda_name, 'Wereda') AS wereda_name,
+                           CAST(COALESCE(tr.actual_kilogram, 0) AS DECIMAL(18,2)) AS kg,
+                           0 AS is_outsource
+                    FROM transport_requests tr
+                    LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                    WHERE (tr.mahberat_id IS NOT NULL OR tr.mahberat_user_id IS NOT NULL OR NULLIF(TRIM(tr.mahberat_name), '') IS NOT NULL)
+                      AND tr.status = 'Billed'
+                      AND NOT EXISTS (SELECT 1 FROM staff_receipts sr2 WHERE sr2.transport_request_id = tr.id)
+                      AND NOT EXISTS (SELECT 1 FROM outsource_receipts o2 WHERE o2.transport_request_id = tr.id)
+                      {dateCondTr} {wfTr}
 
                     UNION ALL
 
-                    SELECT 0 AS id,
-                           COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), 'Wereda Mahberat') AS name,
-                           COALESCE(NULLIF(TRIM(sr.wereda_name), ''), '-') AS wereda_name,
-                           0 AS member_count,
-                           '' AS site_name,
-                           0 AS cleaning_penalty_pct,
-                           'Unlinked receipts' AS remarks,
-                           1 AS is_active,
-                           COUNT(DISTINCT sr.id) AS trips,
-                           COALESCE(SUM(sr.kilogram), 0) AS total_kg
+                    SELECT COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Mahberat') AS mahberat_name,
+                           COALESCE(NULLIF(TRIM(sr.wereda_name), ''), m.wereda_name, 'Wereda') AS wereda_name,
+                           CAST(COALESCE(sr.kilogram, 0) AS DECIMAL(18,2)) AS kg,
+                           CASE WHEN LOWER(TRIM(COALESCE(du.role, ''))) = 'outsource_driver' THEN 1 ELSE 0 END AS is_outsource
                     FROM staff_receipts sr
-                    LEFT JOIN mahberats m
-                           ON (sr.mahberat_id = m.id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(sr.mahberat_name)) = LOWER(TRIM(m.name))))
-                    WHERE m.id IS NULL
-                      {dateCondSr}
-                      AND (sr.status IS NULL OR sr.status NOT IN ('Rejected', 'MahberatRejected'))
-                      {wfUnmatched}
-                    GROUP BY COALESCE(NULLIF(TRIM(sr.wereda_name), ''), '-'),
-                             COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), 'Wereda Mahberat')", p).ToList();
+                    LEFT JOIN mahberats m ON m.id = sr.mahberat_id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(sr.mahberat_name)) = LOWER(TRIM(m.name)))
+                    LEFT JOIN users du ON du.id = sr.driver_id
+                    WHERE (sr.mahberat_id IS NOT NULL OR NULLIF(TRIM(sr.mahberat_name), '') IS NOT NULL)
+                      AND sr.status = 'Billed'
+                      {dateCondSr} {wfSr}
 
-                var list = BuildSummaryRows(rows, MahRatePerKg, MahLandfillRate)
-                    .OrderBy(x => ExtractWeredaSortKey(x.WeredaName))
-                    .ThenBy(x => x.WeredaName)
+                    UNION ALL
+
+                    SELECT COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, dm.name, NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(o.company_name), ''), 'Mahberat') AS mahberat_name,
+                           COALESCE(NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(tr.pickup_location), ''), m.wereda_name, dm.wereda_name, 'Wereda') AS wereda_name,
+                           CAST(COALESCE(o.kilogram, 0) AS DECIMAL(18,2)) AS kg,
+                           1 AS is_outsource
+                    FROM outsource_receipts o
+                    LEFT JOIN transport_requests tr ON tr.id = o.transport_request_id
+                    LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                    LEFT JOIN users du ON du.id = COALESCE(o.driver_id, tr.driver_user_id)
+                    LEFT JOIN mahberats dm ON dm.id = du.mahberat_id
+                    WHERE o.status = 'Billed'
+                      {dateCondOr} {wfOr}", p).ToList();
+
+                var mahMeta = db.Query<dynamic>(@"
+                    SELECT id, name, wereda_name, COALESCE(member_count, 0) AS member_count,
+                           COALESCE(NULLIF(site_name, ''), NULLIF(address, ''), '') AS site_name,
+                           COALESCE(cleaning_penalty_pct, 0) AS cleaning_penalty_pct,
+                           COALESCE(remarks, '') AS remarks,
+                           COALESCE(is_active, 1) AS is_active
+                    FROM mahberats")
+                    .GroupBy(x => ((string)(Convert.ToString(x.name) ?? "")).Trim(), StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                var mergedRows = combinedRows
+                    .GroupBy(r => ((string)(Convert.ToString(r.mahberat_name) ?? "Mahberat")).Trim(), StringComparer.OrdinalIgnoreCase)
+                    .Select(g =>
+                    {
+                        mahMeta.TryGetValue(g.Key, out var meta);
+                        string wereda = g.Select(x => (string)(Convert.ToString(x.wereda_name) ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w))
+                                        ?? (meta != null ? (string)(Convert.ToString(meta.wereda_name) ?? "—") : "—");
+                        bool hasOut = g.Any(x => Convert.ToInt32(x.is_outsource ?? 0) == 1);
+                        string baseRem = meta != null ? (string)(Convert.ToString(meta.remarks) ?? "") : "";
+                        string rem = hasOut
+                            ? (string.IsNullOrWhiteSpace(baseRem) ? "Includes Outsource pickup" : (baseRem.Contains("Outsource", StringComparison.OrdinalIgnoreCase) ? baseRem : baseRem + " + Outsource pickup"))
+                            : baseRem;
+                        return (dynamic)new
+                        {
+                            id = meta != null ? (int)Convert.ToInt32(meta.id) : 0,
+                            name = g.Key,
+                            wereda_name = wereda,
+                            member_count = meta != null ? (int)Convert.ToInt32(meta.member_count ?? 0) : 0,
+                            site_name = meta != null && !string.IsNullOrWhiteSpace((string)(Convert.ToString(meta.site_name) ?? ""))
+                                ? (string)Convert.ToString(meta.site_name)
+                                : wereda,
+                            cleaning_penalty_pct = meta != null ? (decimal)Convert.ToDecimal(meta.cleaning_penalty_pct ?? 0m) : 0m,
+                            remarks = rem,
+                            is_active = meta == null || Convert.ToBoolean(meta.is_active ?? true),
+                            trips = g.Count(),
+                            total_kg = g.Sum(x => (decimal)Convert.ToDecimal(x.kg ?? 0m))
+                        };
+                    })
+                    .ToList();
+
+                var list = BuildSummaryRows(mergedRows, MahRatePerKg, MahLandfillRate)
+                    .OrderBy(x => x.WeredaName)
                     .ThenBy(x => x.Name)
                     .ToList();
 
-                if (OnlyWithReceipts) list = list.Where(r => r.Trips > 0).ToList();
+                if (!string.IsNullOrWhiteSpace(SearchQuery))
+                {
+                    var sq = SearchQuery.Trim().ToLowerInvariant();
+                    list = list.Where(r => (r.Name + " " + r.WeredaName + " " + r.SiteName).ToLowerInvariant().Contains(sq)).ToList();
+                }
 
                 MahberatsList    = list;
                 MahTotal         = MahberatsList.Count;
@@ -1354,30 +1641,99 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 if (!string.IsNullOrWhiteSpace(SearchQuery))
                 {
                     p.Add("MQ", $"%{SearchQuery.Trim().ToLowerInvariant()}%");
-                    mahSearchCond = "AND (LOWER(COALESCE(sr.mahberat_name,'')) LIKE @MQ OR LOWER(COALESCE(m.name,'')) LIKE @MQ OR LOWER(COALESCE(sr.driver_name,'')) LIKE @MQ OR LOWER(COALESCE(sr.plate_number,'')) LIKE @MQ OR LOWER(COALESCE(sr.receipt_number,'')) LIKE @MQ OR LOWER(COALESCE(sr.wereda_name,'')) LIKE @MQ)";
+                    mahSearchCond = "AND (LOWER(COALESCE(t.mahberat_name,'')) LIKE @MQ OR LOWER(COALESCE(t.driver_name,'')) LIKE @MQ OR LOWER(COALESCE(t.plate_no,'')) LIKE @MQ OR LOWER(COALESCE(t.receipt_no,'')) LIKE @MQ OR LOWER(COALESCE(t.wereda_name,'')) LIKE @MQ)";
                 }
 
                 var mahTripRaw = db.Query<dynamic>($@"
-                    SELECT sr.id,
-                           COALESCE(NULLIF(TRIM(sr.wereda_name), ''), w.name, m.wereda_name, '') AS wereda_name,
-                           COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Wereda Mahberat') AS mahberat_name,
-                           COALESCE(TRIM(sr.plate_number), '') AS plate_no,
-                           COALESCE(TRIM(sr.driver_name), '') AS driver_name,
-                           COALESCE(TIME_FORMAT(sr.receipt_time, '%H:%i'), '') AS time_text,
-                           COALESCE(DATE_FORMAT(sr.receipt_date, '%d/%m/%Y'), '') AS date_text,
-                           COALESCE(sr.kilogram, 0) AS kilogram,
-                           COALESCE(NULLIF(TRIM(sr.receipt_number), ''), CONCAT('SR-', sr.id)) AS receipt_no,
-                           COALESCE(NULLIF(TRIM(sr.status), ''), 'Pending') AS status,
-                           COALESCE(sr.image_url, '') AS image_url,
-                           COALESCE(sr.notes, '') AS notes
-                    FROM staff_receipts sr
-                    LEFT JOIN mahberats m ON (sr.mahberat_id = m.id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(sr.mahberat_name)) = LOWER(TRIM(m.name))))
-                    LEFT JOIN weredas w ON w.id = sr.wereda_id
-                    WHERE (sr.status IS NULL OR sr.status NOT IN ('Rejected', 'MahberatRejected'))
-                      {dateCondSr}
-                      {(FilterWeredaId.HasValue && FilterWeredaId.Value > 0 ? "AND (sr.wereda_id = @WId OR m.wereda_id = @WId)" : "")}
+                    SELECT t.id,
+                           t.wereda_name,
+                           t.mahberat_name,
+                           t.plate_no,
+                           t.driver_name,
+                           t.time_text,
+                           t.date_text,
+                           t.kilogram,
+                           t.receipt_no,
+                           t.status,
+                           t.image_url,
+                           t.notes
+                    FROM (
+                        SELECT tr.id,
+                               COALESCE(NULLIF(TRIM(tr.pickup_location), ''), w.name, m.wereda_name, '') AS wereda_name,
+                               COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, tr.mahberat_user_name, 'Mahberat') AS mahberat_name,
+                               COALESCE(NULLIF(TRIM(tr.vehicle_plate), ''), v.plate_number, '') AS plate_no,
+                               COALESCE(NULLIF(TRIM(tr.driver_name), ''), du.name, '') AS driver_name,
+                               COALESCE(NULLIF(TRIM(tr.requested_time), ''), DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%H:%i'), '') AS time_text,
+                               COALESCE(DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%d/%m/%Y'), '') AS date_text,
+                               DATE(COALESCE(tr.requested_date, tr.created_at)) AS sort_date,
+                               COALESCE(NULLIF(TRIM(tr.requested_time), ''), DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%H:%i:%s'), '00:00:00') AS sort_time,
+                               COALESCE(tr.actual_kilogram, 0) AS kilogram,
+                               COALESCE(NULLIF(TRIM(tr.receipt_number), ''), NULLIF(TRIM(tr.request_number), ''), CONCAT('TR-', tr.id)) AS receipt_no,
+                               COALESCE(NULLIF(TRIM(tr.status), ''), 'Billed') AS status,
+                               COALESCE(tr.receipt_photo_url, '') AS image_url,
+                               COALESCE(tr.receipt_notes, '') AS notes
+                        FROM transport_requests tr
+                        LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                        LEFT JOIN weredas w ON w.id = tr.receipt_wereda_id
+                        LEFT JOIN users du ON du.id = tr.driver_user_id
+                        LEFT JOIN vehicles v ON v.id = tr.vehicle_id
+                        WHERE (tr.mahberat_id IS NOT NULL OR tr.mahberat_user_id IS NOT NULL OR NULLIF(TRIM(tr.mahberat_name), '') IS NOT NULL)
+                          AND tr.status = 'Billed'
+                          AND NOT EXISTS (SELECT 1 FROM staff_receipts sr2 WHERE sr2.transport_request_id = tr.id)
+                          AND NOT EXISTS (SELECT 1 FROM outsource_receipts o2 WHERE o2.transport_request_id = tr.id)
+                          {dateCondTr} {wfTr}
+
+                        UNION ALL
+
+                        SELECT sr.id,
+                               COALESCE(NULLIF(TRIM(sr.wereda_name), ''), w.name, m.wereda_name, '') AS wereda_name,
+                               COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Mahberat') AS mahberat_name,
+                               COALESCE(TRIM(sr.plate_number), '') AS plate_no,
+                               COALESCE(TRIM(sr.driver_name), '') AS driver_name,
+                               COALESCE(TIME_FORMAT(sr.receipt_time, '%H:%i'), '') AS time_text,
+                               COALESCE(DATE_FORMAT(COALESCE(sr.receipt_date, sr.registered_at), '%d/%m/%Y'), '') AS date_text,
+                               DATE(COALESCE(sr.receipt_date, sr.registered_at)) AS sort_date,
+                               COALESCE(TIME_FORMAT(sr.receipt_time, '%H:%i:%s'), TIME_FORMAT(sr.registered_at, '%H:%i:%s'), '00:00:00') AS sort_time,
+                               COALESCE(sr.kilogram, 0) AS kilogram,
+                               COALESCE(NULLIF(TRIM(sr.receipt_number), ''), CONCAT('SR-', sr.id)) AS receipt_no,
+                               COALESCE(NULLIF(TRIM(sr.status), ''), 'Billed') AS status,
+                               COALESCE(sr.image_url, '') AS image_url,
+                               COALESCE(sr.notes, '') AS notes
+                        FROM staff_receipts sr
+                        LEFT JOIN mahberats m ON (sr.mahberat_id = m.id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(sr.mahberat_name)) = LOWER(TRIM(m.name))))
+                        LEFT JOIN weredas w ON w.id = sr.wereda_id
+                        WHERE (sr.mahberat_id IS NOT NULL OR NULLIF(TRIM(sr.mahberat_name), '') IS NOT NULL)
+                          AND sr.status = 'Billed'
+                          {dateCondSr} {wfSr}
+
+                        UNION ALL
+
+                        SELECT o.id,
+                               COALESCE(NULLIF(TRIM(o.wereda_name), ''), w.name, NULLIF(TRIM(tr.pickup_location), ''), m.wereda_name, dm.wereda_name, '') AS wereda_name,
+                               COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, dm.name, NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(o.company_name), ''), 'Mahberat') AS mahberat_name,
+                               COALESCE(NULLIF(TRIM(o.plate_number), ''), tr.vehicle_plate, '') AS plate_no,
+                               COALESCE(NULLIF(TRIM(o.driver_name), ''), du.name, '') AS driver_name,
+                               COALESCE(TIME_FORMAT(o.receipt_time, '%H:%i'), '') AS time_text,
+                               COALESCE(DATE_FORMAT(COALESCE(o.receipt_date, o.registered_at), '%d/%m/%Y'), '') AS date_text,
+                               DATE(COALESCE(o.receipt_date, o.registered_at)) AS sort_date,
+                               COALESCE(TIME_FORMAT(o.receipt_time, '%H:%i:%s'), TIME_FORMAT(o.registered_at, '%H:%i:%s'), '00:00:00') AS sort_time,
+                               COALESCE(o.kilogram, 0) AS kilogram,
+                               COALESCE(NULLIF(TRIM(o.receipt_number), ''), tr.request_number, CONCAT('OS-', o.id)) AS receipt_no,
+                               COALESCE(NULLIF(TRIM(o.status), ''), 'Billed') AS status,
+                               COALESCE(o.image_url, '') AS image_url,
+                               COALESCE(o.notes, '') AS notes
+                        FROM outsource_receipts o
+                        LEFT JOIN transport_requests tr ON tr.id = o.transport_request_id
+                        LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                        LEFT JOIN users du ON du.id = COALESCE(o.driver_id, tr.driver_user_id)
+                        LEFT JOIN mahberats dm ON dm.id = du.mahberat_id
+                        LEFT JOIN weredas w ON w.id = o.wereda_id
+                        WHERE o.status = 'Billed'
+                          {dateCondOr} {wfOr}
+                    ) t
+                    WHERE 1=1
                       {mahSearchCond}
-                    ORDER BY sr.receipt_date DESC, sr.receipt_time DESC, sr.id DESC", p).ToList();
+                    ORDER BY t.sort_date DESC, t.sort_time DESC, t.id DESC", p).ToList();
 
                 MahberatTrips = mahTripRaw.Select(r =>
                 {
@@ -1433,13 +1789,13 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                            COALESCE(v.status, 'Available') AS status,
                            COALESCE(NULLIF(TRIM(v.driver_name), ''), u.name, '') AS driver_name,
                            COALESCE(u.role, '') AS driver_role,
-                           COALESCE(u.sub_city_id, 0) AS sub_city_id,
+                           COALESCE(NULLIF(u.sub_city_id, 0), NULLIF(mh.sub_city_id, 0), 0) AS sub_city_id,
                            COALESCE(sc.name, '') AS sub_city_name,
                            COALESCE(mh.name, '') AS mahberat_name
                     FROM vehicles v
                     LEFT JOIN users u ON u.id = COALESCE(NULLIF(v.driver_user_id, 0), v.driver_id)
-                    LEFT JOIN sub_cities sc ON sc.id = u.sub_city_id
-                    LEFT JOIN mahberats mh ON mh.id = v.mahberat_id").ToList();
+                    LEFT JOIN mahberats mh ON mh.id = v.mahberat_id
+                    LEFT JOIN sub_cities sc ON sc.id = COALESCE(NULLIF(u.sub_city_id, 0), mh.sub_city_id)").ToList();
 
                 var p = new DynamicParameters();
                 string dateCond = "";
@@ -1556,12 +1912,15 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     v.TotalAmt = Math.Round(v.TotalKg * VehRatePerKg, 2);
                 }
 
+                int? effectiveSubCityId = IsScopedToSubCity ? SessionSubCityId : FilterSubCityId;
+                if (IsScopedToSubCity) FilterSubCityId = SessionSubCityId;
+
                 IEnumerable<VehicleReportRow> scoped = allRows;
-                if (FilterSubCityId.HasValue)
+                if (effectiveSubCityId.HasValue)
                 {
-                    scoped = FilterSubCityId.Value == -1
+                    scoped = effectiveSubCityId.Value == -1
                         ? scoped.Where(v => v.SubCityId == 0)
-                        : (FilterSubCityId.Value > 0 ? scoped.Where(v => v.SubCityId == FilterSubCityId.Value) : scoped);
+                        : (effectiveSubCityId.Value > 0 ? scoped.Where(v => v.SubCityId == effectiveSubCityId.Value) : scoped);
                 }
 
                 var scopedList = scoped.ToList();
@@ -1828,13 +2187,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     drv.PriAmt   += Convert.ToDecimal(r.amt ?? 0m);
                 }
 
-                // Compute category counts before category filter, after sub-city filter if set
+                // Compute category counts before category filter, after sub-city filter (always scoped for sub-city users)
+                int? effectiveSubCityId = IsScopedToSubCity ? SessionSubCityId : FilterSubCityId;
+                if (IsScopedToSubCity) FilterSubCityId = SessionSubCityId;
+
                 IEnumerable<DriverReportRow> scoped = allRows;
-                if (FilterSubCityId.HasValue)
+                if (effectiveSubCityId.HasValue)
                 {
-                    scoped = FilterSubCityId.Value == -1
+                    scoped = effectiveSubCityId.Value == -1
                         ? scoped.Where(r => r.SubCityId == 0)
-                        : (FilterSubCityId.Value > 0 ? scoped.Where(r => r.SubCityId == FilterSubCityId.Value) : scoped);
+                        : (effectiveSubCityId.Value > 0 ? scoped.Where(r => r.SubCityId == effectiveSubCityId.Value) : scoped);
                 }
 
                 var scopedList = scoped.ToList();
@@ -1980,8 +2342,16 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 var tripRaw = db.Query<dynamic>($@"
                     SELECT or2.id,
                            COALESCE(NULLIF(TRIM(or2.wereda_name), ''), w.name, '') AS wereda_name,
-                           COALESCE(NULLIF(TRIM(or2.company_name), ''), oc.company_name, 'Outsource') AS company_name,
-                           COALESCE(NULLIF(TRIM(trq.mahberat_name), ''), NULLIF(TRIM(mb.name), ''), '') AS mahberat_name,
+                           COALESCE(NULLIF(TRIM(or2.company_name), ''), NULLIF(TRIM(oc.company_name), ''), 'Outsource') AS company_name,
+                           COALESCE(
+                               NULLIF(TRIM(trq.mahberat_name), ''),
+                               NULLIF(TRIM(mb.name), ''),
+                               (SELECT NULLIF(TRIM(m2.name), '') FROM mahberats m2 WHERE m2.user_id = COALESCE(or2.mahberat_user_id, trq.mahberat_user_id) LIMIT 1),
+                               NULLIF(TRIM(dm.name), ''),
+                               NULLIF(TRIM(trq.mahberat_user_name), ''),
+                               NULLIF(TRIM(mu.name), ''),
+                               ''
+                           ) AS mahberat_name,
                            COALESCE(TRIM(or2.plate_number), '') AS plate_no,
                            COALESCE(TRIM(or2.driver_name), '') AS driver_name,
                            COALESCE(TIME_FORMAT(or2.receipt_time, '%H:%i'), '') AS time_text,
@@ -1995,7 +2365,10 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     LEFT JOIN outsource_companies oc ON oc.id = or2.company_id
                     LEFT JOIN weredas w ON w.id = or2.wereda_id
                     LEFT JOIN transport_requests trq ON trq.id = or2.transport_request_id
-                    LEFT JOIN mahberats mb ON mb.user_id = or2.mahberat_user_id
+                    LEFT JOIN users mu ON mu.id = or2.mahberat_user_id
+                    LEFT JOIN mahberats mb ON mb.id = COALESCE(trq.mahberat_id, mu.mahberat_id)
+                    LEFT JOIN users du ON du.id = COALESCE(trq.driver_user_id, CASE WHEN or2.registered_by = 'MobileApp' THEN or2.driver_id ELSE NULL END)
+                    LEFT JOIN mahberats dm ON dm.id = du.mahberat_id
                     WHERE (or2.status IS NULL OR or2.status NOT IN ('Rejected', 'MahberatRejected'))
                       {dateCond}
                       {werCond}

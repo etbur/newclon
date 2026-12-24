@@ -1,23 +1,27 @@
-﻿@page
+@page
 @model CleaningManagmentSystem.Pages.Dashboard.Agency.PaymentHistoryModel
 @{
     Layout = "/Pages/Dashboard/Agency/_AgencyLayout.cshtml";
     ViewData["Title"] = "Payment History";
 }
 
-<div class="main-content p-3 p-md-4">
-<div class="container-fluid">
+<div class="container-fluid px-0">
 
-<div class="d-flex align-items-center pt-2 pb-3 mb-4 border-bottom flex-wrap gap-2">
+<div class="d-flex justify-content-between align-items-center pt-1 pb-3 mb-4 border-bottom flex-wrap gap-2">
     <div>
         <h1 class="h4 fw-bold mb-0">
             <i class="bi bi-clock-history me-2 text-secondary"></i>Payment History
         </h1>
         <small class="text-muted">
-            @Model.TotalCount closed request(s) · Total:
-            <strong class="text-success">@Model.TotalAmount.ToString("N2") ETB</strong>
+            Mahberat: <strong class="text-success">@Model.MahberatPaidTotal.ToString("N2") ETB</strong> (@Model.MahberatPaid.Count) ·
+            Private: <strong class="text-info">@Model.PrivatePaidTotal.ToString("N2") ETB</strong> (@Model.PrivatePaid.Count) ·
+            Outsource: <strong class="text-warning">@Model.OutsourcePaidTotal.ToString("N2") ETB</strong> (@Model.OutsourcePaid.Count) ·
+            Direct Transport: <strong class="text-primary">@Model.TotalAmount.ToString("N2") ETB</strong> (@Model.TotalCount)
         </small>
     </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="window.print()">
+        <i class="bi bi-printer me-1"></i>Print
+    </button>
 </div>
 
 <!-- Filters -->
@@ -49,10 +53,179 @@
     </div>
 </form>
 
-<div class="card border-0 shadow-sm rounded-4">
-    <div class="card-body px-0 pb-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0" style="font-size:.81rem">
+<ul class="nav nav-pills gap-2 mb-3" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#phMahberat" type="button">
+            Mahberat Paid <span class="badge bg-success ms-1">@Model.MahberatPaid.Count</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#phPrivate" type="button">
+            Private Paid <span class="badge bg-info text-dark ms-1">@Model.PrivatePaid.Count</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#phOutsource" type="button">
+            Outsource Paid <span class="badge bg-warning text-dark ms-1">@Model.OutsourcePaid.Count</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#phTransport" type="button">
+            Direct Transport <span class="badge bg-secondary ms-1">@Model.TotalCount</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="phMahberat">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body px-0 pb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size:.81rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Receipt #</th>
+                                <th>Mahberat</th>
+                                <th>Wereda</th>
+                                <th>Driver</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Net Paid (ETB)</th>
+                                <th>Agency TXN</th>
+                                <th>Method</th>
+                                <th>Approved By</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end pe-4">Paid Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (!Model.MahberatPaid.Any())
+                        {
+                            <tr><td colspan="11" class="text-center text-muted py-5">No paid Mahberat receipts yet.</td></tr>
+                        }
+                        @foreach (var r in Model.MahberatPaid)
+                        {
+                            <tr>
+                                <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">@r.receipt_number</td>
+                                <td class="fw-semibold">@r.entity_name</td>
+                                <td>@r.wereda_name</td>
+                                <td class="small">@r.driver_name</td>
+                                <td class="text-end">@(((decimal)(r.kilogram ?? 0m)).ToString("N2"))</td>
+                                <td class="text-end fw-bold text-success">@(((decimal)(r.net_amount ?? 0m)).ToString("N2"))</td>
+                                <td style="font-family:monospace;font-size:.72rem">@r.txn_number</td>
+                                <td class="small">@r.payment_method</td>
+                                <td class="small text-muted">@r.approved_by</td>
+                                <td class="text-center"><span class="badge bg-success">@r.status</span></td>
+                                <td class="text-end pe-4 text-muted small">@(r.paid_date != null ? ((DateTime)r.paid_date).ToString("dd MMM yyyy") : "—")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="phPrivate">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body px-0 pb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size:.81rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Receipt #</th>
+                                <th>Company</th>
+                                <th>Wereda</th>
+                                <th>Driver</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Net Paid (ETB)</th>
+                                <th>Agency TXN</th>
+                                <th>Method</th>
+                                <th>Approved By</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end pe-4">Paid Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (!Model.PrivatePaid.Any())
+                        {
+                            <tr><td colspan="11" class="text-center text-muted py-5">No paid Private Company receipts yet.</td></tr>
+                        }
+                        @foreach (var r in Model.PrivatePaid)
+                        {
+                            <tr>
+                                <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">@r.receipt_number</td>
+                                <td class="fw-semibold">@r.entity_name</td>
+                                <td>@r.wereda_name</td>
+                                <td class="small">@r.driver_name</td>
+                                <td class="text-end">@(((decimal)(r.kilogram ?? 0m)).ToString("N2"))</td>
+                                <td class="text-end fw-bold text-success">@(((decimal)(r.net_amount ?? 0m)).ToString("N2"))</td>
+                                <td style="font-family:monospace;font-size:.72rem">@r.txn_number</td>
+                                <td class="small">@r.payment_method</td>
+                                <td class="small text-muted">@r.approved_by</td>
+                                <td class="text-center"><span class="badge bg-success">@r.status</span></td>
+                                <td class="text-end pe-4 text-muted small">@(r.paid_date != null ? ((DateTime)r.paid_date).ToString("dd MMM yyyy") : "—")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="phOutsource">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body px-0 pb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size:.81rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Receipt #</th>
+                                <th>Company</th>
+                                <th>Pickup / Wereda</th>
+                                <th>Driver</th>
+                                <th class="text-end">KG</th>
+                                <th class="text-end">Net Paid (ETB)</th>
+                                <th>Agency TXN</th>
+                                <th>Method</th>
+                                <th>Approved By</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end pe-4">Paid Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (!Model.OutsourcePaid.Any())
+                        {
+                            <tr><td colspan="11" class="text-center text-muted py-5">No paid Outsource receipts yet.</td></tr>
+                        }
+                        @foreach (var r in Model.OutsourcePaid)
+                        {
+                            <tr>
+                                <td class="ps-4 fw-semibold" style="font-family:monospace;color:#6366f1">@r.receipt_number</td>
+                                <td class="fw-semibold">@r.entity_name</td>
+                                <td>@r.wereda_name</td>
+                                <td class="small">@r.driver_name</td>
+                                <td class="text-end">@(((decimal)(r.kilogram ?? 0m)).ToString("N2"))</td>
+                                <td class="text-end fw-bold text-success">@(((decimal)(r.net_amount ?? 0m)).ToString("N2"))</td>
+                                <td style="font-family:monospace;font-size:.72rem">@r.txn_number</td>
+                                <td class="small">@r.payment_method</td>
+                                <td class="small text-muted">@r.approved_by</td>
+                                <td class="text-center"><span class="badge bg-success">@r.status</span></td>
+                                <td class="text-end pe-4 text-muted small">@(r.paid_date != null ? ((DateTime)r.paid_date).ToString("dd MMM yyyy") : "—")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="phTransport">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body px-0 pb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size:.81rem">
                 <thead class="table-light">
                     <tr>
                         <th class="ps-4">Request #</th>
@@ -114,9 +287,10 @@
                     </tr>
                 }
             </table>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
-</div>
 </div>

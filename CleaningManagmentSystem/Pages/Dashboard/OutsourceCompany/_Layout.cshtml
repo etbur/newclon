@@ -15,14 +15,14 @@
 </head>
 <body>
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
-<nav class="navbar navbar-dark dashboard-navbar fixed-top d-lg-none">
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-md-none">
     <div class="container-fluid">
         <button class="navbar-toggler" onclick="toggleSidebar()"><span class="navbar-toggler-icon"></span></button>
         <a class="navbar-brand" href="/Dashboard/OutsourceCompany"><i class="bi bi-truck"></i> Outsource</a>
         <a class="btn-logout" href="/Login?logout=1"><i class="bi bi-box-arrow-left"></i></a>
     </div>
 </nav>
-<nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-lg-flex">
+<nav class="navbar navbar-dark dashboard-navbar fixed-top d-none d-md-flex">
     <div class="container-fluid">
         <a class="navbar-brand" href="/Dashboard/OutsourceCompany"><i class="bi bi-truck me-2"></i>Outsource Company Portal</a>
         <div class="nav-user">
@@ -31,25 +31,40 @@
         </div>
     </div>
 </nav>
-<nav id="sidebarMenu" class="sidebar d-lg-none">
+<nav id="sidebarMenu" class="sidebar d-md-none">
     @await Html.PartialAsync("~/Pages/Dashboard/OutsourceCompany/_Sidebar.cshtml")
 </nav>
 <nav class="col-md-3 col-lg-2 d-none d-md-block sidebar" style="transform:none">
     @await Html.PartialAsync("~/Pages/Dashboard/OutsourceCompany/_Sidebar.cshtml")
 </nav>
-<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5">
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" id="outsourceMain">
     @RenderBody()
 </main>
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script src="~/js/translation.js"></script>
+<script src="~/js/translation.js" defer></script>
+<script src="~/js/sidebar-responsive.js" defer></script>
 <script>
 function toggleSidebar() {
     document.getElementById('sidebarMenu').classList.toggle('show');
     document.getElementById('sidebarBackdrop').classList.toggle('show');
 }
 </script>
+<script src="~/js/spa-nav.js" asp-append-version="true"></script>
+<script>
+    if (typeof window.initSpaSidebarNav === 'function') {
+        window.initSpaSidebarNav({
+            mainId: 'outsourceMain',
+            linkSelector: '.sidebar a.nav-link',
+            scriptsStart: '<!-- spa-page-scripts-start -->',
+            scriptsEnd: '<!-- spa-page-scripts-end -->',
+            rootPaths: ['/dashboard/outsourcecompany']
+        });
+    }
+</script>
+<!-- spa-page-scripts-start -->
 @RenderSection("Scripts", required: false)
+<!-- spa-page-scripts-end -->
 @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")
 </body>
 </html>
