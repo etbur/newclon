@@ -203,12 +203,8 @@
                 '<button type="button" class="btn-close btn-close-white btn-sm" style="font-size:.6rem" id="staffDismissLiveUpdateBtn" aria-label="Close"></button>';
             document.body.appendChild(el);
             document.getElementById('staffApplyLiveUpdateBtn').addEventListener('click', function () {
-                if (pendingFreshMainHtml && mainEl) {
-                    mainEl.innerHTML = pendingFreshMainHtml;
-                    initialMainHtml = pendingFreshMainHtml;
-                    pendingFreshMainHtml = null;
-                }
                 el.style.display = 'none';
+                window.location.reload();
             });
             document.getElementById('staffDismissLiveUpdateBtn').addEventListener('click', function () {
                 el.style.display = 'none';

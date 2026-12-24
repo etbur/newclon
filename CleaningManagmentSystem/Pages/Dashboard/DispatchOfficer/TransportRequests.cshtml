@@ -7,7 +7,6 @@
     if (userName == null) { Response.Redirect("/Login"); return; }
 }
 
-@section Styles {
 <style>
 :root {
     --dsp-bg: #f4f6fb;
@@ -374,7 +373,6 @@
     .step-actor { display:none; }
 }
 </style>
-}
 
 <main class="col-md-9 ms-sm-auto col-lg-10 main-content">
 
@@ -665,16 +663,15 @@
     </div>
 </div>
 
-@section Scripts {
 <script>
-const API      = '/api/transport';
-const userId   = @(HttpContext.Session.GetInt32("UserId") ?? 0);
-const userName = '@(HttpContext.Session.GetString("UserName") ?? "")';
-const scopedSubCityId = @Model.SubCityId;   // 0 = city-wide, >0 = scoped
-let allRequests = [];
-let drivers     = [];
-let searchQuery = '';
-let viewMode    = 'table';
+var API      = '/api/transport';
+var userId   = @(HttpContext.Session.GetInt32("UserId") ?? 0);
+var userName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(HttpContext.Session.GetString("UserName") ?? ""));
+var scopedSubCityId = @Model.SubCityId;   // 0 = city-wide, >0 = scoped
+var allRequests = [];
+var drivers     = [];
+var searchQuery = '';
+var viewMode    = 'table';
 
 function setViewMode(mode) {
     viewMode = mode;
@@ -695,7 +692,7 @@ function quickFilter(st) {
 }
 
 /* ── status config ── */
-const STATUS_CFG = {
+var STATUS_CFG = {
     PendingDispatcher:      { icon:'hourglass-split',  label:'Pending',    cls:'s-PendingDispatcher'   },
     DriverAssigned:         { icon:'person-check',     label:'Assigned',   cls:'s-DriverAssigned'      },
     DriverAccepted:         { icon:'hand-thumbs-up',   label:'Accepted',   cls:'s-DriverAccepted'      },
@@ -712,7 +709,7 @@ const STATUS_CFG = {
 };
 
 /* ── step tracker config ── */
-const STEPS = [
+var STEPS = [
     { key:'PendingDispatcher',      label:'Request',  actor:'Mahberat' },
     { key:'DriverAssigned',         label:'Assigned', actor:'Dispatch' },
     { key:'DriverAccepted',         label:'Accepted', actor:'Driver'   },
@@ -723,7 +720,7 @@ const STEPS = [
     { key:'StaffApproved',          label:'Approved', actor:'Staff'    },
     { key:'Paid',                   label:'Paid',     actor:'Finance'  },
 ];
-const REJECTED_SET = new Set(['DispatcherRejected','StaffRejected']);
+var REJECTED_SET = new Set(['DispatcherRejected','StaffRejected']);
 
 /* ────────────────────────────────
    STATS
@@ -755,6 +752,8 @@ function setVal(id, n) {
 ─────────────────────────────── */
 async function loadRequests() {
     showLoading();
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 12000) : null;
     try {
         const status = document.getElementById('statusFilter').value;
         const params = new URLSearchParams();
@@ -762,10 +761,13 @@ async function loadRequests() {
         if (scopedSubCityId > 0) params.set('subCityId', scopedSubCityId);
         const qs  = params.toString() ? `?${params.toString()}` : '';
         const url = `${API}/requests${qs}`;
-        const res = await fetch(url);
+        const res = await fetch(url, ctrl ? { signal: ctrl.signal, credentials: 'same-origin' } : { credentials: 'same-origin' });
+        if (timer) clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         allRequests  = await res.json();
         filterAndRender();
     } catch(e) {
+        if (timer) clearTimeout(timer);
         console.error('requests:', e);
         showError('Failed to load. Check your connection and refresh.');
     }
@@ -1009,8 +1011,8 @@ function buildTracker(status, notes) {
 /* ────────────────────────────────
    LOAD DRIVERS
 ─────────────────────────────── */
-let _currentRequestId = null;
-let _currentCategory  = 'Government';
+var _currentRequestId = null;
+var _currentCategory  = 'Government';
 
 function selectCategory(cat) {
     _currentCategory = cat;
@@ -1395,18 +1397,29 @@ function showLoading() {
     const c = document.getElementById('cardsContainer');
     if (c) c.innerHTML = `<div class="state-box"><div class="spin"></div><h6>Refreshing…</h6></div>`;
     const b = document.getElementById('requestsBody');
-    if (b) b.innerHTML = `<tr><td colspan="7"><div class="state-box border-0"><div class="spin"></div><h6>Refreshing…</h6></div></td></tr>`;
+    if (b) b.innerHTML = `<tr><td colspan="11"><div class="state-box border-0"><div class="spin"></div><h6>Refreshing…</h6></div></td></tr>`;
 }
 function showError(msg) {
     const c = document.getElementById('cardsContainer');
     if (c) c.innerHTML = `<div class="state-box"><i class="bi bi-wifi-off"></i><h6>Error</h6><p>${msg}</p></div>`;
     const b = document.getElementById('requestsBody');
-    if (b) b.innerHTML = `<tr><td colspan="7"><div class="state-box border-0"><i class="bi bi-wifi-off"></i><h6>Error</h6><p>${msg}</p></div></td></tr>`;
+    if (b) b.innerHTML = `<tr><td colspan="11"><div class="state-box border-0"><i class="bi bi-wifi-off"></i><h6>Error</h6><p>${msg}</p></div></td></tr>`;
 }
 
 /* ── init ── */
+if (window.__trRefreshTimer) {
+    clearInterval(window.__trRefreshTimer);
+    window.__trRefreshTimer = null;
+}
 loadStats();
 loadRequests();
-setInterval(() => { loadStats(); loadRequests(); }, 30000);
+window.__trRefreshTimer = setInterval(function() {
+    if (!document.getElementById('requestsBody')) {
+        clearInterval(window.__trRefreshTimer);
+        window.__trRefreshTimer = null;
+        return;
+    }
+    loadStats();
+    loadRequests();
+}, 30000);
 </script>
-}

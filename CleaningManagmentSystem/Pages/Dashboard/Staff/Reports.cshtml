@@ -2770,7 +2770,9 @@ function exportEntityTripsCsv() {
         : ',"አጠቃላይ ድምር / Total (' + _curEntityRows.length + ' Trips)",,,,,,,' + sumKg.toFixed(2) + ',' + sumGross.toFixed(2) + ',' + sumPen.toFixed(2) + ',' + sumLf.toFixed(2) + ',' + sumNet.toFixed(2) + ',');
     lines.push('');
     lines.push('"Sub-City / ክ/ከተማ: ' + scName + '"');
-    lines.push('"የክ/ከተማ ፊርማ / Sub-City Sign: __________________","የማህበራት ፊርማ / Mahberat Sign: __________________","የድርጅቱ / አዘጋጅ ፊርማ / Company / Prepared By: __________________"');
+    lines.push('"ሪፖርቱን ያዘጋጀው ዳታ ቤዝ ባለሙያ / Prepared By: __________________","ሪፖርቱን ያረጋገጠው / Checked By: __________________","ሪፖርቱን ያፀደቀው / Approved By: __________________"');
+    lines.push('"ፊርማ / Signature: __________________","ፊርማ / Signature: __________________","ፊርማ / Signature: __________________"');
+    lines.push('"ቀን / Date: __________________","ቀን / Date: __________________","ቀን / Date: __________________"');
     var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -2778,7 +2780,28 @@ function exportEntityTripsCsv() {
     a.click();
 }
 
-function exportSheetPdf(title, tableHtml, subtitle, subCityOverride) {
+function _buildSigFooterHtml(scName) {
+    return '<div class="ftr-meta">ክ/ከተማ / Sub-City: ' + scName + '</div>' +
+        '<div class="ftr">' +
+            '<div class="sig-col">' +
+                '<div class="sig-line"><span>ሪፖርቱን ያዘጋጀው ዳታ ቤዝ ባለሙያ / Prepared By:</span><i></i></div>' +
+                '<div class="sig-line"><span>ፊርማ / Signature:</span><i></i></div>' +
+                '<div class="sig-line"><span>ቀን / Date:</span><i></i></div>' +
+            '</div>' +
+            '<div class="sig-col">' +
+                '<div class="sig-line"><span>ሪፖርቱን ያረጋገጠው / Checked By:</span><i></i></div>' +
+                '<div class="sig-line"><span>ፊርማ / Signature:</span><i></i></div>' +
+                '<div class="sig-line"><span>ቀን / Date:</span><i></i></div>' +
+            '</div>' +
+            '<div class="sig-col">' +
+                '<div class="sig-line"><span>ሪፖርቱን ያፀደቀው / Approved By:</span><i></i></div>' +
+                '<div class="sig-line"><span>ፊርማ / Signature:</span><i></i></div>' +
+                '<div class="sig-line"><span>ቀን / Date:</span><i></i></div>' +
+            '</div>' +
+        '</div>';
+}
+
+function exportSheetPdf(title, tableHtml, subtitle, subCityOverride, skipBottomFooter) {
     var scName = subCityOverride || _sessionSubCity || 'Yeka Sub-City';
     var w = window.open('', '_blank', 'width=1100,height=780');
     if (!w) return alert('Please allow popups to export PDF.');
@@ -2791,15 +2814,17 @@ function exportSheetPdf(title, tableHtml, subtitle, subCityOverride) {
         '.mah-ton-sub{display:block;font-size:8px;font-weight:700;border-top:1px solid #333;margin-top:2px;padding-top:2px;}' +
         'tr{page-break-inside:avoid;}' +
         '.ftr-meta{margin-top:10px;font-size:10px;font-weight:700;color:#000;}' +
-        '.ftr{margin-top:22px;display:flex;justify-content:space-between;font-size:10px;color:#000;}' +
-        '.sig{border-top:1px solid #333;width:30%;padding-top:4px;text-align:center;}' +
+        '.ftr{margin-top:16px;display:flex;justify-content:space-between;gap:16px;font-size:10px;color:#000;page-break-inside:avoid;}' +
+        '.sig-col{width:32%;line-height:1.8;}' +
+        '.sig-line{display:flex;align-items:flex-end;gap:4px;margin-bottom:3px;}' +
+        '.sig-line span{white-space:nowrap;font-weight:600;}' +
+        '.sig-line i{flex:1;border-bottom:1px dotted #333;min-width:60px;height:12px;}' +
         '@@media print{button{display:none;}}</style>' +
         '</head><body>' +
         '<div class="hdr"><h2>' + scName + ' — ' + title + '</h2>' +
         '<p>' + (subtitle || ('Period: ' + _curEntityPeriod + ' | Rate: ' + _curEntityRate + ' ETB/kg | Landfill: 0.02 ETB/kg')) + '</p></div>' +
         tableHtml +
-        '<div class="ftr-meta">ክ/ከተማ / Sub-City: ' + scName + '</div>' +
-        '<div class="ftr"><div class="sig">የክ/ከተማ ፊርማ / Sub-City Sign</div><div class="sig">የማህበራት ፊርማ / Mahberat Sign</div><div class="sig">የድርጅቱ / አዘጋጅ ፊርማ / Company &amp; Prepared By</div></div>' +
+        (skipBottomFooter ? '' : _buildSigFooterHtml(scName)) +
         '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>');
     w.document.close();
 }
@@ -2822,7 +2847,7 @@ function exportEntityTripsPdf() {
         : ('<strong>Mahberat:</strong> ' + (_curEntityTitle || '') + '<br/><strong>Period:</strong> ' + _curEntityPeriod + ' &nbsp;|&nbsp; Rate: ' + _curEntityRate + ' ETB/kg &nbsp;|&nbsp; Landfill: 0.02 ETB/kg');
     var sheetTitle = (document.getElementById('entSheetTitleInput')?.value || '').trim() ||
         (isOut ? 'የየካ ክ/ከተማ የአውትሶርስ ድርጅቶች ክፍያ ማጠቃለያ ፎርማት' : 'የየካ ክ/ከተማ የሽርክና የማህበራት ክፍያ ማጠቃለያ ፎርማት');
-    var bodyHtml = (tbl ? tbl.outerHTML : '');
+    var bodyHtml = tbl ? (tbl.outerHTML + _buildSigFooterHtml(scName)) : '';
     if (sumTbl) {
         bodyHtml +=
             '<div style="page-break-before:always;"></div>' +
@@ -2830,6 +2855,6 @@ function exportEntityTripsPdf() {
             '<p>' + sub + '</p></div>' +
             sumTbl.outerHTML;
     }
-    exportSheetPdf((_curEntityTitle || 'Company') + (isOut ? ' — Trip & Collection Form' : ' — Trip & Payment Form'), bodyHtml, sub, scName);
+    exportSheetPdf((_curEntityTitle || 'Company') + (isOut ? ' — Trip & Collection Form' : ' — Trip & Payment Form'), bodyHtml, sub, scName, false);
 }
 </script>}

@@ -33,11 +33,13 @@
         }
 
         function prefetchUrl(url) {
+            if (url && url.toLowerCase().indexOf('/approvals') !== -1) return;
             if (getCachedHtml(url)) return;
             prefetchCache.set(url, { ts: Date.now(), html: null, pending: true });
             fetch(url, {
                 headers: { 'X-Requested-With': 'SpaNavPrefetch' },
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                cache: 'no-store'
             }).then(function (res) {
                 if (!res.ok || (res.redirected && res.url.toLowerCase().includes('/login'))) {
                     prefetchCache.delete(url);
@@ -143,11 +145,13 @@
 
         async function navigate(url, pushState) {
             var myToken = ++navToken;
+            var timedOut = false;
             if (navAbort) {
                 try { navAbort.abort(); } catch (e) { }
             }
             navAbort = new AbortController();
             var timeoutId = setTimeout(function () {
+                timedOut = true;
                 try { navAbort.abort(); } catch (e) { }
             }, 12000);
 
@@ -156,11 +160,13 @@
 
             try {
                 var html = getCachedHtml(url);
+                prefetchCache.delete(url);
                 if (!html) {
                     var res = await fetch(url, {
                         headers: { 'X-Requested-With': 'SpaNav' },
                         signal: navAbort.signal,
-                        credentials: 'same-origin'
+                        credentials: 'same-origin',
+                        cache: 'no-store'
                     });
                     clearTimeout(timeoutId);
                     if (myToken !== navToken) return;
@@ -250,7 +256,9 @@
             } catch (err) {
                 clearTimeout(timeoutId);
                 if (myToken !== navToken) return;
-                if (err && err.name === 'AbortError') return;
+                mainEl.classList.remove(loadingClass);
+                setLoader(0, false);
+                if (err && err.name === 'AbortError' && !timedOut) return;
                 window.location.href = url;
             }
         }

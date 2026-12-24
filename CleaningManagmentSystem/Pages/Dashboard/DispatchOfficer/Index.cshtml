@@ -8,7 +8,6 @@
     var greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
     var today    = DateTime.Now.ToString("dddd, dd MMMM yyyy");
 }
-@section Styles {
 <style>
 /* ── base ── */
 .dw{background:#f1f5f9;min-height:100vh;padding:1.25rem 1.5rem;}
@@ -144,7 +143,6 @@
 .spin{width:2rem;height:2rem;border:3px solid rgba(99,102,241,.15);border-top-color:#6366f1;border-radius:50%;animation:sp .7s linear infinite;margin:.5rem auto;}
 @@keyframes sp{to{transform:rotate(360deg)}}
 </style>
-}
 
 <main class="col-md-9 ms-sm-auto col-lg-10 dw">
 
@@ -474,6 +472,7 @@
 @section Scripts {
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
+(function(){
 /* ── data from server ── */
 const labelsData    = @Html.Raw(Model.ChartLabels);
 const newData       = @Html.Raw(Model.ChartNew);
@@ -581,5 +580,6 @@ if (legendEl && donutLabels.length) {
       </div>`;
   }).join('');
 }
+})();
 </script>
 }

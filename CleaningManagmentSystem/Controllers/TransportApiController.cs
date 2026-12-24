@@ -37,7 +37,7 @@ namespace CleaningManagmentSystem.Controllers
         // GET /api/transport/requests?userId=X&role=WeredaMahberat|Driver|DispatchOfficer
         // ─────────────────────────────────────────────────────────────────────
         [HttpGet("requests")]
-        public IActionResult GetRequests([FromQuery] int? userId, [FromQuery] string? role, [FromQuery] string? status)
+        public IActionResult GetRequests([FromQuery] int? userId, [FromQuery] string? role, [FromQuery] string? status, [FromQuery] int? subCityId = null)
         {
             using var db = new MySqlConnection(_cs);
             var conditions = new List<string>();
@@ -65,6 +65,12 @@ namespace CleaningManagmentSystem.Controllers
             {
                 conditions.Add("tr.status = @Status");
                 param.Add("Status", status);
+            }
+
+            if (subCityId.HasValue && subCityId.Value > 0)
+            {
+                conditions.Add("(tr.sub_city_id = @SubCityId OR tr.sub_city_id IS NULL OR tr.sub_city_id = 0)");
+                param.Add("SubCityId", subCityId.Value);
             }
 
             var where = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : "";
@@ -314,14 +320,21 @@ namespace CleaningManagmentSystem.Controllers
         // GET /api/transport/stats?userId=X&role=WeredaMahberat
         // ─────────────────────────────────────────────────────────────────────
         [HttpGet("stats")]
-        public IActionResult GetStats([FromQuery] int? userId, [FromQuery] string? role)
+        public IActionResult GetStats([FromQuery] int? userId, [FromQuery] string? role, [FromQuery] int? subCityId = null)
         {
             using var db = new MySqlConnection(_cs);
             string where = "";
-            object param = new { UserId = userId ?? 0 };
+            var param = new Dapper.DynamicParameters();
+            param.Add("UserId", userId ?? 0);
 
             if (role?.ToLower() == "weredamahberat" && userId.HasValue)
-                where = "AND mahberat_user_id = @UserId";
+                where += " AND mahberat_user_id = @UserId";
+
+            if (subCityId.HasValue && subCityId.Value > 0)
+            {
+                where += " AND (sub_city_id = @SubCityId OR sub_city_id IS NULL OR sub_city_id = 0)";
+                param.Add("SubCityId", subCityId.Value);
+            }
 
             var rows = db.Query<dynamic>(
                 $"SELECT status, COUNT(*) AS cnt FROM transport_requests WHERE 1=1 {where} GROUP BY status",
@@ -725,9 +738,9 @@ namespace CleaningManagmentSystem.Controllers
 
             // Determine request category and linked Mahberat/Wereda/Sub-City from requester
             string reqCategory = "Mahberat";
-            int? resolvedMahberatId = dto.MahberatId;
+            int? resolvedMahberatId = dto.MahberatId.HasValue && dto.MahberatId.Value > 0 ? dto.MahberatId.Value : null;
             string resolvedMahberatName = dto.MahberatName ?? "";
-            int? resolvedWeredaId = dto.WeredaId;
+            int? resolvedWeredaId = dto.WeredaId.HasValue && dto.WeredaId.Value > 0 ? dto.WeredaId.Value : null;
             int? resolvedSubCityId = null;
 
             var requesterUser = db.QueryFirstOrDefault<dynamic>(
@@ -738,7 +751,10 @@ namespace CleaningManagmentSystem.Controllers
                 if (rRole.Contains("private")) reqCategory = "Private";
                 else if (rRole.Contains("outsource")) reqCategory = "Outsource";
                 if (!resolvedMahberatId.HasValue && requesterUser.mahberat_id != null)
-                    resolvedMahberatId = Convert.ToInt32(requesterUser.mahberat_id);
+                {
+                    int umid = Convert.ToInt32(requesterUser.mahberat_id);
+                    if (umid > 0) resolvedMahberatId = umid;
+                }
                 if (requesterUser.sub_city_id != null)
                     resolvedSubCityId = Convert.ToInt32(requesterUser.sub_city_id);
             }
@@ -750,9 +766,18 @@ namespace CleaningManagmentSystem.Controllers
                   ORDER BY (user_id = @Uid) DESC, id ASC
                   LIMIT 1",
                 new { Uid = dto.UserId, Mid = resolvedMahberatId });
+            if (mahRow == null && resolvedWeredaId.HasValue)
+            {
+                mahRow = db.QueryFirstOrDefault<dynamic>(
+                    @"SELECT id, name, wereda_id, sub_city_id
+                      FROM mahberats
+                      WHERE wereda_id = @Wid AND (is_active = 1 OR is_active IS NULL)
+                      ORDER BY id ASC LIMIT 1",
+                    new { Wid = resolvedWeredaId.Value });
+            }
             if (mahRow != null)
             {
-                resolvedMahberatId ??= Convert.ToInt32(mahRow.id);
+                resolvedMahberatId = Convert.ToInt32(mahRow.id);
                 if (string.IsNullOrWhiteSpace(resolvedMahberatName))
                     resolvedMahberatName = Convert.ToString(mahRow.name) ?? "";
                 if (!resolvedWeredaId.HasValue && mahRow.wereda_id != null)
@@ -1930,6 +1955,12 @@ namespace CleaningManagmentSystem.Controllers
             {
                 conditions.Add("tr.status = @Status");
                 param.Add("Status", status);
+            }
+
+            if (subCityId.HasValue && subCityId.Value > 0)
+            {
+                conditions.Add("(tr.sub_city_id = @SubCityId OR tr.sub_city_id IS NULL OR tr.sub_city_id = 0)");
+                param.Add("SubCityId", subCityId.Value);
             }
             if (!string.IsNullOrEmpty(from))
             {

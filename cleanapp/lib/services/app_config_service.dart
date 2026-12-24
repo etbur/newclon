@@ -128,7 +128,7 @@ class AppConfigService extends ChangeNotifier {
   // 4. SERVER / CONNECTION
   // ══════════════════════════════════════════════════════════════════════════
   bool   _useProduction    = true;
-  String _customLocalUrl   = 'https://yekacleansing.gov.et';
+  String _customLocalUrl   = 'http://localhost:5000';
   int    _requestTimeoutSec = 15;
   bool   _showDebugLogs    = false;
 
@@ -207,7 +207,7 @@ class AppConfigService extends ChangeNotifier {
     _defaultReportTab = 'overview';
     _defaultSortBy    = 'date_desc';
     _useProduction    = true;
-    _customLocalUrl   = 'https://yekacleansing.gov.et';
+    _customLocalUrl   = 'http://localhost:5000';
     _requestTimeoutSec = 15;
     _showDebugLogs    = false;
     _biometricLock    = false;
@@ -243,7 +243,7 @@ class AppConfigService extends ChangeNotifier {
       _defaultReportTab  = p.getString('${_kPrefix}reportTab')       ?? 'overview';
       _defaultSortBy     = p.getString('${_kPrefix}sortBy')          ?? 'date_desc';
       _useProduction     = p.getBool('${_kPrefix}useProd')           ?? true;
-      _customLocalUrl    = p.getString('${_kPrefix}localUrl')        ?? 'https://yekacleansing.gov.et';
+      _customLocalUrl    = p.getString('${_kPrefix}localUrl')        ?? 'http://localhost:5000';
       _requestTimeoutSec = p.getInt ('${_kPrefix}timeout')           ?? 15;
       _showDebugLogs     = p.getBool('${_kPrefix}debugLogs')         ?? false;
       _biometricLock     = p.getBool('${_kPrefix}bioLock')           ?? false;

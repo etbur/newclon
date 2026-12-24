@@ -276,14 +276,25 @@
                             @if (isLate)
                             {
                                 <button type="button" class="btn btn-sm btn-warning text-dark px-3 shadow-sm fw-semibold"
-                                        onclick="openLateEscalateModal(@item.id, '@rType', @item.kilogram, '@item.weredaName', '@item.driverName', '@rDate')">
+                                        data-id="@item.id"
+                                        data-type="@rType"
+                                        data-kg="@Convert.ToDecimal(item.kilogram ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-wereda="@(item.weredaName?.ToString() ?? "")"
+                                        data-driver="@(item.driverName?.ToString() ?? "")"
+                                        data-date="@rDate"
+                                        onclick="openLateEscalateModal(this)">
                                     <i class="bi bi-file-earmark-arrow-up me-1"></i>Approve (Needs Manager)
                                 </button>
                             }
                             else
                             {
                                 <button type="button" class="btn btn-sm btn-success px-3 shadow-sm fw-semibold"
-                                        onclick="openApproveModal(@item.id, '@rType', @item.kilogram, '@item.weredaName', '@item.driverName')">
+                                        data-id="@item.id"
+                                        data-type="@rType"
+                                        data-kg="@Convert.ToDecimal(item.kilogram ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-wereda="@(item.weredaName?.ToString() ?? "")"
+                                        data-driver="@(item.driverName?.ToString() ?? "")"
+                                        onclick="openApproveModal(this)">
                                     <i class="bi bi-check-circle me-1"></i>Approve
                                 </button>
                             }
@@ -740,7 +751,7 @@
                                        class="form-control fw-bold fs-5"
                                        id="approvePricePerKg"
                                        name="pricePerKg"
-                                       value="@Model.DefaultPricePerKg"
+                                       value="@Model.DefaultPricePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                        oninput="calculateTotal()" required />
                                 <span class="input-group-text">ETB</span>
                             </div>
@@ -826,9 +837,9 @@
 
 @section Scripts {
     <script>
-        var defaultPrice  = @Model.DefaultPricePerKg;
+        var defaultPrice  = @Model.DefaultPricePerKg.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        function switchTab(tab) {
+        window.switchTab = function (tab) {
             document.getElementById('pane-pending').style.display = tab === 'pending' ? 'block' : 'none';
             document.getElementById('pane-history').style.display = tab === 'history' ? 'block' : 'none';
             document.getElementById('tab-pending').className = tab === 'pending'
@@ -837,26 +848,38 @@
                 ? 'btn tab-pill active btn-secondary' : 'btn tab-pill btn-outline-secondary';
         }
 
-        function openRejectModal(btn) {
+        window.openRejectModal = function (btn) {
+            document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+            document.body.classList.remove('modal-open');
             document.getElementById('rejectId').value = btn.getAttribute('data-id') || '';
             document.getElementById('rejectType').value = btn.getAttribute('data-type') || '';
             document.getElementById('rejectInfoWereda').textContent = btn.getAttribute('data-wereda') || '—';
             document.getElementById('rejectInfoDriver').textContent = btn.getAttribute('data-driver') || '—';
             document.getElementById('rejectNotes').value = '';
-            new bootstrap.Modal(document.getElementById('rejectModal')).show();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectModal')).show();
         }
 
-        function openLateEscalateModal(id, type, kg, wereda, driver, rDate) {
-            document.getElementById('lateId').value = id;
-            document.getElementById('lateType').value = type;
-            document.getElementById('lateKg').textContent = kg;
-            document.getElementById('lateWereda').textContent = wereda;
-            document.getElementById('lateDriver').textContent = driver;
-            document.getElementById('lateDateText').textContent = rDate;
-            new bootstrap.Modal(document.getElementById('lateEscalateModal')).show();
+        window.openLateEscalateModal = function (btn) {
+            document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+            document.body.classList.remove('modal-open');
+            document.getElementById('lateId').value = btn.getAttribute('data-id') || '';
+            document.getElementById('lateType').value = btn.getAttribute('data-type') || '';
+            document.getElementById('lateKg').textContent = btn.getAttribute('data-kg') || '0';
+            document.getElementById('lateWereda').textContent = btn.getAttribute('data-wereda') || '—';
+            document.getElementById('lateDriver').textContent = btn.getAttribute('data-driver') || '—';
+            document.getElementById('lateDateText').textContent = btn.getAttribute('data-date') || '—';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('lateEscalateModal')).show();
         }
 
-        function openApproveModal(id, type, kg, wereda, driver) {
+        window.openApproveModal = function (btn) {
+            document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+            document.body.classList.remove('modal-open');
+            var id = btn.getAttribute('data-id') || '';
+            var type = btn.getAttribute('data-type') || '';
+            var kg = btn.getAttribute('data-kg') || '0';
+            var wereda = btn.getAttribute('data-wereda') || '—';
+            var driver = btn.getAttribute('data-driver') || '—';
+
             document.getElementById('approveId').value = id;
             document.getElementById('approveType').value = type;
             document.getElementById('approveKg').value = kg;
@@ -894,10 +917,32 @@
                 calculateTotal();
             }
 
-            new bootstrap.Modal(document.getElementById('approveModal')).show();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('approveModal')).show();
         }
 
-        function calculateTotal() {
+        ['approveForm', 'rejectForm'].forEach(function (fid) {
+            var f = document.getElementById(fid);
+            if (!f || f.dataset.submitWired) return;
+            f.dataset.submitWired = '1';
+            f.addEventListener('submit', function () {
+                var btn = f.querySelector('button[type="submit"]');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Processing...';
+                }
+            });
+        });
+
+        window.addEventListener('pageshow', function () {
+            ['approveForm', 'rejectForm'].forEach(function (fid) {
+                var f = document.getElementById(fid);
+                if (!f) return;
+                var btn = f.querySelector('button[type="submit"]');
+                if (btn) btn.disabled = false;
+            });
+        });
+
+        window.calculateTotal = function () {
             var kg = parseFloat(document.getElementById('approveKg').value) || 0;
             var price = parseFloat(document.getElementById('approvePricePerKg').value) || 0;
             var total = kg * price;
@@ -911,7 +956,7 @@
             return idx >= 0 ? u.substring(idx) : u;
         }
 
-        function showImages(imageUrls, startIndex) {
+        window.showImages = function (imageUrls, startIndex) {
             const urls = (imageUrls || '').split(',').map(u => normalizeUploadUrl(u.trim())).filter(u => u.length > 0);
             const inner = document.getElementById('carouselInner');
             inner.innerHTML = '';

@@ -713,12 +713,14 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 var p = new DynamicParameters();
                 string dateCond = "";
                 string transDateCond = "";
+                string trDateCond = "";
                 if (UseDateFilter)
                 {
                     p.Add("S", StartDate);
                     p.Add("E", EndDate);
                     dateCond = "AND receipt_date BETWEEN @S AND @E";
-                    transDateCond = "WHERE requested_date BETWEEN @S AND @E";
+                    transDateCond = "WHERE COALESCE(DATE(requested_date), DATE(created_at)) BETWEEN @S AND @E";
+                    trDateCond = "AND COALESCE(DATE(tr.requested_date), DATE(tr.created_at)) BETWEEN @S AND @E";
                 }
                 else
                 {
@@ -727,8 +729,32 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 }
 
                 string validCond = "(status IS NULL OR status NOT IN ('Rejected', 'MahberatRejected'))";
+                string unlinkedTrSql = $@"
+                    SELECT CASE
+                               WHEN LOWER(TRIM(COALESCE(du.role, ''))) = 'outsource_driver' OR du.outsource_company_id IS NOT NULL THEN 'Outsource'
+                               ELSE 'Mahberat'
+                           END AS src,
+                           COALESCE(tr.actual_kilogram, 0) AS kg,
+                           COALESCE(tr.transport_cost, 0) AS amt,
+                           COALESCE(NULLIF(TRIM(rw.name), ''), NULLIF(TRIM(m.wereda_name), ''), NULLIF(TRIM(tr.pickup_location), ''), '') AS wereda_name,
+                           COALESCE(NULLIF(TRIM(tr.driver_name), ''), NULLIF(TRIM(du.name), ''), '') AS driver_name,
+                           COALESCE(DATE(tr.requested_date), DATE(tr.created_at)) AS receipt_date,
+                           tr.status,
+                           tr.created_at AS registered_at,
+                           COALESCE(NULLIF(TRIM(tr.receipt_number), ''), tr.request_number, CONCAT('TR-', tr.id)) AS receipt_number,
+                           COALESCE(NULLIF(TRIM(oc.company_name), ''), NULLIF(TRIM(tr.mahberat_name), ''), NULLIF(TRIM(m.name), ''), 'Mahberat') AS entity_name
+                    FROM transport_requests tr
+                    LEFT JOIN users du ON du.id = tr.driver_user_id
+                    LEFT JOIN outsource_companies oc ON oc.id = du.outsource_company_id
+                    LEFT JOIN weredas rw ON rw.id = tr.receipt_wereda_id
+                    LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                    WHERE tr.status IN ('Approved', 'StaffApproved', 'Billed', 'Paid', 'Closed')
+                      AND COALESCE(tr.actual_kilogram, 0) > 0
+                      AND NOT EXISTS (SELECT 1 FROM staff_receipts sr2 WHERE sr2.transport_request_id = tr.id)
+                      AND NOT EXISTS (SELECT 1 FROM outsource_receipts o2 WHERE o2.transport_request_id = tr.id)
+                      {trDateCond}";
 
-                // 1. Source breakdown (Mahberat vs Outsource vs Private)
+                // 1. Source breakdown (Mahberat vs Outsource vs Private + unlinked approved/billed/paid transport_requests)
                 var srcAgg = db.Query<dynamic>($@"
                     SELECT src,
                            COUNT(*) AS trips,
@@ -749,6 +775,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                                COALESCE(NULLIF(total_amount, 0), kilogram * price) AS amt
                         FROM private_company_receipts
                         WHERE {validCond} {dateCond}
+                        UNION ALL
+                        SELECT src, kg, amt FROM ({unlinkedTrSql}) utr
                     ) t
                     GROUP BY src", p).ToDictionary(
                         r => (string)(r.src ?? ""),
@@ -833,28 +861,32 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                 // 4. Top Drivers & Top Weredas (respecting UseDateFilter; all dates when off)
                 TopDrivers = db.Query<dynamic>($@"
-                    SELECT driver_name, ROUND(SUM(kg), 1) AS totalKg, COUNT(*) AS trips
+                    SELECT MAX(TRIM(driver_name)) AS driver_name, ROUND(SUM(kg), 1) AS totalKg, COUNT(*) AS trips
                     FROM (
-                        SELECT driver_name, kilogram kg FROM staff_receipts WHERE {validCond} {dateCond} AND driver_name != ''
+                        SELECT driver_name, kilogram kg FROM staff_receipts WHERE {validCond} {dateCond} AND TRIM(COALESCE(driver_name,'')) != ''
                         UNION ALL
-                        SELECT driver_name, kilogram FROM outsource_receipts WHERE {validCond} {dateCond} AND driver_name != ''
+                        SELECT driver_name, kilogram FROM outsource_receipts WHERE {validCond} {dateCond} AND TRIM(COALESCE(driver_name,'')) != ''
                         UNION ALL
-                        SELECT driver_name, kilogram FROM private_company_receipts WHERE {validCond} {dateCond} AND driver_name != ''
+                        SELECT driver_name, kilogram FROM private_company_receipts WHERE {validCond} {dateCond} AND TRIM(COALESCE(driver_name,'')) != ''
+                        UNION ALL
+                        SELECT driver_name, kg FROM ({unlinkedTrSql}) utr WHERE TRIM(COALESCE(driver_name,'')) != ''
                     ) t
-                    GROUP BY driver_name
+                    GROUP BY LOWER(TRIM(driver_name))
                     ORDER BY totalKg DESC
                     LIMIT 6", p).ToList();
 
                 TopWeredas = db.Query<dynamic>($@"
-                    SELECT wereda_name, ROUND(SUM(kg), 1) AS totalKg, COUNT(*) AS receipts
+                    SELECT MAX(TRIM(wereda_name)) AS wereda_name, ROUND(SUM(kg), 1) AS totalKg, COUNT(*) AS receipts
                     FROM (
-                        SELECT wereda_name, kilogram kg FROM staff_receipts WHERE {validCond} {dateCond} AND wereda_name != ''
+                        SELECT wereda_name, kilogram kg FROM staff_receipts WHERE {validCond} {dateCond} AND TRIM(COALESCE(wereda_name,'')) != ''
                         UNION ALL
-                        SELECT wereda_name, kilogram FROM outsource_receipts WHERE {validCond} {dateCond} AND wereda_name != ''
+                        SELECT wereda_name, kilogram FROM outsource_receipts WHERE {validCond} {dateCond} AND TRIM(COALESCE(wereda_name,'')) != ''
                         UNION ALL
-                        SELECT wereda_name, kilogram FROM private_company_receipts WHERE {validCond} {dateCond} AND wereda_name != ''
+                        SELECT wereda_name, kilogram FROM private_company_receipts WHERE {validCond} {dateCond} AND TRIM(COALESCE(wereda_name,'')) != ''
+                        UNION ALL
+                        SELECT wereda_name, kg FROM ({unlinkedTrSql}) utr WHERE TRIM(COALESCE(wereda_name,'')) != ''
                     ) t
-                    GROUP BY wereda_name
+                    GROUP BY LOWER(TRIM(wereda_name))
                     ORDER BY totalKg DESC
                     LIMIT 6", p).ToList();
 
@@ -920,9 +952,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 
                 var trRow = db.QueryFirstOrDefault<dynamic>($@"
                     SELECT COUNT(*) AS tot,
-                           SUM(CASE WHEN status IN ('PendingDispatcher','AssignedDriver','DriverAssigned') THEN 1 ELSE 0 END) AS pend,
-                           SUM(CASE WHEN status='StaffApproved' THEN 1 ELSE 0 END) AS app,
-                           SUM(CASE WHEN status='Paid' THEN 1 ELSE 0 END) AS paid,
+                           SUM(CASE WHEN status IN ('Pending','PendingDispatcher','AssignedDriver','DriverAssigned','Accepted','PickedUp','ReceiptSubmitted') THEN 1 ELSE 0 END) AS pend,
+                           SUM(CASE WHEN status IN ('Approved','StaffApproved','Billed') THEN 1 ELSE 0 END) AS app,
+                           SUM(CASE WHEN status IN ('Paid','Closed') THEN 1 ELSE 0 END) AS paid,
                            COALESCE(SUM(COALESCE(transport_cost,0)), 0) AS cost
                     FROM transport_requests {transDateCond}", p);
                 if (trRow != null)
@@ -1590,8 +1622,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                     .Select(g =>
                     {
                         mahMeta.TryGetValue(g.Key, out var meta);
-                        string wereda = g.Select(x => (string)(Convert.ToString(x.wereda_name) ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w))
-                                        ?? (meta != null ? (string)(Convert.ToString(meta.wereda_name) ?? "—") : "—");
+                        string metaWereda = meta != null ? (string)(Convert.ToString(meta.wereda_name) ?? "") : "";
+                        string tripWereda = g.Select(x => (string)(Convert.ToString(x.wereda_name) ?? "")).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w) && !string.Equals(w.Trim(), "Wereda", StringComparison.OrdinalIgnoreCase)) ?? "";
+                        string wereda = !string.IsNullOrWhiteSpace(metaWereda) ? metaWereda.Trim()
+                                        : !string.IsNullOrWhiteSpace(tripWereda) ? tripWereda.Trim()
+                                        : "—";
                         bool hasOut = g.Any(x => Convert.ToInt32(x.is_outsource ?? 0) == 1);
                         string baseRem = meta != null ? (string)(Convert.ToString(meta.remarks) ?? "") : "";
                         string rem = hasOut

@@ -129,7 +129,11 @@ namespace CleaningManagmentSystem.Controllers
         {
             using var connection = CreateConnection();
             var mahberats = await connection.QueryAsync(
-                @"SELECT MIN(id) AS id, MIN(TRIM(name)) AS name
+                @"SELECT MIN(id) AS id,
+                         MIN(TRIM(name)) AS name,
+                         MAX(NULLIF(user_id, 0)) AS user_id,
+                         MAX(NULLIF(wereda_id, 0)) AS wereda_id,
+                         MAX(NULLIF(TRIM(wereda_name), '')) AS wereda_name
                   FROM mahberats
                   WHERE is_active = TRUE AND name IS NOT NULL AND TRIM(name) != ''
                   GROUP BY LOWER(TRIM(name))
@@ -1940,8 +1944,41 @@ namespace CleaningManagmentSystem.Controllers
             using var db = CreateConnection();
             try{
                 string reqNum=$"TR-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString()[..6].ToUpper()}";
-                var newId=await db.ExecuteScalarAsync<int>(@"INSERT INTO transport_requests(request_number,mahberat_user_id,mahberat_user_name,pickup_location,destination,passenger_item_details,requested_date,requested_time,special_instructions,request_category,status,created_at,updated_at) VALUES(@Num,@Uid,@UName,@Pickup,@Dest,@Details,@Date,@Time,@Instructions,'Mahberat','PendingDispatcher',NOW(),NOW()); SELECT LAST_INSERT_ID();",
-                    new{Num=reqNum,Uid=dto.UserId,UName=dto.UserName??"",Pickup=dto.PickupLocation,Dest=dto.Destination,Details=dto.PassengerItemDetails??"",Date=dto.RequestedDate,Time=dto.RequestedTime??"",Instructions=dto.SpecialInstructions??""});
+                int? mahberatId = null;
+                string mahberatName = dto.UserName ?? "";
+                int? weredaId = null;
+                int? subCityId = null;
+
+                var u = await db.QueryFirstOrDefaultAsync<dynamic>(
+                    "SELECT name, mahberat_id, sub_city_id FROM users WHERE id=@Uid LIMIT 1",
+                    new { Uid = dto.UserId });
+                if (u != null)
+                {
+                    if (u.mahberat_id != null && Convert.ToInt32(u.mahberat_id) > 0)
+                        mahberatId = Convert.ToInt32(u.mahberat_id);
+                    if (u.sub_city_id != null && Convert.ToInt32(u.sub_city_id) > 0)
+                        subCityId = Convert.ToInt32(u.sub_city_id);
+                    if (string.IsNullOrWhiteSpace(mahberatName))
+                        mahberatName = Convert.ToString(u.name) ?? "";
+                }
+
+                var mRow = await db.QueryFirstOrDefaultAsync<dynamic>(
+                    @"SELECT id, name, wereda_id, sub_city_id
+                      FROM mahberats
+                      WHERE user_id = @Uid OR (@Mid IS NOT NULL AND id = @Mid)
+                      ORDER BY (user_id = @Uid) DESC, id ASC
+                      LIMIT 1",
+                    new { Uid = dto.UserId, Mid = mahberatId });
+                if (mRow != null)
+                {
+                    mahberatId = Convert.ToInt32(mRow.id);
+                    mahberatName = Convert.ToString(mRow.name) ?? mahberatName;
+                    if (mRow.wereda_id != null) weredaId = Convert.ToInt32(mRow.wereda_id);
+                    if (!subCityId.HasValue && mRow.sub_city_id != null) subCityId = Convert.ToInt32(mRow.sub_city_id);
+                }
+
+                var newId=await db.ExecuteScalarAsync<int>(@"INSERT INTO transport_requests(request_number,mahberat_user_id,mahberat_user_name,mahberat_id,mahberat_name,receipt_wereda_id,sub_city_id,pickup_location,destination,passenger_item_details,requested_date,requested_time,special_instructions,request_category,status,created_at,updated_at) VALUES(@Num,@Uid,@UName,@Mid,@MName,@Wid,@ScId,@Pickup,@Dest,@Details,@Date,@Time,@Instructions,'Mahberat','PendingDispatcher',NOW(),NOW()); SELECT LAST_INSERT_ID();",
+                    new{Num=reqNum,Uid=dto.UserId,UName=dto.UserName??"",Mid=mahberatId,MName=mahberatName,Wid=weredaId,ScId=subCityId,Pickup=dto.PickupLocation,Dest=dto.Destination,Details=dto.PassengerItemDetails??"",Date=dto.RequestedDate,Time=dto.RequestedTime??"",Instructions=dto.SpecialInstructions??""});
                 return Ok(new{success=true,requestNumber=reqNum,id=newId});
             }catch(Exception ex){return Ok(new{success=false,message=ex.Message});}
         }

@@ -22,6 +22,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
             public string Time { get; set; } = "";
             public string CompanyName { get; set; } = "";
             public string WeredaName { get; set; } = "";
+            public int MemberCount { get; set; }
+            public string SiteName { get; set; } = "";
             public string Route { get; set; } = "";
             public string VehiclePlate { get; set; } = "";
             public string VehicleType { get; set; } = "";
@@ -211,7 +213,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        DATE_FORMAT(COALESCE(orx.receipt_date, orx.registered_at), '%Y-%m-%d') AS Date,
                        COALESCE(TIME_FORMAT(orx.receipt_time, '%H:%i'), '—') AS Time,
                        COALESCE(NULLIF(TRIM(orx.company_name), ''), oc.company_name, 'Outsource Company') AS CompanyName,
-                       COALESCE(NULLIF(TRIM(orx.wereda_name), ''), tr.pickup_location, 'Wereda') AS WeredaName,
+                       COALESCE(NULLIF(TRIM(w.name), ''), NULLIF(TRIM(rw.name), ''), NULLIF(TRIM(orx.wereda_name), ''), NULLIF(TRIM(m.wereda_name), ''), NULLIF(TRIM(tr.pickup_location), ''), 'Wereda') AS WeredaName,
+                       COALESCE(oc.member_count, 0) AS MemberCount,
+                       COALESCE(NULLIF(TRIM(oc.site_name), ''), '') AS SiteName,
                        CASE
                            WHEN NULLIF(TRIM(tr.pickup_location), '') IS NOT NULL AND NULLIF(TRIM(tr.destination), '') IS NOT NULL
                            THEN CONCAT(tr.pickup_location, ' → ', tr.destination)
@@ -224,8 +228,11 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        COALESCE(orx.status, 'Pending') AS Status,
                        CAST(COALESCE(orx.kilogram, 0) AS DECIMAL(18,2)) AS Kilogram
                 FROM outsource_receipts orx
-                LEFT JOIN outsource_companies oc ON oc.id = orx.company_id
+                LEFT JOIN outsource_companies oc ON oc.id = orx.company_id OR ((orx.company_id IS NULL OR orx.company_id = 0) AND LOWER(TRIM(oc.company_name)) = LOWER(TRIM(orx.company_name)))
+                LEFT JOIN weredas w ON w.id = orx.wereda_id
                 LEFT JOIN transport_requests tr ON tr.id = orx.transport_request_id
+                LEFT JOIN weredas rw ON rw.id = tr.receipt_wereda_id
+                LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
                 LEFT JOIN vehicles v ON v.id = orx.vehicle_id
                 LEFT JOIN users du ON du.id = orx.driver_id
                 WHERE orx.status = 'Billed' {dateWhereOr}";
@@ -238,7 +245,9 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%Y-%m-%d') AS Date,
                        COALESCE(NULLIF(TRIM(tr.requested_time), ''), DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%H:%i')) AS Time,
                        COALESCE(oc.company_name, 'Outsource Company') AS CompanyName,
-                       COALESCE(NULLIF(TRIM(tr.pickup_location), ''), 'Wereda') AS WeredaName,
+                       COALESCE(NULLIF(TRIM(rw.name), ''), NULLIF(TRIM(m.wereda_name), ''), NULLIF(TRIM(tr.pickup_location), ''), 'Wereda') AS WeredaName,
+                       COALESCE(oc.member_count, 0) AS MemberCount,
+                       COALESCE(NULLIF(TRIM(oc.site_name), ''), '') AS SiteName,
                        CONCAT(COALESCE(tr.pickup_location, '—'), ' → ', COALESCE(tr.destination, '—')) AS Route,
                        COALESCE(NULLIF(TRIM(tr.vehicle_plate), ''), v.plate_number, '—') AS VehiclePlate,
                        COALESCE(NULLIF(TRIM(tr.vehicle_category), ''), v.vehicle_type, 'Vehicle') AS VehicleType,
@@ -249,6 +258,8 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 FROM transport_requests tr
                 JOIN users du ON du.id = tr.driver_user_id
                 LEFT JOIN outsource_companies oc ON oc.id = du.outsource_company_id
+                LEFT JOIN weredas rw ON rw.id = tr.receipt_wereda_id
+                LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
                 LEFT JOIN vehicles v ON v.id = tr.vehicle_id
                 WHERE (LOWER(TRIM(COALESCE(du.role, ''))) = 'outsource_driver' OR du.outsource_company_id IS NOT NULL)
                   AND tr.status = 'Billed'

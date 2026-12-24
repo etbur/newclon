@@ -2413,9 +2413,13 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         var photoWrap = document.getElementById('paDetPhotoWrap');
-        var firstImg = (d.img || '').split(',')[0].trim();
-        if (firstImg) {
-            photoWrap.innerHTML = '<a href="' + escHtml(firstImg) + '" target="_blank" title="Open full image"><img src="' + escHtml(firstImg) + '" style="max-height:200px;max-width:100%;border-radius:8px;object-fit:contain"/></a>';
+        var imgs = (d.img || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+        if (imgs.length > 0) {
+            photoWrap.innerHTML = '<div class="d-flex flex-wrap gap-2 justify-content-center">' +
+                imgs.map(function(url) {
+                    return '<a href="' + escHtml(url) + '" target="_blank" title="Open full image"><img src="' + escHtml(url) + '" style="max-height:200px;max-width:100%;border-radius:8px;object-fit:contain"/></a>';
+                }).join('') +
+                '</div>';
         } else {
             photoWrap.innerHTML = '<span class="text-muted small">No photo attached</span>';
         }

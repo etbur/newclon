@@ -342,7 +342,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%Y-%m-%d') AS Date,
                        COALESCE(NULLIF(TRIM(tr.requested_time), ''), DATE_FORMAT(COALESCE(tr.requested_date, tr.created_at), '%H:%i')) AS Time,
                        COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, tr.mahberat_user_name, 'Mahberat') AS MahberatName,
-                       COALESCE(NULLIF(TRIM(tr.pickup_location), ''), 'Wereda') AS WeredaName,
+                       COALESCE(NULLIF(TRIM(m.wereda_name), ''), NULLIF(TRIM(tr.pickup_location), ''), 'Wereda') AS WeredaName,
                        CONCAT(COALESCE(tr.pickup_location, '—'), ' → ', COALESCE(tr.destination, '—')) AS Route,
                        COALESCE(NULLIF(TRIM(tr.vehicle_plate), ''), v.plate_number, '—') AS VehiclePlate,
                        COALESCE(NULLIF(TRIM(tr.vehicle_category), ''), v.vehicle_type, 'Vehicle') AS VehicleType,
@@ -359,7 +359,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        CAST(COALESCE(tr.transport_cost, 0) AS DECIMAL(18,2)) AS TotalAmount,
                        (COALESCE(tr.is_late_submission, 0) = 1) AS IsLateSubmission
                 FROM transport_requests tr
-                LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id OR ((tr.mahberat_id IS NULL OR tr.mahberat_id = 0) AND LOWER(TRIM(m.name)) = LOWER(TRIM(tr.mahberat_name)))
                 LEFT JOIN users du ON du.id = tr.driver_user_id
                 LEFT JOIN vehicles v ON v.id = tr.vehicle_id
                 WHERE (tr.mahberat_id IS NOT NULL OR tr.mahberat_user_id IS NOT NULL OR NULLIF(TRIM(tr.mahberat_name), '') IS NOT NULL)
@@ -376,7 +376,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        DATE_FORMAT(COALESCE(sr.receipt_date, sr.registered_at), '%Y-%m-%d') AS Date,
                        COALESCE(TIME_FORMAT(sr.receipt_time, '%H:%i'), '—') AS Time,
                        COALESCE(NULLIF(TRIM(sr.mahberat_name), ''), m.name, 'Mahberat') AS MahberatName,
-                       COALESCE(NULLIF(TRIM(sr.wereda_name), ''), 'Wereda') AS WeredaName,
+                       COALESCE(NULLIF(TRIM(m.wereda_name), ''), NULLIF(TRIM(sr.wereda_name), ''), 'Wereda') AS WeredaName,
                        COALESCE(NULLIF(TRIM(sr.wereda_name), ''), 'Direct Receipt') AS Route,
                        COALESCE(NULLIF(TRIM(sr.plate_number), ''), v.plate_number, '—') AS VehiclePlate,
                        COALESCE(v.vehicle_type, 'Vehicle') AS VehicleType,
@@ -393,7 +393,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        CAST(COALESCE(sr.total_price, sr.kilogram * sr.price, 0) AS DECIMAL(18,2)) AS TotalAmount,
                        (COALESCE(sr.is_late_submission, 0) = 1) AS IsLateSubmission
                 FROM staff_receipts sr
-                LEFT JOIN mahberats m ON m.id = sr.mahberat_id
+                LEFT JOIN mahberats m ON m.id = sr.mahberat_id OR ((sr.mahberat_id IS NULL OR sr.mahberat_id = 0) AND LOWER(TRIM(m.name)) = LOWER(TRIM(sr.mahberat_name)))
                 LEFT JOIN vehicles v ON v.id = sr.vehicle_id
                 LEFT JOIN drivers d ON d.id = sr.driver_id
                 LEFT JOIN users du ON du.id = sr.driver_id
@@ -409,7 +409,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        DATE_FORMAT(COALESCE(o.receipt_date, o.registered_at), '%Y-%m-%d') AS Date,
                        COALESCE(TIME_FORMAT(o.receipt_time, '%H:%i'), '—') AS Time,
                        COALESCE(NULLIF(TRIM(tr.mahberat_name), ''), m.name, dm.name, NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(o.company_name), ''), 'Mahberat') AS MahberatName,
-                       COALESCE(NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(tr.pickup_location), ''), 'Wereda') AS WeredaName,
+                       COALESCE(NULLIF(TRIM(m.wereda_name), ''), NULLIF(TRIM(dm.wereda_name), ''), NULLIF(TRIM(o.wereda_name), ''), NULLIF(TRIM(tr.pickup_location), ''), 'Wereda') AS WeredaName,
                        COALESCE(NULLIF(TRIM(tr.pickup_location), ''), NULLIF(TRIM(o.wereda_name), ''), 'Outsource Pickup') AS Route,
                        COALESCE(NULLIF(TRIM(o.plate_number), ''), tr.vehicle_plate, '—') AS VehiclePlate,
                        COALESCE(NULLIF(TRIM(tr.vehicle_category), ''), 'Outsource') AS VehicleType,
@@ -423,7 +423,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                        (COALESCE(o.is_late_submission, 0) = 1) AS IsLateSubmission
                 FROM outsource_receipts o
                 LEFT JOIN transport_requests tr ON tr.id = o.transport_request_id
-                LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id
+                LEFT JOIN mahberats m ON m.id = tr.mahberat_id OR m.user_id = tr.mahberat_user_id OR ((tr.mahberat_id IS NULL OR tr.mahberat_id = 0) AND LOWER(TRIM(m.name)) = LOWER(TRIM(tr.mahberat_name)))
                 LEFT JOIN users du ON du.id = COALESCE(o.driver_id, tr.driver_user_id)
                 LEFT JOIN mahberats dm ON dm.id = du.mahberat_id
                 WHERE o.status = 'Billed'

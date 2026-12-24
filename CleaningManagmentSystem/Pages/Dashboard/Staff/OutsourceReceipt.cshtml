@@ -67,9 +67,17 @@
             </div>
         </div>
         <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                new bootstrap.Modal(document.getElementById('registerReceiptModal')).show();
-            });
+            (function () {
+                function showPrefilledModal() {
+                    var el = document.getElementById('registerReceiptModal');
+                    if (el && window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show();
+                }
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', showPrefilledModal);
+                } else {
+                    showPrefilledModal();
+                }
+            })();
         </script>
     }
 

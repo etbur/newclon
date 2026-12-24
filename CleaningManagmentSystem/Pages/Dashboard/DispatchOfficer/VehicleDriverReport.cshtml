@@ -6,7 +6,6 @@
     var userName = Model.UserName;
 }
 
-@section Styles {
     <style>
         .report-card { border-radius: 12px; border: none; transition: transform 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
         .report-card:hover { transform: translateY(-3px); }
@@ -20,7 +19,6 @@
             .card { border: 1px solid #ddd !important; box-shadow: none !important; }
         }
     </style>
-}
 
 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
         <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-4 border-bottom">
@@ -96,7 +94,7 @@
                             @if (!Model.VehicleList.Any())
                             {
                                 <tr>
-                                    <td colspan="6" class="text-center py-4 text-muted">
+                                    <td colspan="7" class="text-center py-4 text-muted">
                                         <i class="bi bi-inbox fs-2 d-block mb-2 opacity-25"></i>
                                         No vehicles found.
                                     </td>

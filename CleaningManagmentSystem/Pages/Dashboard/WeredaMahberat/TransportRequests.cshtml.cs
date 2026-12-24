@@ -20,7 +20,7 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
         public int RejectedRequests   { get; set; }
 
         public string MahberatName { get; set; } = "Wereda Mahberat";
-        public int    MahberatId   { get; set; } = 1;
+        public int    MahberatId   { get; set; } = 0;
         public int?   WeredaId     { get; set; }
         public string WeredaName   { get; set; } = "";
 
@@ -228,17 +228,22 @@ namespace CleaningManagmentSystem.Pages.Dashboard.WeredaMahberat
                 if (row == null)
                 {
                     row = db.QueryFirstOrDefault<dynamic>(
-                        "SELECT id, name, wereda_id, wereda_name FROM mahberats WHERE is_active = 1 OR is_active IS NULL ORDER BY id ASC LIMIT 1");
+                        @"SELECT m.id, m.name, m.wereda_id, m.wereda_name
+                          FROM users u
+                          JOIN mahberats m ON (m.sub_city_id = u.sub_city_id AND LOWER(TRIM(m.name)) = LOWER(TRIM(u.name)))
+                          WHERE u.id = @uid AND (m.is_active = 1 OR m.is_active IS NULL)
+                          LIMIT 1",
+                        new { uid = userId });
                 }
 
-                MahberatId   = (int)(row?.id   ?? 1);
+                MahberatId   = row?.id != null ? Convert.ToInt32(row.id) : 0;
                 MahberatName = (string)(row?.name ?? (string.IsNullOrWhiteSpace(userName) ? "Wereda Mahberat" : userName.Trim()));
                 WeredaId     = row?.wereda_id != null ? (int?)Convert.ToInt32(row.wereda_id) : null;
                 WeredaName   = (string)(row?.wereda_name ?? "");
             }
             catch
             {
-                MahberatId   = 1;
+                MahberatId   = 0;
                 MahberatName = string.IsNullOrWhiteSpace(userName) ? "Wereda Mahberat" : userName.Trim();
             }
         }

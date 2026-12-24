@@ -8,7 +8,6 @@
     var userId = HttpContext.Session.GetInt32("UserId") ?? 0;
 }
 
-@section Styles {
     <style>
         .main-content { background: #f8fafc; min-height: 100vh; }
 
@@ -51,7 +50,6 @@
         .form-control, .form-select { border-radius: .5rem; border: 1px solid #cbd5e1; padding: .6rem 1rem; transition: all .2s; }
         .form-control:focus, .form-select:focus { border-color: #818cf8; box-shadow: 0 0 0 4px rgba(99,102,241,.1); }
     </style>
-}
 
 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4 pt-lg-5" >
 
@@ -231,7 +229,7 @@
 
 @section Scripts {
 <script>
-const currentUserId = @userId;
+var currentUserId = @userId;
 
 // ── Search/filter ────────────────────────────────────────────
 function filterTable() {

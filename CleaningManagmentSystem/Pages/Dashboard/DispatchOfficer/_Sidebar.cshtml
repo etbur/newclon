@@ -9,6 +9,7 @@
         return currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase);
     }
 
+    int subCityId = HttpContextAccessor.HttpContext?.Session.GetInt32("SubCityId") ?? 0;
     int pendingRequestsCount = 0;
     try
     {
@@ -16,7 +17,6 @@
         if (!string.IsNullOrEmpty(cs))
         {
             using var db = new MySqlConnector.MySqlConnection(cs);
-            var subCityId = HttpContextAccessor.HttpContext?.Session.GetInt32("SubCityId") ?? 0;
             if (subCityId > 0)
             {
                 pendingRequestsCount = db.ExecuteScalar<int>(
@@ -31,9 +31,12 @@
         }
     }
     catch { }
+    bool isHomeActive = IsActive("/Dashboard/DispatchOfficer", true)
+                     || IsActive("/Dashboard/DispatchOfficer/", true)
+                     || IsActive("/Dashboard/DispatchOfficer/Index", true);
 }
-<button class="sidebar-toggle-btn d-none d-md-flex" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Expand / Collapse">
-    <i class="bi bi-chevron-left" id="sidebarToggleIcon"></i>
+<button class="sidebar-toggle-btn d-none d-md-flex" onclick="toggleSidebarCollapse()" title="Expand / Collapse">
+    <i class="bi bi-chevron-left dispatch-sb-toggle-icon"></i>
 </button>
 <div class="sidebar-scroll pt-3" style="height:100%">
     <div class="sidebar-logo-area pb-3 mb-3 border-bottom d-flex align-items-center gap-2 px-3" style="min-height:54px">
@@ -45,7 +48,7 @@
         </div>
     </div>
     <ul class="nav flex-column">
-        <li class="nav-item"><a class="nav-link @(IsActive("/Dashboard/DispatchOfficer",true)?"active":"")" href="/Dashboard/DispatchOfficer/Index" title="Home"><i class="bi bi-house flex-shrink-0"></i><span class="nav-label ms-2">Home</span></a></li>
+        <li class="nav-item"><a class="nav-link @(isHomeActive?"active":"")" href="/Dashboard/DispatchOfficer/Index" title="Home"><i class="bi bi-house flex-shrink-0"></i><span class="nav-label ms-2">Home</span></a></li>
 
         <li class="nav-item">
             <a class="nav-link d-flex align-items-center justify-content-between @(IsActive("/Dashboard/DispatchOfficer/TransportRequests")?"active":"")" href="/Dashboard/DispatchOfficer/TransportRequests" title="Transport Requests">
@@ -53,7 +56,7 @@
                     <i class="bi bi-truck flex-shrink-0"></i>
                     <span class="nav-label ms-2">Transport Requests</span>
                 </div>
-                <span id="dispatchNavReqBadge" class="badge rounded-pill bg-danger" style="font-size:.72rem;padding:.25em .6em;margin-left:auto;@(pendingRequestsCount > 0 ? "" : "display:none;")">
+                <span class="badge rounded-pill bg-danger dispatch-req-badge" style="font-size:.72rem;padding:.25em .6em;margin-left:auto;@(pendingRequestsCount > 0 ? "" : "display:none;")">
                     @pendingRequestsCount
                 </span>
             </a>
@@ -67,31 +70,39 @@
 </div>
 <script>
 (function(){
+    if (window.__dispatchSidebarInit) return;
+    window.__dispatchSidebarInit = true;
+
     var collapsed = localStorage.getItem('sidebarCollapsed')==='1';
     if(collapsed) _applyCollapse(true);
     function _applyCollapse(c){
-        var b=document.body, ic=document.getElementById('sidebarToggleIcon');
+        var b=document.body;
         c ? b.classList.add('sidebar-collapsed') : b.classList.remove('sidebar-collapsed');
-        if(ic){ ic.className = c ? 'bi bi-chevron-right' : 'bi bi-chevron-left'; }
+        document.querySelectorAll('.dispatch-sb-toggle-icon').forEach(function(ic){
+            ic.className = 'bi ' + (c ? 'bi-chevron-right' : 'bi-chevron-left') + ' dispatch-sb-toggle-icon';
+        });
     }
     window.toggleSidebarCollapse=function(){
         var c=!document.body.classList.contains('sidebar-collapsed');
         _applyCollapse(c); localStorage.setItem('sidebarCollapsed',c?'1':'0');
     };
 
+    var dispatchSubCityId = @subCityId;
     function refreshDispatchBadge() {
-        fetch('/api/transport/requests?status=PendingDispatcher')
-            .then(function(r){ return r.json(); })
+        var qs = dispatchSubCityId > 0 ? ('?subCityId=' + dispatchSubCityId) : '';
+        fetch('/api/transport/stats' + qs, { credentials: 'same-origin' })
+            .then(function(r){ return r.ok ? r.json() : null; })
             .then(function(data){
-                var badge = document.getElementById('dispatchNavReqBadge');
-                if (!badge) return;
-                var count = Array.isArray(data) ? data.length : 0;
-                if (count > 0) {
-                    badge.textContent = count;
-                    badge.style.display = 'inline-block';
-                } else {
-                    badge.style.display = 'none';
-                }
+                if (!data) return;
+                var count = Number(data.pending || 0);
+                document.querySelectorAll('.dispatch-req-badge').forEach(function(badge){
+                    if (count > 0) {
+                        badge.textContent = count;
+                        badge.style.display = 'inline-block';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                });
             })
             .catch(function(){});
     }

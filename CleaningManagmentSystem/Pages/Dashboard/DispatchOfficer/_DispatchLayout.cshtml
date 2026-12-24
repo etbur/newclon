@@ -9,11 +9,10 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] â€” Yeka Cleaning</title>
+    <title>@ViewData["Title"] — Yeka Cleaning</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="~/css/dashboard.css" />
-    @RenderSection("Styles", required: false)
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
 </head>
 <body>
     <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
@@ -25,7 +24,7 @@
                 <i class="bi bi-droplet-fill"></i> Yeka Cleaning
             </a>
             <div class="nav-user">
-                <!-- â”€â”€ Google Translate: EN Â· AM Â· OM Â· TI Â· SO â”€â”€ -->
+                <!-- Google Translate: EN · AM · OM · TI · SO -->
                 <div class="gt-nav-wrap me-1"><div id="google_translate_element"></div>
                 </div>
                 <div class="dropdown">
@@ -111,14 +110,22 @@
             window.initSpaSidebarNav({
                 mainId: 'dispatchMain',
                 linkSelector: '.sidebar a.nav-link',
+                stylesContainerId: 'dispatchPageStyles',
+                stylesStart: '<!-- spa-page-styles-start -->',
+                stylesEnd: '<!-- spa-page-styles-end -->',
                 scriptsStart: '<!-- spa-page-scripts-start -->',
                 scriptsEnd: '<!-- spa-page-scripts-end -->',
                 rootPaths: ['/dashboard/dispatchofficer']
             });
         }
     </script>
+    <div id="dispatchPageStyles">
+    <!-- spa-page-styles-start -->
+    @await RenderSectionAsync("Styles", required: false)
+    <!-- spa-page-styles-end -->
+    </div>
     <!-- spa-page-scripts-start -->
-    @RenderSection("Scripts", required: false)
+    @await RenderSectionAsync("Scripts", required: false)
     <!-- spa-page-scripts-end -->
 
 @await Html.PartialAsync("~/Pages/Dashboard/_SessionTimeout.cshtml")

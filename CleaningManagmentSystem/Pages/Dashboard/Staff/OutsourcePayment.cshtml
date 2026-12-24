@@ -10,8 +10,10 @@
         .Select(g => new {
             Name = g.Key,
             WeredaName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
-            MemberCount = 0,
-            SiteName = g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? "—",
+            MemberCount = g.Max(x => x.MemberCount),
+            SiteName = g.Select(x => x.SiteName).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s))
+                       ?? g.Select(x => x.WeredaName).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w))
+                       ?? "—",
             TotalTrips = g.Count(),
             DriverCount = g.Select(x => x.DriverName).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
             TotalKg = g.Sum(x => x.Kilogram),
@@ -641,8 +643,11 @@ function openOpPdfWindow(title, subtitle, sectionsHtml) {
         '.mah-ton-sub{display:block;font-size:8px;font-weight:700;border-top:1px solid #64748b;margin-top:2px;padding-top:2px;}' +
         '.badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:8px;font-weight:700;border:1px solid #94a3b8;background:#f1f5f9;color:#0f172a;}' +
         'tr{page-break-inside:avoid;}.no-print{display:none!important;}' +
-        '.ftr{margin-top:22px;display:flex;justify-content:space-between;font-size:10px;color:#0f172a;page-break-inside:avoid;}' +
-        '.sig{border-top:1px solid #334155;width:30%;padding-top:4px;text-align:center;font-weight:600;}</style>' +
+        '.ftr{margin-top:16px;display:flex;justify-content:space-between;gap:16px;font-size:10px;color:#0f172a;page-break-inside:avoid;}' +
+        '.sig-col{width:32%;line-height:1.8;}' +
+        '.sig-line{display:flex;align-items:flex-end;gap:4px;margin-bottom:3px;}' +
+        '.sig-line span{white-space:nowrap;font-weight:600;}' +
+        '.sig-line i{flex:1;border-bottom:1px dotted #334155;min-width:60px;height:12px;}</style>' +
         '</head><body>' +
         sectionsHtml +
         '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>');
@@ -654,7 +659,23 @@ function buildOpPdfSection(title, subtitle, tableHtml) {
         '<div class="hdr"><div class="hdr-left"><h2>' + title + '</h2><p>' + subtitle + '</p></div>' +
         '<div class="hdr-right"><div>Addis Ababa Cleansing Management Agency</div><div>Generated: ' + new Date().toLocaleString() + '</div></div></div>' +
         tableHtml +
-        '<div class="ftr"><div class="sig">የክ/ከተማ ፊርማ / Sub-City Sign</div><div class="sig">የድርጅቱ ፊርማ / Company Sign</div><div class="sig">አዘጋጅ / Prepared By</div></div>' +
+        '<div class="ftr">' +
+            '<div class="sig-col">' +
+                '<div class="sig-line"><span>ሪፖርቱን ያዘጋጀው ዳታ ቤዝ ባለሙያ / Prepared By:</span><i></i></div>' +
+                '<div class="sig-line"><span>ፊርማ / Signature:</span><i></i></div>' +
+                '<div class="sig-line"><span>ቀን / Date:</span><i></i></div>' +
+            '</div>' +
+            '<div class="sig-col">' +
+                '<div class="sig-line"><span>ሪፖርቱን ያረጋገጠው / Checked By:</span><i></i></div>' +
+                '<div class="sig-line"><span>ፊርማ / Signature:</span><i></i></div>' +
+                '<div class="sig-line"><span>ቀን / Date:</span><i></i></div>' +
+            '</div>' +
+            '<div class="sig-col">' +
+                '<div class="sig-line"><span>ሪፖርቱን ያፀደቀው / Approved By:</span><i></i></div>' +
+                '<div class="sig-line"><span>ፊርማ / Signature:</span><i></i></div>' +
+                '<div class="sig-line"><span>ቀን / Date:</span><i></i></div>' +
+            '</div>' +
+        '</div>' +
         '</div>';
 }
 

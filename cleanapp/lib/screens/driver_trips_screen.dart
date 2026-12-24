@@ -240,7 +240,7 @@ class _DriverTripsScreenState extends State<DriverTripsScreen>
           _selWereda = wid; changed = true;
         }
       }
-      if (_selEntity == null) {
+      if (_selEntity == null && _receiptType == 'Mahberat') {
         final mid = result['mahberatId'] as int?;
         if (mid != null && _mahberats.any((m) => m['id'] == mid)) {
           _selEntity = mid; changed = true;
@@ -1007,6 +1007,7 @@ class _StyledDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DropdownButtonFormField<T>(
+    key: ValueKey(value),
     initialValue: value,
     decoration: InputDecoration(
       labelText: label,
@@ -1902,6 +1903,30 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
 
   int? _toInt(dynamic v) => v is int ? v : int.tryParse(v?.toString() ?? '');
 
+  String _formatRequestDateTime(Map<String, dynamic> t) {
+    final rawDate = (t['requested_date'] ?? t['created_at'] ?? '').toString().trim();
+    final rawTime = (t['requested_time'] ?? '').toString().trim();
+    if (rawDate.isEmpty && rawTime.isEmpty) return '—';
+
+    String datePart = '';
+    String timeFromDate = '';
+    if (rawDate.isNotEmpty) {
+      final dt = DateTime.tryParse(rawDate);
+      if (dt != null) {
+        datePart = DateFormat('yyyy-MM-dd').format(dt);
+        if (dt.hour != 0 || dt.minute != 0) {
+          timeFromDate = DateFormat('HH:mm').format(dt);
+        }
+      } else {
+        datePart = rawDate.length >= 10 ? rawDate.substring(0, 10) : rawDate;
+      }
+    }
+
+    final timePart = rawTime.isNotEmpty ? rawTime : timeFromDate;
+    if (datePart.isNotEmpty && timePart.isNotEmpty) return '$datePart · $timePart';
+    return datePart.isNotEmpty ? datePart : timePart;
+  }
+
   int? _matchWeredaByPickup(String pickup) {
     final p = pickup.toLowerCase().trim();
     if (p.isEmpty) return null;
@@ -2035,34 +2060,34 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
     }
 
     // 1. Mahberat (resolve first so it can also help infer Wereda)
+    // Priority: receipt_mahberat_id -> exact mahberat_id -> mahberat_user_id -> mahberat_name -> mahberat_user_name
     final rcpMid = _toInt(t['receipt_mahberat_id']);
     if (rcpMid != null && widget.mahberats.any((m) => _toInt(m['id']) == rcpMid)) {
       _selMahberat = rcpMid;
     } else {
-      final muid = _toInt(t['mahberat_user_id']);
-      if (muid != null) {
-        final byUid = widget.mahberats.firstWhere(
-            (m) => _toInt(m['user_id']) == muid,
-            orElse: () => {});
-        if (byUid.isNotEmpty) _selMahberat = _toInt(byUid['id']);
-      }
-      // Prefer matching the actual requestor name before falling back to mahberat_id
-      if (_selMahberat == null) {
-        final reqName = (t['mahberat_user_name'] ?? '').toString().trim();
-        if (reqName.isNotEmpty) {
-          _selMahberat = _matchMahberatByName(reqName);
-        }
+      final mid = _toInt(t['mahberat_id']);
+      if (mid != null && widget.mahberats.any((m) => _toInt(m['id']) == mid)) {
+        _selMahberat = mid;
       }
       if (_selMahberat == null) {
-        final mid = _toInt(t['mahberat_id']);
-        if (mid != null && widget.mahberats.any((m) => _toInt(m['id']) == mid)) {
-          _selMahberat = mid;
+        final muid = _toInt(t['mahberat_user_id']);
+        if (muid != null) {
+          final byUid = widget.mahberats.firstWhere(
+              (m) => _toInt(m['user_id']) == muid,
+              orElse: () => {});
+          if (byUid.isNotEmpty) _selMahberat = _toInt(byUid['id']);
         }
       }
       if (_selMahberat == null) {
         final mName = (t['mahberat_name'] ?? '').toString().trim();
         if (mName.isNotEmpty) {
           _selMahberat = _matchMahberatByName(mName);
+        }
+      }
+      if (_selMahberat == null) {
+        final reqName = (t['mahberat_user_name'] ?? '').toString().trim();
+        if (reqName.isNotEmpty) {
+          _selMahberat = _matchMahberatByName(reqName);
         }
       }
     }
@@ -2164,9 +2189,40 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
         _rcpNoCtrl.text = rcpNo; changed = true;
       }
       if (_selWereda == null) {
-        final wid = r['weredaId'] as int?;
-        if (wid != null && widget.weredas.any((w) => w['id'] == wid)) {
+        final wid = _toInt(r['weredaId']);
+        if (wid != null && widget.weredas.any((w) => _toInt(w['id']) == wid)) {
           _selWereda = wid; changed = true;
+        }
+      }
+      if (_selMahberat == null) {
+        final mid = _toInt(r['mahberatId']);
+        if (mid != null && widget.mahberats.any((m) => _toInt(m['id']) == mid)) {
+          _selMahberat = mid; changed = true;
+        } else {
+          final mName = (r['mahberatName'] ?? '').toString().trim();
+          if (mName.isNotEmpty) {
+            final matched = _matchMahberatByName(mName);
+            if (matched != null) { _selMahberat = matched; changed = true; }
+          }
+        }
+      }
+      if (_selWereda == null && _selMahberat != null) {
+        final mb = widget.mahberats.firstWhere(
+            (m) => _toInt(m['id']) == _selMahberat,
+            orElse: () => {});
+        if (mb.isNotEmpty) {
+          final mWid = _toInt(mb['wereda_id']);
+          if (mWid != null && widget.weredas.any((w) => _toInt(w['id']) == mWid)) {
+            _selWereda = mWid; changed = true;
+          } else {
+            final mWName = (mb['wereda_name'] ?? '').toString().toLowerCase().trim();
+            if (mWName.isNotEmpty) {
+              final w = widget.weredas.firstWhere(
+                  (w) => w['name'].toString().toLowerCase().trim() == mWName,
+                  orElse: () => {});
+              if (w.isNotEmpty) { _selWereda = _toInt(w['id']); changed = true; }
+            }
+          }
         }
       }
       if (changed && mounted) setState(() {});
@@ -2344,8 +2400,24 @@ class _TransportReceiptSheetState extends State<_TransportReceiptSheet> {
                     _tripRow(Icons.inventory_2_outlined, 'Cargo', trip['passenger_item_details'] ?? '—'),
                     _tripRow(Icons.person_outline_rounded, 'Driver',
                         _driverCtrl.text.isNotEmpty ? _driverCtrl.text : widget.user.name),
-                    if ((trip['mahberat_name'] ?? '').toString().isNotEmpty)
-                      _tripRow(Icons.groups_outlined, 'Mahberat', trip['mahberat_name'] ?? '—'),
+                    if ((trip['mahberat_user_name'] ?? '').toString().trim().isNotEmpty)
+                      _tripRow(Icons.badge_outlined, 'Requester', trip['mahberat_user_name'].toString().trim()),
+                    if ((trip['mahberat_name'] ?? '').toString().trim().isNotEmpty)
+                      _tripRow(Icons.groups_outlined, 'Mahberat', trip['mahberat_name'].toString().trim())
+                    else if (_selMahberat != null)
+                      _tripRow(
+                        Icons.groups_outlined,
+                        'Mahberat',
+                        (widget.mahberats.firstWhere(
+                          (m) => _toInt(m['id']) == _selMahberat,
+                          orElse: () => {},
+                        )['name'] ?? '—').toString(),
+                      ),
+                    _tripRow(
+                      Icons.schedule_rounded,
+                      'Request Time',
+                      _formatRequestDateTime(trip),
+                    ),
                   ])),
                 const SizedBox(height: 20),
 

@@ -7,6 +7,7 @@ using CleaningManagmentSystem.Services;
 
 namespace CleaningManagmentSystem.Pages.Dashboard.Staff
 {
+    [IgnoreAntiforgeryToken]
     public class ApprovalsModel : PageModel
     {
         private readonly string _connectionString;

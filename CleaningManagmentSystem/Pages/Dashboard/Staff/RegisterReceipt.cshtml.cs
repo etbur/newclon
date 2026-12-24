@@ -1638,55 +1638,57 @@ namespace CleaningManagmentSystem.Pages.Dashboard.Staff
                 Services.SystemSettingsHelper.EnsureEscalationColumnsAsync(connection).GetAwaiter().GetResult();
 
                 // Load recent receipts with optional filters
-                var query = @"SELECT id, wereda_name, mahberat_name, plate_number, driver_name,
-                                       receipt_date, receipt_time, kilogram, price,
-                                       kilogram * price AS total_price, status, registered_at,
-                                       receipt_number,
-                                       COALESCE(is_late_submission, 0) AS is_late_submission,
-                                       mahberat_permission_letter,
-                                       approved_by
-                                FROM staff_receipts
-                                WHERE status IN ('Registered', 'Approved', 'Pending', 'Billed', 'Paid', 'Closed')";
+                var query = @"SELECT sr.id, sr.wereda_name, sr.mahberat_name, sr.plate_number, sr.driver_name,
+                                       sr.receipt_date, sr.receipt_time, sr.kilogram, sr.price,
+                                       sr.kilogram * sr.price AS total_price, sr.status, sr.registered_at,
+                                       sr.receipt_number,
+                                       COALESCE(sr.is_late_submission, 0) AS is_late_submission,
+                                       sr.mahberat_permission_letter,
+                                       sr.approved_by,
+                                       COALESCE(NULLIF(TRIM(sr.image_url), ''), NULLIF(TRIM(tr.receipt_photo_url), ''), '') AS image_url
+                                FROM staff_receipts sr
+                                LEFT JOIN transport_requests tr ON tr.id = sr.transport_request_id
+                                WHERE sr.status IN ('Registered', 'Approved', 'Pending', 'Billed', 'Paid', 'Closed')";
 
                 var parameters = new DynamicParameters();
 
                 if (FilterWeredaId.HasValue && FilterWeredaId.Value > 0)
                 {
-                    query += " AND wereda_id = @FilterWeredaId";
+                    query += " AND sr.wereda_id = @FilterWeredaId";
                     parameters.Add("FilterWeredaId", FilterWeredaId.Value);
                 }
 
                 if (FilterMahberatId.HasValue && FilterMahberatId.Value > 0)
                 {
-                    query += " AND mahberat_id = @FilterMahberatId";
+                    query += " AND sr.mahberat_id = @FilterMahberatId";
                     parameters.Add("FilterMahberatId", FilterMahberatId.Value);
                 }
 
                 if (!string.IsNullOrEmpty(FilterPlate))
                 {
-                    query += " AND plate_number LIKE @FilterPlate";
+                    query += " AND sr.plate_number LIKE @FilterPlate";
                     parameters.Add("FilterPlate", $"%{FilterPlate}%");
                 }
 
                 if (FilterDriverId.HasValue && FilterDriverId.Value > 0)
                 {
-                    query += " AND driver_id = @FilterDriverId";
+                    query += " AND sr.driver_id = @FilterDriverId";
                     parameters.Add("FilterDriverId", FilterDriverId.Value);
                 }
 
                 if (FilterStartDate.HasValue)
                 {
-                    query += " AND receipt_date >= @FilterStartDate";
+                    query += " AND sr.receipt_date >= @FilterStartDate";
                     parameters.Add("FilterStartDate", FilterStartDate.Value);
                 }
 
                 if (FilterEndDate.HasValue)
                 {
-                    query += " AND receipt_date <= @FilterEndDate";
+                    query += " AND sr.receipt_date <= @FilterEndDate";
                     parameters.Add("FilterEndDate", FilterEndDate.Value);
                 }
 
-                query += " ORDER BY registered_at DESC";
+                query += " ORDER BY sr.registered_at DESC";
 
                 var receipts = connection.Query(query, parameters).ToList();
                 RecentReceipts = receipts;

@@ -8,15 +8,15 @@ import '../models/notification_model.dart';
 
 class ApiService {
   // ── Server URL ────────────────────────────────────────────────────────────
-  // Always use production server: https://yekacleansing.gov.et
+  // Production server: https://yekacleansing.gov.et
   static const String _productionBase = 'https://yekacleansing.gov.et';
   static String? _activeBase = _productionBase;
   static String get _baseHost => _activeBase ?? _productionBase;
 
-  /// Sets the active backend host to production (https://yekacleansing.gov.et).
+  /// Sets the active backend host to production server (https://yekacleansing.gov.et).
   static Future<void> checkLocalServer() async {
     _activeBase = _productionBase;
-    debugPrint('[ApiService] Using production server: $_activeBase');
+    debugPrint('[ApiService] Using server: $_activeBase');
   }
 
   static String get baseHost => _baseHost;
